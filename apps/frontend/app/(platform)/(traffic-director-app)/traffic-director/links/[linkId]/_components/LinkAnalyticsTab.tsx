@@ -282,7 +282,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
 
         {/* Custom Date Range Active Badge */}
         {timeRange === 'custom' && (
-          <div className="flex items-center justify-between p-2.5 px-3 rounded-xl bg-violet-500/60 dark:bg-violet-500/30 border border-violet-200 dark:border-violet-800 dark:border-violet-500/40 text-xs text-violet-600 dark:text-violet-500">
+          <div className="flex items-center justify-between p-2.5 px-3 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/50 text-xs text-violet-700 dark:text-violet-300">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-violet-600 shrink-0" />
               <span>
@@ -300,7 +300,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
 
         {/* Historical Traffic Context Banner */}
         {timeRange === 'today' && (kpis.totalViews || 0) === 0 && (linkData?.totalClicks || 0) > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 px-4 rounded-xl bg-gradient-to-r from-violet-500/90 via-purple-50/60 to-violet-500/90 dark:from-violet-500/50 dark:via-purple-950/30 dark:to-violet-500/50 border border-violet-200 dark:border-violet-800 dark:border-violet-500/50 text-xs text-violet-600 dark:text-violet-400 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 px-4 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-900/50 text-xs text-violet-700 dark:text-violet-300 shadow-xs">
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
               <span>
@@ -380,7 +380,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
         <div className="p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-gray-500">
             <span className="text-[10px] font-bold uppercase tracking-wider">Total Volume</span>
-            <div className="p-1 rounded-lg bg-violet-600 dark:bg-violet-500/50 text-violet-600 dark:text-violet-500">
+            <div className="p-1 rounded-lg bg-violet-500/10 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400">
               <Activity className="w-3.5 h-3.5" />
             </div>
           </div>

@@ -811,7 +811,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                   </div>
                   <button
                     onClick={() => setIsAddingEvent(true)}
-                    className="px-3 py-1.5 rounded-lg bg-violet-600 dark:bg-violet-500/60 text-violet-600 dark:text-violet-400 text-xs font-semibold hover:bg-violet-700 transition flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Add Event Trigger
