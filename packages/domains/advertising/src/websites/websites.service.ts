@@ -345,15 +345,59 @@ export class WebsitesService {
   ) {
     const { website } = await WebsitesService.publicGetWebsite(domain);
 
+    // ─── Input validation (public, unauthenticated endpoint) ───────────────
+    const clip = (v: any, max: number): string | null => {
+      if (v === undefined || v === null) return null;
+      const s = String(v).trim();
+      if (!s) return null;
+      return s.slice(0, max);
+    };
+
+    const name = clip(payload.name, 200);
+    const email = clip(payload.email, 320);
+    const phone = clip(payload.phone, 40);
+    const message = clip(payload.message, 5000);
+
+    // Require at least one meaningful field so empty/bot posts don't create leads.
+    if (!name && !email && !phone && !message) {
+      throw new Error('Lead submission requires at least a name, email, phone, or message');
+    }
+
+    if (email) {
+      const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!emailPattern.test(email)) {
+        throw new Error('Please enter a valid email address');
+      }
+    }
+
+    if (phone) {
+      const digitsOnly = phone.replace(/\D/g, '');
+      if (digitsOnly.length < 7 || digitsOnly.length > 15) {
+        throw new Error('Please enter a valid phone number');
+      }
+    }
+
+    // Bound the raw payload so a crafted body can't store an unbounded blob.
+    const MAX_DATA_KEYS = 50;
+    const MAX_DATA_VALUE_LEN = 5000;
+    const safeData: Record<string, any> = {};
+    if (payload && typeof payload === 'object') {
+      for (const key of Object.keys(payload).slice(0, MAX_DATA_KEYS)) {
+        const val = (payload as any)[key];
+        safeData[key.slice(0, 100)] =
+          typeof val === 'string' ? val.slice(0, MAX_DATA_VALUE_LEN) : val;
+      }
+    }
+
     const submission = await db.websiteFormSubmission.create({
       data: {
         websiteId: website.id,
         userId: website.userId,
-        name: payload.name || null,
-        email: payload.email || null,
-        phone: payload.phone || null,
-        message: payload.message || null,
-        data: payload || {},
+        name,
+        email,
+        phone,
+        message,
+        data: safeData,
         status: 'new',
         ipAddress: meta?.ipAddress || null,
         userAgent: meta?.userAgent || null

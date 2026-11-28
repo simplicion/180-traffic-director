@@ -707,7 +707,10 @@ export class TrafficAnalyticsService {
     const [logs, recentLogs] = await Promise.all([
       db.trafficLog.findMany({
         where: logWhere,
-        orderBy: { timestamp: 'asc' },
+        // Sample the MOST RECENT 500 logs in the window. The derived KPIs and
+        // anomaly banner describe "recent" traffic, so descending order makes
+        // the sample match the label (previously 'asc' sampled the oldest 500).
+        orderBy: { timestamp: 'desc' },
         take: 500,
         select: {
           id: true,

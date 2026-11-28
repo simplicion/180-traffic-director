@@ -426,4 +426,78 @@ export class CapiTokenHealthService {
       return { sent: false, error: err?.message || 'Alert dispatch failed' };
     }
   }
+
+  // ==========================================
+  // SCHEDULED SWEEP (in-process, daily)
+  // ==========================================
+
+  private static sweepTimer: ReturnType<typeof setInterval> | null = null;
+  private static sweepRunning = false;
+  private static readonly SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000; // daily
+
+  /**
+   * Sweeps every distinct owner of a CAPI-enabled pixel config and runs their
+   * token-health check (sending owner alerts for expiring/expired/invalid
+   * tokens). Guarded so overlapping runs cannot stack up.
+   */
+  static async runScheduledSweep(): Promise<{ usersChecked: number; usersAlerted: number }> {
+    if (this.sweepRunning) {
+      return { usersChecked: 0, usersAlerted: 0 };
+    }
+    this.sweepRunning = true;
+    let usersChecked = 0;
+    let usersAlerted = 0;
+
+    try {
+      const rows = await prisma.trafficPixelConfig.findMany({
+        where: { enableCapi: true, capiTokenEnc: { not: null } },
+        select: { userId: true },
+        distinct: ['userId']
+      });
+
+      for (const { userId } of rows) {
+        try {
+          const report = await this.checkAllForUser(userId);
+          usersChecked++;
+          if (report.alertSent) usersAlerted++;
+        } catch (err: any) {
+          console.error('[CapiTokenHealthService.runScheduledSweep.userError]', userId, err?.message || err);
+        }
+      }
+    } catch (err: any) {
+      console.error('[CapiTokenHealthService.runScheduledSweep.queryError]', err?.message || err);
+    } finally {
+      this.sweepRunning = false;
+    }
+
+    return { usersChecked, usersAlerted };
+  }
+
+  /**
+   * Starts the in-process daily sweep (mirrors TorExitSyncService's scheduling).
+   * Runs an initial sweep shortly after boot, then every 24h. Idempotent.
+   * Returns the timer so a caller can stop it if needed.
+   */
+  static startScheduledSweep(initialDelayMs = 60 * 1000): ReturnType<typeof setInterval> | null {
+    if (this.sweepTimer) return this.sweepTimer;
+    if (typeof setInterval === 'undefined') return null;
+
+    // Initial run after a short delay so it doesn't contend with boot.
+    setTimeout(() => {
+      this.runScheduledSweep().catch(e =>
+        console.warn('[CapiTokenHealthService] Initial sweep warning:', e?.message || e)
+      );
+    }, initialDelayMs);
+
+    this.sweepTimer = setInterval(() => {
+      this.runScheduledSweep().catch(e =>
+        console.warn('[CapiTokenHealthService] Sweep warning:', e?.message || e)
+      );
+    }, this.SWEEP_INTERVAL_MS);
+
+    // Don't keep the event loop alive solely for this timer.
+    if (typeof this.sweepTimer.unref === 'function') this.sweepTimer.unref();
+
+    return this.sweepTimer;
+  }
 }

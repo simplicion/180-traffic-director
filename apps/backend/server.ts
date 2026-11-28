@@ -19,7 +19,7 @@ import {
   domainsRoutes,
   uploadDir,
 } from './src/advertising';
-import { TorExitSyncService } from '@workspace/traffic-director';
+import { TorExitSyncService, CapiTokenHealthService } from '@workspace/traffic-director';
 
 // Load environment configuration
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -557,4 +557,8 @@ app.listen(PORT, () => {
   TorExitSyncService.syncTorExitNodes().catch((e: any) => {
     console.warn('[TorExitSync] Initial sync warning:', e.message);
   });
+
+  // Start daily CAPI access-token health sweep (expiry alerting)
+  CapiTokenHealthService.startScheduledSweep();
+  console.log(' 🩺 CAPI token-health sweep scheduled (daily)');
 });

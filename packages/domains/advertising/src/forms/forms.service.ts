@@ -1156,13 +1156,27 @@ export class FormsService {
     const currentFields = [...(form.fields || [])];
     const nextOrder = currentFields.length;
 
-    const unmappedKeys = discoveredFieldKeys.filter((key) => {
+    const allUnmappedKeys = discoveredFieldKeys.filter((key) => {
       const isAlreadyMapped = currentFields.some((f) => {
         const val = FormsService.resolveFieldValueFromObject(f, { [key]: flattened[key] });
         return val !== undefined && val !== null && val !== '';
       });
       return !isAlreadyMapped;
     });
+
+    // Cap auto-discovered schema growth so a crafted payload with many keys
+    // cannot create unbounded FormField rows. Keys beyond the cap are still
+    // persisted in the raw submission values; they just aren't promoted to
+    // form-schema fields.
+    const MAX_TOTAL_AUTO_FIELDS = 100;
+    const remainingCapacity = Math.max(0, MAX_TOTAL_AUTO_FIELDS - currentFields.length);
+    const unmappedKeys = allUnmappedKeys.slice(0, remainingCapacity);
+    if (allUnmappedKeys.length > unmappedKeys.length) {
+      console.warn(
+        `[FormsService.ingestHeadlessSubmission] field cap reached for form ${form.id}: ` +
+          `${allUnmappedKeys.length - unmappedKeys.length} key(s) not promoted to schema`
+      );
+    }
 
     if (unmappedKeys.length > 0) {
       const createdFields = await Promise.all(
