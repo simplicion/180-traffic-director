@@ -295,7 +295,7 @@ export default function MediaLibrary({ websiteId, config, onSelectMedia }: Media
         >
             {/* Drag overlay for uploading */}
             {isDragOverDropzone && (
-                <div className="absolute inset-0 bg-indigo-600/90 text-white z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-xs p-4 text-center pointer-events-none animate-fadeIn">
+                <div className="absolute inset-0 bg-violet-600/90 text-white z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-xs p-4 text-center pointer-events-none animate-fadeIn">
                     <Upload className="w-10 h-10 animate-bounce" />
                     <span className="text-sm font-bold">Drop files here to upload</span>
                 </div>
@@ -305,9 +305,9 @@ export default function MediaLibrary({ websiteId, config, onSelectMedia }: Media
             <div className="p-4 border-b border-gray-100 space-y-3">
                 <div className="flex items-center justify-between">
                     <h3 className="font-bold text-sm flex items-center gap-2 text-gray-800">
-                        <ImageIcon className="w-4 h-4 text-indigo-600" />
+                        <ImageIcon className="w-4 h-4 text-violet-600" />
                         Media Library
-                        <span className="text-[10px] bg-indigo-50 text-indigo-600 font-semibold px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] bg-violet-50 text-violet-600 font-semibold px-2 py-0.5 rounded-full">
                             {allMedia.length}
                         </span>
                     </h3>
@@ -337,7 +337,7 @@ export default function MediaLibrary({ websiteId, config, onSelectMedia }: Media
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={uploading}
-                        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+                        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
                     >
                         {uploading ? (
                             <>
@@ -355,19 +355,19 @@ export default function MediaLibrary({ websiteId, config, onSelectMedia }: Media
                     <div className="flex bg-gray-100 p-0.5 rounded-xl text-[10px] font-semibold text-gray-600 shrink-0">
                         <button
                             onClick={() => setFilterType('all')}
-                            className={`px-2.5 py-1.5 rounded-lg transition-colors ${filterType === 'all' ? 'bg-white text-indigo-600 shadow-xs' : 'hover:text-gray-900'}`}
+                            className={`px-2.5 py-1.5 rounded-lg transition-colors ${filterType === 'all' ? 'bg-white text-violet-600 shadow-xs' : 'hover:text-gray-900'}`}
                         >
                             All
                         </button>
                         <button
                             onClick={() => setFilterType('images')}
-                            className={`px-2.5 py-1.5 rounded-lg transition-colors ${filterType === 'images' ? 'bg-white text-indigo-600 shadow-xs' : 'hover:text-gray-900'}`}
+                            className={`px-2.5 py-1.5 rounded-lg transition-colors ${filterType === 'images' ? 'bg-white text-violet-600 shadow-xs' : 'hover:text-gray-900'}`}
                         >
                             Images
                         </button>
                         <button
                             onClick={() => setFilterType('videos')}
-                            className={`px-2.5 py-1.5 rounded-lg transition-colors ${filterType === 'videos' ? 'bg-white text-indigo-600 shadow-xs' : 'hover:text-gray-900'}`}
+                            className={`px-2.5 py-1.5 rounded-lg transition-colors ${filterType === 'videos' ? 'bg-white text-violet-600 shadow-xs' : 'hover:text-gray-900'}`}
                         >
                             Videos
                         </button>
@@ -379,7 +379,7 @@ export default function MediaLibrary({ websiteId, config, onSelectMedia }: Media
             <div className="flex-1 overflow-y-auto p-4">
                 {loading && allMedia.length === 0 ? (
                     <div className="flex flex-col items-center justify-center p-12 text-gray-400 space-y-2">
-                        <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+                        <Loader2 className="w-6 h-6 animate-spin text-violet-500" />
                         <span className="text-xs">Loading media library...</span>
                     </div>
                 ) : filteredMedia.length === 0 ? (
@@ -404,14 +404,14 @@ export default function MediaLibrary({ websiteId, config, onSelectMedia }: Media
                                     e.dataTransfer.effectAllowed = 'copyMove';
                                 }}
                                 onClick={() => onSelectMedia?.(item.url)}
-                                className="group relative aspect-square rounded-xl border border-gray-200 overflow-hidden bg-gray-900 cursor-grab active:cursor-grabbing hover:shadow-md hover:border-indigo-400 transition-all flex flex-col justify-end"
+                                className="group relative aspect-square rounded-xl border border-gray-200 overflow-hidden bg-gray-900 cursor-grab active:cursor-grabbing hover:shadow-md hover:border-violet-400 transition-all flex flex-col justify-end"
                             >
                                 {/* Media Preview */}
                                 {item.isVideo ? (
                                     <div className="absolute inset-0 flex items-center justify-center bg-gray-950">
                                         <video src={item.url} className="w-full h-full object-cover opacity-80" muted playsInline />
                                         <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold text-white flex items-center gap-1 backdrop-blur-xs">
-                                            <Film className="w-2.5 h-2.5 text-indigo-400" /> VIDEO
+                                            <Film className="w-2.5 h-2.5 text-violet-400" /> VIDEO
                                         </div>
                                     </div>
                                 ) : (
@@ -426,7 +426,7 @@ export default function MediaLibrary({ websiteId, config, onSelectMedia }: Media
                                 {/* Source / In-Use Badge */}
                                 <div className="absolute top-2 right-2 flex items-center gap-1 z-10">
                                     {item.source === 'in_use' && (
-                                        <span className="px-1.5 py-0.5 rounded bg-indigo-600/90 text-white text-[9px] font-bold tracking-tight shadow-xs backdrop-blur-xs flex items-center gap-0.5">
+                                        <span className="px-1.5 py-0.5 rounded bg-violet-600/90 text-white text-[9px] font-bold tracking-tight shadow-xs backdrop-blur-xs flex items-center gap-0.5">
                                             <Layers className="w-2.5 h-2.5" /> In Page
                                         </span>
                                     )}

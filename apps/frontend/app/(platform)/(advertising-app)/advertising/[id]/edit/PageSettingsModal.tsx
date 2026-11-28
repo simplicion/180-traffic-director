@@ -100,9 +100,9 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-4" style={{ zIndex: 99999 }}>
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[92vh] overflow-hidden border border-gray-100">
                 {/* Header */}
-                <div className="p-4 px-6 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-indigo-50/30">
+                <div className="p-4 px-6 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-violet-50/30">
                     <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                        <div className="w-8 h-8 rounded-lg bg-violet-600 text-white flex items-center justify-center shadow-sm">
                             <Settings2 className="w-4 h-4" />
                         </div>
                         <div>
@@ -127,7 +127,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                 value={config.name}
                                 onChange={(e) => setConfig({...config, name: e.target.value})}
                                 placeholder="e.g. About Us"
-                                className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white transition-all"
+                                className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white transition-all"
                             />
                         </div>
                         <div>
@@ -141,7 +141,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                     setConfig({...config, slug: val});
                                 }}
                                 placeholder="/about"
-                                className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white font-mono text-xs transition-all"
+                                className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white font-mono text-xs transition-all"
                             />
                         </div>
                     </div>
@@ -150,12 +150,12 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                     <div className="p-4 bg-gray-50/80 border border-gray-200 rounded-2xl space-y-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <Palette className="w-4 h-4 text-indigo-600" />
+                                <Palette className="w-4 h-4 text-violet-600" />
                                 <span className="text-xs font-bold text-gray-800 uppercase tracking-wider">
                                     Page Background
                                 </span>
                             </div>
-                            <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full">
+                            <span className="text-[10px] font-bold text-violet-600 bg-violet-50 border border-violet-100 px-2 py-0.5 rounded-full">
                                 Specific to this Page
                             </span>
                         </div>
@@ -197,7 +197,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                                     onClick={() => setConfig({ ...config, bgType: 'color', bgValue: preset.value })}
                                                     className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all ${
                                                         isSelected
-                                                            ? 'border-indigo-600 ring-2 ring-indigo-500/20 bg-white shadow-xs font-bold text-gray-900'
+                                                            ? 'border-violet-600 ring-2 ring-violet-500/20 bg-white shadow-xs font-bold text-gray-900'
                                                             : 'border-gray-200 hover:border-gray-300 bg-white text-gray-700'
                                                     }`}
                                                 >
@@ -206,7 +206,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                                         style={{ backgroundColor: preset.value }}
                                                     />
                                                     <span>{preset.label}</span>
-                                                    {isSelected && <Check className="w-3 h-3 text-indigo-600" />}
+                                                    {isSelected && <Check className="w-3 h-3 text-violet-600" />}
                                                 </button>
                                             );
                                         })}
@@ -222,7 +222,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                             value={bgValue || '#ffffff'}
                                             onChange={(e) => setConfig({ ...config, bgType: 'color', bgValue: e.target.value })}
                                             placeholder="#ffffff"
-                                            className="w-24 px-2 py-1 text-xs font-mono border border-gray-200 rounded-lg outline-none focus:border-indigo-500 uppercase"
+                                            className="w-24 px-2 py-1 text-xs font-mono border border-gray-200 rounded-lg outline-none focus:border-violet-500 uppercase"
                                         />
                                         <div className="relative">
                                             <input 
@@ -251,12 +251,12 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                         </div>
                                     </div>
                                 ) : (
-                                    <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-300 hover:border-indigo-400 rounded-xl cursor-pointer bg-white hover:bg-indigo-50/20 transition-all">
+                                    <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-300 hover:border-violet-400 rounded-xl cursor-pointer bg-white hover:bg-violet-50/20 transition-all">
                                         <div className="flex flex-col items-center justify-center py-4">
                                             {uploadingBg ? (
-                                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600 mb-2"></div>
+                                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-violet-600 mb-2"></div>
                                             ) : (
-                                                <div className="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2">
+                                                <div className="w-10 h-10 rounded-full bg-violet-50 text-violet-600 flex items-center justify-center mb-2">
                                                     <Upload className="w-5 h-5" />
                                                 </div>
                                             )}
@@ -283,7 +283,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                         value={bgValue || ''}
                                         onChange={(e) => setConfig({ ...config, bgType: 'image', bgValue: e.target.value })}
                                         placeholder="https://images.unsplash.com/..."
-                                        className="w-full text-xs p-2 bg-white border border-gray-200 rounded-lg outline-none focus:border-indigo-500 font-mono"
+                                        className="w-full text-xs p-2 bg-white border border-gray-200 rounded-lg outline-none focus:border-violet-500 font-mono"
                                     />
                                 </div>
                             </div>
@@ -294,7 +294,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                     <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-1.5">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-                                <Search className="w-3.5 h-3.5 text-indigo-600" />
+                                <Search className="w-3.5 h-3.5 text-violet-600" />
                                 Google Search Result Preview
                             </div>
                             <span className="text-[10px] text-gray-400 font-medium">Live SERP</span>
@@ -304,7 +304,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                 <span className="font-semibold text-gray-800">https://{domain}</span>
                                 <span className="text-gray-400">› {displaySlug.replace(/^\//, '') || 'home'}</span>
                             </div>
-                            <div className="text-base text-blue-700 font-medium hover:underline cursor-pointer truncate mt-0.5 leading-snug">
+                            <div className="text-base text-violet-700 font-medium hover:underline cursor-pointer truncate mt-0.5 leading-snug">
                                 {metaTitle}
                             </div>
                             <div className="text-xs text-gray-600 line-clamp-2 mt-1 leading-relaxed">
@@ -326,7 +326,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                             value={config.metaTitle}
                             onChange={(e) => setConfig({...config, metaTitle: e.target.value})}
                             placeholder="e.g. About Us | Leading Innovative Solutions & Services"
-                            className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white transition-all"
+                            className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white transition-all"
                         />
                     </div>
 
@@ -343,7 +343,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                             onChange={(e) => setConfig({...config, metaDescription: e.target.value})}
                             placeholder="Learn more about our mission, core values, and dedicated team providing industry-leading services."
                             rows={3}
-                            className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white resize-none transition-all"
+                            className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white resize-none transition-all"
                         />
                     </div>
 
@@ -355,7 +355,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                             value={config.keywords || ''}
                             onChange={(e) => setConfig({...config, keywords: e.target.value})}
                             placeholder="e.g. innovation, company values, professional team, expert support"
-                            className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white transition-all"
+                            className="w-full text-sm p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white transition-all"
                         />
                     </div>
 
@@ -364,22 +364,22 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                         <h4 className="text-xs font-black uppercase tracking-wider text-gray-400">Publishing & Navigation</h4>
                         
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 hover:border-indigo-300 cursor-pointer bg-gray-50/50">
+                            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 hover:border-violet-300 cursor-pointer bg-gray-50/50">
                                 <input 
                                     type="checkbox" 
                                     checked={config.isPublished}
                                     onChange={(e) => setConfig({...config, isPublished: e.target.checked})}
-                                    className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                                    className="rounded text-violet-600 focus:ring-violet-500 w-4 h-4"
                                 />
                                 <span className="text-xs font-bold text-gray-800">Publish Page (Live)</span>
                             </label>
 
-                            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 hover:border-indigo-300 cursor-pointer bg-gray-50/50">
+                            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-gray-200 hover:border-violet-300 cursor-pointer bg-gray-50/50">
                                 <input 
                                     type="checkbox" 
                                     checked={config.isNoIndex === true}
                                     onChange={(e) => setConfig({...config, isNoIndex: e.target.checked})}
-                                    className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                                    className="rounded text-violet-600 focus:ring-violet-500 w-4 h-4"
                                 />
                                 <span className="text-xs font-bold text-gray-800">Hide from Google (noindex)</span>
                             </label>
@@ -401,7 +401,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                             else if (isFooterChecked) newVisibility = 'footer';
                                             setConfig({...config, navVisibility: newVisibility});
                                         }}
-                                        className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                                        className="rounded text-violet-600 focus:ring-violet-500 w-4 h-4"
                                     />
                                     Header Navbar
                                 </label>
@@ -418,7 +418,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                                             else if (isFooterChecked) newVisibility = 'footer';
                                             setConfig({...config, navVisibility: newVisibility});
                                         }}
-                                        className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                                        className="rounded text-violet-600 focus:ring-violet-500 w-4 h-4"
                                     />
                                     Footer Links
                                 </label>
@@ -444,7 +444,7 @@ export default function PageSettingsModal({ config, setConfig, onSave, domain = 
                             onSave(config);
                             setConfig(null);
                         }}
-                        className="px-6 py-2 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 transition-colors shadow-sm"
+                        className="px-6 py-2 bg-violet-600 text-white text-xs font-bold rounded-lg hover:bg-violet-700 transition-colors shadow-sm"
                     >
                         {config.mode === 'add' ? 'Create Page' : 'Save Changes'}
                     </button>

@@ -80,7 +80,7 @@ export default function ProfilePage() {
   if (loading && !profile) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
-        <RefreshCw className="w-8 h-8 text-blue-600 animate-spin" />
+        <RefreshCw className="w-8 h-8 text-violet-600 animate-spin" />
         <p className="text-xs text-zinc-500 font-medium">Loading profile...</p>
       </div>
     );
@@ -100,7 +100,7 @@ export default function ProfilePage() {
 
       {/* Primary Identity Hero Card */}
       <AliveListCard index={0} hoverLift={-2} className="p-8 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/8 dark:bg-blue-500/15 rounded-full blur-3xl pointer-events-none animate-td-breathe" />
+        <div className="absolute top-0 right-0 w-80 h-80 bg-violet-500/8 dark:bg-violet-500/15 rounded-full blur-3xl pointer-events-none animate-td-breathe" />
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative z-10">
           <div className="flex items-center gap-5">
@@ -108,9 +108,9 @@ export default function ProfilePage() {
             <motion.div
               whileHover={{ scale: 1.06, rotate: -2 }}
               transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-              className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 p-[2px] shadow-md shrink-0"
+              className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-purple-600 p-[2px] shadow-md shrink-0"
             >
-              <div className="w-full h-full bg-white dark:bg-zinc-900 rounded-[14px] flex items-center justify-center font-bold text-xl text-blue-600 dark:text-blue-400">
+              <div className="w-full h-full bg-white dark:bg-zinc-900 rounded-[14px] flex items-center justify-center font-bold text-xl text-violet-600 dark:text-violet-400">
                 {profile?.name?.[0]?.toUpperCase() || 'U'}
               </div>
             </motion.div>
@@ -146,7 +146,7 @@ export default function ProfilePage() {
               href={process.env.NEXT_PUBLIC_180_AUTH_URL || '#'}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm shadow-violet-500/20 transition-all cursor-pointer"
             >
               <span>Edit Profile</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -169,7 +169,7 @@ export default function ProfilePage() {
         {/* Contact & SSO Information */}
         <AliveListCard index={1} hoverLift={-2} className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-blue-500" />
+            <Mail className="w-4 h-4 text-violet-500" />
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Credentials & Contact</h3>
           </div>
 
@@ -186,7 +186,7 @@ export default function ProfilePage() {
 
             <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
               <span className="text-zinc-400">Auth Method</span>
-              <span className="font-semibold text-blue-600 dark:text-blue-400">Single Sign-On (SSO)</span>
+              <span className="font-semibold text-violet-600 dark:text-violet-400">Single Sign-On (SSO)</span>
             </div>
           </div>
         </AliveListCard>
@@ -194,7 +194,7 @@ export default function ProfilePage() {
         {/* Tenant & Permissions Context */}
         <AliveListCard index={2} hoverLift={-2} className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
-            <Building className="w-4 h-4 text-indigo-500" />
+            <Building className="w-4 h-4 text-violet-500" />
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Workspace & Tenancy</h3>
           </div>
 
@@ -210,7 +210,7 @@ export default function ProfilePage() {
               <span className="text-zinc-400">Subscription Status</span>
               <Link
                 href="/traffic-director/subscription"
-                className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                className="font-bold text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1"
               >
                 <span>View Plans & Billing</span>
                 <CreditCard className="w-3 h-3" />

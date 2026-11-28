@@ -193,9 +193,9 @@ export function BuilderElement({
                 {mtVal > 0 && (
                     <div
                         style={{ ...stripeBg, height: mtStr }}
-                        className="absolute bottom-full left-0 right-0 pointer-events-none border-t border-dashed border-indigo-400/60 z-20 flex items-center justify-center"
+                        className="absolute bottom-full left-0 right-0 pointer-events-none border-t border-dashed border-violet-400/60 z-20 flex items-center justify-center"
                     >
-                        <span className="bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs">
+                        <span className="bg-violet-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs">
                             Top: {mtStr}
                         </span>
                     </div>
@@ -205,10 +205,10 @@ export function BuilderElement({
                     className="absolute -top-3.5 left-1/2 -translate-x-1/2 cursor-ns-resize z-30 p-2 touch-none group/thandle flex items-center justify-center"
                     title="Drag DOWN to increase outer top spacing, UP to decrease"
                 >
-                    <div className={`w-8 h-2 rounded-full border border-indigo-500 shadow-sm flex items-center justify-center transition-all ${
-                        draggingSide === 'top' ? 'bg-indigo-600 scale-125 shadow-md' : 'bg-white hover:bg-indigo-50 hover:scale-110'
+                    <div className={`w-8 h-2 rounded-full border border-violet-500 shadow-sm flex items-center justify-center transition-all ${
+                        draggingSide === 'top' ? 'bg-violet-600 scale-125 shadow-md' : 'bg-white hover:bg-violet-50 hover:scale-110'
                     }`}>
-                        <div className="w-3 h-0.5 bg-indigo-500 rounded-full" />
+                        <div className="w-3 h-0.5 bg-violet-500 rounded-full" />
                     </div>
                     {draggingSide === 'top' && (
                         <div className="absolute bottom-full mb-1 bg-gray-900 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap z-50 pointer-events-none">
@@ -221,9 +221,9 @@ export function BuilderElement({
                 {mbVal > 0 && (
                     <div
                         style={{ ...stripeBg, height: mbStr }}
-                        className="absolute top-full left-0 right-0 pointer-events-none border-b border-dashed border-indigo-400/60 z-20 flex items-center justify-center"
+                        className="absolute top-full left-0 right-0 pointer-events-none border-b border-dashed border-violet-400/60 z-20 flex items-center justify-center"
                     >
-                        <span className="bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs">
+                        <span className="bg-violet-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs">
                             Bottom: {mbStr}
                         </span>
                     </div>
@@ -233,10 +233,10 @@ export function BuilderElement({
                     className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 cursor-ns-resize z-30 p-2 touch-none group/bhandle flex items-center justify-center"
                     title="Drag UP to increase outer bottom spacing, DOWN to decrease"
                 >
-                    <div className={`w-8 h-2 rounded-full border border-indigo-500 shadow-sm flex items-center justify-center transition-all ${
-                        draggingSide === 'bottom' ? 'bg-indigo-600 scale-125 shadow-md' : 'bg-white hover:bg-indigo-50 hover:scale-110'
+                    <div className={`w-8 h-2 rounded-full border border-violet-500 shadow-sm flex items-center justify-center transition-all ${
+                        draggingSide === 'bottom' ? 'bg-violet-600 scale-125 shadow-md' : 'bg-white hover:bg-violet-50 hover:scale-110'
                     }`}>
-                        <div className="w-3 h-0.5 bg-indigo-500 rounded-full" />
+                        <div className="w-3 h-0.5 bg-violet-500 rounded-full" />
                     </div>
                     {draggingSide === 'bottom' && (
                         <div className="absolute top-full mt-1 bg-gray-900 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap z-50 pointer-events-none">
@@ -249,9 +249,9 @@ export function BuilderElement({
                 {mlVal > 0 && (
                     <div
                         style={{ ...stripeBg, width: mlStr }}
-                        className="absolute right-full top-0 bottom-0 pointer-events-none border-l border-dashed border-indigo-400/60 z-20 flex items-center justify-center"
+                        className="absolute right-full top-0 bottom-0 pointer-events-none border-l border-dashed border-violet-400/60 z-20 flex items-center justify-center"
                     >
-                        <span className="bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs rotate-[-90deg]">
+                        <span className="bg-violet-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs rotate-[-90deg]">
                             Left: {mlStr}
                         </span>
                     </div>
@@ -261,10 +261,10 @@ export function BuilderElement({
                     className="absolute -left-3.5 top-1/2 -translate-y-1/2 cursor-ew-resize z-30 p-2 touch-none group/lhandle flex items-center justify-center"
                     title="Drag RIGHT to increase outer left spacing, LEFT to decrease"
                 >
-                    <div className={`h-8 w-2 rounded-full border border-indigo-500 shadow-sm flex items-center justify-center transition-all ${
-                        draggingSide === 'left' ? 'bg-indigo-600 scale-125 shadow-md' : 'bg-white hover:bg-indigo-50 hover:scale-110'
+                    <div className={`h-8 w-2 rounded-full border border-violet-500 shadow-sm flex items-center justify-center transition-all ${
+                        draggingSide === 'left' ? 'bg-violet-600 scale-125 shadow-md' : 'bg-white hover:bg-violet-50 hover:scale-110'
                     }`}>
-                        <div className="h-3 w-0.5 bg-indigo-500 rounded-full" />
+                        <div className="h-3 w-0.5 bg-violet-500 rounded-full" />
                     </div>
                     {draggingSide === 'left' && (
                         <div className="absolute right-full mr-1 bg-gray-900 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap z-50 pointer-events-none">
@@ -277,9 +277,9 @@ export function BuilderElement({
                 {mrVal > 0 && (
                     <div
                         style={{ ...stripeBg, width: mrStr }}
-                        className="absolute left-full top-0 bottom-0 pointer-events-none border-r border-dashed border-indigo-400/60 z-20 flex items-center justify-center"
+                        className="absolute left-full top-0 bottom-0 pointer-events-none border-r border-dashed border-violet-400/60 z-20 flex items-center justify-center"
                     >
-                        <span className="bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs rotate-90">
+                        <span className="bg-violet-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded shadow-xs rotate-90">
                             Right: {mrStr}
                         </span>
                     </div>
@@ -289,10 +289,10 @@ export function BuilderElement({
                     className="absolute -right-3.5 top-1/2 -translate-y-1/2 cursor-ew-resize z-30 p-2 touch-none group/rhandle flex items-center justify-center"
                     title="Drag LEFT to increase outer right spacing, RIGHT to decrease"
                 >
-                    <div className={`h-8 w-2 rounded-full border border-indigo-500 shadow-sm flex items-center justify-center transition-all ${
-                        draggingSide === 'right' ? 'bg-indigo-600 scale-125 shadow-md' : 'bg-white hover:bg-indigo-50 hover:scale-110'
+                    <div className={`h-8 w-2 rounded-full border border-violet-500 shadow-sm flex items-center justify-center transition-all ${
+                        draggingSide === 'right' ? 'bg-violet-600 scale-125 shadow-md' : 'bg-white hover:bg-violet-50 hover:scale-110'
                     }`}>
-                        <div className="h-3 w-0.5 bg-indigo-500 rounded-full" />
+                        <div className="h-3 w-0.5 bg-violet-500 rounded-full" />
                     </div>
                     {draggingSide === 'right' && (
                         <div className="absolute left-full ml-1 bg-gray-900 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap z-50 pointer-events-none">
@@ -312,7 +312,7 @@ export function BuilderElement({
 
     const renderControls = () => {
         if (isReadOnly || !isSelected) return null;
-        const bgColor = 'bg-indigo-500';
+        const bgColor = 'bg-violet-500';
 
         return (
             <>
@@ -511,12 +511,12 @@ export function BuilderElement({
         else if (dragPosition === 'right') dragIndicatorClass = 'border-r-4 border-r-indigo-500';
         else if (dragPosition === 'top') dragIndicatorClass = 'border-t-4 border-t-indigo-500';
         else if (dragPosition === 'bottom') dragIndicatorClass = 'border-b-4 border-b-indigo-500';
-        else if (dragPosition === 'inside') dragIndicatorClass = 'ring-2 ring-indigo-500 bg-indigo-50/10';
+        else if (dragPosition === 'inside') dragIndicatorClass = 'ring-2 ring-violet-500 bg-violet-50/10';
     }
 
     const wrapperClass = isReadOnly 
         ? 'relative max-w-full' 
-        : `relative max-w-full group/element ring-inset transition-all ${isSelected ? 'ring-2 ring-indigo-500' : 'hover:ring-1 hover:ring-indigo-500/50'} ${dragIndicatorClass}`;
+        : `relative max-w-full group/element ring-inset transition-all ${isSelected ? 'ring-2 ring-violet-500' : 'hover:ring-1 hover:ring-violet-500/50'} ${dragIndicatorClass}`;
 
     const animationProps = getAdvancedAnimationProps(node.animationConfig, node.animation) || {};
     const hasAnimation = Object.keys(animationProps).length > 0;

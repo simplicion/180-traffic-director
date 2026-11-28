@@ -139,7 +139,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
       title="Edit Smart Link"
       description="Update campaign metadata and safe page destination"
       icon={
-        <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+        <div className="w-10 h-10 rounded-2xl bg-violet-50 dark:bg-violet-950/50 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
           <Settings className="w-5 h-5" />
         </div>
       }
@@ -160,7 +160,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
             disabled={!isFormValid || loading || slugStatus === 'checking'}
             className={`flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white rounded-xl shadow-md transition cursor-pointer ${
               isFormValid && !loading
-                ? 'bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] shadow-indigo-500/20'
+                ? 'bg-violet-600 hover:bg-violet-700 active:scale-[0.98] shadow-violet-500/20'
                 : 'bg-gray-300 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed shadow-none'
             }`}
           >
@@ -185,7 +185,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
             placeholder="e.g. Summer Campaign 2026"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none transition"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
           />
         </div>
 
@@ -221,7 +221,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
               ? 'border-emerald-400 dark:border-emerald-600 focus-within:ring-emerald-500'
               : slugStatus === 'unavailable'
               ? 'border-rose-400 dark:border-rose-600 focus-within:ring-rose-500'
-              : 'border-gray-200 dark:border-zinc-800 focus-within:ring-indigo-500'
+              : 'border-gray-200 dark:border-zinc-800 focus-within:ring-violet-500'
           }`}>
             <span className="px-3 text-xs text-gray-400 font-mono">/r/</span>
             <input
@@ -252,7 +252,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
           )}
 
           <p className="text-[11px] text-gray-400 mt-1">
-            Public edge redirect: <code className="text-indigo-500 font-mono">{edgeRedirectBase}/r/{slug || '...'}</code>
+            Public edge redirect: <code className="text-violet-500 font-mono">{edgeRedirectBase}/r/{slug || '...'}</code>
           </p>
         </div>
 
@@ -266,7 +266,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
             placeholder="https://example.com/main-landing"
             value={fallbackUrl}
             onChange={(e) => setFallbackUrl(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none transition"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
           />
           <p className="text-[11px] text-gray-400 mt-1">Served when zero custom rules match or when cloud crawler filtering intercepts.</p>
         </div>
@@ -282,12 +282,12 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
                 onClick={() => setSafePageProxyMode(false)}
                 className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
                   !safePageProxyMode
-                    ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-200 ring-2 ring-indigo-500/20'
+                    ? 'border-violet-600 bg-violet-50/50 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
                     : 'border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
                 }`}
               >
                 <div className="flex items-center gap-1.5 font-bold text-xs">
-                  <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <ArrowRightLeft className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                   <span>302 Browser Redirect</span>
                 </div>
                 <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">
@@ -300,7 +300,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
                 onClick={() => setSafePageProxyMode(true)}
                 className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
                   safePageProxyMode
-                    ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-200 ring-2 ring-indigo-500/20'
+                    ? 'border-violet-600 bg-violet-50/50 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
                     : 'border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
                 }`}
               >
@@ -325,7 +325,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
             placeholder="Internal campaign notes or target segment info..."
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none transition"
+            className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
           />
         </div>
       </form>

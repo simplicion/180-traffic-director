@@ -25,7 +25,7 @@ export default function CodeProperties({ selectedElement, onUpdate }: CodeProper
         <div className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                 <div className="flex items-center gap-2">
-                    <Code2 className="w-5 h-5 text-indigo-600" />
+                    <Code2 className="w-5 h-5 text-violet-600" />
                     <h3 className="font-bold text-sm text-gray-800">Embed Code Element</h3>
                 </div>
             </div>
@@ -42,7 +42,7 @@ export default function CodeProperties({ selectedElement, onUpdate }: CodeProper
                     rows={6}
                     spellCheck={false}
                     placeholder="<div>Paste your HTML, Meta Pixel, or script snippet here...</div>"
-                    className="w-full p-2.5 font-mono text-xs border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white bg-gray-50 text-gray-800 transition-all resize-y"
+                    className="w-full p-2.5 font-mono text-xs border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white bg-gray-50 text-gray-800 transition-all resize-y"
                 />
             </div>
 

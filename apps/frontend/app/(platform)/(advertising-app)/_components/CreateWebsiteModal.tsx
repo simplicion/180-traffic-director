@@ -46,7 +46,7 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
 
     return (
         <div className="relative" ref={ref}>
-            <div onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm cursor-pointer hover:border-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+            <div onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm cursor-pointer hover:border-gray-400 focus:outline-none focus:ring-1 focus:ring-violet-500 focus:border-violet-500 transition-colors">
                 <span className="text-sm font-medium text-gray-800" style={{ fontFamily: `"${value}", sans-serif` }}>{value}</span>
                 <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
             </div>
@@ -55,7 +55,7 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
                     <div className="p-2 border-b border-gray-100">
                         <div className="relative">
                             <Search className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                            <input autoFocus type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search fonts..." className="w-full text-xs pl-8 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-md outline-none focus:border-indigo-500 transition-colors" />
+                            <input autoFocus type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search fonts..." className="w-full text-xs pl-8 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-md outline-none focus:border-violet-500 transition-colors" />
                         </div>
                     </div>
                     <div className="overflow-y-auto flex-1 p-1">
@@ -64,7 +64,7 @@ function FontPicker({ value, onChange }: { value: string; onChange: (v: string) 
                             <div
                                 key={font}
                                 onClick={() => { onChange(font); setOpen(false); setSearch(''); }}
-                                className={`px-3 py-2 text-sm rounded-md cursor-pointer flex items-center justify-between ${font === value ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-gray-700 hover:bg-gray-100'}`}
+                                className={`px-3 py-2 text-sm rounded-md cursor-pointer flex items-center justify-between ${font === value ? 'bg-violet-50 text-violet-700 font-medium' : 'text-gray-700 hover:bg-gray-100'}`}
                             >
                                 <span style={{ fontFamily: `"${font}", sans-serif` }}>{font}</span>
                                 {font === value && <Check className="w-4 h-4" />}
@@ -256,8 +256,8 @@ export default function CreateWebsiteModal({ isOpen, onClose, onSuccess, website
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center">
-                            <Globe className="w-4 h-4 text-indigo-600" />
+                        <div className="w-8 h-8 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center">
+                            <Globe className="w-4 h-4 text-violet-600" />
                         </div>
                         <div>
                             <h2 className="text-base font-semibold text-gray-900 leading-tight">Create New Website</h2>
@@ -271,7 +271,7 @@ export default function CreateWebsiteModal({ isOpen, onClose, onSuccess, website
 
                 {loadingBilling ? (
                     <div className="flex-1 flex items-center justify-center p-12">
-                        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+                        <Loader2 className="w-8 h-8 text-violet-600 animate-spin" />
                     </div>
                 ) : isLimitReached ? (
                     <div className="flex-1 overflow-y-auto p-5">
@@ -287,18 +287,18 @@ export default function CreateWebsiteModal({ isOpen, onClose, onSuccess, website
                             {/* Website Name */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Website Name</label>
-                                <input type="text" required autoFocus placeholder="E.g. Summer Campaign 2024" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" value={name} onChange={e => setName(e.target.value)} />
+                                <input type="text" required autoFocus placeholder="E.g. Summer Campaign 2024" className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-violet-500 focus:border-violet-500 transition-colors" value={name} onChange={e => setName(e.target.value)} />
                                 
                                 <div className="mt-2 flex items-center gap-1.5 text-[11px] text-gray-500">
                                     <Globe className="w-3.5 h-3.5 shrink-0" />
                                     <span className="font-mono flex items-center">
                                         <span className="text-gray-400">https://</span>
-                                        <span className="text-indigo-600 font-medium">{slug || 'website-name'}</span>
+                                        <span className="text-violet-600 font-medium">{slug || 'website-name'}</span>
                                         <span className="text-gray-400">.{rootDomain}</span>
                                     </span>
                                     
                                     <div className="ml-2 flex items-center">
-                                        {checkingSlug && <Loader2 className="w-3.5 h-3.5 text-indigo-500 animate-spin" />}
+                                        {checkingSlug && <Loader2 className="w-3.5 h-3.5 text-violet-500 animate-spin" />}
                                         {!checkingSlug && slugAvailable === true && (
                                             <div className="flex items-center gap-1 text-emerald-600 font-medium">
                                                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -331,7 +331,7 @@ export default function CreateWebsiteModal({ isOpen, onClose, onSuccess, website
                                     <div className="relative w-9 h-9 rounded-md overflow-hidden border border-gray-300 shadow-sm cursor-pointer shrink-0">
                                         <input type="color" className="absolute inset-0 w-full h-full scale-150 cursor-pointer" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} />
                                     </div>
-                                    <input type="text" className="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-md text-sm font-mono shadow-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-colors uppercase" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} />
+                                    <input type="text" className="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-md text-sm font-mono shadow-sm focus:outline-none focus:ring-1 focus:ring-violet-500 focus:border-violet-500 transition-colors uppercase" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} />
                                 </div>
                             </div>
                         </div>
@@ -339,7 +339,7 @@ export default function CreateWebsiteModal({ isOpen, onClose, onSuccess, website
                         {/* Footer */}
                         <div className="px-5 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2 shrink-0">
                             <button type="button" onClick={handleClose} className="px-4 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-200 transition-colors">Cancel</button>
-                            <button onClick={handleSubmit} disabled={loading || !name.trim() || checkingSlug || slugAvailable === false} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                            <button onClick={handleSubmit} disabled={loading || !name.trim() || checkingSlug || slugAvailable === false} className="flex items-center gap-2 bg-violet-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-1 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
                                 {loading ? <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : null}
                                 Create Website
                             </button>

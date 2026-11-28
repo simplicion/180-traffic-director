@@ -238,7 +238,7 @@ export function TrafficDirectorSidebar() {
               className={clsx(
                 'relative flex items-center h-10 rounded-xl text-xs font-semibold overflow-hidden transition-colors duration-200',
                 active
-                  ? 'text-blue-600 dark:text-blue-400'
+                  ? 'text-violet-600 dark:text-violet-400'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-white/[0.05]'
               )}
             >
@@ -247,7 +247,7 @@ export function TrafficDirectorSidebar() {
                 <motion.div
                   layoutId={`td-active-pill-${layoutScope}`}
                   transition={ACTIVE_PILL_SPRING}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-blue-500/12 via-indigo-500/8 to-transparent dark:from-blue-500/18 dark:via-indigo-500/10 dark:to-transparent border border-blue-500/20 dark:border-blue-400/20 shadow-[0_2px_12px_-4px_rgba(59,130,246,0.25)]"
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-500/15 via-purple-500/10 to-transparent dark:from-violet-500/20 dark:via-purple-500/10 dark:to-transparent border border-violet-500/25 dark:border-violet-400/25 shadow-[0_2px_12px_-4px_rgba(124,58,237,0.25)]"
                 />
               )}
 
@@ -256,7 +256,7 @@ export function TrafficDirectorSidebar() {
                 <motion.div
                   layoutId={`td-active-bar-${layoutScope}`}
                   transition={ACTIVE_PILL_SPRING}
-                  className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-gradient-to-b from-blue-500 to-indigo-500 shadow-[0_0_8px_rgba(59,130,246,0.65)]"
+                  className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-gradient-to-b from-violet-500 to-purple-600 shadow-[0_0_8px_rgba(124,58,237,0.65)]"
                 />
               )}
 
@@ -267,7 +267,7 @@ export function TrafficDirectorSidebar() {
                     className={clsx(
                       'w-[18px] h-[18px] transition-colors duration-200',
                       active
-                        ? 'text-blue-600 dark:text-blue-400'
+                        ? 'text-violet-600 dark:text-violet-400'
                         : 'text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white'
                     )}
                   />
@@ -323,13 +323,13 @@ export function TrafficDirectorSidebar() {
   const renderSidebarContent = (expanded: boolean, isMobileDrawer = false) => {
     const layoutScope = isMobileDrawer ? 'mobile' : 'desktop';
     return (
-      <div className="relative flex flex-col h-full bg-white/92 dark:bg-[#09090b]/94 backdrop-blur-2xl border-r border-zinc-200/80 dark:border-white/[0.08] overflow-hidden transition-colors">
+      <div className="relative flex flex-col h-full bg-white/95 dark:bg-[#090a0f]/95 backdrop-blur-2xl border-r border-zinc-200/80 dark:border-white/[0.08] overflow-hidden transition-colors">
         {/* Subtle Alive Right-Edge Rim Glow when Hover-Expanded */}
         <motion.div
           initial={false}
           animate={{ opacity: expanded && !isPinned && !isMobileDrawer ? 1 : 0 }}
           transition={{ duration: 0.3 }}
-          className="pointer-events-none absolute top-0 right-0 bottom-0 w-px bg-gradient-to-b from-transparent via-blue-500/40 to-transparent"
+          className="pointer-events-none absolute top-0 right-0 bottom-0 w-px bg-gradient-to-b from-transparent via-violet-500/40 to-transparent"
         />
 
         {/* Brand Header */}
@@ -365,9 +365,9 @@ export function TrafficDirectorSidebar() {
             >
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-sm tracking-tight text-zinc-950 dark:text-white">
-                  <span className="text-blue-600 dark:text-blue-500">180</span> Traffic
+                  <span className="text-violet-600 dark:text-violet-400">180</span> Traffic
                 </span>
-                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60 shrink-0">
+                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-600 dark:bg-violet-950/70 dark:text-violet-400 border border-violet-200/60 dark:border-violet-800/60 shrink-0">
                   EDGE
                 </span>
               </div>
@@ -400,7 +400,7 @@ export function TrafficDirectorSidebar() {
               className={clsx(
                 'p-1.5 rounded-lg transition cursor-pointer shrink-0',
                 isPinned
-                  ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/50'
+                  ? 'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 hover:bg-violet-100 dark:hover:bg-violet-900/50'
                   : 'text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06]',
                 !expanded && 'pointer-events-none'
               )}
@@ -426,7 +426,7 @@ export function TrafficDirectorSidebar() {
             type="button"
             onClick={toggleTheme}
             whileTap={{ scale: 0.97 }}
-            className="w-full h-10 flex items-center rounded-xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-blue-500/40 transition-colors cursor-pointer text-xs font-semibold overflow-hidden"
+            className="w-full h-10 flex items-center rounded-xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 hover:border-violet-500/40 transition-colors cursor-pointer text-xs font-semibold overflow-hidden"
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle Theme"
           >
@@ -459,7 +459,7 @@ export function TrafficDirectorSidebar() {
 
           <Link
             href="/traffic-director/profile"
-            className="w-full h-11 flex items-center rounded-xl bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-white/[0.08] hover:border-indigo-500/40 transition-colors group overflow-hidden"
+            className="w-full h-11 flex items-center rounded-xl bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-white/[0.08] hover:border-violet-500/40 transition-colors group overflow-hidden"
             title={`Signed in as ${userProfile.name} (${userProfile.email})`}
           >
             <div className="w-[44px] h-11 flex items-center justify-center shrink-0">
@@ -492,7 +492,7 @@ export function TrafficDirectorSidebar() {
   return (
     <>
       {/* Mobile Compact Header Bar (< lg) */}
-      <div className="lg:hidden sticky top-0 z-40 h-14 w-full bg-white/90 dark:bg-[#09090b]/90 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/10 px-4 flex items-center justify-between">
+      <div className="lg:hidden sticky top-0 z-40 h-14 w-full bg-white/95 dark:bg-[#090a0f]/95 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/10 px-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -509,7 +509,7 @@ export function TrafficDirectorSidebar() {
               className="w-6 h-6 object-contain"
             />
             <span className="font-extrabold text-sm text-zinc-950 dark:text-white">
-              <span className="text-blue-600 dark:text-blue-500">180</span> Traffic Director
+              <span className="text-violet-600 dark:text-violet-400">180</span> Traffic Director
             </span>
           </Link>
         </div>

@@ -154,7 +154,7 @@ function AdvertisingPageContent() {
                             className={clsx(
                                 "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer",
                                 canCreateWebsite
-                                    ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20 active:scale-95"
+                                    ? "bg-violet-600 hover:bg-violet-700 text-white shadow-violet-500/20 active:scale-95"
                                     : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 hover:border-amber-400"
                             )}
                             title={canCreateWebsite ? 'Create a new Website' : 'Upgrade subscription to create more websites'}
@@ -190,7 +190,7 @@ function AdvertisingPageContent() {
                             <span>Drafts: <strong className="text-zinc-500 dark:text-zinc-300 font-mono">{Math.max(0, websites.length - publishedCount)}</strong></span>
                             {!isUnlimited && (
                                 <span>
-                                    Available Space: <strong className="text-indigo-500 font-mono">{Math.max(0, quotaLimit - websites.length)}</strong>
+                                    Available Space: <strong className="text-violet-500 font-mono">{Math.max(0, quotaLimit - websites.length)}</strong>
                                 </span>
                             )}
                         </div>
@@ -203,7 +203,7 @@ function AdvertisingPageContent() {
                                 <span>{Math.max(0, quotaLimit - websites.length)} website {quotaLimit - websites.length === 1 ? 'slot' : 'slots'} available</span>
                                 <Link
                                     href="/traffic-director/subscription"
-                                    className="text-blue-600 dark:text-blue-400 hover:underline font-semibold inline-flex items-center gap-1"
+                                    className="text-violet-600 dark:text-violet-400 hover:underline font-semibold inline-flex items-center gap-1"
                                 >
                                     <span>Manage Plan & Quotas</span>
                                     <ArrowRight className="w-3 h-3" />
@@ -223,7 +223,7 @@ function AdvertisingPageContent() {
                         placeholder="Search websites..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white rounded-xl text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition-all"
                     />
                 </div>
                 <button className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all">
@@ -235,7 +235,7 @@ function AdvertisingPageContent() {
             {/* Websites Grid */}
             {loading ? (
                 <div className="flex flex-col items-center justify-center py-20">
-                    <LogoLoader className="w-8 h-8 animate-spin text-indigo-600" />
+                    <LogoLoader className="w-8 h-8 animate-spin text-violet-600" />
                     <p className="text-zinc-500 dark:text-zinc-400 text-sm mt-4">Loading your websites...</p>
                 </div>
             ) : filteredWebsites.length > 0 ? (
@@ -263,7 +263,7 @@ function AdvertisingPageContent() {
                         Create your first marketing website to start capturing leads for your campaigns.
                     </p>
                     <button
-                        className="inline-flex items-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-500/20 cursor-pointer"
+                        className="inline-flex items-center gap-2 bg-violet-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-violet-700 transition-all shadow-lg shadow-violet-500/20 cursor-pointer"
                         onClick={handleOpenCreateModal}
                     >
                         {canCreateWebsite ? <Plus className="w-5 h-5" /> : <Lock className="w-4 h-4 text-amber-300" />}

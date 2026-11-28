@@ -333,7 +333,7 @@ export default function TextEditor({ anchorRef, visible, onClose }: TextEditorPr
                                 <button
                                     key={h.value}
                                     onClick={() => applyHeading(h.value)}
-                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 transition-colors flex items-center gap-3 ${currentHeading === h.value ? 'text-indigo-400 bg-white/5' : 'text-gray-300'}`}
+                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 transition-colors flex items-center gap-3 ${currentHeading === h.value ? 'text-violet-400 bg-white/5' : 'text-gray-300'}`}
                                 >
                                     <span className="font-mono text-[10px] text-gray-500 w-5">{h.tag}</span>
                                     <span className={h.value.startsWith('h') ? `font-bold ${h.value === 'h1' ? 'text-lg' : h.value === 'h2' ? 'text-base' : 'text-sm'}` : 'text-sm'}>
@@ -362,7 +362,7 @@ export default function TextEditor({ anchorRef, visible, onClose }: TextEditorPr
                                 <button
                                     key={weight.value}
                                     onClick={() => applyFontWeight(weight.value)}
-                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 transition-colors ${currentWeight === weight.value ? 'text-indigo-400 bg-white/5' : 'text-gray-300'}`}
+                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 transition-colors ${currentWeight === weight.value ? 'text-violet-400 bg-white/5' : 'text-gray-300'}`}
                                     style={{ fontWeight: weight.value }}
                                 >
                                     {weight.label}
@@ -392,7 +392,7 @@ export default function TextEditor({ anchorRef, visible, onClose }: TextEditorPr
                                 <button
                                     key={size}
                                     onClick={() => applyFontSize(size)}
-                                    className={`w-full text-center px-3 py-1.5 text-xs font-mono hover:bg-white/10 transition-colors ${currentSize === String(size) ? 'text-indigo-400 bg-white/5' : 'text-gray-300'}`}
+                                    className={`w-full text-center px-3 py-1.5 text-xs font-mono hover:bg-white/10 transition-colors ${currentSize === String(size) ? 'text-violet-400 bg-white/5' : 'text-gray-300'}`}
                                 >
                                     {size}
                                 </button>
@@ -405,28 +405,28 @@ export default function TextEditor({ anchorRef, visible, onClose }: TextEditorPr
                 <div className="flex items-center px-1 py-1 gap-0.5">
                     <button
                         onClick={() => applyWithSelectionRestored(() => exec('bold'))}
-                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.bold ? 'bg-indigo-500 text-white' : 'hover:bg-white/10'}`}
+                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.bold ? 'bg-violet-500 text-white' : 'hover:bg-white/10'}`}
                         title="Bold"
                     >
                         <Bold className="w-3.5 h-3.5" />
                     </button>
                     <button
                         onClick={() => applyWithSelectionRestored(() => exec('italic'))}
-                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.italic ? 'bg-indigo-500 text-white' : 'hover:bg-white/10'}`}
+                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.italic ? 'bg-violet-500 text-white' : 'hover:bg-white/10'}`}
                         title="Italic"
                     >
                         <Italic className="w-3.5 h-3.5" />
                     </button>
                     <button
                         onClick={() => applyWithSelectionRestored(() => exec('underline'))}
-                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.underline ? 'bg-indigo-500 text-white' : 'hover:bg-white/10'}`}
+                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.underline ? 'bg-violet-500 text-white' : 'hover:bg-white/10'}`}
                         title="Underline"
                     >
                         <Underline className="w-3.5 h-3.5" />
                     </button>
                     <button
                         onClick={() => applyWithSelectionRestored(() => exec('strikeThrough'))}
-                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.strikethrough ? 'bg-indigo-500 text-white' : 'hover:bg-white/10'}`}
+                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${activeStates.strikethrough ? 'bg-violet-500 text-white' : 'hover:bg-white/10'}`}
                         title="Strikethrough"
                     >
                         <Strikethrough className="w-3.5 h-3.5" />
@@ -450,7 +450,7 @@ export default function TextEditor({ anchorRef, visible, onClose }: TextEditorPr
                                     <button
                                         key={c}
                                         onClick={() => applyColor(c)}
-                                        className={`w-7 h-7 rounded-lg border-2 transition-all hover:scale-110 ${currentColor.toLowerCase() === c.toLowerCase() ? 'border-indigo-400 ring-2 ring-indigo-400/30' : 'border-gray-600'}`}
+                                        className={`w-7 h-7 rounded-lg border-2 transition-all hover:scale-110 ${currentColor.toLowerCase() === c.toLowerCase() ? 'border-violet-400 ring-2 ring-violet-400/30' : 'border-gray-600'}`}
                                         style={{ backgroundColor: c }}
                                     />
                                 ))}

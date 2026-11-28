@@ -11,7 +11,7 @@ export default function DividerProperties({ selectedElement, onUpdate }: Props) 
 
     return (
         <div className="space-y-4 pt-4 border-t border-gray-100">
-            <h4 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-2">Divider Settings</h4>
+            <h4 className="text-xs font-black uppercase tracking-widest text-violet-500 mb-2">Divider Settings</h4>
             
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 block">Color</label>
@@ -26,7 +26,7 @@ export default function DividerProperties({ selectedElement, onUpdate }: Props) 
                         type="text" 
                         value={selectedElement.style?.backgroundColor || '#e5e7eb'} 
                         onChange={(e) => onUpdate('style.backgroundColor', e.target.value)}
-                        className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none uppercase font-mono"
+                        className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none uppercase font-mono"
                     />
                 </div>
             </div>
@@ -38,7 +38,7 @@ export default function DividerProperties({ selectedElement, onUpdate }: Props) 
                     onChange={(e: any) => {
                         onUpdate('style.direction', e.target.value);
                     }}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                 >
                     <option value="horizontal">Horizontal</option>
                     <option value="vertical">Vertical</option>
@@ -52,7 +52,7 @@ export default function DividerProperties({ selectedElement, onUpdate }: Props) 
                     onChange={(e: any) => {
                         onUpdate('style.borderStyle', e.target.value);
                     }}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                 >
                     <option value="solid">Solid</option>
                     <option value="dashed">Dashed</option>
@@ -63,7 +63,7 @@ export default function DividerProperties({ selectedElement, onUpdate }: Props) 
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                     <span>Thickness</span>
-                    <span className="text-indigo-600">{selectedElement.style?.thickness || '2px'}</span>
+                    <span className="text-violet-600">{selectedElement.style?.thickness || '2px'}</span>
                 </label>
                 <input 
                     type="range" 

@@ -125,7 +125,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
         <div className="space-y-6">
             {/* Quick Presets */}
             <div className="space-y-2">
-                <h4 className="text-xs font-black uppercase tracking-widest text-indigo-600 flex items-center gap-1.5">
+                <h4 className="text-xs font-black uppercase tracking-widest text-violet-600 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
                     Quick Presets
                 </h4>
@@ -145,11 +145,11 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                     <button
                         type="button"
                         onClick={() => applyPreset('bottom-bar')}
-                        className="p-2.5 text-left border border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/50 rounded-xl transition-all group"
+                        className="p-2.5 text-left border border-gray-200 hover:border-violet-500 hover:bg-violet-50/50 rounded-xl transition-all group"
                     >
                         <div className="flex items-center gap-2 mb-1">
                             <span className="w-3.5 h-1.5 rounded-sm bg-gray-900 shrink-0" />
-                            <span className="text-xs font-bold text-gray-800 group-hover:text-indigo-700">Bottom Strip</span>
+                            <span className="text-xs font-bold text-gray-800 group-hover:text-violet-700">Bottom Strip</span>
                         </div>
                         <p className="text-[10px] text-gray-500">Full width sticky bottom bar</p>
                     </button>
@@ -157,11 +157,11 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                     <button
                         type="button"
                         onClick={() => applyPreset('top-banner')}
-                        className="p-2.5 text-left border border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/50 rounded-xl transition-all group"
+                        className="p-2.5 text-left border border-gray-200 hover:border-violet-500 hover:bg-violet-50/50 rounded-xl transition-all group"
                     >
                         <div className="flex items-center gap-2 mb-1">
-                            <span className="w-3.5 h-1.5 rounded-sm bg-indigo-600 shrink-0" />
-                            <span className="text-xs font-bold text-gray-800 group-hover:text-indigo-700">Top Banner</span>
+                            <span className="w-3.5 h-1.5 rounded-sm bg-violet-600 shrink-0" />
+                            <span className="text-xs font-bold text-gray-800 group-hover:text-violet-700">Top Banner</span>
                         </div>
                         <p className="text-[10px] text-gray-500">Sticky announcement header</p>
                     </button>
@@ -169,11 +169,11 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                     <button
                         type="button"
                         onClick={() => applyPreset('card')}
-                        className="p-2.5 text-left border border-gray-200 hover:border-indigo-500 hover:bg-indigo-50/50 rounded-xl transition-all group"
+                        className="p-2.5 text-left border border-gray-200 hover:border-violet-500 hover:bg-violet-50/50 rounded-xl transition-all group"
                     >
                         <div className="flex items-center gap-2 mb-1">
                             <span className="w-3 h-3 rounded-md bg-white border border-gray-300 shadow-xs shrink-0" />
-                            <span className="text-xs font-bold text-gray-800 group-hover:text-indigo-700">Floating Card</span>
+                            <span className="text-xs font-bold text-gray-800 group-hover:text-violet-700">Floating Card</span>
                         </div>
                         <p className="text-[10px] text-gray-500">Corner popup badge/pill</p>
                     </button>
@@ -218,7 +218,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                                 value={selectedElement.style?.offsetX || '1.5rem'}
                                 onChange={(e) => onUpdate('style.offsetX', e.target.value)}
                                 placeholder="e.g. 1.5rem or 24px"
-                                className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:border-indigo-500 outline-none"
+                                className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:border-violet-500 outline-none"
                             />
                         </div>
                         <div>
@@ -230,7 +230,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                                 value={selectedElement.style?.offsetY || '1.5rem'}
                                 onChange={(e) => onUpdate('style.offsetY', e.target.value)}
                                 placeholder="e.g. 1.5rem or 24px"
-                                className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:border-indigo-500 outline-none"
+                                className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:border-violet-500 outline-none"
                             />
                         </div>
                     </div>
@@ -294,7 +294,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                             value={selectedElement.style?.width || (currentPosition.includes('bar') ? '100%' : 'auto')}
                             onChange={(e) => onUpdate('style.width', e.target.value)}
                             placeholder="auto / 56px / 100%"
-                            className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-500"
+                            className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-violet-500"
                         />
                     </div>
                     <div>
@@ -304,7 +304,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                             value={selectedElement.style?.height || 'auto'}
                             onChange={(e) => onUpdate('style.height', e.target.value)}
                             placeholder="auto / 56px"
-                            className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-500"
+                            className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-violet-500"
                         />
                     </div>
                 </div>
@@ -420,7 +420,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                             onUpdate('data.linkType', 'phone');
                         }}
                         className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-colors ${
-                            linkMode === 'phone' ? 'bg-white text-blue-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                            linkMode === 'phone' ? 'bg-white text-violet-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
                         }`}
                     >
                         <Phone className="w-3.5 h-3.5" />
@@ -433,7 +433,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                             onUpdate('data.linkType', 'url');
                         }}
                         className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-colors ${
-                            linkMode === 'url' ? 'bg-white text-indigo-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
+                            linkMode === 'url' ? 'bg-white text-violet-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'
                         }`}
                     >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -476,8 +476,8 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                 )}
 
                 {linkMode === 'phone' && (
-                    <div className="space-y-2 bg-blue-50/50 p-3 rounded-xl border border-blue-100">
-                        <label className="text-xs font-semibold text-blue-900 mb-1 block">
+                    <div className="space-y-2 bg-violet-50/50 p-3 rounded-xl border border-violet-100">
+                        <label className="text-xs font-semibold text-violet-900 mb-1 block">
                             Phone Number to Call
                         </label>
                         <input
@@ -489,7 +489,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                                 onUpdate('data.linkType', 'phone');
                             }}
                             placeholder="e.g. +1 (555) 000-0000"
-                            className="w-full text-xs bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 focus:border-blue-500 outline-none"
+                            className="w-full text-xs bg-white border border-violet-200 rounded-lg px-2.5 py-1.5 focus:border-violet-500 outline-none"
                         />
                     </div>
                 )}
@@ -506,7 +506,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                                     onUpdate('data.linkType', 'url');
                                 }}
                                 placeholder="https://... or #order-section"
-                                className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:border-indigo-500 outline-none"
+                                className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:border-violet-500 outline-none"
                             />
                         </div>
                         <div className="flex items-center gap-2">
@@ -515,7 +515,7 @@ export default function FloatingProperties({ selectedElement, onUpdate }: Props)
                                 id="openInNewTab"
                                 checked={selectedElement.data?.openInNewTab !== false}
                                 onChange={(e) => onUpdate('data.openInNewTab', e.target.checked)}
-                                className="rounded text-indigo-600 focus:ring-indigo-500"
+                                className="rounded text-violet-600 focus:ring-violet-500"
                             />
                             <label htmlFor="openInNewTab" className="text-xs text-gray-600 font-medium cursor-pointer">
                                 Open link in new tab

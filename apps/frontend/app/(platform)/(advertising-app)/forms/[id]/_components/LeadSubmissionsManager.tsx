@@ -84,10 +84,10 @@ export interface PipelineStage {
 }
 
 export const PIPELINE_STAGES: PipelineStage[] = [
-  { value: 'new', label: 'New Lead', color: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900/50', dot: 'bg-indigo-500' },
+  { value: 'new', label: 'New Lead', color: 'bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400 border-violet-200 dark:border-violet-900/50', dot: 'bg-violet-500' },
   { value: 'Contacted', label: 'Contacted', color: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border-amber-200 dark:border-amber-900/50', dot: 'bg-amber-500' },
   { value: 'Qualified', label: 'Qualified', color: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50', dot: 'bg-emerald-500' },
-  { value: 'Demo', label: 'Demo / Meeting', color: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200 dark:border-blue-900/50', dot: 'bg-blue-500' },
+  { value: 'Demo', label: 'Demo / Meeting', color: 'bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400 border-violet-200 dark:border-violet-900/50', dot: 'bg-violet-500' },
   { value: 'Proposal', label: 'Proposal', color: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-400 border-purple-200 dark:border-purple-900/50', dot: 'bg-purple-500' },
   { value: 'ClosedWon', label: 'Won (Closed)', color: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400 border-teal-200 dark:border-teal-900/50', dot: 'bg-teal-500' },
   { value: 'ClosedLost', label: 'Lost / Closed', color: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 border-rose-200 dark:border-rose-900/50', dot: 'bg-rose-500' }
@@ -552,7 +552,7 @@ export function LeadSubmissionsManager({
         <div className="p-3 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500">
             <span>Today's Leads</span>
-            <span className="p-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600">
+            <span className="p-1 rounded-md bg-violet-50 dark:bg-violet-950/60 text-violet-600">
               <Sparkles className="w-3 h-3" />
             </span>
           </div>
@@ -566,7 +566,7 @@ export function LeadSubmissionsManager({
         <div className="p-3 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500">
             <span>This Week</span>
-            <span className="p-1 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+            <span className="p-1 rounded-md bg-violet-50 dark:bg-violet-950/60 text-violet-600">
               <Calendar className="w-3 h-3" />
             </span>
           </div>
@@ -594,12 +594,12 @@ export function LeadSubmissionsManager({
         <div className="p-3 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500">
             <span>New Leads</span>
-            <span className="p-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600">
+            <span className="p-1 rounded-md bg-violet-50 dark:bg-violet-950/60 text-violet-600">
               <Users className="w-3 h-3" />
             </span>
           </div>
           <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400 tracking-tight">{metrics.newLeads}</span>
+            <span className="text-xl font-bold text-violet-600 dark:text-violet-400 tracking-tight">{metrics.newLeads}</span>
             <span className="text-[10px] text-zinc-400 font-medium">inbound</span>
           </div>
         </div>
@@ -653,7 +653,7 @@ export function LeadSubmissionsManager({
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-4 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-zinc-100 dark:border-zinc-800">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600">
+            <div className="p-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600">
               <BarChart3 className="w-4 h-4" />
             </div>
             <div>
@@ -669,7 +669,7 @@ export function LeadSubmissionsManager({
                 onClick={() => setChartView('both')}
                 className={clsx(
                   "px-2.5 py-1 rounded-lg transition-colors cursor-pointer",
-                  chartView === 'both' ? "bg-white dark:bg-zinc-700 text-indigo-600 dark:text-white shadow-xs font-bold" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                  chartView === 'both' ? "bg-white dark:bg-zinc-700 text-violet-600 dark:text-white shadow-xs font-bold" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                 )}
               >
                 Split View
@@ -679,7 +679,7 @@ export function LeadSubmissionsManager({
                 onClick={() => setChartView('daily')}
                 className={clsx(
                   "px-2.5 py-1 rounded-lg transition-colors cursor-pointer",
-                  chartView === 'daily' ? "bg-white dark:bg-zinc-700 text-indigo-600 dark:text-white shadow-xs font-bold" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                  chartView === 'daily' ? "bg-white dark:bg-zinc-700 text-violet-600 dark:text-white shadow-xs font-bold" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                 )}
               >
                 Daily Trend
@@ -689,7 +689,7 @@ export function LeadSubmissionsManager({
                 onClick={() => setChartView('status')}
                 className={clsx(
                   "px-2.5 py-1 rounded-lg transition-colors cursor-pointer",
-                  chartView === 'status' ? "bg-white dark:bg-zinc-700 text-indigo-600 dark:text-white shadow-xs font-bold" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                  chartView === 'status' ? "bg-white dark:bg-zinc-700 text-violet-600 dark:text-white shadow-xs font-bold" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                 )}
               >
                 Status Pie
@@ -714,11 +714,11 @@ export function LeadSubmissionsManager({
               <div className={clsx("flex flex-col justify-between", chartView === 'both' ? "lg:col-span-7" : "lg:col-span-12")}>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
-                    <Activity className="w-3 h-3 text-indigo-500" /> Daily Lead Volume (Current Month)
+                    <Activity className="w-3 h-3 text-violet-500" /> Daily Lead Volume (Current Month)
                   </span>
                   <div className="flex items-center gap-3 text-[10px]">
-                    <span className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-semibold">
-                      <span className="w-2 h-2 rounded-full bg-indigo-500"></span> New Leads
+                    <span className="flex items-center gap-1 text-violet-600 dark:text-violet-400 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-violet-500"></span> New Leads
                     </span>
                     <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
                       <span className="w-2 h-2 rounded-full bg-amber-500"></span> Contacted
@@ -765,7 +765,7 @@ export function LeadSubmissionsManager({
               <div className={clsx("flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-zinc-100 dark:border-zinc-800/80 pt-3 lg:pt-0 lg:pl-4", chartView === 'both' ? "lg:col-span-5" : "lg:col-span-12")}>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
-                    <PieChartIcon className="w-3 h-3 text-indigo-500" /> Contacted vs. New Breakdown
+                    <PieChartIcon className="w-3 h-3 text-violet-500" /> Contacted vs. New Breakdown
                   </span>
                   <span className="text-[10px] text-zinc-400 font-mono">
                     {filteredSubmissions.length} leads
@@ -826,7 +826,7 @@ export function LeadSubmissionsManager({
               placeholder="Search leads by name, email, phone, responses..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-9 pr-4 py-1.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500"
             />
             {searchQuery && (
               <button
@@ -867,7 +867,7 @@ export function LeadSubmissionsManager({
                   className={clsx(
                     "px-2.5 py-1 text-xs font-medium rounded-xl transition-all cursor-pointer whitespace-nowrap",
                     isActive
-                      ? "bg-indigo-600 text-white shadow-xs font-semibold"
+                      ? "bg-violet-600 text-white shadow-xs font-semibold"
                       : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300"
                   )}
                 >
@@ -883,7 +883,7 @@ export function LeadSubmissionsManager({
               className={clsx(
                 "px-2.5 py-1 text-xs font-medium rounded-xl transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap",
                 dateFilter === 'custom'
-                  ? "bg-indigo-600 text-white shadow-xs font-semibold"
+                  ? "bg-violet-600 text-white shadow-xs font-semibold"
                   : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 border border-dashed border-zinc-300 dark:border-zinc-700"
               )}
             >
@@ -971,7 +971,7 @@ export function LeadSubmissionsManager({
                       : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   )}
                 >
-                  <span className={clsx("w-1.5 h-1.5 rounded-full", s.dot || "bg-indigo-500")}></span>
+                  <span className={clsx("w-1.5 h-1.5 rounded-full", s.dot || "bg-violet-500")}></span>
                   <span>{s.label}</span>
                   <span className="text-[10px] opacity-70">({count})</span>
                 </button>
@@ -990,7 +990,7 @@ export function LeadSubmissionsManager({
                   setCustomStartDate(null);
                   setCustomEndDate(null);
                 }}
-                className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <X className="w-3 h-3" /> Reset Filters ({activeFilterCount})
               </button>
@@ -1045,7 +1045,7 @@ export function LeadSubmissionsManager({
                         if (e.target.checked) setSelectedSubIds(filteredSubmissions.map(s => s.id));
                         else setSelectedSubIds([]);
                       }}
-                      className="rounded border-zinc-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="rounded border-zinc-300 dark:border-zinc-700 text-violet-600 focus:ring-violet-500 cursor-pointer"
                     />
                   </th>
                   <th className="px-5 py-3">Date & Time</th>
@@ -1073,7 +1073,7 @@ export function LeadSubmissionsManager({
                       key={sub.id}
                       className={clsx(
                         "hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors",
-                        isSelected ? "bg-indigo-50/40 dark:bg-indigo-950/20" : ""
+                        isSelected ? "bg-violet-50/40 dark:bg-violet-950/20" : ""
                       )}
                     >
                       {/* Checkbox */}
@@ -1086,7 +1086,7 @@ export function LeadSubmissionsManager({
                               prev.includes(sub.id) ? prev.filter(id => id !== sub.id) : [...prev, sub.id]
                             );
                           }}
-                          className="rounded border-zinc-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          className="rounded border-zinc-300 dark:border-zinc-700 text-violet-600 focus:ring-violet-500 cursor-pointer"
                         />
                       </td>
 
@@ -1108,12 +1108,12 @@ export function LeadSubmissionsManager({
                             onClick={() => setActiveStatusDropdownId(isDropdownOpen ? null : sub.id)}
                             disabled={isUpdatingStatus === sub.id}
                             className={clsx(
-                              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer shadow-2xs hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-indigo-500/40",
+                              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer shadow-2xs hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-violet-500/40",
                               stageObj.color
                             )}
                             title="Click to adjust lead pipeline stage"
                           >
-                            <span className={clsx("w-1.5 h-1.5 rounded-full", stageObj.dot || "bg-indigo-500")}></span>
+                            <span className={clsx("w-1.5 h-1.5 rounded-full", stageObj.dot || "bg-violet-500")}></span>
                             <span>{stageObj.label}</span>
                             <ChevronDown className={clsx("w-3 h-3 opacity-70 transition-transform", isDropdownOpen && "rotate-180")} />
                           </button>
@@ -1135,7 +1135,7 @@ export function LeadSubmissionsManager({
                                       className={clsx(
                                         "w-full flex items-center justify-between px-2.5 py-1.5 text-left text-xs font-medium rounded-lg transition-colors cursor-pointer",
                                         isCurrent
-                                          ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold"
+                                          ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 font-semibold"
                                           : "hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200"
                                       )}
                                     >
@@ -1143,7 +1143,7 @@ export function LeadSubmissionsManager({
                                         <span className={clsx("w-2 h-2 rounded-full", stage.dot)}></span>
                                         <span>{stage.label}</span>
                                       </div>
-                                      {isCurrent && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+                                      {isCurrent && <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />}
                                     </button>
                                   );
                                 })}
@@ -1191,7 +1191,7 @@ export function LeadSubmissionsManager({
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => setActiveDetailSubmission(sub)}
-                            className="px-2.5 py-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-xs font-semibold text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40 rounded-lg transition-colors cursor-pointer"
                           >
                             View
                           </button>
@@ -1221,7 +1221,7 @@ export function LeadSubmissionsManager({
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600">
+                <div className="p-2 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600">
                   <Calendar className="w-4 h-4" />
                 </div>
                 <div>
@@ -1284,7 +1284,7 @@ export function LeadSubmissionsManager({
                   }
                   setShowCustomDateModal(false);
                 }}
-                className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
+                className="px-4 py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
               >
                 Apply Custom Filter
               </button>
@@ -1322,7 +1322,7 @@ export function LeadSubmissionsManager({
                 </div>
                 <div>
                   <span className="text-zinc-400 block text-[10px] uppercase">Lead Status</span>
-                  <strong className="text-indigo-600 dark:text-indigo-400 font-bold capitalize">
+                  <strong className="text-violet-600 dark:text-violet-400 font-bold capitalize">
                     {activeDetailSubmission.status || 'New'}
                   </strong>
                 </div>
@@ -1335,9 +1335,9 @@ export function LeadSubmissionsManager({
               </div>
 
               {/* Status Adjuster inside Modal */}
-              <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-between">
+              <div className="p-3 bg-violet-50/50 dark:bg-violet-950/30 rounded-xl border border-violet-100 dark:border-violet-900/40 flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-bold text-indigo-900 dark:text-indigo-200">Adjust Pipeline Stage</span>
+                  <span className="text-[11px] font-bold text-violet-900 dark:text-violet-200">Adjust Pipeline Stage</span>
                   <p className="text-[10px] text-zinc-500">Syncs immediately to CRM Lead Pipeline</p>
                 </div>
                 <div className="flex items-center gap-1">
@@ -1348,7 +1348,7 @@ export function LeadSubmissionsManager({
                       handleUpdateStatus(activeDetailSubmission.id, newSt);
                       setActiveDetailSubmission(prev => prev ? { ...prev, status: newSt } : null);
                     }}
-                    className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-zinc-800 border border-indigo-200 dark:border-indigo-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                    className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-zinc-800 border border-violet-200 dark:border-violet-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"
                   >
                     {PIPELINE_STAGES.map(s => (
                       <option key={s.value} value={s.value}>{s.label}</option>
@@ -1367,7 +1367,7 @@ export function LeadSubmissionsManager({
                       <div key={idx} className="p-3 bg-zinc-50 dark:bg-zinc-800/40 rounded-xl border border-zinc-100 dark:border-zinc-800 space-y-1">
                         <span className="text-[11px] font-semibold text-zinc-500 uppercase">{val.label || val.field?.label || `Field ${idx + 1}`}</span>
                         {val.fileUrl ? (
-                          <a href={val.fileUrl} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-indigo-600 hover:underline">
+                          <a href={val.fileUrl} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-violet-600 hover:underline">
                             📎 {val.fileName || 'Download Attached File'}
                           </a>
                         ) : (

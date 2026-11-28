@@ -261,7 +261,7 @@ export default function SmartLinkRuleCanvasPage() {
   if (loading || !linkData) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <LogoLoader className="w-8 h-8 animate-spin text-indigo-500" />
+        <LogoLoader className="w-8 h-8 animate-spin text-violet-500" />
       </div>
     );
   }
@@ -348,7 +348,7 @@ export default function SmartLinkRuleCanvasPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/traffic-director/links"
-            className="p-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-indigo-600 transition"
+            className="p-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-violet-600 transition"
             title="Back to Smart Links"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -367,7 +367,7 @@ export default function SmartLinkRuleCanvasPage() {
               <span className="text-xs text-gray-400 font-mono">
                 {activeEdgeDomain ? `${activeEdgeDomain}/r/${linkData.slug}` : `/r/${linkData.slug}`}
               </span>
-              <button onClick={handleCopyUrl} className="text-gray-400 hover:text-indigo-600 transition text-xs flex items-center gap-1 cursor-pointer">
+              <button onClick={handleCopyUrl} className="text-gray-400 hover:text-violet-600 transition text-xs flex items-center gap-1 cursor-pointer">
                 {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
               </button>
             </div>
@@ -417,10 +417,10 @@ export default function SmartLinkRuleCanvasPage() {
 
           <button
             onClick={() => setIsThreatDrawerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/50 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-900/50 text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition cursor-pointer"
             title="Configure Per-Link Threat Shields & Custom Blacklists"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+            <ShieldCheck className="w-3.5 h-3.5 text-violet-500" />
             <span>Threat Shield ({linkData?.threatFeeds && typeof linkData.threatFeeds === 'object' ? Object.values(linkData.threatFeeds).filter(Boolean).length : 6} Feeds)</span>
           </button>
 
@@ -438,7 +438,7 @@ export default function SmartLinkRuleCanvasPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold hover:bg-gray-200 dark:hover:bg-gray-700 transition cursor-pointer"
             title="Connect & Setup Integration"
           >
-            <Globe className="w-3.5 h-3.5 text-indigo-500" />
+            <Globe className="w-3.5 h-3.5 text-violet-500" />
             <span>Connect</span>
           </button>
           <button
@@ -454,7 +454,7 @@ export default function SmartLinkRuleCanvasPage() {
               }
               setIsRuleModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 active:scale-95 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-md shadow-violet-500/20 active:scale-95 transition cursor-pointer"
           >
             {cloakingEnabled ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
             <span>Add Rule</span>
@@ -482,7 +482,7 @@ export default function SmartLinkRuleCanvasPage() {
                 <motion.span
                   layoutId="link-detail-canvas-tab"
                   transition={SPRING_SNAPPY}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 shadow-md shadow-indigo-500/25"
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 shadow-md shadow-violet-500/25"
                 />
               )}
               <item.icon className="relative z-10 w-3.5 h-3.5" />

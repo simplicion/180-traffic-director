@@ -14,7 +14,7 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
 
     return (
         <div className="space-y-4 pt-4 border-t border-gray-100">
-            <h4 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-2">Media Upload</h4>
+            <h4 className="text-xs font-black uppercase tracking-widest text-violet-500 mb-2">Media Upload</h4>
 
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
@@ -45,7 +45,7 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
                             toast.success('Media applied');
                         }
                     }}
-                    className="w-full p-4 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-500 hover:text-indigo-600 hover:border-indigo-500 cursor-pointer transition-colors"
+                    className="w-full p-4 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-500 hover:text-violet-600 hover:border-violet-500 cursor-pointer transition-colors"
                 >
                     <Upload className="w-6 h-6 mb-2" />
                     <span className="text-xs font-medium">Click or Drop Media Here</span>
@@ -144,7 +144,7 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
                         }
                     }}
                     placeholder="https://..."
-                    className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                 />
             </div>
             
@@ -152,7 +152,7 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
             <div className="pt-2">
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                     <span>Width (%)</span>
-                    <span className="text-indigo-600">{selectedElement.style?.width || '100%'}</span>
+                    <span className="text-violet-600">{selectedElement.style?.width || '100%'}</span>
                 </label>
                 <input 
                     type="range" 
@@ -164,11 +164,11 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
             </div>
 
             <div className="pt-4 border-t border-gray-100 space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-2">Border</h4>
+                <h4 className="text-xs font-black uppercase tracking-widest text-violet-500 mb-2">Border</h4>
                 <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                         <span>Border Width</span>
-                        <span className="text-indigo-600">{selectedElement.style?.borderWidth || '0px'}</span>
+                        <span className="text-violet-600">{selectedElement.style?.borderWidth || '0px'}</span>
                     </label>
                     <input 
                         type="range" 
@@ -193,7 +193,7 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
                                 onUpdate('style.borderWidth', '1px');
                             }
                         }}
-                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="solid">Solid</option>
                         <option value="dashed">Dashed</option>
@@ -229,7 +229,7 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
                                     onUpdate('style.borderStyle', 'solid');
                                 }
                             }}
-                            className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none font-mono uppercase"
+                            className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none font-mono uppercase"
                         />
                     </div>
                 </div>
@@ -238,7 +238,7 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
             <div className="pt-2">
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                     <span>Corner Radius</span>
-                    <span className="text-indigo-600">{selectedElement.style?.borderRadius || '0px'}</span>
+                    <span className="text-violet-600">{selectedElement.style?.borderRadius || '0px'}</span>
                 </label>
                 <input 
                     type="range" 

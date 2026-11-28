@@ -365,7 +365,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
             onClick={() => setActiveTab('meta')}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
               activeTab === 'meta'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-violet-600 text-white shadow-sm'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800'
             }`}
           >
@@ -377,7 +377,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
             onClick={() => setActiveTab('google')}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
               activeTab === 'google'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-violet-600 text-white shadow-sm'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800'
             }`}
           >
@@ -389,7 +389,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
             onClick={() => setActiveTab('rules')}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
               activeTab === 'rules'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-violet-600 text-white shadow-sm'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800'
             }`}
           >
@@ -431,7 +431,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
               type="button"
               onClick={() => saveConfiguration(true)}
               disabled={saving}
-              className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
             >
               {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
               Save Changes
@@ -451,12 +451,12 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                 <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/5 pb-3">
                   <div>
                     <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                      <Code2 className="w-4 h-4 text-indigo-500" />
+                      <Code2 className="w-4 h-4 text-violet-500" />
                       Meta Pixel ID Configuration
                     </h4>
                     <p className="text-[11px] text-gray-500">Configure master ad set pixel and backup audit pixels</p>
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20">
                     fbevents.js v2.0
                   </span>
                 </div>
@@ -471,7 +471,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                       value={masterPixelId}
                       onChange={(e) => setMasterPixelId(e.target.value)}
                       placeholder="e.g. 1772842000633783 (Numeric 12-18 digits)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
 
@@ -486,7 +486,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                         value={newBackupId}
                         onChange={(e) => setNewBackupId(e.target.value)}
                         placeholder="Enter backup pixel ID"
-                        className="flex-1 px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="flex-1 px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                       />
                       <button
                         onClick={handleAddBackupPixel}
@@ -589,7 +589,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                         type="checkbox"
                         checked={enableCapi}
                         onChange={(e) => setEnableCapi(e.target.checked)}
-                        className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
                       />
                     </label>
 
@@ -602,7 +602,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                         type="checkbox"
                         checked={enableLdu}
                         onChange={(e) => setEnableLdu(e.target.checked)}
-                        className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
                       />
                     </label>
                   </div>
@@ -767,7 +767,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                       type="checkbox"
                       checked={!fireOnBots}
                       onChange={(e) => setFireOnBots(!e.target.checked)}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
                     />
                   </label>
 
@@ -780,7 +780,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                       type="checkbox"
                       checked={trackPageViews}
                       onChange={(e) => setTrackPageViews(e.target.checked)}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
                     />
                   </label>
 
@@ -793,7 +793,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                       type="checkbox"
                       checked={trackOutbound}
                       onChange={(e) => setTrackOutbound(e.target.checked)}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
                     />
                   </label>
                 </div>
@@ -811,7 +811,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                   </div>
                   <button
                     onClick={() => setIsAddingEvent(true)}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold hover:bg-indigo-100 transition flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-violet-600 dark:bg-violet-500/60 text-violet-600 dark:text-violet-400 text-xs font-semibold hover:bg-violet-700 transition flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Add Event Trigger
@@ -835,7 +835,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                               setNewUrlPattern('thankyou.html');
                             }
                           }}
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                         >
                           <optgroup label="E-Commerce & Transactions">
                             <option value="Purchase">Purchase (Order Confirmation)</option>
@@ -873,7 +873,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                         <select
                           value={newTriggerType}
                           onChange={(e) => setNewTriggerType(e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                         >
                           <option value="url_match">URL Match / Page Visit (e.g. thankyou.html)</option>
                           <option value="form_submit">Form Submit (Captures Inputs + User Data)</option>
@@ -892,7 +892,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                           value={newCustomEventName}
                           onChange={(e) => setNewCustomEventName(e.target.value)}
                           placeholder="Enter alphanumeric event name"
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                         />
                       </div>
                     )}
@@ -908,7 +908,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                             value={newUrlPattern}
                             onChange={(e) => setNewUrlPattern(e.target.value)}
                             placeholder="e.g. thankyou.html, /success, *order*"
-                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                           />
                         </div>
 
@@ -921,7 +921,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                             value={newEventValueKey}
                             onChange={(e) => setNewEventValueKey(e.target.value)}
                             placeholder="e.g. amount, value, price"
-                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                           />
                         </div>
 
@@ -934,7 +934,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                             value={newCurrency}
                             onChange={(e) => setNewCurrency(e.target.value.toUpperCase())}
                             placeholder="e.g. INR, USD, EUR"
-                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                           />
                         </div>
                       </div>
@@ -950,7 +950,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                           value={newSelector}
                           onChange={(e) => setNewSelector(e.target.value)}
                           placeholder="e.g. #donation-form, form.lead-capture"
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                         />
                       </div>
                     )}
@@ -965,7 +965,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                           value={newSelector}
                           onChange={(e) => setNewSelector(e.target.value)}
                           placeholder="e.g. #donate-now-btn, .checkout-btn, button[type='submit']"
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
                         />
                       </div>
                     )}
@@ -979,7 +979,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                       </button>
                       <button
                         onClick={handleAddEvent}
-                        className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs cursor-pointer"
                       >
                         Save Rule
                       </button>
@@ -1053,13 +1053,13 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-3.5 shadow-xs">
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/5 pb-2.5">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-indigo-500" />
+                <Activity className="w-4 h-4 text-violet-500" />
                 <h4 className="text-xs font-bold text-gray-900 dark:text-white">Recent Conversion Logs</h4>
               </div>
               <button
                 onClick={fetchLogs}
                 disabled={loadingLogs}
-                className="text-[11px] text-indigo-500 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-[11px] text-violet-600 hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw className={`w-3 h-3 ${loadingLogs ? 'animate-spin' : ''}`} />
                 Refresh
@@ -1081,7 +1081,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                       <span className="text-gray-900 dark:text-white flex items-center gap-1.5">
                         {log.eventName}
                         {log.platform && (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 font-bold uppercase">
+                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-violet-500/10 text-violet-600 border border-violet-500/20 font-bold uppercase">
                             {log.platform}
                           </span>
                         )}

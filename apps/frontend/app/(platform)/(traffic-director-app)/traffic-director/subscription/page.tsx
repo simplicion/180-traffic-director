@@ -210,7 +210,7 @@ export default function SubscriptionPage() {
   if (loading && !subData) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
-        <RefreshCw className="w-8 h-8 text-blue-600 animate-spin" />
+        <RefreshCw className="w-8 h-8 text-violet-600 animate-spin" />
         <p className="text-xs text-zinc-500 font-medium">Loading sovereign subscription status...</p>
       </div>
     );
@@ -269,7 +269,7 @@ export default function SubscriptionPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/50 dark:border-blue-800/50">
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200/50 dark:border-violet-800/50">
               Sovereign Subscriptions
             </span>
             <span className="text-xs text-zinc-400">· Powered by 180 Pay</span>
@@ -306,7 +306,7 @@ export default function SubscriptionPage() {
 
       {/* Active Subscription Status Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-br from-white to-zinc-50 dark:from-zinc-900 dark:to-zinc-950 border border-zinc-200/80 dark:border-white/10 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/8 dark:bg-blue-500/15 rounded-full blur-3xl pointer-events-none animate-td-breathe" />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-violet-500/8 dark:bg-violet-500/15 rounded-full blur-3xl pointer-events-none animate-td-breathe" />
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative z-10">
           {/* Current Tier */}
@@ -323,9 +323,9 @@ export default function SubscriptionPage() {
                   ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50'
                   : subData?.isTrialExpired
                   ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50'
-                  : 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50'
+                  : 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200 dark:border-violet-800/50'
               }`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500 animate-pulse' : subData?.isTrialExpired ? 'bg-rose-500' : 'bg-blue-500 animate-pulse'}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500 animate-pulse' : subData?.isTrialExpired ? 'bg-rose-500' : 'bg-violet-500 animate-pulse'}`} />
                 {isPaid ? 'ACTIVE' : subData?.isTrialExpired ? 'EXPIRED' : 'TRIAL ACTIVE'}
               </span>
             </div>
@@ -361,7 +361,7 @@ export default function SubscriptionPage() {
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-violet-500" />
                   <span>Free Trial (No Card Required)</span>
                 </>
               )}
@@ -374,7 +374,7 @@ export default function SubscriptionPage() {
               {isPaid ? 'Next Billing Date' : 'Trial Status'}
             </span>
             <div className="text-base font-bold text-zinc-900 dark:text-white tracking-tight flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-blue-500" />
+              <Clock className="w-4 h-4 text-violet-500" />
               <span>
                 {isPaid
                   ? (subData?.nextBillingDate
@@ -432,7 +432,7 @@ export default function SubscriptionPage() {
                       ? 'bg-gradient-to-r from-rose-500 to-red-500'
                       : q.pct >= 80
                       ? 'bg-gradient-to-r from-amber-500 to-orange-500'
-                      : 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                      : 'bg-gradient-to-r from-violet-600 to-purple-600'
                   }
                 />
               </div>
@@ -463,7 +463,7 @@ export default function SubscriptionPage() {
             hoverLift={-4}
             className={`p-6 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
               selectedTier === 'STARTER'
-                ? 'border-blue-600 bg-white dark:bg-zinc-900 shadow-xl shadow-blue-500/10'
+                ? 'border-violet-600 bg-white dark:bg-zinc-900 shadow-xl shadow-violet-500/10'
                 : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
             }`}
           >
@@ -497,8 +497,8 @@ export default function SubscriptionPage() {
               </div>
 
               {/* Quota highlight */}
-              <div className="p-3 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/50 dark:border-blue-800/40 mb-5">
-                <span className="text-xs font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+              <div className="p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-5">
+                <span className="text-xs font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5" />
                   2 Smart Links · 2 Forms · 2 Websites
                 </span>
@@ -557,17 +557,17 @@ export default function SubscriptionPage() {
             hoverLift={-5}
             className={`p-6 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
               selectedTier === 'PRO'
-                ? 'border-indigo-500 bg-white dark:bg-zinc-900 shadow-2xl shadow-indigo-500/15 ring-2 ring-indigo-500/20'
+                ? 'border-violet-500 bg-white dark:bg-zinc-900 shadow-2xl shadow-violet-500/15 ring-2 ring-violet-500/20'
                 : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
             }`}
           >
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-[9px] uppercase tracking-wider shadow-md">
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-purple-600 text-white font-bold text-[9px] uppercase tracking-wider shadow-md">
               Most Popular
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/50">
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/50 dark:border-violet-800/50">
                   Pro Armor
                 </span>
                 {isPaid && currentTier === 'PRO' && (
@@ -595,8 +595,8 @@ export default function SubscriptionPage() {
               </div>
 
               {/* Quota highlight */}
-              <div className="p-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-800/40 mb-5">
-                <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+              <div className="p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-5">
+                <span className="text-xs font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5" />
                   5 Smart Links · 5 Forms · 5 Websites
                 </span>
@@ -605,27 +605,27 @@ export default function SubscriptionPage() {
               {/* Features */}
               <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400">
                 <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                   <span className="font-semibold text-zinc-900 dark:text-white">Up to 5 Smart Links, 5 Forms & 5 Websites</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                   <span>Dynamic Client-Side Shield Injection</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                   <span>Meta, Google & TikTok AdBot Cloaker</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                   <span>Subpath Media & Live Asset Proxy</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                   <span>Automated Traffic Ramp-Up Warmer</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                   <span>5 Custom Domain Allocations</span>
                 </li>
               </ul>
@@ -641,7 +641,7 @@ export default function SubscriptionPage() {
                 className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
                   isPaid && currentTier === 'PRO'
                     ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/25 active:scale-95'
+                    : 'bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-500/25 active:scale-95'
                 }`}
               >
                 <Zap className="w-3.5 h-3.5" />
@@ -759,7 +759,7 @@ export default function SubscriptionPage() {
       <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Tag className="w-4 h-4 text-indigo-500" />
+            <Tag className="w-4 h-4 text-violet-500" />
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Promotional Discount Coupon</h3>
           </div>
           <span className="text-[11px] text-zinc-400">Uses 180 Workspace Coupon Engine</span>
@@ -772,7 +772,7 @@ export default function SubscriptionPage() {
             onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
             placeholder="Enter promo coupon (e.g. LAUNCH20)"
             disabled={validatingCoupon || Boolean(appliedCoupon)}
-            className="flex-1 w-full px-4 py-2.5 rounded-xl text-xs bg-slate-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 w-full px-4 py-2.5 rounded-xl text-xs bg-slate-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
           />
 
           {appliedCoupon ? (
@@ -786,7 +786,7 @@ export default function SubscriptionPage() {
             <button
               onClick={handleApplyCoupon}
               disabled={validatingCoupon || !couponInput.trim()}
-              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-50 cursor-pointer shrink-0"
+              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm shadow-violet-500/20 transition-all active:scale-95 disabled:opacity-50 cursor-pointer shrink-0"
             >
               {validatingCoupon ? 'Validating...' : 'Apply Coupon'}
             </button>
@@ -815,7 +815,7 @@ export default function SubscriptionPage() {
       {/* Security & 180 Sovereign Guarantee Card */}
       <div className="p-5 rounded-2xl bg-slate-50 dark:bg-zinc-950/80 border border-zinc-200/60 dark:border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
@@ -830,7 +830,7 @@ export default function SubscriptionPage() {
           href={process.env.NEXT_PUBLIC_PAY_URL || process.env.NEXT_PUBLIC_180_AUTH_URL || '#'}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+          className="inline-flex items-center gap-1.5 font-semibold text-violet-600 dark:text-violet-400 hover:underline shrink-0"
         >
           <span>Manage Sovereign Wallet</span>
           <ExternalLink className="w-3.5 h-3.5" />

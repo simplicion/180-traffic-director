@@ -11,12 +11,12 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
 
     return (
         <div className="space-y-4 pt-4 border-t border-gray-100">
-            <h4 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-2">Container Layout</h4>
+            <h4 className="text-xs font-black uppercase tracking-widest text-violet-500 mb-2">Container Layout</h4>
 
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                     <span>Width (%)</span>
-                    <span className="text-indigo-600">{selectedElement.style?.width || 'Auto'}</span>
+                    <span className="text-violet-600">{selectedElement.style?.width || 'Auto'}</span>
                 </label>
                 <input 
                     type="range" 
@@ -32,7 +32,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                 <CustomSelect 
                     value={selectedElement.style?.display || 'flex'} 
                     onChange={(e: any) => onUpdate('style.display', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                 >
                     <option value="flex">Flexbox</option>
                     <option value="grid">CSS Grid</option>
@@ -46,7 +46,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                         <CustomSelect 
                             value={selectedElement.style?.flexDirection || 'column'} 
                             onChange={(e: any) => onUpdate('style.flexDirection', e.target.value)}
-                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                         >
                             <option value="column">Vertical (Column)</option>
                             <option value="row">Horizontal (Row)</option>
@@ -58,7 +58,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                         <CustomSelect 
                             value={selectedElement.style?.flexWrap || 'nowrap'} 
                             onChange={(e: any) => onUpdate('style.flexWrap', e.target.value)}
-                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                         >
                             <option value="nowrap">No Wrap</option>
                             <option value="wrap">Wrap</option>
@@ -70,7 +70,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                         <CustomSelect 
                             value={selectedElement.style?.alignItems || 'stretch'} 
                             onChange={(e: any) => onUpdate('style.alignItems', e.target.value)}
-                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                         >
                             <option value="flex-start">Start</option>
                             <option value="center">Center</option>
@@ -84,7 +84,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                         <CustomSelect 
                             value={selectedElement.style?.justifyContent || 'flex-start'} 
                             onChange={(e: any) => onUpdate('style.justifyContent', e.target.value)}
-                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                            className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                         >
                             <option value="flex-start">Start</option>
                             <option value="center">Center</option>
@@ -101,7 +101,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                     <CustomSelect 
                         value={selectedElement.style?.gridTemplateColumns || 'repeat(auto-fit, minmax(250px, 1fr))'} 
                         onChange={(e: any) => onUpdate('style.gridTemplateColumns', e.target.value)}
-                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="repeat(auto-fit, minmax(250px, 1fr))">Auto Fit (Responsive)</option>
                         <option value="repeat(1, 1fr)">1 Column</option>
@@ -115,7 +115,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                     <span>Gap (rem)</span>
-                    <span className="text-indigo-600">{selectedElement.style?.gap ? parseFloat(selectedElement.style.gap) : 1}</span>
+                    <span className="text-violet-600">{selectedElement.style?.gap ? parseFloat(selectedElement.style.gap) : 1}</span>
                 </label>
                 <input 
                     type="range" 
@@ -128,11 +128,11 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
 
             {/* Box Border */}
             <div className="pt-4 border-t border-gray-100 space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-2">Border</h4>
+                <h4 className="text-xs font-black uppercase tracking-widest text-violet-500 mb-2">Border</h4>
                 <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                         <span>Border Width</span>
-                        <span className="text-indigo-600">{selectedElement.style?.borderWidth || '0px'}</span>
+                        <span className="text-violet-600">{selectedElement.style?.borderWidth || '0px'}</span>
                     </label>
                     <input 
                         type="range" 
@@ -157,7 +157,7 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                                 onUpdate('style.borderWidth', '1px');
                             }
                         }}
-                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="solid">Solid</option>
                         <option value="dashed">Dashed</option>
@@ -193,14 +193,14 @@ export default function ContainerProperties({ selectedElement, onUpdate }: Props
                                     onUpdate('style.borderStyle', 'solid');
                                 }
                             }}
-                            className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none font-mono uppercase"
+                            className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none font-mono uppercase"
                         />
                     </div>
                 </div>
                 <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                         <span>Border Radius</span>
-                        <span className="text-indigo-600">{selectedElement.style?.borderRadius || '0px'}</span>
+                        <span className="text-violet-600">{selectedElement.style?.borderRadius || '0px'}</span>
                     </label>
                     <input 
                         type="range" 

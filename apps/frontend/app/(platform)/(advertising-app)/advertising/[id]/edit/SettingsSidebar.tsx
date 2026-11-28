@@ -58,7 +58,7 @@ function LayerTree({ nodes, depth, selectedId, onSelect }: { nodes: any[]; depth
                         <button
                             type="button"
                             onClick={() => onSelect(node.id)}
-                            className={`w-full min-h-11 flex items-center gap-2 pr-2 rounded-lg text-left text-xs transition-colors ${isSel ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200' : 'text-gray-700 hover:bg-gray-50'}`}
+                            className={`w-full min-h-11 flex items-center gap-2 pr-2 rounded-lg text-left text-xs transition-colors ${isSel ? 'bg-violet-50 text-violet-700 ring-1 ring-violet-200' : 'text-gray-700 hover:bg-gray-50'}`}
                             style={{ paddingLeft: `${8 + depth * 14}px` }}
                         >
                             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 w-16 shrink-0 truncate">{LAYER_TYPE_LABEL[node.type] || node.type}</span>
@@ -189,14 +189,14 @@ export default function SettingsSidebar({
         <>
             {/* Tab Bar */}
             <div className="flex border-b border-gray-200 bg-gray-50/50">
-                <button onClick={() => setSidebarTab('sections')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'sections' ? 'border-indigo-600 text-indigo-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Sections</button>
+                <button onClick={() => setSidebarTab('sections')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'sections' ? 'border-violet-600 text-violet-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Sections</button>
                 {onSelectElement && (
-                    <button onClick={() => setSidebarTab('layers')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'layers' ? 'border-indigo-600 text-indigo-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Layers</button>
+                    <button onClick={() => setSidebarTab('layers')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'layers' ? 'border-violet-600 text-violet-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Layers</button>
                 )}
-                <button onClick={() => setSidebarTab('pages')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'pages' ? 'border-indigo-600 text-indigo-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Pages</button>
-                <button onClick={() => setSidebarTab('styles')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'styles' ? 'border-indigo-600 text-indigo-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Theme</button>
-                <button onClick={() => setSidebarTab('seo')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'seo' ? 'border-indigo-600 text-indigo-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>SEO</button>
-                <button onClick={() => setSidebarTab('media')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'media' ? 'border-indigo-600 text-indigo-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Media</button>
+                <button onClick={() => setSidebarTab('pages')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'pages' ? 'border-violet-600 text-violet-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Pages</button>
+                <button onClick={() => setSidebarTab('styles')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'styles' ? 'border-violet-600 text-violet-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Theme</button>
+                <button onClick={() => setSidebarTab('seo')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'seo' ? 'border-violet-600 text-violet-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>SEO</button>
+                <button onClick={() => setSidebarTab('media')} className={`flex-1 py-3 px-1 text-[11px] font-bold border-b-2 uppercase tracking-wider transition-colors ${sidebarTab === 'media' ? 'border-violet-600 text-violet-600 bg-white' : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/60'}`}>Media</button>
             </div>
 
             {/* Tab Content */}
@@ -234,7 +234,7 @@ export default function SettingsSidebar({
                                     type="checkbox" 
                                     checked={config.header?.enabled !== false} 
                                     onChange={(e) => commitConfig({ ...config, header: { ...config.header, enabled: e.target.checked } })}
-                                    className="w-4 h-4 text-indigo-600 rounded border-gray-300" 
+                                    className="w-4 h-4 text-violet-600 rounded border-gray-300" 
                                 />
                                 <span className="text-sm">Show Header</span>
                             </label>
@@ -243,7 +243,7 @@ export default function SettingsSidebar({
                                     type="checkbox" 
                                     checked={config.footer?.enabled !== false} 
                                     onChange={(e) => commitConfig({ ...config, footer: { ...config.footer, enabled: e.target.checked } })}
-                                    className="w-4 h-4 text-indigo-600 rounded border-gray-300" 
+                                    className="w-4 h-4 text-violet-600 rounded border-gray-300" 
                                 />
                                 <span className="text-sm">Show Footer</span>
                             </label>
@@ -253,23 +253,23 @@ export default function SettingsSidebar({
                     <div className="space-y-3">
                         <label className="text-xs font-bold text-gray-500 uppercase">Header & Footer Theme</label>
                         <div className="flex flex-col gap-2">
-                            <label className={`flex items-center justify-between p-2 rounded border cursor-pointer ${brand.headerFooterTheme === 'light' || !brand.headerFooterTheme ? 'border-indigo-500 bg-indigo-50/50' : 'border-gray-200 hover:border-gray-300'}`}>
+                            <label className={`flex items-center justify-between p-2 rounded border cursor-pointer ${brand.headerFooterTheme === 'light' || !brand.headerFooterTheme ? 'border-violet-500 bg-violet-50/50' : 'border-gray-200 hover:border-gray-300'}`}>
                                 <div className="flex items-center gap-2">
-                                    <input type="radio" checked={brand.headerFooterTheme === 'light' || !brand.headerFooterTheme} onChange={() => updateBrand('headerFooterTheme', 'light')} className="w-4 h-4 text-indigo-600" />
+                                    <input type="radio" checked={brand.headerFooterTheme === 'light' || !brand.headerFooterTheme} onChange={() => updateBrand('headerFooterTheme', 'light')} className="w-4 h-4 text-violet-600" />
                                     <span className="text-sm font-medium">Light</span>
                                 </div>
                                 <div className="w-4 h-4 rounded-full bg-white border border-gray-300"></div>
                             </label>
-                            <label className={`flex items-center justify-between p-2 rounded border cursor-pointer ${brand.headerFooterTheme === 'dark' ? 'border-indigo-500 bg-indigo-50/50' : 'border-gray-200 hover:border-gray-300'}`}>
+                            <label className={`flex items-center justify-between p-2 rounded border cursor-pointer ${brand.headerFooterTheme === 'dark' ? 'border-violet-500 bg-violet-50/50' : 'border-gray-200 hover:border-gray-300'}`}>
                                 <div className="flex items-center gap-2">
-                                    <input type="radio" checked={brand.headerFooterTheme === 'dark'} onChange={() => updateBrand('headerFooterTheme', 'dark')} className="w-4 h-4 text-indigo-600" />
+                                    <input type="radio" checked={brand.headerFooterTheme === 'dark'} onChange={() => updateBrand('headerFooterTheme', 'dark')} className="w-4 h-4 text-violet-600" />
                                     <span className="text-sm font-medium">Dark</span>
                                 </div>
                                 <div className="w-4 h-4 rounded-full bg-gray-900 border border-gray-900"></div>
                             </label>
-                            <label className={`flex items-center justify-between p-2 rounded border cursor-pointer ${brand.headerFooterTheme === 'brand' ? 'border-indigo-500 bg-indigo-50/50' : 'border-gray-200 hover:border-gray-300'}`}>
+                            <label className={`flex items-center justify-between p-2 rounded border cursor-pointer ${brand.headerFooterTheme === 'brand' ? 'border-violet-500 bg-violet-50/50' : 'border-gray-200 hover:border-gray-300'}`}>
                                 <div className="flex items-center gap-2">
-                                    <input type="radio" checked={brand.headerFooterTheme === 'brand'} onChange={() => updateBrand('headerFooterTheme', 'brand')} className="w-4 h-4 text-indigo-600" />
+                                    <input type="radio" checked={brand.headerFooterTheme === 'brand'} onChange={() => updateBrand('headerFooterTheme', 'brand')} className="w-4 h-4 text-violet-600" />
                                     <span className="text-sm font-medium">Brand</span>
                                 </div>
                                 <div className="w-4 h-4 rounded-full border" style={{ backgroundColor: brand.primaryColor, borderColor: brand.primaryColor }}></div>
@@ -322,14 +322,14 @@ export default function SettingsSidebar({
                                     bgValue: '#ffffff'
                                 });
                             }}
-                            className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100"
+                            className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center hover:bg-violet-100"
                         >
                             <Plus className="w-4 h-4" />
                         </button>
                     </div>
                     
                     {config.pages?.map((p: any, i: number) => (
-                        <div key={p.id} className={`p-3 border rounded-xl flex flex-col gap-2 transition-all ${activePageId === p.id ? 'border-indigo-500 bg-indigo-50/50' : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
+                        <div key={p.id} className={`p-3 border rounded-xl flex flex-col gap-2 transition-all ${activePageId === p.id ? 'border-violet-500 bg-violet-50/50' : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2 flex-1 cursor-pointer" onClick={() => changeActivePage(p.id)}>
                                     <div className={`w-2 h-2 rounded-full ${p.isEnabled ? 'bg-emerald-500' : 'bg-gray-300'}`} />
@@ -341,7 +341,7 @@ export default function SettingsSidebar({
                                             title={`Page Bg: ${p.bgValue}`}
                                         />
                                     )}
-                                    {activePageId === p.id && <span className="text-[10px] font-bold bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded ml-2">ACTIVE</span>}
+                                    {activePageId === p.id && <span className="text-[10px] font-bold bg-violet-100 text-violet-600 px-1.5 py-0.5 rounded ml-2">ACTIVE</span>}
                                 </div>
                                 <div className="flex items-center gap-1">
                                     <button 
@@ -363,7 +363,7 @@ export default function SettingsSidebar({
                                                 bgValue: p.bgValue || '#ffffff'
                                             });
                                         }}
-                                        className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
+                                        className="p-1.5 text-gray-400 hover:text-violet-600 hover:bg-violet-50 rounded transition-colors"
                                         title="Edit Page Settings"
                                     >
                                         <Settings className="w-4 h-4" />
@@ -395,7 +395,7 @@ export default function SettingsSidebar({
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">
                             <label className="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
-                                <Globe className="w-4 h-4 text-indigo-600" />
+                                <Globe className="w-4 h-4 text-violet-600" />
                                 Browser Tab & Favicon
                             </label>
                             <span className="text-[10px] text-gray-400 font-medium">Tab Identity</span>
@@ -408,7 +408,7 @@ export default function SettingsSidebar({
                                 {seo.favicon ? (
                                     <img src={seo.favicon} alt="Favicon" className="w-4 h-4 rounded object-contain shrink-0" />
                                 ) : (
-                                    <div className="w-4 h-4 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                                    <div className="w-4 h-4 rounded bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
                                         <Globe className="w-3 h-3" />
                                     </div>
                                 )}
@@ -421,14 +421,14 @@ export default function SettingsSidebar({
 
                         {/* Upload Favicon Button */}
                         <div className="flex items-center gap-2">
-                            <label className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border border-gray-200 bg-white hover:bg-gray-50 hover:border-indigo-500 text-gray-700 flex items-center justify-center gap-2 cursor-pointer transition-all shadow-sm ${uploadingFavicon ? 'opacity-50 pointer-events-none' : ''}`}>
+                            <label className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border border-gray-200 bg-white hover:bg-gray-50 hover:border-violet-500 text-gray-700 flex items-center justify-center gap-2 cursor-pointer transition-all shadow-sm ${uploadingFavicon ? 'opacity-50 pointer-events-none' : ''}`}>
                                 <input 
                                     type="file" 
                                     accept="image/x-icon,image/png,image/svg+xml,image/jpeg,image/webp" 
                                     className="hidden" 
                                     onChange={handleFaviconUpload}
                                 />
-                                <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                                <Upload className="w-3.5 h-3.5 text-violet-600" />
                                 {uploadingFavicon ? 'Uploading Favicon...' : seo.favicon ? 'Change Favicon' : 'Upload Favicon (.ico, .png)'}
                             </label>
                             {seo.favicon && (
@@ -451,7 +451,7 @@ export default function SettingsSidebar({
                     <div className="space-y-3 pt-4 border-t border-gray-100">
                         <div className="flex items-center justify-between">
                             <label className="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
-                                <Search className="w-4 h-4 text-indigo-600" />
+                                <Search className="w-4 h-4 text-violet-600" />
                                 Search Engine Snippet
                             </label>
                             <span className="text-[10px] text-gray-400 font-medium">Google SERP</span>
@@ -466,7 +466,7 @@ export default function SettingsSidebar({
                                 <div className="text-[11px] text-gray-500 truncate">
                                     <span className="text-gray-800 font-semibold">https://{website?.domain || 'yourdomain.com'}</span>
                                 </div>
-                                <div className="text-sm text-blue-700 font-semibold hover:underline cursor-pointer truncate leading-tight mt-0.5">
+                                <div className="text-sm text-violet-700 font-semibold hover:underline cursor-pointer truncate leading-tight mt-0.5">
                                     {seo.metaTitle || brand?.companyName || website?.name || 'Website Title'}
                                 </div>
                                 <div className="text-xs text-gray-600 line-clamp-2 mt-1 leading-relaxed">
@@ -488,7 +488,7 @@ export default function SettingsSidebar({
                                 value={seo.metaTitle || ''} 
                                 onChange={e => updateSeo('metaTitle', e.target.value)} 
                                 placeholder="e.g. Acme Corp - Modern Solutions & Professional Services" 
-                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white transition-all"
+                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white transition-all"
                             />
                         </div>
 
@@ -505,7 +505,7 @@ export default function SettingsSidebar({
                                 onChange={e => updateSeo('metaDescription', e.target.value)} 
                                 placeholder="Discover high-quality products and professional services tailored to your needs. Fast delivery, dedicated support, and reliable results." 
                                 rows={3} 
-                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white resize-none transition-all"
+                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white resize-none transition-all"
                             />
                         </div>
 
@@ -517,7 +517,7 @@ export default function SettingsSidebar({
                                 value={seo.keywords || ''} 
                                 onChange={e => updateSeo('keywords', e.target.value)} 
                                 placeholder="e.g. software, consulting, business tools, professional services" 
-                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white transition-all"
+                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white transition-all"
                             />
                             <p className="text-[10px] text-gray-400 mt-1">Separate keywords with commas.</p>
                         </div>
@@ -527,7 +527,7 @@ export default function SettingsSidebar({
                     <div className="space-y-3 pt-4 border-t border-gray-100">
                         <div className="flex items-center justify-between">
                             <label className="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
-                                <ImageIcon className="w-4 h-4 text-indigo-600" />
+                                <ImageIcon className="w-4 h-4 text-violet-600" />
                                 Social Share & WhatsApp Card
                             </label>
                             <span className="text-[10px] text-gray-400 font-medium">OpenGraph</span>
@@ -542,7 +542,7 @@ export default function SettingsSidebar({
                                     </div>
                                 </div>
                             ) : (
-                                <div className="h-28 w-full bg-indigo-50/40 flex flex-col items-center justify-center text-indigo-400 border-b border-gray-200">
+                                <div className="h-28 w-full bg-violet-50/40 flex flex-col items-center justify-center text-violet-400 border-b border-gray-200">
                                     <ImageIcon className="w-7 h-7 mb-1 opacity-60" />
                                     <span className="text-[10px] font-medium text-gray-400">No share image uploaded</span>
                                 </div>
@@ -555,14 +555,14 @@ export default function SettingsSidebar({
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <label className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border border-gray-200 bg-white hover:bg-gray-50 hover:border-indigo-500 text-gray-700 flex items-center justify-center gap-2 cursor-pointer transition-all shadow-sm ${uploadingOgImage ? 'opacity-50 pointer-events-none' : ''}`}>
+                            <label className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border border-gray-200 bg-white hover:bg-gray-50 hover:border-violet-500 text-gray-700 flex items-center justify-center gap-2 cursor-pointer transition-all shadow-sm ${uploadingOgImage ? 'opacity-50 pointer-events-none' : ''}`}>
                                 <input 
                                     type="file" 
                                     accept="image/*" 
                                     className="hidden" 
                                     onChange={handleOgUpload}
                                 />
-                                <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                                <Upload className="w-3.5 h-3.5 text-violet-600" />
                                 {uploadingOgImage ? 'Uploading Image...' : seo.ogImage ? 'Change Social Image' : 'Upload Social Image (1200×630)'}
                             </label>
                             {seo.ogImage && (
@@ -580,12 +580,12 @@ export default function SettingsSidebar({
                     {/* Search Engine Indexing & Analytics */}
                     <div className="space-y-3 pt-4 border-t border-gray-100">
                         <label className="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                            <ShieldCheck className="w-4 h-4 text-violet-600" />
                             Indexing & Tracking
                         </label>
 
                         {/* Indexing Toggle */}
-                        <label className="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50/50 cursor-pointer hover:border-indigo-300 transition-colors">
+                        <label className="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50/50 cursor-pointer hover:border-violet-300 transition-colors">
                             <div>
                                 <div className="text-xs font-bold text-gray-800">Search Engine Indexing</div>
                                 <div className="text-[10px] text-gray-500">Allow Google and Bing to crawl and index this website</div>
@@ -594,7 +594,7 @@ export default function SettingsSidebar({
                                 type="checkbox" 
                                 checked={seo.allowIndexing !== false} 
                                 onChange={e => updateSeo('allowIndexing', e.target.checked)} 
-                                className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
+                                className="w-4 h-4 text-violet-600 rounded border-gray-300 focus:ring-violet-500 cursor-pointer"
                             />
                         </label>
                         {seo.allowIndexing === false && (
@@ -626,7 +626,7 @@ export default function SettingsSidebar({
                                     updateSeo('googleVerification', val);
                                 }} 
                                 placeholder="e.g. google-site-verification=abc123xyz or abc123xyz" 
-                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white font-mono transition-all"
+                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white font-mono transition-all"
                             />
                             <p className="text-[10px] text-gray-400 mt-1">Paste your HTML tag or token from Google Search Console.</p>
                         </div>
@@ -636,7 +636,7 @@ export default function SettingsSidebar({
                             <div className="flex items-center justify-between mb-1">
                                 <span className="text-xs font-bold text-gray-700">Google Analytics 4 Measurement ID</span>
                                 {seo.gaMeasurementId && (
-                                    <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded flex items-center gap-1">
+                                    <span className="text-[10px] font-bold text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded flex items-center gap-1">
                                         <CheckCircle2 className="w-3 h-3" /> GA4 Connected
                                     </span>
                                 )}
@@ -651,7 +651,7 @@ export default function SettingsSidebar({
                                     updateSeo('gaMeasurementId', val);
                                 }} 
                                 placeholder="G-XXXXXXXXXX" 
-                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-indigo-500 focus:bg-white font-mono transition-all"
+                                className="w-full text-xs p-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-violet-500 focus:bg-white font-mono transition-all"
                             />
                             <p className="text-[10px] text-gray-400 mt-1">Automatically injects the official Google <code className="font-mono text-[10px]">gtag.js</code> tracking script.</p>
                         </div>
@@ -671,7 +671,7 @@ export default function SettingsSidebar({
                             <button
                                 type="button"
                                 onClick={() => setSidebarTab('sections')}
-                                className="min-h-11 px-4 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg"
+                                className="min-h-11 px-4 text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 rounded-lg"
                             >
                                 Browse sections
                             </button>
@@ -738,7 +738,7 @@ export default function SettingsSidebar({
                                         e.dataTransfer.setData('application/vnd.builder.element', type);
                                         e.dataTransfer.setData('text/plain', type);
                                     }}
-                                    className="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl bg-white text-gray-700 cursor-grab active:cursor-grabbing hover:border-indigo-500 hover:text-indigo-600 hover:bg-indigo-50 transition-all shadow-sm text-center min-h-[90px]"
+                                    className="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl bg-white text-gray-700 cursor-grab active:cursor-grabbing hover:border-violet-500 hover:text-violet-600 hover:bg-violet-50 transition-all shadow-sm text-center min-h-[90px]"
                                 >
                                     {icon}
                                     <span className="font-medium text-[11px] leading-tight mt-1">{label}</span>
@@ -770,7 +770,7 @@ export default function SettingsSidebar({
                                         e.dataTransfer.setData('application/vnd.builder.element', type);
                                         e.dataTransfer.setData('text/plain', type);
                                     }}
-                                    className="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl bg-white text-gray-700 cursor-grab active:cursor-grabbing hover:border-indigo-500 hover:text-indigo-600 hover:bg-indigo-50 transition-all shadow-sm text-center min-h-[90px]"
+                                    className="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl bg-white text-gray-700 cursor-grab active:cursor-grabbing hover:border-violet-500 hover:text-violet-600 hover:bg-violet-50 transition-all shadow-sm text-center min-h-[90px]"
                                 >
                                     {icon}
                                     <span className="font-medium text-[11px] leading-tight mt-1">{label}</span>
@@ -796,7 +796,7 @@ export default function SettingsSidebar({
                                                 newConfig.pages[activePageIndex].showHeader = e.target.checked;
                                                 commitConfig(newConfig);
                                             }}
-                                            className="w-4 h-4 rounded text-indigo-600 border-gray-300 focus:ring-indigo-500"
+                                            className="w-4 h-4 rounded text-violet-600 border-gray-300 focus:ring-violet-500"
                                         />
                                         Show Header
                                     </label>
@@ -809,7 +809,7 @@ export default function SettingsSidebar({
                                                 newConfig.pages[activePageIndex].showFooter = e.target.checked;
                                                 commitConfig(newConfig);
                                             }}
-                                            className="w-4 h-4 rounded text-indigo-600 border-gray-300 focus:ring-indigo-500"
+                                            className="w-4 h-4 rounded text-violet-600 border-gray-300 focus:ring-violet-500"
                                         />
                                         Show Footer
                                     </label>
@@ -841,7 +841,7 @@ export default function SettingsSidebar({
                                             className={`p-3.5 border rounded-xl flex items-center justify-between transition-colors ${
                                                 isVideoDisabled 
                                                     ? 'border-gray-200 bg-gray-100/50 text-gray-400 cursor-not-allowed opacity-50' 
-                                                    : 'border-gray-200 bg-white shadow-sm cursor-grab active:cursor-grabbing hover:border-indigo-500 hover:text-indigo-600 hover:bg-indigo-50'
+                                                    : 'border-gray-200 bg-white shadow-sm cursor-grab active:cursor-grabbing hover:border-violet-500 hover:text-violet-600 hover:bg-violet-50'
                                             }`}
                                         >
                                             <span className="font-bold text-sm capitalize">
@@ -947,7 +947,7 @@ function FontSelector({ value, onChange, availableFonts }: { value: string, onCh
         <div className="relative" ref={containerRef}>
             <div 
                 onClick={() => setOpen(!open)}
-                className="w-full flex items-center justify-between text-sm p-2 border border-gray-200 rounded-lg cursor-pointer bg-white hover:border-indigo-400 transition-colors"
+                className="w-full flex items-center justify-between text-sm p-2 border border-gray-200 rounded-lg cursor-pointer bg-white hover:border-violet-400 transition-colors"
             >
                 <span className="truncate font-medium">{value}</span>
                 <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -964,7 +964,7 @@ function FontSelector({ value, onChange, availableFonts }: { value: string, onCh
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
                                 placeholder="Search fonts..."
-                                className="w-full text-xs pl-8 pr-2 py-1.5 bg-gray-50 border border-gray-200 rounded-md outline-none focus:border-indigo-500 focus:bg-white transition-colors"
+                                className="w-full text-xs pl-8 pr-2 py-1.5 bg-gray-50 border border-gray-200 rounded-md outline-none focus:border-violet-500 focus:bg-white transition-colors"
                             />
                         </div>
                     </div>
@@ -983,11 +983,11 @@ function FontSelector({ value, onChange, availableFonts }: { value: string, onCh
                                         setOpen(false);
                                         setSearch('');
                                     }}
-                                    className={`w-full text-left px-2 py-1.5 rounded-md text-sm flex items-center justify-between transition-colors ${value === font ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-gray-700 hover:bg-gray-100'}`}
+                                    className={`w-full text-left px-2 py-1.5 rounded-md text-sm flex items-center justify-between transition-colors ${value === font ? 'bg-violet-50 text-violet-700 font-bold' : 'text-gray-700 hover:bg-gray-100'}`}
                                     style={{ fontFamily: `"${font}", sans-serif` }}
                                 >
                                     {font}
-                                    {value === font && <Check className="w-3.5 h-3.5 text-indigo-600" />}
+                                    {value === font && <Check className="w-3.5 h-3.5 text-violet-600" />}
                                 </button>
                             ))
                         )}

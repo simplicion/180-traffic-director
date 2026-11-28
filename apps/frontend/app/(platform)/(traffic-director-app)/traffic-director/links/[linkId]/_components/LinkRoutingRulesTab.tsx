@@ -56,13 +56,13 @@ export default function LinkRoutingRulesTab({
   return (
     <div className="space-y-6">
       {/* Rules Decision Sequence Banner */}
-      <div className="p-3 px-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 flex items-center justify-between gap-3">
+      <div className="p-3 px-4 rounded-xl bg-violet-500/50 dark:bg-violet-500/20 border border-violet-200 dark:border-violet-800 dark:border-violet-500/30 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 shrink-0">
+          <div className="p-1.5 rounded-lg bg-violet-600 dark:bg-violet-500/50 text-violet-600 dark:text-violet-400 shrink-0">
             <Layers className="w-4 h-4" />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200">Priority Matrix Evaluation (Top-to-Bottom)</span>
+            <span className="text-xs font-bold text-violet-600 dark:text-violet-500">Priority Matrix Evaluation (Top-to-Bottom)</span>
             <InfoTooltip content="Requests are evaluated against each rule in sequence. The first rule whose complete condition set matches will handle the redirect. If no rules match, the request will drop through to the default Fallback Target." />
           </div>
         </div>
@@ -97,7 +97,7 @@ export default function LinkRoutingRulesTab({
                         const act = (rule.actionType || '').toLowerCase();
                         if (act === 'proxy_target_offer' || act === 'proxy_safe_page' || act.includes('proxy')) {
                           return (
-                            <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10px] font-semibold flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded bg-violet-600 dark:bg-violet-500/40 text-violet-600 dark:text-violet-400 border border-violet-500/20 text-[10px] font-semibold flex items-center gap-1">
                               🛡️ In-Place Reverse Proxy (200 OK)
                             </span>
                           );
@@ -111,7 +111,7 @@ export default function LinkRoutingRulesTab({
                         }
                         if (act === 'redirect_301') {
                           return (
-                            <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-[10px] font-semibold">
+                            <span className="px-2 py-0.5 rounded bg-violet-600 dark:bg-violet-500/40 text-violet-600 dark:text-violet-400 text-[10px] font-semibold">
                               🔗 301 Permanent
                             </span>
                           );
@@ -183,13 +183,13 @@ export default function LinkRoutingRulesTab({
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border shadow-2xs transition ${
                                 opConfig.isNegation
                                   ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-200/70 dark:border-rose-900/50 text-rose-900 dark:text-rose-200'
-                                  : 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-900/50 text-indigo-900 dark:text-indigo-200'
+                                  : 'bg-violet-500/60 dark:bg-violet-500/30 border-violet-500/70 dark:border-violet-500/50 text-violet-600 dark:text-violet-500'
                               }`}
                             >
                               <span className="font-semibold text-gray-700 dark:text-gray-300">
                                 {c.key ? `${config.label}(${c.key})` : config.label}
                               </span>
-                              <span className={`font-mono text-[11px] font-bold ${opConfig.isNegation ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
+                              <span className={`font-mono text-[11px] font-bold ${opConfig.isNegation ? 'text-rose-600 dark:text-rose-400' : 'text-violet-600 dark:text-violet-500'}`}>
                                 {opConfig.symbol}
                               </span>
 
@@ -202,7 +202,7 @@ export default function LinkRoutingRulesTab({
                                       className={`px-1.5 py-0.5 rounded font-mono font-bold text-[11px] ${
                                         opConfig.isNegation
                                           ? 'bg-rose-100/70 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200'
-                                          : 'bg-indigo-100/70 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200'
+                                          : 'bg-violet-500/70 dark:bg-violet-500/50 text-violet-600 dark:text-violet-500'
                                       }`}
                                     >
                                       {v}
@@ -214,7 +214,7 @@ export default function LinkRoutingRulesTab({
                                   <span className={`px-1.5 py-0.5 rounded font-mono font-bold text-[11px] ${
                                     opConfig.isNegation
                                       ? 'bg-rose-100/70 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200'
-                                      : 'bg-indigo-100/70 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200'
+                                      : 'bg-violet-500/70 dark:bg-violet-500/50 text-violet-600 dark:text-violet-500'
                                   }`}>
                                     {rawValues.slice(0, 2).join(', ')}
                                   </span>
@@ -238,7 +238,7 @@ export default function LinkRoutingRulesTab({
                         href={ensureExternalUrl(rule.destinationUrl)}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-mono text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 truncate max-w-md"
+                        className="font-mono text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 truncate max-w-md"
                       >
                         {rule.destinationUrl}
                         <ExternalLink className="w-3 h-3" />
@@ -308,7 +308,7 @@ export default function LinkRoutingRulesTab({
             </p>
             <button
               onClick={() => setIsRuleModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition"
             >
               <Plus className="w-3.5 h-3.5" /> Add First Rule
             </button>

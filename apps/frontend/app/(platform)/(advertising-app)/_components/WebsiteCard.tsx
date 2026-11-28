@@ -31,7 +31,7 @@ function ThreeDotMenu({ websiteId, liveUrl, onOpenDomain, onDelete }: any) {
         <div className="relative" ref={ref}>
             <button
                 onClick={e => { e.stopPropagation(); setOpen(o => !o); }}
-                className="p-2 bg-white rounded-xl text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 border border-gray-200 transition-colors shadow-xs"
+                className="p-2 bg-white rounded-xl text-gray-500 hover:text-violet-600 hover:bg-violet-50 border border-gray-200 transition-colors shadow-xs"
                 title="More Actions"
             >
                 <MoreVertical className="w-4 h-4" />
@@ -182,7 +182,7 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                         router.push(`/advertising/${website.id}/edit`);
                     }
                 }}
-                className="group bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md rounded-2xl border border-zinc-200/80 dark:border-white/10 shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 dark:hover:shadow-[0_0_30px_rgba(255,255,255,0.04)] hover:border-indigo-400 dark:hover:border-indigo-500/60 transition-all flex flex-col justify-between p-5 gap-4 cursor-pointer select-none"
+                className="group bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md rounded-2xl border border-zinc-200/80 dark:border-white/10 shadow-sm hover:shadow-xl hover:shadow-violet-500/5 dark:hover:shadow-[0_0_30px_rgba(255,255,255,0.04)] hover:border-violet-400 dark:hover:border-violet-500/60 transition-all flex flex-col justify-between p-5 gap-4 cursor-pointer select-none"
             >
                 {/* Top Section: Logo & Status Badge + Website Name & URL */}
                 <div className="space-y-3">
@@ -194,8 +194,8 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                                 <Globe className="w-5 h-5 text-white" />
                             </div>
                         ) : (
-                            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center border border-indigo-100 dark:border-indigo-900/50 shrink-0">
-                                <Globe className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                            <div className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-950/60 flex items-center justify-center border border-violet-100 dark:border-violet-900/50 shrink-0">
+                                <Globe className="w-5 h-5 text-violet-600 dark:text-violet-400" />
                             </div>
                         )}
                         <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${
@@ -208,7 +208,7 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                     </div>
 
                     <div className="space-y-1">
-                        <h3 className="font-bold text-zinc-900 dark:text-white text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-1 break-words">
+                        <h3 className="font-bold text-zinc-900 dark:text-white text-base group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors line-clamp-1 break-words">
                             {website.name}
                         </h3>
                         <div className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 truncate">
@@ -217,7 +217,7 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
-                                className="hover:text-indigo-600 dark:hover:text-indigo-400 truncate flex items-center gap-1 font-mono text-[11px]"
+                                className="hover:text-violet-600 dark:hover:text-violet-400 truncate flex items-center gap-1 font-mono text-[11px]"
                                 title={liveUrl}
                             >
                                 <span className="truncate">{displayUrl}</span>
@@ -265,7 +265,7 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                                 setIsDomainModalOpen(true);
                             }}
                             title="Domain Settings"
-                            className="p-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-500 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:border-indigo-200 dark:hover:border-indigo-800 transition-all shadow-xs flex items-center justify-center cursor-pointer active:scale-95"
+                            className="p-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-500 dark:text-zinc-300 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/50 hover:border-violet-200 dark:hover:border-violet-800 transition-all shadow-xs flex items-center justify-center cursor-pointer active:scale-95"
                         >
                             <Globe className="w-3.5 h-3.5" />
                         </button>
@@ -275,7 +275,7 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             title="Preview Live"
-                            className="p-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-500 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-all shadow-xs flex items-center justify-center active:scale-95"
+                            className="p-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-500 dark:text-zinc-300 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-all shadow-xs flex items-center justify-center active:scale-95"
                         >
                             <ExternalLink className="w-3.5 h-3.5" />
                         </a>
@@ -286,7 +286,7 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                             href={`/advertising/${website.id}/edit`}
                             onClick={(e) => e.stopPropagation()}
                             title="Edit Website"
-                            className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/60 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white transition-all shadow-xs active:scale-95"
+                            className="flex items-center gap-1 px-2.5 py-1.5 bg-violet-50 dark:bg-violet-950/60 border border-violet-200/80 dark:border-violet-800/60 rounded-xl text-xs font-bold text-violet-600 dark:text-violet-300 hover:bg-violet-600 hover:text-white transition-all shadow-xs active:scale-95"
                         >
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>Edit</span>

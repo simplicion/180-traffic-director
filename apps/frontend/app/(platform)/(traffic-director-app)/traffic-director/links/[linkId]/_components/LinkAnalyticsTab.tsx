@@ -214,7 +214,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   timeRange === tab.id
-                    ? 'bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    ? 'bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md text-violet-600 dark:text-violet-400 shadow-xs'
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
@@ -229,7 +229,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             <select
               value={routingAction}
               onChange={(e) => setRoutingAction(e.target.value as any)}
-              className="px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"
             >
               <option value="all">All Routing Decisions</option>
               <option value="target_offer">🎯 Target Offer Only</option>
@@ -243,7 +243,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               <select
                 value={selectedCountry}
                 onChange={(e) => setSelectedCountry(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"
               >
                 <option value="">All Countries ({countryDistribution.length})</option>
                 {countryDistribution.map((c: any) => (
@@ -282,16 +282,16 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
 
         {/* Custom Date Range Active Badge */}
         {timeRange === 'custom' && (
-          <div className="flex items-center justify-between p-2.5 px-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 text-xs text-indigo-900 dark:text-indigo-200">
+          <div className="flex items-center justify-between p-2.5 px-3 rounded-xl bg-violet-500/60 dark:bg-violet-500/30 border border-violet-200 dark:border-violet-800 dark:border-violet-500/40 text-xs text-violet-600 dark:text-violet-500">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-indigo-500 shrink-0" />
+              <Calendar className="w-4 h-4 text-violet-600 shrink-0" />
               <span>
                 Custom Window: <strong>{customStartDate ? new Date(customStartDate).toLocaleString() : 'Start'}</strong> &rarr; <strong>{customEndDate ? new Date(customEndDate).toLocaleString() : 'Now'}</strong>
               </span>
             </div>
             <button
               onClick={() => setIsCustomModalOpen(true)}
-              className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
             >
               Modify Dates
             </button>
@@ -300,16 +300,16 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
 
         {/* Historical Traffic Context Banner */}
         {timeRange === 'today' && (kpis.totalViews || 0) === 0 && (linkData?.totalClicks || 0) > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 px-4 rounded-xl bg-gradient-to-r from-indigo-50/90 via-purple-50/60 to-indigo-50/90 dark:from-indigo-950/50 dark:via-purple-950/30 dark:to-indigo-950/50 border border-indigo-100 dark:border-indigo-900/50 text-xs text-indigo-900 dark:text-indigo-200 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 px-4 rounded-xl bg-gradient-to-r from-violet-500/90 via-purple-50/60 to-violet-500/90 dark:from-violet-500/50 dark:via-purple-950/30 dark:to-violet-500/50 border border-violet-200 dark:border-violet-800 dark:border-violet-500/50 text-xs text-violet-600 dark:text-violet-400 shadow-xs">
             <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
               <span>
                 Active filter is <strong>Today</strong> (0 hits so far today). You have <strong>{(linkData?.totalClicks || 0).toLocaleString()} lifetime hits</strong> recorded on this link.
               </span>
             </div>
             <button
               onClick={() => setTimeRange('all')}
-              className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer shrink-0 transition self-start sm:self-auto"
+              className="px-3 py-1 bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer shrink-0 transition self-start sm:self-auto"
             >
               Switch to All Time ({(linkData?.totalClicks || 0).toLocaleString()} hits) &rarr;
             </button>
@@ -323,7 +323,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           <div className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-indigo-600" />
+                <Calendar className="w-5 h-5 text-violet-500" />
                 <h3 className="text-base font-bold text-gray-900 dark:text-white">Custom Analytics Time Window</h3>
               </div>
               <button onClick={() => setIsCustomModalOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
@@ -365,7 +365,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                   setIsCustomModalOpen(false);
                   fetchAnalytics();
                 }}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs"
+                className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-xs"
               >
                 Apply Range
               </button>
@@ -380,7 +380,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
         <div className="p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-gray-500">
             <span className="text-[10px] font-bold uppercase tracking-wider">Total Volume</span>
-            <div className="p-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+            <div className="p-1 rounded-lg bg-violet-600 dark:bg-violet-500/50 text-violet-600 dark:text-violet-500">
               <Activity className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -503,7 +503,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-indigo-500" />
+                <BarChart3 className="w-4 h-4 text-violet-500" />
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
                   Traffic & Differential Routing Progression
                 </h3>
@@ -513,8 +513,8 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs font-medium">
-              <span className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" /> Total Hits
+              <span className="flex items-center gap-1.5 text-violet-600 dark:text-violet-500">
+                <span className="w-2.5 h-2.5 rounded-full bg-violet-600" /> Total Hits
               </span>
               <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Target Offer
@@ -649,7 +649,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           <div className="p-6 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-indigo-500" />
+                <Globe className="w-4 h-4 text-violet-500" />
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
                   Geographic Traffic Split
                 </h3>
@@ -760,7 +760,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           {/* Device Types */}
           <div className="p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-3">
             <div className="flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-indigo-500" />
+              <Smartphone className="w-4 h-4 text-violet-500" />
               <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
                 Device Form Factor
               </h4>
@@ -769,7 +769,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               {deviceBreakdown.map((d: any) => (
                 <div key={d.name} className="flex items-center justify-between text-xs">
                   <span className="text-gray-700 dark:text-gray-300 font-medium flex items-center gap-1.5">
-                    {d.name.toLowerCase().includes('mobile') ? <Smartphone className="w-3.5 h-3.5 text-indigo-500" /> : <Monitor className="w-3.5 h-3.5 text-indigo-500" />}
+                    {d.name.toLowerCase().includes('mobile') ? <Smartphone className="w-3.5 h-3.5 text-violet-500" /> : <Monitor className="w-3.5 h-3.5 text-violet-500" />}
                     {d.name}
                   </span>
                   <span className="font-mono font-bold text-gray-900 dark:text-white">{d.count} ({d.percentage}%)</span>
@@ -864,7 +864,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                       <tr
                         key={log.id}
                         onClick={() => setSelectedLog(log)}
-                        className="hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20 cursor-pointer transition"
+                        className="hover:bg-violet-500/50 dark:hover:bg-violet-500/20 cursor-pointer transition"
                       >
                         <td className="py-3 px-4 text-gray-500 font-mono">
                           {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
@@ -946,9 +946,9 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             {/* Destination URL */}
             <div className="space-y-1">
               <span className="font-bold text-gray-400 uppercase text-[10px]">Delivered Destination URL</span>
-              <div className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 font-mono text-indigo-600 dark:text-indigo-400 break-all text-xs flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 font-mono text-violet-600 dark:text-violet-400 break-all text-xs flex items-center justify-between">
                 <span>{selectedLog.destinationUrl}</span>
-                <a href={ensureExternalUrl(selectedLog.destinationUrl)} target="_blank" rel="noreferrer" className="text-gray-400 hover:text-indigo-600 ml-2 shrink-0">
+                <a href={ensureExternalUrl(selectedLog.destinationUrl)} target="_blank" rel="noreferrer" className="text-gray-400 hover:text-violet-600 ml-2 shrink-0">
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -983,7 +983,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
 
               <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
                 <span className="text-[10px] font-bold text-gray-400 uppercase">Trigger / Shield Reason</span>
-                <p className="font-bold text-indigo-600 dark:text-indigo-400">{selectedLog.botName || 'Rule Evaluated'}</p>
+                <p className="font-bold text-violet-600 dark:text-violet-500">{selectedLog.botName || 'Rule Evaluated'}</p>
               </div>
             </div>
 

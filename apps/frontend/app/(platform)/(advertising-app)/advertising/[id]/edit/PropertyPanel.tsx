@@ -71,7 +71,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
         <div className="h-full flex flex-col bg-white">
             <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/80 backdrop-blur">
                 <h3 className="font-bold flex items-center gap-2 text-sm text-gray-700 capitalize">
-                    <Settings className="w-4 h-4 text-indigo-500" />
+                    <Settings className="w-4 h-4 text-violet-500" />
                     {selectedElement.type} Editor
                 </h3>
                 <button onClick={onClose} aria-label="Close editor" className="min-w-11 min-h-11 flex items-center justify-center hover:bg-gray-200 rounded-md text-gray-400 hover:text-gray-600 transition-colors">
@@ -143,7 +143,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                         onClick={() => rawUpdate(`hiddenOn.${d}`, hidden ? undefined : true)}
                                         aria-pressed={hidden}
                                         title={hidden ? `Show on ${DEVICE_LABEL[d]}` : `Hide on ${DEVICE_LABEL[d]}`}
-                                        className={`min-h-11 px-1 flex flex-col items-center justify-center gap-0.5 rounded-lg border text-[10px] font-bold transition-colors ${hidden ? 'bg-gray-800 border-gray-800 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-indigo-400'}`}
+                                        className={`min-h-11 px-1 flex flex-col items-center justify-center gap-0.5 rounded-lg border text-[10px] font-bold transition-colors ${hidden ? 'bg-gray-800 border-gray-800 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-violet-400'}`}
                                     >
                                         {hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
                                         {hidden ? `Hidden: ${DEVICE_LABEL[d]}` : `Hide on ${DEVICE_LABEL[d]}`}
@@ -168,7 +168,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                     onUpdateBrand?.('companyName', e.target.value);
                                     if (isHeader) onUpdate('title', e.target.value);
                                 }}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                                 placeholder="e.g. Acme Corp"
                             />
                         </div>
@@ -178,7 +178,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 type="text" 
                                 value={brand?.address || ''} 
                                 onChange={(e) => onUpdateBrand?.('address', e.target.value)}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                                 placeholder="e.g. 123 Business Ave"
                             />
                         </div>
@@ -188,7 +188,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 type="email" 
                                 value={brand?.email || ''} 
                                 onChange={(e) => onUpdateBrand?.('email', e.target.value)}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                                 placeholder="e.g. hello@example.com"
                             />
                         </div>
@@ -198,7 +198,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 type="text" 
                                 value={brand?.phone || ''} 
                                 onChange={(e) => onUpdateBrand?.('phone', e.target.value)}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                                 placeholder="e.g. +1 234 567 8900"
                             />
                         </div>
@@ -208,7 +208,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 type="text" 
                                 value={brand?.twitter || ''} 
                                 onChange={(e) => onUpdateBrand?.('twitter', e.target.value)}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                                 placeholder="e.g. https://twitter.com/acme"
                             />
                         </div>
@@ -229,13 +229,13 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                     checked={selectedElement.style?.isSticky !== false}
                                     onChange={(e) => onUpdate('style.isSticky', e.target.checked)}
                                 />
-                                <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                                <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-violet-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-violet-600"></div>
                             </label>
                         </div>
                         <div>
                             <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                                 <span>Logo Height</span>
-                                <span className="text-indigo-600">{selectedElement.style?.logoHeight ?? 40}px</span>
+                                <span className="text-violet-600">{selectedElement.style?.logoHeight ?? 40}px</span>
                             </label>
                             <input 
                                 type="range" 
@@ -259,7 +259,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                     value={selectedElement.style?.color || ''} 
                                     onChange={(e) => onUpdate('style.color', e.target.value)}
                                     placeholder="Default"
-                                    className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none uppercase font-mono"
+                                    className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 focus:border-transparent outline-none uppercase font-mono"
                                 />
                             </div>
                         </div>
@@ -276,7 +276,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                             <select 
                                 value={selectedElement.style?.layout || 'centered'} 
                                 onChange={(e) => onUpdate('style.layout', e.target.value)}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none bg-white"
                             >
                                 <option value="centered">Centered</option>
                                 <option value="left-aligned">Left Aligned</option>
@@ -289,7 +289,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 type="text" 
                                 value={selectedElement.copyright || ''} 
                                 onChange={(e) => onUpdate('copyright', e.target.value)}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                                 placeholder="e.g. © 2024 Acme Corp. All rights reserved."
                             />
                         </div>
@@ -308,7 +308,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                     value={selectedElement.style?.color || ''} 
                                     onChange={(e) => onUpdate('style.color', e.target.value)}
                                     placeholder="Default"
-                                    className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none uppercase font-mono"
+                                    className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 focus:border-transparent outline-none uppercase font-mono"
                                 />
                             </div>
                         </div>
@@ -341,7 +341,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 type="text" 
                                 value={selectedElement.style?.backgroundColor || '#ffffff'} 
                                 onChange={(e) => onUpdate('style.backgroundColor', e.target.value)}
-                                className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none uppercase font-mono"
+                                className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 focus:border-transparent outline-none uppercase font-mono"
                             />
                         </div>
                     </div>
@@ -363,7 +363,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 </button>
                             </div>
                         ) : (
-                            <label className="w-full p-4 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-500 hover:text-indigo-600 hover:border-indigo-500 cursor-pointer transition-colors bg-gray-50">
+                            <label className="w-full p-4 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-500 hover:text-violet-600 hover:border-violet-500 cursor-pointer transition-colors bg-gray-50">
                                 <Upload className="w-5 h-5 mb-1" />
                                 <span className="text-[10px] font-medium uppercase tracking-wider">Upload Bg Image</span>
                                 <input 
@@ -445,7 +445,7 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                     <div>
                         <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                             <span>Opacity</span>
-                            <span className="text-indigo-600">{selectedElement.style?.opacity ?? 1}</span>
+                            <span className="text-violet-600">{selectedElement.style?.opacity ?? 1}</span>
                         </label>
                         <input 
                             type="range" 

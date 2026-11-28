@@ -304,7 +304,7 @@ export default function SmartLinksDirectoryPage() {
               className={clsx(
                 "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer",
                 canCreateLink
-                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20 active:scale-95"
+                  ? "bg-violet-600 hover:bg-violet-700 text-white shadow-violet-500/20 active:scale-95"
                   : "bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 border border-gray-200 dark:border-zinc-700 hover:border-amber-400"
               )}
               title={canCreateLink ? 'Create a new Smart Link' : 'Upgrade subscription to create more links'}
@@ -341,7 +341,7 @@ export default function SmartLinksDirectoryPage() {
               <span>Paused: <strong className="text-gray-400 font-mono">{pausedLinksCount}</strong></span>
               {!isUnlimited && (
                 <span>
-                  Available Space: <strong className="text-blue-500 font-mono">{Math.max(0, quotaLimit - activeLinksCount)}</strong>
+                  Available Space: <strong className="text-violet-500 font-mono">{Math.max(0, quotaLimit - activeLinksCount)}</strong>
                 </span>
               )}
             </div>
@@ -354,7 +354,7 @@ export default function SmartLinksDirectoryPage() {
                 <span>{Math.max(0, quotaLimit - activeLinksCount)} active link slots available</span>
                 <Link
                   href="/traffic-director/subscription"
-                  className="text-blue-600 dark:text-blue-400 hover:underline font-semibold flex items-center gap-1 group"
+                  className="text-violet-600 dark:text-violet-400 hover:underline font-semibold flex items-center gap-1 group"
                 >
                   <span>Manage Plan & Quotas</span>
                   <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
@@ -410,7 +410,7 @@ export default function SmartLinksDirectoryPage() {
               placeholder="Search by link name or slug..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/90 text-xs text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:ring-2 focus:ring-blue-500 focus:outline-none transition shadow-sm"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/90 text-xs text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:ring-2 focus:ring-violet-500 focus:outline-none transition shadow-sm"
             />
           </div>
 
@@ -429,7 +429,7 @@ export default function SmartLinksDirectoryPage() {
           ────────────────────────────────────────────────────────────────────────── */}
       {loading ? (
         <div className="flex h-64 items-center justify-center">
-          <LogoLoader className="w-8 h-8 animate-spin text-indigo-500" />
+          <LogoLoader className="w-8 h-8 animate-spin text-violet-500" />
         </div>
       ) : filteredLinks.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -446,14 +446,14 @@ export default function SmartLinksDirectoryPage() {
                   router.push(`/traffic-director/links/${link.id}`);
                 }
               }}
-              className="group p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 hover:shadow-xl hover:shadow-blue-500/5 dark:hover:shadow-[0_0_30px_rgba(255,255,255,0.04)] hover:border-blue-400 dark:hover:border-blue-500/60 transition-all flex flex-col justify-between gap-4 cursor-pointer select-none"
+              className="group p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 hover:shadow-xl hover:shadow-violet-500/5 dark:hover:shadow-[0_0_30px_rgba(124,58,237,0.06)] hover:border-violet-400 dark:hover:border-violet-500/60 transition-all flex flex-col justify-between gap-4 cursor-pointer select-none"
             >
               {/* Top: Status & Link Name */}
               <div className="space-y-3">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <span className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1.5 ${link.isActive && cloakingEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}`} />
                   <h3
-                    className="text-base font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug break-words"
+                    className="text-base font-bold text-gray-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors line-clamp-2 leading-snug break-words"
                     title={link.name}
                   >
                     {link.name}
@@ -464,7 +464,7 @@ export default function SmartLinksDirectoryPage() {
                 <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-zinc-800/80 text-xs text-gray-500 dark:text-gray-400">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-gray-600 dark:text-gray-300">Rules Configured</span>
-                    <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-bold">
+                    <span className="px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 font-bold">
                       {link.rules?.length || 0}
                     </span>
                   </div>
@@ -514,7 +514,7 @@ export default function SmartLinksDirectoryPage() {
                       e.stopPropagation();
                       setEditingLink(link);
                     }}
-                    className="p-2 rounded-xl border border-gray-200 dark:border-zinc-700 text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                    className="p-2 rounded-xl border border-gray-200 dark:border-zinc-700 text-gray-500 hover:text-violet-600 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                     title="Edit Metadata & Domain"
                   >
                     <Settings2 className="w-4 h-4" />
@@ -539,7 +539,7 @@ export default function SmartLinksDirectoryPage() {
         </div>
       ) : (
         <div className="py-20 text-center rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-zinc-800/80 border border-blue-100 dark:border-white/10 flex items-center justify-center mx-auto text-blue-600 dark:text-blue-400">
+          <div className="w-12 h-12 rounded-2xl bg-violet-50 dark:bg-zinc-800/80 border border-violet-100 dark:border-white/10 flex items-center justify-center mx-auto text-violet-600 dark:text-violet-400">
             <GitFork className="w-6 h-6" />
           </div>
           <div>
@@ -567,7 +567,7 @@ export default function SmartLinksDirectoryPage() {
                 }
                 setIsCreateModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-500/20 active:scale-95 transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm shadow-violet-500/20 active:scale-95 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Create Smart Link

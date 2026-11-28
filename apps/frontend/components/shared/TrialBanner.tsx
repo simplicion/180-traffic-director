@@ -70,7 +70,7 @@ export function TrialBanner() {
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: EASE_FLUID }}
-        className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white px-4 py-2 text-xs font-medium shadow-sm"
+        className="relative overflow-hidden bg-gradient-to-r from-violet-700 via-purple-700 to-violet-800 text-white px-4 py-2 text-xs font-medium shadow-sm"
       >
         <div
           aria-hidden="true"

@@ -171,9 +171,9 @@ export default function CustomSelect({
                     "flex items-center justify-between w-full rounded-xl border text-left transition-all outline-none cursor-pointer select-none",
                     size === 'sm' ? "px-2.5 py-1.5 text-xs min-h-[34px]" : "px-3.5 py-2 text-sm min-h-[40px]",
                     isOpen 
-                        ? "border-indigo-500 ring-2 ring-indigo-500/20 bg-white dark:bg-slate-900" 
+                        ? "border-violet-500 ring-2 ring-violet-500/20 bg-white dark:bg-slate-900" 
                         : (activeHighlight && isSelected
-                            ? "bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 font-medium shadow-2xs"
+                            ? "bg-violet-50/70 dark:bg-violet-950/40 border-violet-300 dark:border-violet-700 text-violet-900 dark:text-violet-200 font-medium shadow-2xs"
                             : "bg-white dark:bg-slate-900 border-gray-200/90 dark:border-slate-800 text-gray-700 dark:text-gray-200 hover:border-gray-300 dark:hover:border-slate-700 hover:bg-gray-50/60 dark:hover:bg-slate-800/60"
                         ),
                     error ? "border-red-500" : "",
@@ -271,14 +271,14 @@ export default function CustomSelect({
                                         onClick={() => handleSelect(opt.value)}
                                         className={clsx(
                                             "w-full text-left px-2.5 py-1.5 text-xs rounded-lg flex items-center justify-between transition-colors whitespace-nowrap cursor-pointer",
-                                            isOptSelected ? "bg-indigo-50/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800"
+                                            isOptSelected ? "bg-violet-50/80 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-semibold" : "text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-slate-800"
                                         )}
                                     >
                                         <div className="flex items-center gap-1.5 truncate">
                                             {opt.icon && <span className="shrink-0">{opt.icon}</span>}
                                             <span className="truncate">{opt.label}</span>
                                         </div>
-                                        {isOptSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 ml-2" />}
+                                        {isOptSelected && <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0 ml-2" />}
                                     </button>
                                 );
                             })
@@ -288,7 +288,7 @@ export default function CustomSelect({
                             <button
                                 type="button"
                                 onClick={() => handleSelect(search.trim())}
-                                className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-indigo-50 dark:hover:bg-slate-800 text-indigo-700 dark:text-indigo-300 font-medium flex items-center gap-2 cursor-pointer"
+                                className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg hover:bg-violet-50 dark:hover:bg-slate-800 text-violet-700 dark:text-violet-300 font-medium flex items-center gap-2 cursor-pointer"
                             >
                                 <span className="opacity-75">Create</span> &quot;{search.trim()}&quot;
                             </button>

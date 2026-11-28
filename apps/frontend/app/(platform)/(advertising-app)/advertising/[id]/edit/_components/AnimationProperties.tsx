@@ -86,7 +86,7 @@ export default function AnimationProperties({ element, onUpdate }: AnimationProp
                                 onClick={() => handleUpdate(type, 'preset', preset.value)}
                                 className={`px-2 py-1.5 text-xs rounded-lg border text-center transition-all ${
                                     currentConfig.preset === preset.value 
-                                    ? 'bg-indigo-50 border-indigo-500 text-indigo-700 font-semibold shadow-sm' 
+                                    ? 'bg-violet-50 border-violet-500 text-violet-700 font-semibold shadow-sm' 
                                     : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
                                 }`}
                             >
@@ -137,7 +137,7 @@ export default function AnimationProperties({ element, onUpdate }: AnimationProp
                             <select
                                 value={currentConfig.easing || 'easeOut'}
                                 onChange={(e) => handleUpdate(type, 'easing', e.target.value)}
-                                className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                             >
                                 {EASING_OPTIONS.map(opt => (
                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -155,19 +155,19 @@ export default function AnimationProperties({ element, onUpdate }: AnimationProp
             <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-lg mb-4 w-full">
                 <button
                     onClick={() => setActiveTab('entrance')}
-                    className={`flex-1 flex justify-center items-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === 'entrance' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'}`}
+                    className={`flex-1 flex justify-center items-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === 'entrance' ? 'bg-white text-violet-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'}`}
                 >
                     <ArrowRight className="w-3.5 h-3.5" /> Entrance
                 </button>
                 <button
                     onClick={() => setActiveTab('hover')}
-                    className={`flex-1 flex justify-center items-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === 'hover' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'}`}
+                    className={`flex-1 flex justify-center items-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === 'hover' ? 'bg-white text-violet-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'}`}
                 >
                     <MousePointer2 className="w-3.5 h-3.5" /> Hover
                 </button>
                 <button
                     onClick={() => setActiveTab('loop')}
-                    className={`flex-1 flex justify-center items-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === 'loop' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'}`}
+                    className={`flex-1 flex justify-center items-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === 'loop' ? 'bg-white text-violet-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'}`}
                 >
                     <RefreshCcw className="w-3.5 h-3.5" /> Loop
                 </button>

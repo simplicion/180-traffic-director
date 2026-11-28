@@ -3,47 +3,53 @@
 @tailwind utilities;
 
 :root {
-  /* 180 Workspace Royal Blue & Indigo Theme */
-  --theme-color: #2563eb;
-  --primary-rgb: 37 99 235;
-  --primary-dark-rgb: 29 78 216; /* blue-700 */
+  /* 180 Workspace Enterprise Ad-Tech Theme: Royal Violet & Precision Emerald */
+  --theme-color: #7c3aed;
+  --primary-rgb: 124 58 237;        /* violet-600 */
+  --primary-dark-rgb: 109 40 217;   /* violet-700 */
 
-  --secondary: #6366f1;
+  --secondary: #10b981;             /* emerald-500 */
   --secondary-foreground: #ffffff;
+
+  --accent-violet: #7c3aed;
+  --accent-emerald: #10b981;
 
   --success: #10b981;
   --warning: #f59e0b;
   --danger: #ef4444;
 
-  --background: #f8fafc;
+  --background: #fafafa;
   --foreground: #09090b;
   --card: #ffffff;
   --card-foreground: #09090b;
   --border: #e4e4e7;
   --input: #e4e4e7;
-  --ring: #2563eb;
+  --ring: #7c3aed;
   --muted: #f4f4f5;
   --muted-foreground: #64748b;
-  --radius: 0.875rem;
+  --radius: 1rem;
 }
 
 .dark {
-  /* 180 Workspace SaaS Pro Max & Obsidian Dark Mode */
-  --theme-color: #3b82f6;
-  --primary-rgb: 59 130 246;
-  --primary-dark-rgb: 37 99 235; /* blue-600 */
+  /* 180 Workspace Carbon Obsidian & Imperial Violet Dark Mode */
+  --theme-color: #8b5cf6;
+  --primary-rgb: 139 92 246;        /* violet-500 */
+  --primary-dark-rgb: 124 58 237;   /* violet-600 */
 
-  --secondary: #6366f1;
+  --secondary: #10b981;
   --secondary-foreground: #ffffff;
 
-  --background: #000000;
+  --accent-violet: #8b5cf6;
+  --accent-emerald: #34d399;
+
+  --background: #090a0f;
   --foreground: #f4f4f5;
-  --card: #101012;
+  --card: #101117;
   --card-foreground: #ffffff;
-  --border: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.08);
   --input: rgba(255, 255, 255, 0.12);
-  --ring: #3b82f6;
-  --muted: #161619;
+  --ring: #8b5cf6;
+  --muted: #151620;
   --muted-foreground: #94a3b8;
 }
 
@@ -68,21 +74,21 @@
   }
 
   body {
-    @apply bg-slate-50 dark:bg-black text-gray-900 dark:text-zinc-100 font-sans antialiased leading-relaxed tracking-normal transition-colors duration-200;
+    @apply bg-[#fafafa] dark:bg-[#090a0f] text-slate-900 dark:text-zinc-100 font-sans antialiased leading-relaxed tracking-normal transition-colors duration-200;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-bold tracking-tight text-gray-950 dark:text-white;
+    @apply font-bold tracking-tight text-slate-950 dark:text-white;
   }
 }
 
 /* Glassmorphism panel complying with design-system.md */
 .glass-panel {
-  @apply backdrop-blur-md bg-white/70 dark:bg-zinc-950/70 border border-gray-200/80 dark:border-white/10;
+  @apply backdrop-blur-xl bg-white/70 dark:bg-[#101117]/80 border border-zinc-200/80 dark:border-white/10;
 }
 
 @layer components {
-  /* --- Typography Scale Hierarchy --- */
+  /* --- Typography Scale Hierarchy (Keitaro Standard) --- */
   .display-h1 {
     @apply text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] text-slate-950 dark:text-white;
   }
@@ -96,29 +102,41 @@
   }
 
   .body-lead {
-    @apply text-lg sm:text-xl text-slate-600 dark:text-slate-300 font-medium leading-relaxed;
+    @apply text-lg sm:text-xl text-slate-600 dark:text-zinc-400 font-medium leading-relaxed;
   }
 
   .body-standard {
-    @apply text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-normal;
+    @apply text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-normal;
   }
 
-  /* --- Glass Surfaces --- */
+  /* --- Institutional Glass Surfaces --- */
   .glass-card {
-    @apply rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl shadow-xl shadow-slate-900/5 transition-all duration-300;
+    @apply rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-[#101117]/80 backdrop-blur-xl shadow-xl shadow-slate-900/5 transition-all duration-300;
   }
 
   .glass-card-interactive {
-    @apply glass-card hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-2xl hover:-translate-y-1;
+    @apply glass-card hover:border-violet-400/60 dark:hover:border-violet-500/60 hover:shadow-2xl hover:shadow-violet-600/10 hover:-translate-y-1;
   }
 
   /* --- Button Hierarchy --- */
   .btn-primary {
-    @apply inline-flex h-12 md:h-14 items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm md:text-base px-8 shadow-xl shadow-blue-600/25 transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer whitespace-nowrap;
+    @apply inline-flex h-11 md:h-12 items-center justify-center rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm md:text-base px-7 shadow-lg shadow-violet-600/25 transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer whitespace-nowrap;
   }
 
   .btn-secondary {
-    @apply inline-flex h-12 md:h-14 items-center justify-center rounded-full border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 text-slate-800 dark:text-slate-200 font-bold text-sm md:text-base px-8 shadow-sm hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer whitespace-nowrap backdrop-blur-md;
+    @apply inline-flex h-11 md:h-12 items-center justify-center rounded-full border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 font-bold text-sm md:text-base px-7 shadow-sm hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer whitespace-nowrap backdrop-blur-md;
+  }
+
+  .btn-pill-tab {
+    @apply inline-flex items-center justify-center rounded-full px-5 py-2 text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer;
+  }
+
+  .btn-pill-tab-active {
+    @apply btn-pill-tab bg-white dark:bg-zinc-800 text-violet-600 dark:text-violet-300 shadow-sm border border-zinc-200/60 dark:border-white/10;
+  }
+
+  .btn-pill-tab-inactive {
+    @apply btn-pill-tab text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200;
   }
 }
 
@@ -126,14 +144,24 @@
   .bg-grid-pattern {
     background-size: 40px 40px;
     background-image: 
-      linear-gradient(to right, rgba(0,0,0,0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(0,0,0,0.04) 1px, transparent 1px);
+      linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
   }
   .bg-grid-pattern-dark {
     background-size: 40px 40px;
     background-image: 
-      linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+      linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  }
+
+  .watermark-text {
+    font-size: clamp(4rem, 15vw, 16rem);
+    font-weight: 900;
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+    user-select: none;
+    pointer-events: none;
+    text-transform: uppercase;
   }
 }
 
@@ -171,5 +199,3 @@
     animation: none !important;
   }
 }
-
-

@@ -152,16 +152,16 @@ export default function CodeElement({ element, isReadOnly = false }: CodeElement
     if (!html.trim()) {
         return (
             <div 
-                className="w-full flex flex-col items-center justify-center p-8 border-2 border-dashed border-indigo-200 hover:border-indigo-400 rounded-xl bg-indigo-50/30 text-gray-500 transition-all cursor-pointer group"
+                className="w-full flex flex-col items-center justify-center p-8 border-2 border-dashed border-violet-200 hover:border-violet-400 rounded-xl bg-violet-50/30 text-gray-500 transition-all cursor-pointer group"
             >
-                <div className="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
                     <Code2 className="w-6 h-6" />
                 </div>
                 <span className="text-sm font-bold text-gray-800">Embed Code Element</span>
                 <span className="text-xs text-gray-500 mt-1 text-center max-w-sm">
                     Click to add HTML, Meta Pixel conversion events, Google Ads tags, or third-party widgets.
                 </span>
-                <span className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-indigo-200 text-indigo-600 text-xs font-bold rounded-lg shadow-xs">
+                <span className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-violet-200 text-violet-600 text-xs font-bold rounded-lg shadow-xs">
                     + Insert Code in Sidebar
                 </span>
             </div>
@@ -195,7 +195,7 @@ export default function CodeElement({ element, isReadOnly = false }: CodeElement
             {/* Header bar */}
             <div className="flex items-center justify-between px-3.5 py-2.5 bg-gray-50 border-b border-gray-100">
                 <div className="flex items-center gap-2">
-                    <Code2 className="w-4 h-4 text-indigo-600" />
+                    <Code2 className="w-4 h-4 text-violet-600" />
                     <span className="text-xs font-bold text-gray-800">Custom Code Embed</span>
                     <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full flex items-center gap-1">
                         <CheckCircle2 className="w-2.5 h-2.5" /> Active on Live Site
@@ -205,7 +205,7 @@ export default function CodeElement({ element, isReadOnly = false }: CodeElement
                 {/* Detected Badges + Preview Toggle */}
                 <div className="flex items-center gap-1.5">
                     {hasMetaPixel && (
-                        <span className="text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200 px-1.5 py-0.5 rounded">
                             Meta Pixel
                         </span>
                     )}

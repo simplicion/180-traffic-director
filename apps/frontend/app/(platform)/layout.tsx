@@ -59,7 +59,7 @@ function PlatformLayoutInner({ children }: { children: React.ReactNode }) {
     (pathname.startsWith('/forms/') && pathname !== '/forms');
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50 dark:bg-black text-gray-900 dark:text-zinc-100 transition-colors duration-200">
+    <div className="flex flex-col lg:flex-row min-h-screen bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 selection:bg-violet-500/20 selection:text-violet-500 transition-colors duration-200">
       {/* 180 Traffic Director Collapsible Side Menu Navigation */}
       {!isFullBleedEditor && <TrafficDirectorSidebar />}
 

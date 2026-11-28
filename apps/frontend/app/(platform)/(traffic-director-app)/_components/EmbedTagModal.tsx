@@ -613,8 +613,8 @@ serve_safe_page($config);
           targetFile: 'index.html (<head>)',
           frameworks: 'Static HTML, Custom CMS',
           badge: 'Quick Tag',
-          badgeColor: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-          icon: <Code2 className="w-4 h-4 text-blue-500 shrink-0" />,
+          badgeColor: 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20',
+          icon: <Code2 className="w-4 h-4 text-violet-500 shrink-0" />,
           code: scriptTagCode
         },
         {
@@ -705,7 +705,7 @@ serve_safe_page($config);
     <div className="p-3.5 rounded-xl bg-gray-50/90 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/60 space-y-2">
       <div className="flex items-center justify-between text-xs">
         <span className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-          <Globe className="w-3.5 h-3.5 text-indigo-500" />
+          <Globe className="w-3.5 h-3.5 text-violet-500" />
           {contextLabel}
         </span>
         <span className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">
@@ -717,11 +717,11 @@ serve_safe_page($config);
         <button
           type="button"
           onClick={() => setIsDomainDropdownOpen(!isDomainDropdownOpen)}
-          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-left text-xs font-semibold text-gray-900 dark:text-white shadow-xs hover:border-indigo-400 dark:hover:border-indigo-500 transition cursor-pointer"
+          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-left text-xs font-semibold text-gray-900 dark:text-white shadow-xs hover:border-violet-400 dark:hover:border-violet-500 transition cursor-pointer"
         >
           <div className="flex items-center gap-2 truncate">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="font-mono text-xs text-indigo-600 dark:text-indigo-400 truncate font-bold">
+            <span className="font-mono text-xs text-violet-600 dark:text-violet-400 truncate font-bold">
               {selectedDomain || 'Select Domain'}
             </span>
             {selectedDomain === getDefaultEdgeDomain() && (
@@ -735,7 +735,7 @@ serve_safe_page($config);
               </span>
             )}
           </div>
-          <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${isDomainDropdownOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+          <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${isDomainDropdownOpen ? 'rotate-180 text-violet-600' : ''}`} />
         </button>
 
         {isDomainDropdownOpen && (
@@ -753,7 +753,7 @@ serve_safe_page($config);
                 }}
                 className={`w-full flex items-center justify-between px-3.5 py-2 text-xs transition cursor-pointer ${
                   selectedDomain === domain 
-                    ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 font-semibold' 
+                    ? 'bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-300 font-semibold' 
                     : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800'
                 }`}
               >
@@ -770,7 +770,7 @@ serve_safe_page($config);
                     </span>
                   )}
                 </div>
-                {selectedDomain === domain && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+                {selectedDomain === domain && <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />}
               </button>
             ))}
           </div>
@@ -801,7 +801,7 @@ serve_safe_page($config);
               onClick={() => setActiveTab('smart_link')}
               className={`py-2 px-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition cursor-pointer ${
                 activeTab === 'smart_link'
-                  ? 'bg-white dark:bg-zinc-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  ? 'bg-white dark:bg-zinc-900 text-violet-600 dark:text-violet-400 shadow-xs'
                   : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
@@ -845,7 +845,7 @@ serve_safe_page($config);
                   <button
                     type="button"
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-left text-xs font-semibold text-gray-900 dark:text-white shadow-xs hover:border-indigo-400 dark:hover:border-indigo-500 transition"
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-left text-xs font-semibold text-gray-900 dark:text-white shadow-xs hover:border-violet-400 dark:hover:border-violet-500 transition"
                   >
                     <div className="flex items-center gap-2.5 truncate">
                       {selectedItem.icon}
@@ -855,7 +855,7 @@ serve_safe_page($config);
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${selectedItem.badgeColor}`}>
                         {selectedItem.badge}
                       </span>
-                      <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                      <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180 text-violet-600' : ''}`} />
                     </div>
                   </button>
 
@@ -878,7 +878,7 @@ serve_safe_page($config);
                                 }}
                                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition ${
                                   snippetType === item.id 
-                                    ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 font-semibold' 
+                                    ? 'bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-300 font-semibold' 
                                     : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/60'
                                 }`}
                               >
@@ -895,7 +895,7 @@ serve_safe_page($config);
                                   <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${item.badgeColor}`}>
                                     {item.badge}
                                   </span>
-                                  {snippetType === item.id && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+                                  {snippetType === item.id && <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />}
                                 </div>
                               </button>
                             ))}
@@ -911,7 +911,7 @@ serve_safe_page($config);
               <div className="rounded-xl bg-gray-950 border border-gray-800 text-gray-100 overflow-hidden shadow-md">
                 <div className="flex items-center justify-between px-3.5 py-2 bg-gray-900/95 border-b border-gray-800 text-[11px]">
                   <div className="flex items-center gap-2">
-                    <Terminal className="w-3.5 h-3.5 text-indigo-400" />
+                    <Terminal className="w-3.5 h-3.5 text-violet-400" />
                     <span className="font-medium text-gray-300 text-xs">{selectedItem.label}</span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -926,7 +926,7 @@ serve_safe_page($config);
                     )}
                     <button
                       onClick={() => copyToClipboard(selectedItem.code, 'snippet')}
-                      className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs"
+                      className="px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs"
                     >
                       {copiedType === 'snippet' ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
                       {copiedType === 'snippet' ? 'Copied' : 'Copy Code'}
@@ -955,9 +955,9 @@ serve_safe_page($config);
                     </div>
 
                     {isServerSide && (
-                      <div className="p-2.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 text-[11px] text-indigo-900 dark:text-indigo-200 leading-relaxed space-y-1">
-                        <div className="font-semibold flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
-                          <Zap className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <div className="p-2.5 rounded-lg bg-violet-50/80 dark:bg-violet-950/40 border border-violet-100 dark:border-violet-900/60 text-[11px] text-violet-900 dark:text-violet-200 leading-relaxed space-y-1">
+                        <div className="font-semibold flex items-center gap-1.5 text-violet-700 dark:text-violet-300">
+                          <Zap className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                           Zero-Footprint Server-Side Integration
                         </div>
                         <p>
@@ -972,12 +972,12 @@ serve_safe_page($config);
                         value={verificationUrl}
                         onChange={(e) => setVerificationUrl(e.target.value)}
                         placeholder="https://yourbrand.com/promo-safe-page"
-                        className="flex-1 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="flex-1 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
                       />
                       <button
                         onClick={verifyInstallation}
                         disabled={verifying}
-                        className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold transition shadow-xs shrink-0 cursor-pointer"
+                        className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold transition shadow-xs shrink-0 cursor-pointer"
                       >
                         {verifying ? 'Testing...' : 'Verify'}
                       </button>
@@ -1038,7 +1038,7 @@ serve_safe_page($config);
               <div className="p-4 rounded-xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+                    <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400">
                       <Globe className="w-4 h-4" />
                     </div>
                     <div>
@@ -1070,7 +1070,7 @@ serve_safe_page($config);
                       />
                       <button
                         onClick={() => copyToClipboard(brandedUrl || '', 'branded')}
-                        className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs"
+                        className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs"
                       >
                         {copiedType === 'branded' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         Copy
@@ -1083,7 +1083,7 @@ serve_safe_page($config);
                       </span>
                       <button
                         onClick={() => setIsDomainManagerOpen(true)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline"
                       >
                         <Settings2 className="w-3.5 h-3.5" />
                         Manage Settings
@@ -1096,7 +1096,7 @@ serve_safe_page($config);
                       onClick={() => setIsDomainManagerOpen(true)}
                       className="w-full py-2.5 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold transition border border-gray-200 dark:border-zinc-800 flex items-center justify-center gap-2"
                     >
-                      <Globe className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <Globe className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                       Configure Custom Domain or Subdomain
                     </button>
                   </div>

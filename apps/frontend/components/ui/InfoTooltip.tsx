@@ -69,7 +69,7 @@ export default function InfoTooltip({
         type="button"
         aria-label={title || "More information"}
         className={clsx(
-          "p-0.5 rounded-full text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/40 transition-colors focus:outline-none",
+          "p-0.5 rounded-full text-gray-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-950/40 transition-colors focus:outline-none",
           iconClassName
         )}
       >

@@ -91,7 +91,7 @@ export default function CodeEditorModal({ isOpen, onClose, initialCode, onSave }
                 {/* Header */}
                 <div className="flex items-center justify-between p-3.5 px-5 border-b border-gray-100 bg-gray-50">
                     <div className="flex items-center gap-2.5 text-gray-800">
-                        <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center">
                             <Code2 className="w-4 h-4" />
                         </div>
                         <div>
@@ -103,7 +103,7 @@ export default function CodeEditorModal({ isOpen, onClose, initialCode, onSave }
                     <div className="flex items-center gap-3">
                         <button 
                             onClick={() => { onSave(code); onClose(); }} 
-                            className="px-5 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 transition-colors shadow-sm"
+                            className="px-5 py-2 bg-violet-600 text-white text-xs font-bold rounded-xl hover:bg-violet-700 transition-colors shadow-sm"
                         >
                             Save Code
                         </button>
@@ -123,7 +123,7 @@ export default function CodeEditorModal({ isOpen, onClose, initialCode, onSave }
                             key={idx}
                             type="button"
                             onClick={() => handleInsertSnippet(item.code)}
-                            className="px-2.5 py-1 bg-[#333] hover:bg-indigo-600 text-gray-200 hover:text-white rounded-md font-mono text-[11px] transition-colors shrink-0"
+                            className="px-2.5 py-1 bg-[#333] hover:bg-violet-600 text-gray-200 hover:text-white rounded-md font-mono text-[11px] transition-colors shrink-0"
                         >
                             {item.name}
                         </button>

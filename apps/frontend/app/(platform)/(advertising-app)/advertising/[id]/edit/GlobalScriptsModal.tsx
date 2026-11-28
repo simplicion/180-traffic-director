@@ -90,9 +90,9 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-4" style={{ zIndex: 99999 }}>
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[92vh] border border-gray-100 overflow-hidden">
                 {/* Header */}
-                <div className="p-4 px-6 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-indigo-50/40">
+                <div className="p-4 px-6 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-violet-50/40">
                     <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                        <div className="w-8 h-8 rounded-lg bg-violet-600 text-white flex items-center justify-center shadow-sm">
                             <FileCode2 className="w-4 h-4" />
                         </div>
                         <div>
@@ -107,8 +107,8 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
 
                 <div className="p-6 overflow-y-auto space-y-6 flex-1">
                     {/* Educational Banner */}
-                    <div className="bg-indigo-50/60 border border-indigo-100 rounded-xl p-3.5 flex gap-3 text-xs text-indigo-950">
-                        <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                    <div className="bg-violet-50/60 border border-violet-100 rounded-xl p-3.5 flex gap-3 text-xs text-violet-950">
+                        <Info className="w-4 h-4 text-violet-600 shrink-0 mt-0.5" />
                         <div className="leading-relaxed">
                             <span className="font-bold">Global vs Element Embed:</span> <strong>Global Scripts</strong> runs on <em>every page</em> (perfect for Meta Pixel base setup & GA4). For <em>conversion events</em> (e.g. Lead tracking on Thank You page), use the <strong>Embed Code Element</strong> in the canvas.
                         </div>
@@ -124,10 +124,10 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                             <button
                                 type="button"
                                 onClick={() => handleApplyTemplate('head', 'metaPixel')}
-                                className="p-2.5 text-left border border-blue-200 hover:border-blue-500 hover:bg-blue-50/50 rounded-xl text-xs font-bold text-blue-900 flex flex-col gap-1 transition-all"
+                                className="p-2.5 text-left border border-violet-200 hover:border-violet-500 hover:bg-violet-50/50 rounded-xl text-xs font-bold text-violet-900 flex flex-col gap-1 transition-all"
                             >
                                 <span className="flex items-center gap-1">🟦 Meta Pixel</span>
-                                <span className="text-[10px] text-blue-600 font-normal">Base + PageView</span>
+                                <span className="text-[10px] text-violet-600 font-normal">Base + PageView</span>
                             </button>
 
                             <button
@@ -173,7 +173,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                             onChange={(e) => updateBrand('headScript', e.target.value)}
                             rows={6}
                             spellCheck={false}
-                            className="w-full p-3 font-mono text-xs border border-gray-200 rounded-xl outline-none focus:border-indigo-500 focus:bg-white bg-gray-50 text-gray-800 transition-all resize-y"
+                            className="w-full p-3 font-mono text-xs border border-gray-200 rounded-xl outline-none focus:border-violet-500 focus:bg-white bg-gray-50 text-gray-800 transition-all resize-y"
                             placeholder="<!-- Paste Meta Pixel, Google Tag (gtag.js), or custom head scripts here -->"
                         />
                     </div>
@@ -192,7 +192,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                             onChange={(e) => updateBrand('bodyScript', e.target.value)}
                             rows={5}
                             spellCheck={false}
-                            className="w-full p-3 font-mono text-xs border border-gray-200 rounded-xl outline-none focus:border-indigo-500 focus:bg-white bg-gray-50 text-gray-800 transition-all resize-y"
+                            className="w-full p-3 font-mono text-xs border border-gray-200 rounded-xl outline-none focus:border-violet-500 focus:bg-white bg-gray-50 text-gray-800 transition-all resize-y"
                             placeholder="<!-- Paste Live Chat widgets (Intercom, Crisp), body tracking scripts, or deferred tags here -->"
                         />
                     </div>
@@ -202,7 +202,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                     <span className="text-xs text-gray-500 font-medium">Changes auto-save with website theme settings</span>
                     <button 
                         onClick={() => setIsOpen(false)}
-                        className="px-6 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 transition-colors shadow-sm"
+                        className="px-6 py-2 bg-violet-600 text-white text-xs font-bold rounded-xl hover:bg-violet-700 transition-colors shadow-sm"
                     >
                         Save & Close
                     </button>

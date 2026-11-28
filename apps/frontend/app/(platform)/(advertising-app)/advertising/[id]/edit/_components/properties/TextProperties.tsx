@@ -100,7 +100,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
         <div className="space-y-5 pt-4 border-t border-gray-100">
             {/* Header / Title */}
             <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black uppercase tracking-widest text-indigo-600 flex items-center gap-1.5">
+                <h4 className="text-xs font-black uppercase tracking-widest text-violet-600 flex items-center gap-1.5">
                     <Type className="w-3.5 h-3.5" />
                     Text Editor & Typography
                 </h4>
@@ -116,7 +116,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                     rows={3}
                     value={data.content || ''}
                     onChange={(e) => onUpdate('data.content', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none resize-y font-mono text-gray-800 bg-gray-50/50"
+                    className="w-full text-sm border border-gray-200 rounded-lg p-2.5 focus:ring-2 focus:ring-violet-500 focus:border-transparent outline-none resize-y font-mono text-gray-800 bg-gray-50/50"
                     placeholder="Enter your text here..."
                 />
                 
@@ -127,7 +127,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         <button
                             type="button"
                             onClick={() => onUpdate('data.content', `${data.content || ''} {{brand.companyName}}`)}
-                            className="px-2 py-0.5 text-[10px] font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded border border-indigo-200/60 transition-colors"
+                            className="px-2 py-0.5 text-[10px] font-semibold bg-violet-50 text-violet-600 hover:bg-violet-100 rounded border border-violet-200/60 transition-colors"
                         >
                             + Company Name
                         </button>
@@ -135,7 +135,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                             <button
                                 type="button"
                                 onClick={() => onUpdate('data.content', `${data.content || ''} {{brand.phone}}`)}
-                                className="px-2 py-0.5 text-[10px] font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded border border-indigo-200/60 transition-colors"
+                                className="px-2 py-0.5 text-[10px] font-semibold bg-violet-50 text-violet-600 hover:bg-violet-100 rounded border border-violet-200/60 transition-colors"
                             >
                                 + Phone
                             </button>
@@ -144,7 +144,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                             <button
                                 type="button"
                                 onClick={() => onUpdate('data.content', `${data.content || ''} {{brand.email}}`)}
-                                className="px-2 py-0.5 text-[10px] font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded border border-indigo-200/60 transition-colors"
+                                className="px-2 py-0.5 text-[10px] font-semibold bg-violet-50 text-violet-600 hover:bg-violet-100 rounded border border-violet-200/60 transition-colors"
                             >
                                 + Email
                             </button>
@@ -159,7 +159,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                 <CustomSelect 
                     value={style.tagName || 'div'} 
                     onChange={(e: any) => onUpdate('style.tagName', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                 >
                     <option value="h1">Heading 1 (h1) — Main Page Title</option>
                     <option value="h2">Heading 2 (h2) — Section Headline</option>
@@ -179,7 +179,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                 <CustomSelect 
                     value={style.fontFamily || 'inherit'} 
                     onChange={(e: any) => onUpdate('style.fontFamily', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                 >
                     {FONT_FAMILIES.map(f => (
                         <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
@@ -195,7 +195,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.fontWeight', isBold ? '400' : '700')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md font-bold transition-all text-xs ${
-                            isBold ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            isBold ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Bold"
                     >
@@ -205,7 +205,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.fontStyle', isItalic ? 'normal' : 'italic')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md transition-all text-xs ${
-                            isItalic ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            isItalic ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Italic"
                     >
@@ -215,7 +215,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => toggleDecoration('underline')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md transition-all text-xs ${
-                            isUnderline ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            isUnderline ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Underline"
                     >
@@ -225,7 +225,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => toggleDecoration('line-through')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md transition-all text-xs ${
-                            isStrikethrough ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            isStrikethrough ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Strikethrough"
                     >
@@ -238,7 +238,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex items-center justify-between">
                     <span>Font Size</span>
-                    <span className="text-xs font-mono font-bold text-indigo-600">{currentSizePx}px ({style.fontSize || '1rem'})</span>
+                    <span className="text-xs font-mono font-bold text-violet-600">{currentSizePx}px ({style.fontSize || '1rem'})</span>
                 </label>
                 <div className="flex items-center gap-2">
                     <div className="flex items-center bg-gray-100 rounded-lg border border-gray-200 overflow-hidden">
@@ -264,7 +264,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         <CustomSelect 
                             value={style.fontSize || '1rem'} 
                             onChange={(e: any) => onUpdate('style.fontSize', e.target.value)}
-                            className="w-full text-xs border border-gray-200 rounded-lg px-2 py-2 focus:ring-2 focus:ring-indigo-500 outline-none font-medium"
+                            className="w-full text-xs border border-gray-200 rounded-lg px-2 py-2 focus:ring-2 focus:ring-violet-500 outline-none font-medium"
                         >
                             {FONT_SIZE_PRESETS.map(s => (
                                 <option key={s.value} value={s.value}>{s.label}</option>
@@ -280,7 +280,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                 <CustomSelect 
                     value={style.fontWeight || '400'} 
                     onChange={(e: any) => onUpdate('style.fontWeight', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                 >
                     <option value="100">Thin (100)</option>
                     <option value="200">Extra Light (200)</option>
@@ -302,7 +302,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textAlign', 'left')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md transition-all ${
-                            textAlign === 'left' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textAlign === 'left' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Align Left"
                     >
@@ -312,7 +312,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textAlign', 'center')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md transition-all ${
-                            textAlign === 'center' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textAlign === 'center' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Align Center"
                     >
@@ -322,7 +322,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textAlign', 'right')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md transition-all ${
-                            textAlign === 'right' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textAlign === 'right' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Align Right"
                     >
@@ -332,7 +332,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textAlign', 'justify')}
                         className={`flex-1 py-1.5 flex items-center justify-center rounded-md transition-all ${
-                            textAlign === 'justify' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textAlign === 'justify' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Justify"
                     >
@@ -349,7 +349,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textTransform', 'none')}
                         className={`py-1.5 text-xs font-semibold rounded-md transition-all ${
-                            textTransform === 'none' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textTransform === 'none' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Normal / None"
                     >
@@ -359,7 +359,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textTransform', 'uppercase')}
                         className={`py-1.5 text-xs font-bold uppercase rounded-md transition-all ${
-                            textTransform === 'uppercase' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textTransform === 'uppercase' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="UPPERCASE"
                     >
@@ -369,7 +369,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textTransform', 'lowercase')}
                         className={`py-1.5 text-xs font-semibold lowercase rounded-md transition-all ${
-                            textTransform === 'lowercase' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textTransform === 'lowercase' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="lowercase"
                     >
@@ -379,7 +379,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="button"
                         onClick={() => onUpdate('style.textTransform', 'capitalize')}
                         className={`py-1.5 text-xs font-semibold capitalize rounded-md transition-all ${
-                            textTransform === 'capitalize' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
+                            textTransform === 'capitalize' ? 'bg-violet-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
                         }`}
                         title="Capitalize"
                     >
@@ -395,7 +395,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                     <CustomSelect
                         value={style.lineHeight || '1.5'}
                         onChange={(e: any) => onUpdate('style.lineHeight', e.target.value)}
-                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="1">Tight (1.0)</option>
                         <option value="1.2">Snug (1.2)</option>
@@ -410,7 +410,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                     <CustomSelect
                         value={style.letterSpacing || 'normal'}
                         onChange={(e: any) => onUpdate('style.letterSpacing', e.target.value)}
-                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="-0.05em">Tighter (-0.05em)</option>
                         <option value="-0.025em">Tight (-0.025em)</option>
@@ -435,7 +435,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                             onClick={() => onUpdate('style.color', color)}
                             className={`h-6 rounded-md border transition-all hover:scale-105 ${
                                 (style.color || '').toLowerCase() === color.toLowerCase()
-                                    ? 'border-indigo-600 ring-2 ring-indigo-500/30'
+                                    ? 'border-violet-600 ring-2 ring-violet-500/30'
                                     : 'border-gray-300/80'
                             }`}
                             style={{ backgroundColor: color }}
@@ -456,7 +456,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                         type="text" 
                         value={style.color || '#000000'} 
                         onChange={(e) => onUpdate('style.color', e.target.value)}
-                        className="flex-1 text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none font-mono uppercase"
+                        className="flex-1 text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none font-mono uppercase"
                         placeholder="#000000"
                     />
                 </div>
@@ -472,7 +472,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                     type="text" 
                     value={data.link || ''} 
                     onChange={(e) => onUpdate('data.link', e.target.value)}
-                    className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                     placeholder="e.g. https://example.com or #section"
                 />
                 {data.link && (
@@ -481,7 +481,7 @@ export default function TextProperties({ selectedElement, onUpdate, brand }: Pro
                             type="checkbox"
                             checked={data.openInNewTab !== false}
                             onChange={(e) => onUpdate('data.openInNewTab', e.target.checked)}
-                            className="rounded text-indigo-600 focus:ring-indigo-500"
+                            className="rounded text-violet-600 focus:ring-violet-500"
                         />
                         <span>Open link in new tab</span>
                     </label>

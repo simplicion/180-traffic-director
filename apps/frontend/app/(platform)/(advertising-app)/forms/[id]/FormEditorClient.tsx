@@ -1091,7 +1091,7 @@ export default function FormEditorClient() {
             value={field.placeholder || ''}
             onChange={(e) => updateField(index, 'placeholder', e.target.value)}
             placeholder="Type placeholder text for long answer..."
-            className="w-full px-3.5 py-2 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 focus:border-indigo-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic resize-none"
+            className="w-full px-3.5 py-2 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-400 focus:border-violet-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic resize-none"
           />
         ) : (
           <div className="w-full h-16 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-zinc-400">
@@ -1124,7 +1124,7 @@ export default function FormEditorClient() {
                     value={opt}
                     onChange={(e) => updateOption(index, optIdx, e.target.value)}
                     placeholder={`Option ${optIdx + 1}`}
-                    className="flex-1 px-2 py-1 text-xs text-zinc-800 dark:text-zinc-200 bg-transparent border-b border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-indigo-500 focus:outline-none transition-colors"
+                    className="flex-1 px-2 py-1 text-xs text-zinc-800 dark:text-zinc-200 bg-transparent border-b border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-violet-500 focus:outline-none transition-colors"
                   />
                   {optionsList.length > 1 && (
                     <button
@@ -1159,7 +1159,7 @@ export default function FormEditorClient() {
                     e.stopPropagation();
                     addOption(index);
                   }}
-                  className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-semibold flex items-center gap-1.5 py-1"
+                  className="text-xs text-violet-600 dark:text-violet-400 hover:underline font-semibold flex items-center gap-1.5 py-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add option</span>
@@ -1221,7 +1221,7 @@ export default function FormEditorClient() {
             value={field.placeholder || ''}
             onChange={(e) => updateField(index, 'placeholder', e.target.value)}
             placeholder="Placeholder date format (e.g. mm/dd/yyyy)..."
-            className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 focus:border-indigo-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic"
+            className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-400 focus:border-violet-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic"
           />
         ) : (
           <div className="w-full bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-zinc-400">
@@ -1246,7 +1246,7 @@ export default function FormEditorClient() {
               value={field.placeholder || ''}
               onChange={(e) => updateField(index, 'placeholder', e.target.value)}
               placeholder="you@company.com"
-              className="w-full pl-9 pr-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 focus:border-indigo-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic"
+              className="w-full pl-9 pr-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-400 focus:border-violet-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic"
             />
             <span className="text-zinc-400 text-xs font-bold absolute left-3.5 top-3">@</span>
           </div>
@@ -1263,7 +1263,7 @@ export default function FormEditorClient() {
             value={field.placeholder || ''}
             onChange={(e) => updateField(index, 'placeholder', e.target.value)}
             placeholder="Type placeholder text here (e.g. Jane Doe)..."
-            className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 focus:border-indigo-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic"
+            className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-400 focus:border-violet-600 focus:border-solid rounded-xl text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none transition-all placeholder:text-zinc-400 placeholder:italic"
           />
         ) : (
           <div className="w-full bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-zinc-400">
@@ -1276,7 +1276,7 @@ export default function FormEditorClient() {
   if (isLoading || !formId || formId === 'default') {
     return (
       <div className="flex-1 flex flex-col items-center justify-center min-h-[70vh] gap-3">
-        <LogoLoader size={48} className="w-12 h-12 text-indigo-600 animate-spin" />
+        <LogoLoader size={48} className="w-12 h-12 text-violet-600 animate-spin" />
         <p className="text-xs text-zinc-500 font-medium">Loading Form Studio...</p>
       </div>
     );
@@ -1304,7 +1304,7 @@ export default function FormEditorClient() {
               </h2>
               {effectiveId && (
                 <button onClick={() => copyToClipboard(effectiveId, 'Form ID')} title="Copy 10-Digit Form ID" className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 transition-colors">
-                  <Tag className="w-3 h-3 text-indigo-500" />
+                  <Tag className="w-3 h-3 text-violet-500" />
                   <span>#{effectiveId}</span>
                 </button>
               )}
@@ -1312,7 +1312,7 @@ export default function FormEditorClient() {
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                 (isHeadless ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) : formType === 'SALES_ACTIVITY')
                   ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-500/30'
-                  : 'bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-500/30'
+                  : 'bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30'
               }`}>
                 {(isHeadless ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) : formType === 'SALES_ACTIVITY') ? (
                   <>
@@ -1321,7 +1321,7 @@ export default function FormEditorClient() {
                   </>
                 ) : (
                   <>
-                    <FileText className="w-3 h-3 text-blue-500" />
+                    <FileText className="w-3 h-3 text-violet-500" />
                     <span>Form</span>
                   </>
                 )}
@@ -1343,14 +1343,14 @@ export default function FormEditorClient() {
                 onClick={() => setShowDesignPanel(!showDesignPanel)} 
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all shadow-xs ${
                   showDesignPanel 
-                    ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800 ring-2 ring-indigo-500/10' 
+                    ? 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-800 ring-2 ring-violet-500/10' 
                     : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                 }`}
                 title="Toggle Design & Theme Side Panel"
               >
                 <Palette className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Design Panel</span>
-                {showDesignPanel && <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />}
+                {showDesignPanel && <span className="w-1.5 h-1.5 rounded-full bg-violet-600 dark:bg-violet-400" />}
               </button>
             </>
           )}
@@ -1382,8 +1382,8 @@ export default function FormEditorClient() {
 
           {/* Live Auto-Save Status Indicator */}
           {saveStatus === 'saving' && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/60 dark:border-indigo-800 rounded-xl shadow-xs animate-in fade-in duration-150">
-              <LogoLoader size={12} className="w-3 h-3 animate-spin text-indigo-600 dark:text-indigo-400" />
+            <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 rounded-xl shadow-xs animate-in fade-in duration-150">
+              <LogoLoader size={12} className="w-3 h-3 animate-spin text-violet-600 dark:text-violet-400" />
               <span className="hidden sm:inline">Saving draft...</span>
             </div>
           )}
@@ -1410,7 +1410,7 @@ export default function FormEditorClient() {
           <button 
             onClick={handlePublish} 
             disabled={isPublishing || saveStatus === 'saving'} 
-            className="flex items-center gap-2 px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-md shadow-indigo-500/20 active:scale-95 disabled:opacity-50"
+            className="flex items-center gap-2 px-5 py-2 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl transition-all shadow-md shadow-violet-500/20 active:scale-95 disabled:opacity-50"
             title="Publish latest changes live"
           >
             {isPublishing ? (
@@ -1441,7 +1441,7 @@ export default function FormEditorClient() {
           const Icon = tab.icon;
           const isSelected = activeTab === tab.id;
           return (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition-all border-b-2 ${isSelected ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-zinc-900 border-x border-t border-zinc-200 dark:border-zinc-800' : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100/60 dark:hover:bg-zinc-800/40'}`}>
+            <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition-all border-b-2 ${isSelected ? 'border-violet-600 text-violet-600 dark:text-violet-400 bg-white dark:bg-zinc-900 border-x border-t border-zinc-200 dark:border-zinc-800' : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100/60 dark:hover:bg-zinc-800/40'}`}>
               <Icon className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
             </button>
@@ -1458,8 +1458,8 @@ export default function FormEditorClient() {
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-6 sm:p-7 shadow-xs relative overflow-hidden space-y-5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 flex items-center gap-1.5">
-                  <Sparkles className="w-3 h-3 text-indigo-500" />
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800 flex items-center gap-1.5">
+                  <Sparkles className="w-3 h-3 text-violet-500" />
                   Website Form Data Capture
                 </span>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
@@ -1468,7 +1468,7 @@ export default function FormEditorClient() {
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                   (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false)
                     ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-500/30'
-                    : 'bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-500/30'
+                    : 'bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30'
                 }`}>
                   {(settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) ? '⚡ Sales Pipeline Sync' : '📋 General Data Collection'}
                 </span>
@@ -1501,7 +1501,7 @@ export default function FormEditorClient() {
                 <button
                   type="button"
                   onClick={() => copyToClipboard(captureUrl, 'Submission URL')}
-                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-xs shrink-0"
+                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl transition-all shadow-xs shrink-0"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>Copy URL</span>
@@ -1513,7 +1513,7 @@ export default function FormEditorClient() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-zinc-100 dark:border-zinc-800">
               <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-100 dark:border-zinc-800 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                  <span className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 text-[11px] flex items-center justify-center font-black">1</span>
+                  <span className="w-5 h-5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400 text-[11px] flex items-center justify-center font-black">1</span>
                   <span>Paste URL in Form</span>
                 </div>
                 <p className="text-[11px] text-zinc-500 leading-tight">
@@ -1523,7 +1523,7 @@ export default function FormEditorClient() {
 
               <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-100 dark:border-zinc-800 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                  <span className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 text-[11px] flex items-center justify-center font-black">2</span>
+                  <span className="w-5 h-5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400 text-[11px] flex items-center justify-center font-black">2</span>
                   <span>Auto-Discovers Fields</span>
                 </div>
                 <p className="text-[11px] text-zinc-500 leading-tight">
@@ -1533,7 +1533,7 @@ export default function FormEditorClient() {
 
               <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-100 dark:border-zinc-800 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                  <span className="w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 text-[11px] flex items-center justify-center font-black">3</span>
+                  <span className="w-5 h-5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400 text-[11px] flex items-center justify-center font-black">3</span>
                   <span>Instant CRM & Leads</span>
                 </div>
                 <p className="text-[11px] text-zinc-500 leading-tight">
@@ -1548,7 +1548,7 @@ export default function FormEditorClient() {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                  <Code className="w-4 h-4 text-indigo-600" />
+                  <Code className="w-4 h-4 text-violet-600" />
                   How to Connect Your Website Form
                 </h3>
                 <p className="text-xs text-zinc-500">Copy ready-to-paste snippets for your custom website, CMS, or web app.</p>
@@ -1561,7 +1561,7 @@ export default function FormEditorClient() {
                     onClick={() => setHeadlessSnippetTab(tab)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                       headlessSnippetTab === tab 
-                        ? 'bg-white dark:bg-zinc-900 text-indigo-600 shadow-xs' 
+                        ? 'bg-white dark:bg-zinc-900 text-violet-600 shadow-xs' 
                         : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                     }`}
                   >
@@ -1626,7 +1626,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
                   <ol className="list-decimal pl-5 space-y-1 text-zinc-400">
                     <li>Select your Form element in Webflow Designer or Framer.</li>
                     <li>In the Form Settings panel, set <strong className="text-white">Method</strong> to <code className="bg-zinc-800 px-1.5 py-0.5 rounded text-emerald-400 font-mono">POST</code>.</li>
-                    <li>Set <strong className="text-white">Action / URL</strong> to <code className="bg-zinc-800 px-1.5 py-0.5 rounded text-indigo-400 font-mono">{captureUrl}</code>.</li>
+                    <li>Set <strong className="text-white">Action / URL</strong> to <code className="bg-zinc-800 px-1.5 py-0.5 rounded text-violet-400 font-mono">{captureUrl}</code>.</li>
                     <li>Ensure input fields have clean names (<code className="text-zinc-300">name</code>, <code className="text-zinc-300">email</code>, <code className="text-zinc-300">phone</code>, <code className="text-zinc-300">company</code>, <code className="text-zinc-300">budget</code>).</li>
                     <li>Publish your site! Submissions will flow into 180workspace CRM instantly.</li>
                   </ol>
@@ -1674,7 +1674,7 @@ print(response.json())`}
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-indigo-600" />
+                  <Layers className="w-4 h-4 text-violet-600" />
                   Auto-Discovered Schema & CRM Field Mappings
                 </h3>
                 <p className="text-xs text-zinc-500">
@@ -1687,7 +1687,7 @@ print(response.json())`}
               <button
                 type="button"
                 onClick={() => addField('TEXT')}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl hover:bg-indigo-100 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 rounded-xl hover:bg-violet-100 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Custom Field</span>
@@ -1696,7 +1696,7 @@ print(response.json())`}
 
             {fields.length === 0 ? (
               <div className="p-8 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl text-center space-y-2">
-                <div className="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 flex items-center justify-center mx-auto">
+                <div className="w-10 h-10 rounded-full bg-violet-50 dark:bg-violet-950/60 text-violet-600 flex items-center justify-center mx-auto">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">Schema-Free Auto-Discovery Ready</p>
@@ -1733,7 +1733,7 @@ print(response.json())`}
                           </span>
                         </td>
                         <td className="px-4 py-2.5">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800">
                             {field.type}
                           </span>
                         </td>
@@ -1809,7 +1809,7 @@ print(response.json())`}
 
             <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs p-6 space-y-4">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                <ShieldCheck className="w-5 h-5 text-violet-600" />
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Spam Bot Shield (Honeypot)</h3>
               </div>
               <div className="space-y-3">
@@ -1853,7 +1853,7 @@ print(response.json())`}
             <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-3 shadow-xs">
               <div className="flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-zinc-100 dark:border-zinc-800 mb-2.5">
                 <div className="flex items-center gap-2">
-                  <div className="p-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+                  <div className="p-1 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
                     <Layers className="w-4 h-4" />
                   </div>
                   <div>
@@ -1864,7 +1864,7 @@ print(response.json())`}
                 <button
                   type="button"
                   onClick={addPage}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800 rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all active:scale-95 shadow-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 border border-violet-200/80 dark:border-violet-800 rounded-xl hover:bg-violet-100 dark:hover:bg-violet-900/60 transition-all active:scale-95 shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Page / Step</span>
@@ -1881,14 +1881,14 @@ print(response.json())`}
                       key={page.id}
                       className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all shrink-0 cursor-pointer select-none ${
                         isCurrentPage
-                          ? 'bg-indigo-50/80 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 ring-2 ring-indigo-500/10 shadow-xs'
+                          ? 'bg-violet-50/80 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border-violet-300 dark:border-violet-700 ring-2 ring-violet-500/10 shadow-xs'
                           : 'bg-zinc-50 dark:bg-zinc-800/50 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                       }`}
                       onClick={() => setActivePageId(page.id)}
                     >
                       <div className="flex items-center gap-1.5">
                         <span className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
-                          isCurrentPage ? 'bg-indigo-600 text-white' : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300'
+                          isCurrentPage ? 'bg-violet-600 text-white' : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300'
                         }`}>
                           {pIdx + 1}
                         </span>
@@ -1906,7 +1906,7 @@ print(response.json())`}
                               type="button"
                               onClick={() => movePage(pIdx, pIdx - 1)}
                               title="Move step left"
-                              className="p-1 hover:text-indigo-600 text-zinc-400 rounded hover:bg-zinc-200/50 dark:hover:bg-zinc-700 transition-colors"
+                              className="p-1 hover:text-violet-600 text-zinc-400 rounded hover:bg-zinc-200/50 dark:hover:bg-zinc-700 transition-colors"
                             >
                               <ChevronLeft className="w-3 h-3" />
                             </button>
@@ -1916,7 +1916,7 @@ print(response.json())`}
                               type="button"
                               onClick={() => movePage(pIdx, pIdx + 1)}
                               title="Move step right"
-                              className="p-1 hover:text-indigo-600 text-zinc-400 rounded hover:bg-zinc-200/50 dark:hover:bg-zinc-700 transition-colors"
+                              className="p-1 hover:text-violet-600 text-zinc-400 rounded hover:bg-zinc-200/50 dark:hover:bg-zinc-700 transition-colors"
                             >
                               <ChevronRight className="w-3 h-3" />
                             </button>
@@ -1985,7 +1985,7 @@ print(response.json())`}
                       onBlur={() => setEditingTitle(false)}
                       onKeyDown={(e) => e.key === 'Enter' && setEditingTitle(false)}
                       placeholder="Untitled Form"
-                      className="w-full text-2xl font-bold text-zinc-900 dark:text-white bg-transparent border-b-2 border-indigo-500 focus:outline-none pb-1 placeholder:text-zinc-300"
+                      className="w-full text-2xl font-bold text-zinc-900 dark:text-white bg-transparent border-b-2 border-violet-500 focus:outline-none pb-1 placeholder:text-zinc-300"
                     />
                   ) : (
                     <h1 
@@ -2004,7 +2004,7 @@ print(response.json())`}
                       onBlur={() => setEditingDescription(false)}
                       placeholder="Form description"
                       rows={2}
-                      className="w-full text-sm text-zinc-600 dark:text-zinc-400 bg-transparent border-b-2 border-indigo-500 focus:outline-none pb-1 resize-none placeholder:text-zinc-300"
+                      className="w-full text-sm text-zinc-600 dark:text-zinc-400 bg-transparent border-b-2 border-violet-500 focus:outline-none pb-1 resize-none placeholder:text-zinc-300"
                     />
                   ) : (
                     <p 
@@ -2020,9 +2020,9 @@ print(response.json())`}
 
             {/* ─── ACTIVE STEP HEADER CARD (When multi-page form) ─── */}
             {pages.length > 1 && (
-              <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/80 p-5 shadow-xs space-y-3">
+              <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-violet-200/80 dark:border-violet-800/80 p-5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
                     Step {pages.findIndex(p => p.id === activePageId) + 1} of {pages.length} Details
                   </span>
@@ -2036,14 +2036,14 @@ print(response.json())`}
                     placeholder={`Step ${pages.findIndex(p => p.id === activePageId) + 1} Title (e.g. Professional Details)`}
                     value={pages.find(p => p.id === activePageId)?.title || ''}
                     onChange={(e) => updatePage(activePageId, 'title', e.target.value)}
-                    className="w-full text-base font-bold text-zinc-900 dark:text-white bg-transparent border-b border-zinc-200 dark:border-zinc-700 focus:border-indigo-500 focus:outline-none pb-1"
+                    className="w-full text-base font-bold text-zinc-900 dark:text-white bg-transparent border-b border-zinc-200 dark:border-zinc-700 focus:border-violet-500 focus:outline-none pb-1"
                   />
                   <input
                     type="text"
                     placeholder="Optional description or guidance for this step..."
                     value={pages.find(p => p.id === activePageId)?.description || ''}
                     onChange={(e) => updatePage(activePageId, 'description', e.target.value)}
-                    className="w-full text-xs text-zinc-600 dark:text-zinc-400 bg-transparent border-b border-zinc-100 dark:border-zinc-800 focus:border-indigo-500 focus:outline-none pb-1"
+                    className="w-full text-xs text-zinc-600 dark:text-zinc-400 bg-transparent border-b border-zinc-100 dark:border-zinc-800 focus:border-violet-500 focus:outline-none pb-1"
                   />
                 </div>
               </div>
@@ -2078,11 +2078,11 @@ print(response.json())`}
                     }}
                     className={`relative bg-white dark:bg-zinc-900 rounded-2xl border transition-all duration-200 cursor-pointer group ${
                       isDragging ? 'opacity-40 scale-[0.98]' : ''
-                    } ${isOver ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-zinc-950' : ''} ${
+                    } ${isOver ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-zinc-950' : ''} ${
                       isActive 
-                        ? 'border-indigo-500 shadow-lg shadow-indigo-500/10' 
+                        ? 'border-violet-500 shadow-lg shadow-violet-500/10' 
                         : isHovered
-                          ? 'border-indigo-300 dark:border-indigo-700/80 shadow-md ring-1 ring-indigo-500/20'
+                          ? 'border-violet-300 dark:border-violet-700/80 shadow-md ring-1 ring-violet-500/20'
                           : 'border-zinc-200 dark:border-zinc-800 shadow-sm hover:border-zinc-300 dark:hover:border-zinc-700'
                     }`}
                     style={isActive ? { borderLeftWidth: '4px', borderLeftColor: accentColor } : isHovered ? { borderLeftWidth: '4px', borderLeftColor: `${accentColor}88` } : {}}
@@ -2090,7 +2090,7 @@ print(response.json())`}
                     {/* Drag handle – centered horizontally at the top-middle of the field card */}
                     <div className="absolute top-1.5 left-1/2 -translate-x-1/2 z-10 cursor-grab active:cursor-grabbing select-none">
                       <div 
-                        className={`p-1 rounded-md text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all ${
+                        className={`p-1 rounded-md text-zinc-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all ${
                           isExpanded || isDragging ? 'opacity-100' : 'opacity-30 group-hover:opacity-100'
                         }`}
                         title="Drag to reorder field"
@@ -2107,7 +2107,7 @@ print(response.json())`}
                             value={field.label}
                             onChange={(e) => updateField(originalIndex, 'label', e.target.value)}
                             placeholder="Section heading"
-                            className="w-full text-base font-bold text-zinc-900 dark:text-white bg-transparent border-b-2 border-indigo-500 focus:outline-none pb-1"
+                            className="w-full text-base font-bold text-zinc-900 dark:text-white bg-transparent border-b-2 border-violet-500 focus:outline-none pb-1"
                             autoFocus
                           />
                         ) : (
@@ -2126,7 +2126,7 @@ print(response.json())`}
                             onChange={(e) => updateField(originalIndex, 'label', e.target.value)}
                             placeholder="Paragraph text..."
                             rows={2}
-                            className="w-full text-sm text-zinc-600 dark:text-zinc-400 bg-transparent border-b-2 border-indigo-500 focus:outline-none pb-1 resize-none"
+                            className="w-full text-sm text-zinc-600 dark:text-zinc-400 bg-transparent border-b-2 border-violet-500 focus:outline-none pb-1 resize-none"
                             autoFocus
                           />
                         ) : (
@@ -2144,7 +2144,7 @@ print(response.json())`}
                                 value={field.label}
                                 onChange={(e) => updateField(originalIndex, 'label', e.target.value)}
                                 placeholder="Question"
-                                className="w-full text-sm font-semibold text-zinc-900 dark:text-white bg-transparent border-b-2 border-indigo-500 focus:outline-none pb-1 placeholder:text-zinc-300"
+                                className="w-full text-sm font-semibold text-zinc-900 dark:text-white bg-transparent border-b-2 border-violet-500 focus:outline-none pb-1 placeholder:text-zinc-300"
                                 autoFocus
                               />
                               {isMandatoryLeadField(field) && (
@@ -2155,7 +2155,7 @@ print(response.json())`}
                             </div>
                           ) : (
                             <div className="flex items-center gap-2 flex-wrap">
-                              <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                              <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
                                 {field.label || <span className="text-zinc-300">Question</span>}
                                 {field.required && <span className="text-red-500 ml-0.5">*</span>}
                               </label>
@@ -2173,7 +2173,7 @@ print(response.json())`}
                               value={field.description || ''}
                               onChange={(e) => updateField(originalIndex, 'description', e.target.value)}
                               placeholder="Add description or guidance for this field (optional)"
-                              className="w-full text-xs text-zinc-500 bg-transparent border-b border-zinc-200 dark:border-zinc-700 focus:border-indigo-500 focus:outline-none pb-1 placeholder:text-zinc-300"
+                              className="w-full text-xs text-zinc-500 bg-transparent border-b border-zinc-200 dark:border-zinc-700 focus:border-violet-500 focus:outline-none pb-1 placeholder:text-zinc-300"
                             />
                           ) : (
                             field.description && (
@@ -2239,7 +2239,7 @@ print(response.json())`}
                                     disabled={isMandatoryLeadField(field)}
                                     onChange={(e) => updateField(originalIndex, 'required', e.target.checked)} 
                                   />
-                                  <div className="w-8 h-[18px] bg-gray-200 dark:bg-zinc-700 rounded-full peer-checked:bg-indigo-600 transition-colors" />
+                                  <div className="w-8 h-[18px] bg-gray-200 dark:bg-zinc-700 rounded-full peer-checked:bg-violet-600 transition-colors" />
                                   <div className="absolute top-[2px] left-[2px] w-[14px] h-[14px] bg-white rounded-full shadow transition-transform peer-checked:translate-x-[14px]" />
                                 </div>
                               </label>
@@ -2275,7 +2275,7 @@ print(response.json())`}
             <button 
               type="button"
               onClick={() => addField('TEXT')} 
-              className="w-full flex items-center justify-center gap-2 py-3.5 bg-white dark:bg-zinc-900 border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-indigo-500 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 rounded-2xl text-sm font-semibold text-indigo-600 dark:text-indigo-400 transition-all shadow-xs"
+              className="w-full flex items-center justify-center gap-2 py-3.5 bg-white dark:bg-zinc-900 border-2 border-dashed border-zinc-300 dark:border-zinc-800 hover:border-violet-500 hover:bg-violet-50/50 dark:hover:bg-violet-950/30 rounded-2xl text-sm font-semibold text-violet-600 dark:text-violet-400 transition-all shadow-xs"
             >
               <Plus className="h-5 w-5" />
               <span>Add question to {pages.find(p => p.id === activePageId)?.title || 'current step'}</span>
@@ -2325,7 +2325,7 @@ print(response.json())`}
                   value={settings.footerText || ''}
                   onChange={(e) => setSettings(prev => ({ ...prev, footerText: e.target.value }))}
                   placeholder="Footer note (e.g. 'We respect your privacy')"
-                  className="w-full text-center text-xs text-zinc-400 bg-transparent focus:outline-none focus:border-b focus:border-indigo-500 placeholder:text-zinc-300"
+                  className="w-full text-center text-xs text-zinc-400 bg-transparent focus:outline-none focus:border-b focus:border-violet-500 placeholder:text-zinc-300"
                 />
               </div>
             </div>
@@ -2339,7 +2339,7 @@ print(response.json())`}
                 {/* Panel Header */}
                 <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
                   <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-lg">
+                    <div className="p-1.5 bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 rounded-lg">
                       <Palette className="w-4 h-4" />
                     </div>
                     <div>
@@ -2367,7 +2367,7 @@ print(response.json())`}
                         type="button"
                         onClick={() => setSettings(prev => ({ ...prev, buttonColor: color }))}
                         className={`w-6 h-6 rounded-full border-2 transition-all ${
-                          settings.buttonColor === color ? 'border-zinc-900 dark:border-white scale-110 ring-2 ring-indigo-500/30' : 'border-transparent hover:scale-105'
+                          settings.buttonColor === color ? 'border-zinc-900 dark:border-white scale-110 ring-2 ring-violet-500/30' : 'border-transparent hover:scale-105'
                         }`}
                         style={{ backgroundColor: color }}
                       />
@@ -2388,7 +2388,7 @@ print(response.json())`}
                   <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Submit Button</label>
                   <div className="space-y-2">
                     <input
-                      className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500"
                       value={settings.submitButtonText || 'Submit Form'}
                       onChange={(e) => setSettings(prev => ({ ...prev, submitButtonText: e.target.value }))}
                       placeholder="e.g. Place Order, Submit"
@@ -2423,19 +2423,19 @@ print(response.json())`}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs p-2.5 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-200 dark:border-zinc-700">
                       <div className="flex items-center gap-2 truncate">
-                        <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                        <ImageIcon className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                         <span className="text-zinc-700 dark:text-zinc-300 truncate text-[11px] font-medium">
                           {settings.headerImage ? 'Header Banner' : 'No Header Banner'}
                         </span>
                       </div>
                       {settings.headerImage ? (
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <button type="button" onClick={() => headerFileRef.current?.click()} className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold">Change</button>
+                          <button type="button" onClick={() => headerFileRef.current?.click()} className="text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-semibold">Change</button>
                           <span className="text-zinc-300">•</span>
                           <button type="button" onClick={() => setSettings(prev => ({ ...prev, headerImage: '' }))} className="text-[10px] text-red-500 hover:underline font-semibold">Remove</button>
                         </div>
                       ) : (
-                        <button type="button" onClick={() => headerFileRef.current?.click()} className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold shrink-0">Upload</button>
+                        <button type="button" onClick={() => headerFileRef.current?.click()} className="text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-semibold shrink-0">Upload</button>
                       )}
                     </div>
                     {settings.headerImage && (
@@ -2449,19 +2449,19 @@ print(response.json())`}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs p-2.5 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-200 dark:border-zinc-700">
                       <div className="flex items-center gap-2 truncate">
-                        <ImageIcon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                        <ImageIcon className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                         <span className="text-zinc-700 dark:text-zinc-300 truncate text-[11px] font-medium">
                           {settings.footerImage ? 'Footer Banner' : 'No Footer Banner'}
                         </span>
                       </div>
                       {settings.footerImage ? (
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <button type="button" onClick={() => footerFileRef.current?.click()} className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold">Change</button>
+                          <button type="button" onClick={() => footerFileRef.current?.click()} className="text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-semibold">Change</button>
                           <span className="text-zinc-300">•</span>
                           <button type="button" onClick={() => setSettings(prev => ({ ...prev, footerImage: '' }))} className="text-[10px] text-red-500 hover:underline font-semibold">Remove</button>
                         </div>
                       ) : (
-                        <button type="button" onClick={() => footerFileRef.current?.click()} className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold shrink-0">Upload</button>
+                        <button type="button" onClick={() => footerFileRef.current?.click()} className="text-[10px] text-violet-600 dark:text-violet-400 hover:underline font-semibold shrink-0">Upload</button>
                       )}
                     </div>
                     {settings.footerImage && (
@@ -2545,12 +2545,12 @@ print(response.json())`}
                         </span>
                         {settings.backgroundImage ? (
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <button type="button" onClick={() => bgFileRef.current?.click()} className="text-[10px] text-indigo-600 hover:underline font-semibold">Change</button>
+                            <button type="button" onClick={() => bgFileRef.current?.click()} className="text-[10px] text-violet-600 hover:underline font-semibold">Change</button>
                             <span className="text-zinc-300">•</span>
                             <button type="button" onClick={() => setSettings(prev => ({ ...prev, backgroundImage: '' }))} className="text-[10px] text-red-500 hover:underline font-semibold">Remove</button>
                           </div>
                         ) : (
-                          <button type="button" onClick={() => bgFileRef.current?.click()} className="text-[10px] text-indigo-600 hover:underline font-semibold shrink-0">Upload</button>
+                          <button type="button" onClick={() => bgFileRef.current?.click()} className="text-[10px] text-violet-600 hover:underline font-semibold shrink-0">Upload</button>
                         )}
                       </div>
                       {settings.backgroundImage && (
@@ -2566,7 +2566,7 @@ print(response.json())`}
                 <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                   <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Footer Note / Disclaimer</label>
                   <input
-                    className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500"
                     value={settings.footerText || ''}
                     onChange={(e) => setSettings(prev => ({ ...prev, footerText: e.target.value }))}
                     placeholder="e.g. 🔒 We respect your privacy"
@@ -2580,7 +2580,7 @@ print(response.json())`}
                     <div>
                       <span className="text-[10px] text-zinc-400 block mb-0.5">Success Message</span>
                       <input
-                        className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500"
                         value={settings.successMessage || ''}
                         onChange={(e) => setSettings(prev => ({ ...prev, successMessage: e.target.value }))}
                         placeholder="e.g. Thanks! We'll be in touch."
@@ -2589,7 +2589,7 @@ print(response.json())`}
                     <div>
                       <span className="text-[10px] text-zinc-400 block mb-0.5 font-medium">Redirect URL on Submit (Optional)</span>
                       <input
-                        className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-zinc-800 dark:text-zinc-200"
+                        className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500 font-mono text-zinc-800 dark:text-zinc-200"
                         value={settings.redirectUrl || ''}
                         onChange={(e) => setSettings(prev => ({ ...prev, redirectUrl: e.target.value }))}
                         placeholder="https://yourwebsite.com/thank-you"
@@ -2601,7 +2601,7 @@ print(response.json())`}
                     <div>
                       <span className="text-[10px] text-zinc-400 block mb-0.5 font-medium">Meta Pixel Event Name (Optional)</span>
                       <input
-                        className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-zinc-800 dark:text-zinc-200"
+                        className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500 font-mono text-zinc-800 dark:text-zinc-200"
                         value={settings.pixelEventName || ''}
                         onChange={(e) => setSettings(prev => ({ ...prev, pixelEventName: e.target.value }))}
                         placeholder="Lead (Default), CompleteRegistration, etc."
@@ -2620,10 +2620,10 @@ print(response.json())`}
                       type="checkbox"
                       checked={Boolean(settings.disallowDuplicateSubmissions)}
                       onChange={(e) => setSettings(prev => ({ ...prev, disallowDuplicateSubmissions: e.target.checked }))}
-                      className="mt-0.5 w-4 h-4 text-indigo-600 rounded border-zinc-300 dark:border-zinc-700 focus:ring-indigo-500 cursor-pointer"
+                      className="mt-0.5 w-4 h-4 text-violet-600 rounded border-zinc-300 dark:border-zinc-700 focus:ring-violet-500 cursor-pointer"
                     />
                     <div className="space-y-0.5">
-                      <span className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      <span className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
                         No multiple submission from the same contact information
                       </span>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
@@ -2715,7 +2715,7 @@ print(response.json())`}
                     type="checkbox" 
                     checked={settings.salesSettings?.autoCreateActivity !== false} 
                     onChange={(e) => setSettings(prev => ({ ...prev, salesSettings: { ...(prev.salesSettings || {}), autoCreateActivity: e.target.checked } }))} 
-                    className="w-4 h-4 text-indigo-600 rounded border-zinc-300" 
+                    className="w-4 h-4 text-violet-600 rounded border-zinc-300" 
                   />
                   <span className="text-xs text-zinc-700 dark:text-zinc-300">Auto-create <strong>SalesActivity</strong> note in Lead timeline</span>
                 </label>
@@ -2728,7 +2728,7 @@ print(response.json())`}
           {/* API Key */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2"><div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 rounded-xl"><Key className="w-5 h-5" /></div><div><h3 className="text-sm font-bold text-zinc-900 dark:text-white">Form REST API Key</h3><p className="text-xs text-zinc-500">Use this key to fetch submissions from external apps.</p></div></div>
+              <div className="flex items-center gap-2"><div className="p-2 bg-violet-50 dark:bg-violet-950/60 text-violet-600 rounded-xl"><Key className="w-5 h-5" /></div><div><h3 className="text-sm font-bold text-zinc-900 dark:text-white">Form REST API Key</h3><p className="text-xs text-zinc-500">Use this key to fetch submissions from external apps.</p></div></div>
               <button onClick={() => setShowRegenerateConfirm(true)} disabled={isRegeneratingKey} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl hover:bg-amber-100 transition-colors">
                 {isRegeneratingKey ? (
                   <LogoLoader size={14} className="w-3.5 h-3.5 animate-spin text-amber-700 dark:text-amber-400" />
@@ -2740,7 +2740,7 @@ print(response.json())`}
             </div>
             <div className="flex items-center gap-2">
               <input readOnly value={apiKey || 'Generating key...'} className="flex-1 px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-800 dark:text-zinc-200" />
-              <button onClick={() => copyToClipboard(apiKey, 'API Key')} className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-sm"><Copy className="w-3.5 h-3.5" /> Copy</button>
+              <button onClick={() => copyToClipboard(apiKey, 'API Key')} className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl transition-all shadow-sm"><Copy className="w-3.5 h-3.5" /> Copy</button>
             </div>
           </div>
 
@@ -2748,7 +2748,7 @@ print(response.json())`}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div><h3 className="text-sm font-bold text-zinc-900 dark:text-white">Developer REST API Docs</h3><p className="text-xs text-zinc-500">Query form leads programmatically.</p></div>
-              <div className="flex gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg">{(['curl', 'javascript', 'python'] as const).map(lang => (<button key={lang} onClick={() => setCodeLang(lang)} className={`px-3 py-1 text-xs font-medium rounded-md uppercase transition-all ${codeLang === lang ? 'bg-white dark:bg-zinc-900 text-indigo-600 shadow-xs font-bold' : 'text-zinc-500'}`}>{lang}</button>))}</div>
+              <div className="flex gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg">{(['curl', 'javascript', 'python'] as const).map(lang => (<button key={lang} onClick={() => setCodeLang(lang)} className={`px-3 py-1 text-xs font-medium rounded-md uppercase transition-all ${codeLang === lang ? 'bg-white dark:bg-zinc-900 text-violet-600 shadow-xs font-bold' : 'text-zinc-500'}`}>{lang}</button>))}</div>
             </div>
             <div className="relative bg-zinc-950 rounded-xl p-4 border border-zinc-800 text-xs font-mono text-zinc-200 overflow-x-auto">
               {codeLang === 'curl' && <pre className="leading-relaxed">{`curl -X GET "${getApiBase()}/api/public/forms/${effectiveId}/api/submissions" \\\n  -H "X-API-Key: ${apiKey || 'fkey_YOUR_API_KEY'}"`}</pre>}
@@ -2760,7 +2760,7 @@ print(response.json())`}
           {/* Outbound Webhook */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <Webhook className="w-5 h-5 text-indigo-600" />
+              <Webhook className="w-5 h-5 text-violet-600" />
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Outbound Webhook</h3>
             </div>
             <p className="text-xs text-zinc-500">Push real-time lead payloads to Zapier, Make.com, n8n, or your custom CRM endpoints on every submission.</p>

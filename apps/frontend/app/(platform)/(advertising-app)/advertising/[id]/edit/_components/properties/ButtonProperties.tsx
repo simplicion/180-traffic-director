@@ -12,14 +12,14 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
 
     return (
         <div className="space-y-4 pt-4 border-t border-gray-100">
-            <h4 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-2">Button Settings</h4>
+            <h4 className="text-xs font-black uppercase tracking-widest text-violet-500 mb-2">Button Settings</h4>
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 block">Button Text</label>
                 <input 
                     type="text" 
                     value={selectedElement.data?.content || ''} 
                     onChange={(e) => onUpdate('data.content', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                     placeholder="Click Me"
                 />
             </div>
@@ -29,7 +29,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                     type="text" 
                     value={selectedElement.data?.link || ''} 
                     onChange={(e) => onUpdate('data.link', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-violet-500 outline-none"
                     placeholder="https://..."
                 />
             </div>
@@ -40,7 +40,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                     <CustomSelect 
                         value={selectedElement.style?.fontSize || '1rem'} 
                         onChange={(e: any) => onUpdate('style.fontSize', e.target.value)}
-                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="0.75rem">XS (0.75rem)</option>
                         <option value="0.875rem">SM (0.875rem)</option>
@@ -56,7 +56,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                     <CustomSelect 
                         value={selectedElement.style?.fontWeight || 'bold'} 
                         onChange={(e: any) => onUpdate('style.fontWeight', e.target.value)}
-                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="400">Normal</option>
                         <option value="500">Medium</option>
@@ -73,7 +73,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                 <CustomSelect 
                     value={selectedElement.style?.fontFamily || 'inherit'} 
                     onChange={(e: any) => onUpdate('style.fontFamily', e.target.value)}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                 >
                     <option value="inherit">Default</option>
                     <option value="Inter, sans-serif">Inter</option>
@@ -101,7 +101,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                             type="text" 
                             value={selectedElement.style?.backgroundColor || brand?.primaryColor || '#4f46e5'} 
                             onChange={(e) => onUpdate('style.backgroundColor', e.target.value)}
-                            className="w-full min-w-0 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none uppercase font-mono"
+                            className="w-full min-w-0 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none uppercase font-mono"
                         />
                     </div>
                 </div>
@@ -118,7 +118,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                             type="text" 
                             value={selectedElement.style?.color || '#ffffff'} 
                             onChange={(e) => onUpdate('style.color', e.target.value)}
-                            className="w-full min-w-0 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none uppercase font-mono"
+                            className="w-full min-w-0 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none uppercase font-mono"
                         />
                     </div>
                 </div>
@@ -154,7 +154,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                                     onUpdate('style.borderStyle', 'solid');
                                 }
                             }}
-                            className="w-full min-w-0 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none uppercase font-mono"
+                            className="w-full min-w-0 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none uppercase font-mono"
                         />
                     </div>
                 </div>
@@ -168,7 +168,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
                                 onUpdate('style.borderWidth', '1px');
                             }
                         }}
-                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-indigo-500 outline-none"
+                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
                     >
                         <option value="solid">Solid</option>
                         <option value="dashed">Dashed</option>
@@ -180,7 +180,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                     <span>Border Width</span>
-                    <span className="text-indigo-600">{selectedElement.style?.borderWidth || '0px'}</span>
+                    <span className="text-violet-600">{selectedElement.style?.borderWidth || '0px'}</span>
                 </label>
                 <input 
                     type="range" 
@@ -199,7 +199,7 @@ export default function ButtonProperties({ selectedElement, onUpdate, brand }: P
             <div>
                 <label className="text-xs font-semibold text-gray-600 mb-1.5 flex justify-between">
                     <span>Corner Radius</span>
-                    <span className="text-indigo-600">{selectedElement.style?.borderRadius || '0.5rem'}</span>
+                    <span className="text-violet-600">{selectedElement.style?.borderRadius || '0.5rem'}</span>
                 </label>
                 <input 
                     type="range" 

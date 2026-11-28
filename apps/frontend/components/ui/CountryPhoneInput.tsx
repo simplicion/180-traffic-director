@@ -355,7 +355,7 @@ export default function CountryPhoneInput({
             ? "border-red-400 dark:border-red-500/80 bg-red-50/30 dark:bg-red-950/20 ring-2 ring-red-500/20" 
             : isComplete
               ? "border-emerald-400 dark:border-emerald-500/80 bg-emerald-50/20 dark:bg-emerald-950/10"
-              : "border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:bg-white dark:focus-within:bg-zinc-800"
+              : "border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-500/20 focus-within:bg-white dark:focus-within:bg-zinc-800"
         )}
       >
         {/* ── COUNTRY SELECTOR BUTTON (Beside the number field) ── */}
@@ -422,7 +422,7 @@ export default function CountryPhoneInput({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Search country name or code (e.g. +91, India)..."
-                className="w-full pl-9 pr-8 py-2 text-xs bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400"
+                className="w-full pl-9 pr-8 py-2 text-xs bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400"
               />
               {searchQuery && (
                 <button
@@ -452,7 +452,7 @@ export default function CountryPhoneInput({
                     className={clsx(
                       "px-2 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition-all shrink-0 cursor-pointer",
                       isCurrent 
-                        ? "bg-indigo-600 text-white font-bold shadow-xs" 
+                        ? "bg-violet-600 text-white font-bold shadow-xs" 
                         : "bg-white dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 border border-zinc-200/80 dark:border-zinc-700/80 text-zinc-700 dark:text-zinc-300"
                     )}
                   >
@@ -487,7 +487,7 @@ export default function CountryPhoneInput({
                     className={clsx(
                       "w-full flex items-center justify-between px-3 py-2.5 text-left text-xs rounded-xl transition-all cursor-pointer min-h-[42px]",
                       isSelected 
-                        ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold" 
+                        ? "bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-bold" 
                         : isHighlighted
                           ? "bg-zinc-100 dark:bg-zinc-800/80 text-zinc-900 dark:text-white"
                           : "hover:bg-zinc-50 dark:hover:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300"
@@ -504,7 +504,7 @@ export default function CountryPhoneInput({
                       <span className="font-mono text-zinc-800 dark:text-zinc-200 font-bold text-xs bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">
                         +{c.phonecode}
                       </span>
-                      {isSelected && <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 stroke-[2.5]" />}
+                      {isSelected && <Check className="w-4 h-4 text-violet-600 dark:text-violet-400 stroke-[2.5]" />}
                     </div>
                   </button>
                 );

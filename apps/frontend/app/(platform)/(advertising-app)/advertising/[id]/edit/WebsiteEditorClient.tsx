@@ -184,7 +184,7 @@ function EditableText({ tagName: Tag = 'div', value, onChange, placeholder, clas
                 ref={editorRef}
                 contentEditable
                 suppressContentEditableWarning
-                className={`outline-none hover:ring-2 hover:ring-indigo-400 focus:ring-2 focus:ring-indigo-500 rounded px-1 transition-all ${className}`}
+                className={`outline-none hover:ring-2 hover:ring-violet-400 focus:ring-2 focus:ring-violet-500 rounded px-1 transition-all ${className}`}
                 style={style}
                 onMouseUp={checkSelection}
                 onKeyUp={checkSelection}
@@ -694,7 +694,7 @@ export default function WebsiteEditorClient() {
                 {message}
                 <button
                     onClick={() => { commitConfig(before); toast.dismiss(t.id); }}
-                    className="min-h-11 px-3 font-bold text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                    className="min-h-11 px-3 font-bold text-violet-600 hover:bg-violet-50 rounded-lg"
                 >
                     Undo
                 </button>
@@ -1043,7 +1043,7 @@ export default function WebsiteEditorClient() {
                     <h2 className="text-lg font-bold text-gray-900 mb-1">Couldn't open this website</h2>
                     <p className="text-sm text-gray-500 mb-6">{loadError || 'The website could not be loaded.'}</p>
                     <div className="flex flex-col gap-2">
-                        <button onClick={fetchWebsite} className="min-h-11 flex items-center justify-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">
+                        <button onClick={fetchWebsite} className="min-h-11 flex items-center justify-center gap-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold">
                             <RefreshCw className="w-4 h-4" /> Try again
                         </button>
                         <button onClick={() => router.push('/advertising')} className="min-h-11 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-bold">
@@ -1089,7 +1089,7 @@ export default function WebsiteEditorClient() {
                     onClick={() => setViewMode(mode)}
                     aria-pressed={viewMode === mode}
                     title={`${label} view${mode === 'desktop' ? '' : ` (edits become ${label.toLowerCase()} overrides)`}`}
-                    className={`flex items-center justify-center rounded-md transition-colors ${compact ? 'w-7 h-7' : 'min-h-11 min-w-11 px-3 gap-2'} ${viewMode === mode ? 'bg-white shadow-2xs text-indigo-600 ring-1 ring-indigo-100' : 'text-gray-500 hover:text-gray-900 hover:bg-white/70'}`}
+                    className={`flex items-center justify-center rounded-md transition-colors ${compact ? 'w-7 h-7' : 'min-h-11 min-w-11 px-3 gap-2'} ${viewMode === mode ? 'bg-white shadow-2xs text-violet-600 ring-1 ring-violet-100' : 'text-gray-500 hover:text-gray-900 hover:bg-white/70'}`}
                 >
                     <Icon className={compact ? "w-3.5 h-3.5" : "w-4 h-4"} />
                     {!compact && <span className="text-sm font-medium">{label}</span>}
@@ -1101,8 +1101,8 @@ export default function WebsiteEditorClient() {
     const renderSaveStatus = (compact = false) => (
         <>
             {saveStatus === 'saving' && (
-                <div title="Saving..." className={`${compact ? 'w-7 h-7' : 'min-w-11 min-h-11'} text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-lg animate-pulse flex items-center justify-center shadow-xs shrink-0`}>
-                    <LogoLoader className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} animate-spin text-indigo-600`} />
+                <div title="Saving..." className={`${compact ? 'w-7 h-7' : 'min-w-11 min-h-11'} text-violet-600 bg-violet-50 border border-violet-100 rounded-lg animate-pulse flex items-center justify-center shadow-xs shrink-0`}>
+                    <LogoLoader className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} animate-spin text-violet-600`} />
                 </div>
             )}
             {saveStatus === 'saved' && (
@@ -1200,7 +1200,7 @@ export default function WebsiteEditorClient() {
 
                     <div className="hidden md:flex items-center gap-1">
                         {renderDeviceToggle(false)}
-                        <button onClick={openLivePreview} className="min-h-11 flex items-center gap-2 px-3 rounded-md transition-colors hover:bg-gray-100 text-gray-600 hover:text-indigo-600" title="Preview Live Site">
+                        <button onClick={openLivePreview} className="min-h-11 flex items-center gap-2 px-3 rounded-md transition-colors hover:bg-gray-100 text-gray-600 hover:text-violet-600" title="Preview Live Site">
                             <Eye className="w-4 h-4" />
                             <span className="text-sm font-medium">Preview</span>
                         </button>
@@ -1219,15 +1219,15 @@ export default function WebsiteEditorClient() {
                     </div>
                     <button
                         onClick={() => { setShowSettings(true); setIsPanelCollapsed(false); }}
-                        className="min-h-11 flex items-center gap-2 px-4 text-sm font-bold rounded-lg transition-all duration-200 border bg-white hover:bg-indigo-50/70 hover:border-indigo-200 hover:text-indigo-600 text-gray-700 border-gray-200 shadow-xs active:scale-95"
+                        className="min-h-11 flex items-center gap-2 px-4 text-sm font-bold rounded-lg transition-all duration-200 border bg-white hover:bg-violet-50/70 hover:border-violet-200 hover:text-violet-600 text-gray-700 border-gray-200 shadow-xs active:scale-95"
                     >
-                        <Palette className="w-4 h-4 text-indigo-600" />
+                        <Palette className="w-4 h-4 text-violet-600" />
                         Edit Design
                     </button>
                     <button
                         onClick={performPublish}
                         disabled={isPublishing}
-                        className="min-h-11 px-4 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-all duration-200 border border-indigo-700 shadow-xs flex items-center gap-2 active:scale-95"
+                        className="min-h-11 px-4 text-sm font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-all duration-200 border border-violet-700 shadow-xs flex items-center gap-2 active:scale-95"
                         title={hasUnpublishedChanges ? (publishedSnapshot === null ? "Not live yet — publish to make this website visible to visitors" : "You have changes visitors can't see yet — publish to make them live") : "Visitors see the latest version"}
                     >
                         {isPublishing ? (
@@ -1251,7 +1251,7 @@ export default function WebsiteEditorClient() {
 
                 {/* Live Website Canvas */}
                 <div
-                    className={`flex-1 overflow-hidden flex flex-col justify-center items-center transition-colors relative ${viewMode !== 'desktop' ? 'bg-[#0b0c10] bg-[radial-gradient(#1e2230_1px,transparent_1px)] [background-size:20px_20px] py-6 px-4 overflow-x-auto' : 'bg-gray-100'} ${isCanvasDragOver ? 'bg-indigo-50/50' : ''}`}
+                    className={`flex-1 overflow-hidden flex flex-col justify-center items-center transition-colors relative ${viewMode !== 'desktop' ? 'bg-[#0b0c10] bg-[radial-gradient(#1e2230_1px,transparent_1px)] [background-size:20px_20px] py-6 px-4 overflow-x-auto' : 'bg-gray-100'} ${isCanvasDragOver ? 'bg-violet-50/50' : ''}`}
                     onClick={() => setSelectedElementId(null)}
                     onDragOver={(e) => handleDragOver(e)}
                     onDragLeave={handleDragLeave}
@@ -1260,7 +1260,7 @@ export default function WebsiteEditorClient() {
                     {/* Floating Device Info Badge */}
                     {viewMode !== 'desktop' && (
                         <div className="mb-3 flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur-md border border-white/10 rounded-full text-[11px] font-medium text-gray-300 shadow-sm pointer-events-none select-none">
-                            {viewMode === 'mobile' ? <Smartphone className="w-3.5 h-3.5 text-indigo-400" /> : <Tablet className="w-3.5 h-3.5 text-indigo-400" />}
+                            {viewMode === 'mobile' ? <Smartphone className="w-3.5 h-3.5 text-violet-400" /> : <Tablet className="w-3.5 h-3.5 text-violet-400" />}
                             <span>{viewMode === 'mobile' ? 'iPhone 16 Pro' : 'iPad Pro 11"'}</span>
                             <span className="text-white/20">•</span>
                             <span className="text-gray-400 font-mono text-[10px]">{viewMode === 'mobile' ? '393 × 852' : '834 × 1194'}</span>
@@ -1276,7 +1276,7 @@ export default function WebsiteEditorClient() {
                             : viewMode === 'tablet'
                                 ? 'w-[863px] h-[1000px] max-h-[calc(100vh-120px)] bg-[#16171b] rounded-[36px] p-3 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.9),0_0_0_1px_rgba(255,255,255,0.15)] border-[2.5px] border-[#292b34] flex flex-col'
                                 : 'w-full h-full flex flex-col overflow-x-auto'
-                        } ${isCanvasDragOver ? 'ring-4 ring-indigo-500 scale-[0.99] shadow-2xl' : ''}`}>
+                        } ${isCanvasDragOver ? 'ring-4 ring-violet-500 scale-[0.99] shadow-2xl' : ''}`}>
 
                         {/* Physical Hardware Buttons on Phone Chassis */}
                         {viewMode === 'mobile' && (
@@ -1299,7 +1299,7 @@ export default function WebsiteEditorClient() {
                                 <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[116px] h-[28px] bg-black rounded-full z-50 flex items-center justify-between px-3 pointer-events-none shadow-md shadow-black/60 ring-1 ring-white/10">
                                     <div className="w-3 h-3 rounded-full bg-[#0a0a0d] ring-1 ring-[#222530] flex items-center justify-center relative overflow-hidden">
                                         <div className="w-1.5 h-1.5 rounded-full bg-[#1e293b]/70" />
-                                        <div className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-blue-400/50" />
+                                        <div className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-violet-400/50" />
                                     </div>
                                     <div className="w-2.5 h-2.5 rounded-full bg-[#0d0f14]" />
                                 </div>
@@ -1350,7 +1350,7 @@ export default function WebsiteEditorClient() {
                         {config.header?.enabled !== false && activePage.showHeader !== false && (
                         <header
                             onClick={(e) => { e.stopPropagation(); setSelectedElementId('header'); }}
-                            className={`wb-ed-header flex items-center justify-between gap-6 group relative border-b border-black/5 ${config.header?.style?.isSticky !== false ? 'sticky top-0 z-40' : ''} transition-all cursor-pointer ring-0 hover:ring-2 hover:ring-indigo-500/50 hover:ring-inset`}
+                            className={`wb-ed-header flex items-center justify-between gap-6 group relative border-b border-black/5 ${config.header?.style?.isSticky !== false ? 'sticky top-0 z-40' : ''} transition-all cursor-pointer ring-0 hover:ring-2 hover:ring-violet-500/50 hover:ring-inset`}
                             style={{
                                 backgroundColor: config.header?.style?.backgroundColor || hfStyles.backgroundColor,
                                 color: config.header?.style?.color || hfStyles.color,
@@ -1473,7 +1473,7 @@ export default function WebsiteEditorClient() {
                             const inFlowSections = sections.filter((s: any) => s.type !== 'floating');
                             return (
                                 <main
-                                    className={`w-full flex-1 flex flex-col ${isCanvasDragOver && inFlowSections.length > 0 ? 'bg-indigo-50/10' : ''}`}
+                                    className={`w-full flex-1 flex flex-col ${isCanvasDragOver && inFlowSections.length > 0 ? 'bg-violet-50/10' : ''}`}
                                     onDragOver={(e) => {
                                         e.preventDefault();
                                         if (inFlowSections.length > 0) setIsCanvasDragOver(true);
@@ -1497,12 +1497,12 @@ export default function WebsiteEditorClient() {
                                         {/* Empty State / First Dropzone */}
                                         {inFlowSections.length === 0 ? (
                                             <div
-                                                className={`w-full min-h-[200px] py-12 transition-all duration-200 flex flex-col items-center justify-center px-4 relative z-50 ${nativeDragOverIndex === 0 || isCanvasDragOver ? 'bg-indigo-50 border-2 border-indigo-400 border-dashed' : 'bg-gray-50/90 border-2 border-dashed border-gray-200 hover:bg-gray-50'}`}
+                                                className={`w-full min-h-[200px] py-12 transition-all duration-200 flex flex-col items-center justify-center px-4 relative z-50 ${nativeDragOverIndex === 0 || isCanvasDragOver ? 'bg-violet-50 border-2 border-violet-400 border-dashed' : 'bg-gray-50/90 border-2 border-dashed border-gray-200 hover:bg-gray-50'}`}
                                                 onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setNativeDragOverIndex(0); }}
                                                 onDragLeave={(e) => { e.preventDefault(); if (nativeDragOverIndex === 0) setNativeDragOverIndex(null); }}
                                                 onDrop={(e) => handleDropzoneDrop(e, 0)}
                                             >
-                                                <div className="w-16 h-16 mb-4 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-500 shadow-inner">
+                                                <div className="w-16 h-16 mb-4 rounded-full bg-violet-100 flex items-center justify-center text-violet-500 shadow-inner">
                                                     <Plus className="w-8 h-8" />
                                                 </div>
                                                 <h3 className="text-xl font-bold text-gray-900 mb-2">Start Building Your Page</h3>
@@ -1511,19 +1511,19 @@ export default function WebsiteEditorClient() {
                                                 </p>
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); addSection('hero', 0); }}
-                                                    className="min-h-11 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold"
+                                                    className="min-h-11 px-4 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold"
                                                 >
                                                     Add a hero section
                                                 </button>
                                             </div>
                                         ) : (
                                             <div
-                                                className={`w-full transition-all duration-200 flex items-center justify-center -mb-2 relative z-50 ${nativeDragOverIndex === 0 ? 'h-20 bg-indigo-50 border-2 border-indigo-400 border-dashed rounded-lg mb-2 mt-4' : 'h-8 opacity-0 hover:h-8'}`}
+                                                className={`w-full transition-all duration-200 flex items-center justify-center -mb-2 relative z-50 ${nativeDragOverIndex === 0 ? 'h-20 bg-violet-50 border-2 border-violet-400 border-dashed rounded-lg mb-2 mt-4' : 'h-8 opacity-0 hover:h-8'}`}
                                                 onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setNativeDragOverIndex(0); }}
                                                 onDragLeave={(e) => { e.preventDefault(); if (nativeDragOverIndex === 0) setNativeDragOverIndex(null); }}
                                                 onDrop={(e) => handleDropzoneDrop(e, 0)}
                                             >
-                                                {nativeDragOverIndex === 0 && <span className="text-indigo-400 text-sm font-bold">Drop Section or Media Here</span>}
+                                                {nativeDragOverIndex === 0 && <span className="text-violet-400 text-sm font-bold">Drop Section or Media Here</span>}
                                             </div>
                                         )}
 
@@ -1532,12 +1532,12 @@ export default function WebsiteEditorClient() {
                                                 {renderNode(section)}
                                                 {/* Dropzone after this section */}
                                                 <div
-                                                    className={`w-full transition-all duration-200 flex items-center justify-center -my-2 relative z-50 ${nativeDragOverIndex === idx + 1 ? 'h-20 bg-indigo-50 border-2 border-indigo-400 border-dashed rounded-lg my-2' : 'h-8 opacity-0 hover:h-8'}`}
+                                                    className={`w-full transition-all duration-200 flex items-center justify-center -my-2 relative z-50 ${nativeDragOverIndex === idx + 1 ? 'h-20 bg-violet-50 border-2 border-violet-400 border-dashed rounded-lg my-2' : 'h-8 opacity-0 hover:h-8'}`}
                                                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setNativeDragOverIndex(idx + 1); }}
                                                     onDragLeave={(e) => { e.preventDefault(); if (nativeDragOverIndex === idx + 1) setNativeDragOverIndex(null); }}
                                                     onDrop={(e) => handleDropzoneDrop(e, idx + 1)}
                                                 >
-                                                    {nativeDragOverIndex === idx + 1 && <span className="text-indigo-400 text-sm font-bold">Drop Section or Media Here</span>}
+                                                    {nativeDragOverIndex === idx + 1 && <span className="text-violet-400 text-sm font-bold">Drop Section or Media Here</span>}
                                                 </div>
                                             </React.Fragment>
                                         ))}
@@ -1550,7 +1550,7 @@ export default function WebsiteEditorClient() {
                         {config.footer?.enabled !== false && activePage.showFooter !== false && (
                         <footer
                             onClick={(e) => { e.stopPropagation(); setSelectedElementId('footer'); }}
-                            className="border-t border-black/10 transition-all cursor-pointer ring-0 hover:ring-2 hover:ring-indigo-500/50 hover:ring-inset"
+                            className="border-t border-black/10 transition-all cursor-pointer ring-0 hover:ring-2 hover:ring-violet-500/50 hover:ring-inset"
                             style={{
                                 backgroundColor: config.footer?.style?.backgroundColor || hfStyles.backgroundColor,
                                 color: config.footer?.style?.color || hfStyles.color,
@@ -1687,7 +1687,7 @@ export default function WebsiteEditorClient() {
                                 <button
                                     onClick={performPublish}
                                     disabled={isPublishing}
-                                    className="h-7 px-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-all duration-200 border border-indigo-700 shadow-2xs flex items-center gap-1 active:scale-95 shrink-0"
+                                    className="h-7 px-2.5 text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-all duration-200 border border-violet-700 shadow-2xs flex items-center gap-1 active:scale-95 shrink-0"
                                     title={hasUnpublishedChanges ? (publishedSnapshot === null ? "Not live yet — publish to make this website visible to visitors" : "You have changes visitors can't see yet — publish to make them live") : "Visitors see the latest version"}
                                 >
                                     {isPublishing ? (

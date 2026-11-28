@@ -68,7 +68,7 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                         onClick={() => setSpacingType('outer')}
                         className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition-all ${
                             spacingType === 'outer'
-                                ? 'bg-indigo-600 text-white shadow-sm'
+                                ? 'bg-violet-600 text-white shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
                         }`}
                         title="Outer Spacing (Margin outside box)"
@@ -81,7 +81,7 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                         onClick={() => setSpacingType('inner')}
                         className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition-all ${
                             spacingType === 'inner'
-                                ? 'bg-indigo-600 text-white shadow-sm'
+                                ? 'bg-violet-600 text-white shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
                         }`}
                         title="Inner Spacing (Padding inside box)"
@@ -104,7 +104,7 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                         onClick={() => setIsUniform(true)}
                         className={`p-1 rounded transition-all ${
                             isUniform 
-                                ? 'bg-white text-indigo-600 shadow-xs' 
+                                ? 'bg-white text-violet-600 shadow-xs' 
                                 : 'text-gray-400 hover:text-gray-600'
                         }`}
                         title="Uniform Spacing"
@@ -116,7 +116,7 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                         onClick={() => setIsUniform(false)}
                         className={`p-1 rounded transition-all ${
                             !isUniform 
-                                ? 'bg-white text-indigo-600 shadow-xs' 
+                                ? 'bg-white text-violet-600 shadow-xs' 
                                 : 'text-gray-400 hover:text-gray-600'
                         }`}
                         title="Independent Sides"
@@ -156,7 +156,7 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                             type="number" min="0" max="15" step="0.5"
                             value={currentTop} 
                             onChange={(e) => handleSideChange('Top', parseFloat(e.target.value) || 0)}
-                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-semibold"
+                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 font-semibold"
                         />
                     </div>
                     
@@ -166,7 +166,7 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                             type="number" min="0" max="15" step="0.5"
                             value={currentBottom} 
                             onChange={(e) => handleSideChange('Bottom', parseFloat(e.target.value) || 0)}
-                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-semibold"
+                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 font-semibold"
                         />
                         <span className="text-[10px] font-bold text-gray-400 mt-0.5">Bottom</span>
                     </div>
@@ -178,7 +178,7 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                             type="number" min="0" max="15" step="0.5"
                             value={currentLeft} 
                             onChange={(e) => handleSideChange('Left', parseFloat(e.target.value) || 0)}
-                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-semibold"
+                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 font-semibold"
                         />
                     </div>
                     
@@ -188,14 +188,14 @@ export default function PaddingControl({ selectedElement, onUpdate }: Props) {
                             type="number" min="0" max="15" step="0.5"
                             value={currentRight} 
                             onChange={(e) => handleSideChange('Right', parseFloat(e.target.value) || 0)}
-                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-semibold"
+                            className="w-12 bg-white border border-gray-200 rounded text-xs text-center py-0.5 outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 font-semibold"
                         />
                         <span className="text-[10px] font-bold text-gray-400">Right</span>
                     </div>
 
                     {/* Center decorative box */}
-                    <div className="w-16 h-12 border-2 border-dashed border-indigo-200 bg-white rounded-lg mx-auto my-7 flex items-center justify-center">
-                        <span className="text-[9px] font-black uppercase text-indigo-400">
+                    <div className="w-16 h-12 border-2 border-dashed border-violet-200 bg-white rounded-lg mx-auto my-7 flex items-center justify-center">
+                        <span className="text-[9px] font-black uppercase text-violet-400">
                             {spacingType === 'outer' ? 'Box' : 'Content'}
                         </span>
                     </div>

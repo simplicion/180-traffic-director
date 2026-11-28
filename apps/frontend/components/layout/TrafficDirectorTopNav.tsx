@@ -91,7 +91,7 @@ export function TrafficDirectorTopNav() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-[#0c0c0e]/90 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/10 transition-colors">
+    <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-[#090a0f]/90 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/10 transition-colors">
       <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Left: Platform Brand & Architecture Identity */}
         <div className="flex items-center gap-6">
@@ -99,7 +99,7 @@ export function TrafficDirectorTopNav() {
             href="/traffic-director/links"
             className="flex items-center gap-3 group transition-all cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-white/10 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform overflow-hidden">
+            <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#101117] border border-zinc-200/80 dark:border-white/10 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform overflow-hidden">
               <img
                 src="/traffic-director-icon.svg"
                 alt="180 Traffic Director"
@@ -109,9 +109,9 @@ export function TrafficDirectorTopNav() {
             <div className="min-w-0 flex flex-col">
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-sm tracking-tight text-zinc-950 dark:text-white whitespace-nowrap block">
-                  <span className="text-blue-600 dark:text-blue-500">180</span> Traffic Director
+                  <span className="text-emerald-500 font-black">180</span> Traffic Director
                 </span>
-                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/50 dark:border-blue-800/50 shrink-0">
+                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/50 shrink-0">
                   EDGE
                 </span>
               </div>
@@ -129,7 +129,7 @@ export function TrafficDirectorTopNav() {
               className={clsx(
                 "flex items-center gap-2 px-3 py-1.5 rounded-xl font-semibold transition-all",
                 pathname.startsWith('/traffic-director/links')
-                  ? "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60"
+                  ? "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200/60 dark:border-violet-800/60"
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900"
               )}
             >
@@ -142,7 +142,7 @@ export function TrafficDirectorTopNav() {
               className={clsx(
                 "flex items-center gap-2 px-3 py-1.5 rounded-xl font-semibold transition-all",
                 pathname.startsWith('/forms')
-                  ? "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60"
+                  ? "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200/60 dark:border-violet-800/60"
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900"
               )}
             >
@@ -155,7 +155,7 @@ export function TrafficDirectorTopNav() {
               className={clsx(
                 "flex items-center gap-2 px-3 py-1.5 rounded-xl font-semibold transition-all",
                 pathname.startsWith('/advertising')
-                  ? "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60"
+                  ? "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200/60 dark:border-violet-800/60"
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900"
               )}
             >
@@ -173,12 +173,12 @@ export function TrafficDirectorTopNav() {
               className={clsx(
                 "flex items-center gap-2 px-3 py-1.5 rounded-xl font-semibold transition-all",
                 pathname === '/traffic-director/subscription'
-                  ? "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60"
+                  ? "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200/60 dark:border-violet-800/60"
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900"
               )}
               title="View Plan & Manage Subscription"
             >
-              <CreditCard className="w-3.5 h-3.5 text-indigo-500" />
+              <CreditCard className="w-3.5 h-3.5 text-violet-500" />
               <span>Subscription</span>
               {planTier && (
                 <span className={clsx(
@@ -214,7 +214,7 @@ export function TrafficDirectorTopNav() {
           {/* User Account / Profile Card */}
           <Link
             href="/traffic-director/profile"
-            className="flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 hover:border-indigo-500/40 transition cursor-pointer shadow-xs group"
+            className="flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 hover:border-violet-500/40 transition cursor-pointer shadow-xs group"
             title={`Signed in as ${userProfile.name} (${userProfile.email})`}
           >
             <div className="w-7 h-7 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center font-bold text-xs shrink-0 shadow-xs border border-zinc-800 dark:border-white/20 group-hover:scale-105 transition-transform">
