@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import axios from 'axios';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -429,7 +430,17 @@ app.use('/r', publicRoutingRoutes);
 app.use('/uploads', express.static(uploadDir));
 
 // ─── Public 180 Forms, Headless Capture & Website Builder Resolution ────────
-app.use('/api/public', advertisingPublicRoutes);
+// These endpoints are unauthenticated and write to the DB (form submissions,
+// lead captures), so they are throttled per-IP to blunt spam / enumeration /
+// DoS. The core redirect path (/r/:slug) is deliberately NOT limited here.
+const publicApiLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 60, // 60 requests per IP per minute
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many requests, please try again shortly.' },
+});
+app.use('/api/public', publicApiLimiter, advertisingPublicRoutes);
 
 // ─── Authenticated Management API ───────────────────────────────────────────
 app.use('/api/v1/traffic-director', protect, trafficDirectorRoutes);

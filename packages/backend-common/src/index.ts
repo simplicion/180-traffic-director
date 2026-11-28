@@ -9,6 +9,7 @@ export {
   type AutomationEvent,
 } from './automation';
 export { emitSocket, registerSocketProvider } from './socket';
+export { EmailService } from './email.service';
 export {
   getCache,
   setCache,

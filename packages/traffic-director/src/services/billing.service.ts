@@ -589,9 +589,12 @@ export class TrafficDirectorBillingService {
     const maxWebsites = maxLinks;
 
     const isUnlimited = maxLinks === -1;
-    const quotaUsedPercent = isUnlimited ? 0 : Math.min(100, Math.round((currentLinksCount / maxLinks) * 100));
-    const formsQuotaUsedPercent = isUnlimited ? 0 : Math.min(100, Math.round((currentFormsCount / maxForms) * 100));
-    const websitesQuotaUsedPercent = isUnlimited ? 0 : Math.min(100, Math.round((currentWebsitesCount / maxWebsites) * 100));
+    // Guard against division-by-zero (max <= 0 from a misconfigured plan) which would yield NaN/Infinity.
+    const usedPercent = (used: number, max: number) =>
+      max > 0 ? Math.min(100, Math.round((used / max) * 100)) : used > 0 ? 100 : 0;
+    const quotaUsedPercent = isUnlimited ? 0 : usedPercent(currentLinksCount, maxLinks);
+    const formsQuotaUsedPercent = isUnlimited ? 0 : usedPercent(currentFormsCount, maxForms);
+    const websitesQuotaUsedPercent = isUnlimited ? 0 : usedPercent(currentWebsitesCount, maxWebsites);
 
     // canCreateMore*: active subscription or unexpired 7-day trial AND quota available
     const canCreateMoreLinks = isSubscriptionActive && (isUnlimited || currentLinksCount < maxLinks);
@@ -1032,11 +1035,13 @@ export class TrafficDirectorBillingService {
       planTier = 'ENTERPRISE';
     } else if (session.title?.toLowerCase().includes('pro')) {
       planTier = 'PRO';
-    } else if (session.amount) {
-      if (session.amount >= 75) planTier = 'ENTERPRISE';
-      else if (session.amount >= 50) planTier = 'PRO';
-      else planTier = 'STARTER';
     }
+    // NOTE: No amount-based tier fallback. The charged `amount` is in the
+    // customer's currency (e.g. INR), so a numeric threshold both misreads
+    // non-USD payments and over-grants in USD (an $80 PRO payment is >= 75 and
+    // would wrongly unlock ENTERPRISE). When tier can't be derived from
+    // planTier/planCode/title we default to STARTER (least privilege) rather
+    // than guessing high.
 
     const dynamicPlans = await this.getPlans();
     const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
@@ -1145,7 +1150,12 @@ export class TrafficDirectorBillingService {
    */
   static verifyWebhookSignature(payloadString: string, signatureHeader: string, secret?: string, timestampHeader?: string): boolean {
     const webhookSecret = secret || process.env.TRAFFIC_DIRECTOR_WEBHOOK_SECRET || process.env.TRAFFIC_DIRECTOR_CLIENT_SECRET || process.env.CLIENT_SECRET;
-    if (!webhookSecret || !signatureHeader) return true;
+    const isProd = process.env.NODE_ENV === 'production';
+    // No secret configured: fail CLOSED in production (never trust an
+    // unverifiable paid-subscription webhook), allow in dev for local testing.
+    if (!webhookSecret) return !isProd;
+    // Secret is configured but the request carries no signature → reject.
+    if (!signatureHeader) return false;
 
     try {
       // 1. Stripe-compatible format: t=TIMESTAMP,v1=SIGNATURE
@@ -1187,6 +1197,12 @@ export class TrafficDirectorBillingService {
    * 4. Process incoming signed webhook from 180 Pay
    */
   static async handleWebhookEvent(payload: any, signatureHeader?: string, rawBody?: string, secret?: string, timestampHeader?: string) {
+    // In production an unsigned webhook (no signature or no raw body to verify
+    // against) must be rejected outright — otherwise a caller could activate a
+    // paid subscription by simply omitting the signature.
+    if (process.env.NODE_ENV === 'production' && (!signatureHeader || !rawBody)) {
+      throw new Error('Unsigned webhook rejected: signature header and raw body are required');
+    }
     if (signatureHeader && rawBody) {
       const isValid = this.verifyWebhookSignature(rawBody, signatureHeader, secret, timestampHeader);
       if (!isValid) {
@@ -1227,11 +1243,9 @@ export class TrafficDirectorBillingService {
         planTier = 'ENTERPRISE';
       } else if (data.title?.toLowerCase().includes('pro')) {
         planTier = 'PRO';
-      } else if (data.amount) {
-        if (data.amount >= 75) planTier = 'ENTERPRISE';
-        else if (data.amount >= 50) planTier = 'PRO';
-        else planTier = 'STARTER';
       }
+      // NOTE: No amount-based tier fallback — see activateSubscriptionFromSessionRecord.
+      // Charged amount is currency-dependent and over-grants; default STARTER (least privilege).
 
       const dynamicPlans = await this.getPlans();
       const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;

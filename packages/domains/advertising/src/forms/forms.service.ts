@@ -51,6 +51,19 @@ export class FormsService {
     return providedUserId || requestContext.getStore()?.userId;
   }
 
+  /**
+   * Resolve the acting user id for tenant-scoped operations, throwing when none is
+   * available. Authenticated form/submission management must never fall back to an
+   * unscoped query (which would expose or mutate another tenant's data).
+   */
+  private static requireUserId(providedUserId?: string): string {
+    const userId = this.resolveUserId(providedUserId);
+    if (!userId) {
+      throw new Error('Authentication required');
+    }
+    return userId;
+  }
+
   public static invalidateFormCache(identifier?: string) {
     if (identifier) {
       this.formCache.delete(identifier);
@@ -192,8 +205,12 @@ export class FormsService {
     let resolvedFormCode = formCode && formCode.length === 10 ? formCode : this.generate10CharId();
     let slug = data.slug || resolvedFormCode;
 
-    const existing = await db.form.findUnique({ where: { slug } });
-    if (existing) {
+    // Guard against slug collisions (slug is unique in the DB). Retry with freshly
+    // generated codes a bounded number of times so a rare collision does not surface
+    // as a raw unique-constraint error.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const existing = await db.form.findUnique({ where: { slug } });
+      if (!existing) break;
       resolvedFormCode = this.generate10CharId();
       slug = resolvedFormCode;
     }
@@ -246,8 +263,8 @@ export class FormsService {
   }
 
   static async getForms(userId?: string) {
-    const effectiveUserId = this.resolveUserId(userId);
-    const where: any = effectiveUserId ? { userId: effectiveUserId } : {};
+    const effectiveUserId = this.requireUserId(userId);
+    const where: any = { userId: effectiveUserId };
 
     const forms = await db.form.findMany({
       where,
@@ -272,10 +289,10 @@ export class FormsService {
   }
 
   static async getFormById(id: string, userId?: string) {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const where: any = {
       OR: [{ id }, { slug: id }, { formCode: id }],
-      ...(effectiveUserId ? { userId: effectiveUserId } : {})
+      userId: effectiveUserId
     };
 
     const form = await db.form.findFirst({
@@ -346,12 +363,12 @@ export class FormsService {
     userId?: string
   ) {
     const { title, description, isActive, formType, formCode, fields, settings } = data;
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
 
     const existingForm = await db.form.findFirst({
       where: {
         OR: [{ id }, { slug: id }, { formCode: id }],
-        ...(effectiveUserId ? { userId: effectiveUserId } : {})
+        userId: effectiveUserId
       }
     });
 
@@ -442,11 +459,11 @@ export class FormsService {
   }
 
   static async regenerateApiKey(id: string, userId?: string) {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const form = await db.form.findFirst({
       where: {
         OR: [{ id }, { slug: id }, { formCode: id }],
-        ...(effectiveUserId ? { userId: effectiveUserId } : {})
+        userId: effectiveUserId
       }
     });
     if (!form) {
@@ -464,11 +481,11 @@ export class FormsService {
   }
 
   static async deleteForm(id: string, userId?: string) {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const form = await db.form.findFirst({
       where: {
         OR: [{ id }, { slug: id }, { formCode: id }],
-        ...(effectiveUserId ? { userId: effectiveUserId } : {})
+        userId: effectiveUserId
       }
     });
 
@@ -487,11 +504,11 @@ export class FormsService {
   static async deleteSubmissions(submissionIds: string[], userId?: string) {
     if (!submissionIds || submissionIds.length === 0) return { deletedCount: 0, deletedLeadsCount: 0 };
 
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const submissions = await db.formSubmission.findMany({
       where: {
         id: { in: submissionIds },
-        ...(effectiveUserId ? { form: { userId: effectiveUserId } } : {})
+        form: { userId: effectiveUserId }
       },
       select: { id: true }
     });
@@ -522,11 +539,11 @@ export class FormsService {
   }
 
   static async deleteAllSubmissions(formId: string, userId?: string) {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const form = await db.form.findFirst({
       where: {
         OR: [{ id: formId }, { slug: formId }, { formCode: formId }],
-        ...(effectiveUserId ? { userId: effectiveUserId } : {})
+        userId: effectiveUserId
       }
     });
 
@@ -548,11 +565,11 @@ export class FormsService {
   }
 
   static async getFormSubmissions(id: string, userId?: string) {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const form = await db.form.findFirst({
       where: {
         OR: [{ id }, { slug: id }, { formCode: id }],
-        ...(effectiveUserId ? { userId: effectiveUserId } : {})
+        userId: effectiveUserId
       }
     });
 
@@ -580,11 +597,11 @@ export class FormsService {
   }
 
   static async updateSubmissionStatus(submissionId: string, status: string, userId?: string) {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const submission = await db.formSubmission.findFirst({
       where: {
         id: submissionId,
-        ...(effectiveUserId ? { form: { userId: effectiveUserId } } : {})
+        form: { userId: effectiveUserId }
       }
     });
 
@@ -606,11 +623,11 @@ export class FormsService {
   }
 
   static async exportSubmissionsCsv(id: string, userId?: string): Promise<{ filename: string; csv: string }> {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     const form = await db.form.findFirst({
       where: {
         OR: [{ id }, { slug: id }, { formCode: id }],
-        ...(effectiveUserId ? { userId: effectiveUserId } : {})
+        userId: effectiveUserId
       },
       include: {
         fields: { orderBy: { order: 'asc' } }
@@ -632,7 +649,16 @@ export class FormsService {
     const fieldHeaders = form.fields.map((f: any) => f.label.replace(/"/g, '""'));
     const headers = ['Submission ID', 'Date & Time', 'Status', ...fieldHeaders, 'IP Address', 'Referrer'];
 
-    const escapeCsv = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const escapeCsv = (val: any) => {
+      let str = String(val ?? '');
+      // Neutralize CSV/formula injection: a leading =, +, -, @, tab or CR can be
+      // interpreted as a formula by spreadsheet apps (Excel/Sheets) when the export
+      // is opened. Prefix such values with a single quote so they render as text.
+      if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    };
 
     const rows = submissions.map((sub: any) => {
       const fieldValues = form.fields.map((f: any) => {

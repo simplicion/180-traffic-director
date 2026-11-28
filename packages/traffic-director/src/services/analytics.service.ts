@@ -233,11 +233,11 @@ export class TrafficAnalyticsService {
       linkWhere.userId = effectiveUserId;
     }
 
+    // Only scalar fields of the link are used below (id/name/slug/fallbackUrl),
+    // so we intentionally do not include the related rules here. Loading every
+    // rule row on each analytics request was wasted I/O.
     const link = await db.trafficLink.findFirst({
-      where: linkWhere,
-      include: {
-        rules: { orderBy: { priority: 'asc' } }
-      }
+      where: linkWhere
     });
 
     if (!link) {
@@ -653,15 +653,16 @@ export class TrafficAnalyticsService {
       whereLink.userId = effectiveUserId;
     }
 
-    const totalLinks = await db.trafficLink.count({ where: whereLink });
-    const activeLinks = await db.trafficLink.count({
-      where: { ...whereLink, isActive: true }
-    });
-
-    const links = await db.trafficLink.findMany({
-      where: whereLink,
-      select: { id: true, name: true, slug: true, totalClicks: true, fallbackUrl: true }
-    });
+    // These three reads are independent, so run them in a single round-trip
+    // instead of three sequential awaits.
+    const [totalLinks, activeLinks, links] = await Promise.all([
+      db.trafficLink.count({ where: whereLink }),
+      db.trafficLink.count({ where: { ...whereLink, isActive: true } }),
+      db.trafficLink.findMany({
+        where: whereLink,
+        select: { id: true, name: true, slug: true, totalClicks: true, fallbackUrl: true }
+      })
+    ]);
 
     const linkIds = links.map((l: any) => l.id);
     const linkMap = new Map<string, any>(links.map((l: any) => [l.id, l]));
@@ -701,26 +702,40 @@ export class TrafficAnalyticsService {
       }
     };
 
-    const logs = await db.trafficLog.findMany({
-      where: logWhere,
-      orderBy: { timestamp: 'asc' },
-      take: 500,
-      select: {
-        id: true,
-        linkId: true,
-        timestamp: true,
-        country: true,
-        deviceType: true,
-        os: true,
-        browser: true,
-        isBot: true,
-        botName: true,
-        networkType: true,
-        destinationUrl: true,
-        latencyMs: true,
-        ipAddress: true
-      }
-    });
+    // The aggregation window logs and the recent-activity feed are independent
+    // (recentLogs only needs linkIds), so fetch both in one round-trip.
+    const [logs, recentLogs] = await Promise.all([
+      db.trafficLog.findMany({
+        where: logWhere,
+        orderBy: { timestamp: 'asc' },
+        take: 500,
+        select: {
+          id: true,
+          linkId: true,
+          timestamp: true,
+          country: true,
+          deviceType: true,
+          os: true,
+          browser: true,
+          isBot: true,
+          botName: true,
+          networkType: true,
+          destinationUrl: true,
+          latencyMs: true,
+          ipAddress: true
+        }
+      }),
+      db.trafficLog.findMany({
+        where: { linkId: { in: linkIds } },
+        orderBy: { timestamp: 'desc' },
+        take: 20,
+        include: {
+          link: {
+            select: { name: true, slug: true, fallbackUrl: true }
+          }
+        }
+      })
+    ]);
 
     const totalRequests = logs.length;
     let totalBots = 0;
@@ -859,17 +874,6 @@ export class TrafficAnalyticsService {
       }))
       .sort((a, b) => b.count - a.count);
 
-    const recentLogs = await db.trafficLog.findMany({
-      where: { linkId: { in: linkIds } },
-      orderBy: { timestamp: 'desc' },
-      take: 20,
-      include: {
-        link: {
-          select: { name: true, slug: true, fallbackUrl: true }
-        }
-      }
-    });
-
     return {
       totalLinks,
       activeLinks,
@@ -915,7 +919,9 @@ export class TrafficAnalyticsService {
     } = {}
   ) {
     const page = options.page || 1;
-    const limit = options.limit || 50;
+    // Clamp page size to a sane range so a single request cannot ask the DB
+    // for an unbounded number of rows and exhaust memory.
+    const limit = Math.min(Math.max(options.limit || 50, 1), 500);
     const skip = (page - 1) * limit;
 
     const effectiveUserId = this.resolveUserId(userId);

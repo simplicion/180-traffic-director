@@ -12,5 +12,6 @@ export * from './services/threat-intelligence.service';
 export * from './services/billing.service';
 export * from './services/pixel.service';
 export * from './services/capi.service';
+export * from './services/capi-token-health.service';
 
 

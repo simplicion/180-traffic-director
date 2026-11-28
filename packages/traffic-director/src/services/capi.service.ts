@@ -50,6 +50,61 @@ export class CapiDispatcherService {
   /**
    * Ingests a client event and dispatches to Meta CAPI if eligible.
    */
+  /**
+   * Posts an event payload to the Meta Graph API with bounded retries.
+   *
+   * Retries only on transient conditions (network/timeout, HTTP 429, HTTP 5xx)
+   * so that a momentary Meta outage or rate-limit does not silently drop a
+   * conversion. Non-transient errors (e.g. 400 bad payload, invalid token) are
+   * returned immediately since retrying them is pointless.
+   */
+  private static async postToMetaWithRetry(
+    targetUrl: string,
+    requestBody: unknown,
+    maxAttempts = 3,
+    perAttemptTimeoutMs = 3500
+  ): Promise<{ ok: boolean; eventsReceived?: number; status?: number; error?: string }> {
+    let lastError: string | undefined;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), perAttemptTimeoutMs);
+
+      try {
+        const response = await fetch(targetUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        const resJson: any = await response.json().catch(() => ({}));
+
+        if (response.ok) {
+          return { ok: true, eventsReceived: resJson?.events_received || 1 };
+        }
+
+        lastError = resJson?.error?.message || `HTTP ${response.status}`;
+        const retryable = response.status === 429 || response.status >= 500;
+        if (!retryable || attempt === maxAttempts) {
+          return { ok: false, status: response.status, error: lastError };
+        }
+      } catch (err: any) {
+        clearTimeout(timeoutId);
+        lastError = err?.message || 'Meta API Timeout';
+        if (attempt === maxAttempts) {
+          return { ok: false, error: lastError };
+        }
+      }
+
+      // Linear backoff between attempts (150ms, 300ms, ...)
+      await new Promise(resolve => setTimeout(resolve, 150 * attempt));
+    }
+
+    return { ok: false, error: lastError };
+  }
+
   static async ingestAndDispatch(params: IngestPixelEventParams): Promise<CapiDispatchResult> {
     const startTime = Date.now();
     const {
@@ -117,7 +172,7 @@ export class CapiDispatcherService {
               userAgent: userAgent || null
             }
           });
-        } catch (err) {}
+        } catch (err) { console.error('[CapiDispatcherService.logWriteError]', err); }
       });
 
       return {
@@ -151,7 +206,7 @@ export class CapiDispatcherService {
               userAgent: userAgent || null
             }
           });
-        } catch (err) {}
+        } catch (err) { console.error('[CapiDispatcherService.logWriteError]', err); }
       });
 
       return {
@@ -185,6 +240,31 @@ export class CapiDispatcherService {
       };
     }
 
+    // 4b. Server-side deduplication guard.
+    // If a CAPI dispatch for this (link, eventId) already succeeded, do not
+    // fire a second server event — client retries or double-fires would
+    // otherwise double-count the conversion in Meta.
+    try {
+      const alreadyFired = await prisma.trafficPixelLog.findFirst({
+        where: { linkId: link.id, eventId, capiFired: true },
+        select: { id: true }
+      });
+      if (alreadyFired) {
+        return {
+          success: true,
+          eventId,
+          browserFired: true,
+          capiFired: true,
+          isBotFiltered: false,
+          eventsReceived: 0,
+          latencyMs: Date.now() - startTime
+        };
+      }
+    } catch (dedupErr) {
+      // A dedup-lookup failure must not block the dispatch; log and proceed.
+      console.error('[CapiDispatcherService.dedupLookupError]', dedupErr);
+    }
+
     // 5. Assemble Normalized Meta CAPI Payload (Advanced Matching)
     const normalizedUserData: CapiUserData = PixelManagerService.normalizeUserData({
       email: userData.email,
@@ -206,7 +286,10 @@ export class CapiDispatcherService {
       event_name: eventName,
       event_time: Math.floor(Date.now() / 1000),
       event_id: eventId,
-      event_source_url: eventSourceUrl || 'https://unknown.com',
+      // Prefer the real event URL; fall back to the link's configured
+      // destination rather than a fabricated domain, which would lower Event
+      // Match Quality and risk Meta rejecting the event.
+      event_source_url: eventSourceUrl || link.fallbackUrl || undefined,
       action_source: 'website',
       user_data: normalizedUserData,
       custom_data: customData
@@ -231,30 +314,16 @@ export class CapiDispatcherService {
     let eventsReceived = 1;
     let dispatchError: string | undefined;
 
-    try {
-      const targetUrl = `${this.GRAPH_API_HOST}/${this.GRAPH_API_VERSION}/${cfg.masterPixelId}/events?access_token=${encodeURIComponent(plainToken)}`;
-      
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const targetUrl = `${this.GRAPH_API_HOST}/${this.GRAPH_API_VERSION}/${cfg.masterPixelId}/events?access_token=${encodeURIComponent(plainToken)}`;
 
-      const response = await fetch(targetUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-
-      const resJson: any = await response.json();
-      if (!response.ok) {
-        capiStatus = 'failed';
-        dispatchError = resJson?.error?.message || `HTTP ${response.status}`;
-      } else {
-        eventsReceived = resJson?.events_received || 1;
-      }
-    } catch (err: any) {
-      capiStatus = 'network_error';
-      dispatchError = err.message || 'Meta API Timeout';
+    const dispatch = await this.postToMetaWithRetry(targetUrl, requestBody);
+    if (dispatch.ok) {
+      eventsReceived = dispatch.eventsReceived || 1;
+    } else {
+      // A transient failure surviving all retries is distinguished from an
+      // HTTP-level rejection so the log reflects the true failure mode.
+      capiStatus = dispatch.status ? 'failed' : 'network_error';
+      dispatchError = dispatch.error || 'Meta API dispatch failed';
     }
 
     const latencyMs = Date.now() - startTime;
@@ -281,7 +350,7 @@ export class CapiDispatcherService {
               userAgent: userAgent || null
             }
           });
-        } catch (err) {}
+        } catch (err) { console.error('[CapiDispatcherService.logWriteError]', err); }
       });
     }
 
