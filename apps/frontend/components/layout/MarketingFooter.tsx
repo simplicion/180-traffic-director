@@ -51,10 +51,11 @@ export function MarketingFooter() {
     {
       title: 'Company',
       links: [
-        { label: 'About us', href: '/' },
+        { label: 'About us', href: '/about' },
+        { label: 'Founder: Rahul Mishra', href: '/about' },
         { label: 'Careers', href: '/' },
         { label: 'Contact us', href: 'mailto:contact@180trafficdirector.pro' },
-        { label: 'Security & Trust', href: '#capabilities' },
+        { label: 'Security & Trust', href: '/#capabilities' },
         { label: 'Media Kit', href: '/' },
       ]
     },
@@ -103,6 +104,13 @@ export function MarketingFooter() {
                         <span>{link.label}</span>
                         <ArrowUpRight className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity" />
                       </a>
+                    ) : link.href.startsWith('/') && !link.href.startsWith('/#') ? (
+                      <Link
+                        href={link.href}
+                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-400 transition"
+                      >
+                        {link.label}
+                      </Link>
                     ) : (
                       <a
                         href={link.href}
@@ -129,8 +137,9 @@ export function MarketingFooter() {
             </span>
           </div>
 
-          <div className="text-xs text-zinc-500 dark:text-zinc-500">
-            &copy; {new Date().getFullYear()} 180 Traffic Director. Sovereign High-Speed Ad-Tech Engine.
+          <div className="text-xs text-zinc-500 dark:text-zinc-500 text-center sm:text-right">
+            &copy; {new Date().getFullYear()} 180 Traffic Director. Sovereign High-Speed Ad-Tech Engine &bull; Founded by{' '}
+            <span className="font-semibold text-zinc-700 dark:text-zinc-300">Rahul Mishra</span>.
           </div>
         </div>
 

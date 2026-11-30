@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { 
   GitFork, ShieldCheck, Zap, Globe, Smartphone, Activity, 
@@ -8,135 +8,25 @@ import {
   Server, Cpu, Play, Check, ChevronDown, Sparkles, ExternalLink,
   Users, Bot, Layers
 } from 'lucide-react';
-import { use180Identity } from '../lib/identity';
-import { getAuthToken } from '../lib/api';
+import { useMarketingAuth } from '../lib/useMarketingAuth';
 import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
 import { OrbitingPlatformBadges } from '@/components/shared/OrbitingPlatformBadges';
 import { SimulationMetricsCard } from '@/components/shared/SimulationMetricsCard';
+import { AboutSection } from '@/components/shared/AboutSection';
 
 export default function TrafficDirectorLandingPage() {
-  const { launch180Identity, isOpeningIdentity } = use180Identity();
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [isDark, setIsDark] = useState<boolean>(false);
+  const {
+    isAuthenticated,
+    isDark,
+    toggleTheme,
+    handleLogin,
+    isOpeningIdentity,
+    isDev,
+    handleDevLogin,
+    isDevLoggingIn,
+  } = useMarketingAuth({ redirectIfAuthenticated: true });
   const [activeHeroTab, setActiveHeroTab] = useState<'track' | 'analyze' | 'optimize' | 'scale'>('track');
-
-  const [isDev, setIsDev] = useState<boolean>(false);
-  const [isDevLoggingIn, setIsDevLoggingIn] = useState<boolean>(false);
-
-  const handleLogin = () => {
-    launch180Identity({
-      clientId: process.env.NEXT_PUBLIC_180_CLIENT_ID || '',
-      authServerUrl: process.env.NEXT_PUBLIC_180_AUTH_URL || '',
-      redirectUri: typeof window !== 'undefined'
-        ? `${window.location.origin}/callback`
-        : process.env.NEXT_PUBLIC_APP_URL
-        ? `${process.env.NEXT_PUBLIC_APP_URL}/callback`
-        : '/callback',
-      onSuccess: async (res: any) => {
-        let token = res?.authToken || res?.accessToken || res?.token;
-        if (!token && res?.code) {
-          try {
-            const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '') || (typeof window !== 'undefined' ? window.location.origin : '');
-            const tokenRes = await fetch(`${apiBase}/oauth/exchange`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                code: res.code,
-                client_id: process.env.NEXT_PUBLIC_180_CLIENT_ID || '',
-                redirect_uri: window.location.origin + '/callback',
-              }),
-            });
-            const data = await tokenRes.json();
-            token = data?.access_token || data?.token;
-            if (data?.user) res.user = data.user;
-          } catch (_) {}
-        }
-        if (token) {
-          localStorage.setItem('platform_auth_token', token);
-          localStorage.setItem('token', token);
-          const isProd = window.location.protocol === 'https:';
-          document.cookie = `platform_auth_token=${token}; path=/; max-age=604800; SameSite=Lax${isProd ? '; Secure' : ''}`;
-          if (res?.user) {
-            localStorage.setItem('user', JSON.stringify(res.user));
-          }
-          window.location.href = '/traffic-director/links';
-        }
-      },
-      onError: (err: any) => {
-        console.error('180 Identity Sign-In Error:', err);
-      }
-    });
-  };
-
-  const handleDevLogin = async () => {
-    try {
-      setIsDevLoggingIn(true);
-      const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '') || (typeof window !== 'undefined' ? window.location.origin : '');
-      const res = await fetch(`${apiBase}/oauth/dev-token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json();
-      if (data?.success && data?.token) {
-        localStorage.setItem('platform_auth_token', data.token);
-        localStorage.setItem('token', data.token);
-        const isProd = window.location.protocol === 'https:';
-        const secureAttr = isProd ? '; Secure' : '';
-        document.cookie = `platform_auth_token=${data.token}; path=/; max-age=604800; SameSite=Lax${secureAttr}`;
-        if (data.user) {
-          localStorage.setItem('user', JSON.stringify(data.user));
-        }
-        window.location.href = '/traffic-director/links';
-      } else {
-        alert(data?.error || 'Failed to authenticate dev user');
-      }
-    } catch (e: any) {
-      alert(`Dev login error: ${e.message}`);
-    } finally {
-      setIsDevLoggingIn(false);
-    }
-  };
-
-  useEffect(() => {
-    const token = getAuthToken();
-    if (token) {
-      setIsAuthenticated(true);
-      window.location.href = '/traffic-director/links';
-      return;
-    }
-    setIsAuthenticated(false);
-
-    if (typeof window !== 'undefined') {
-      setIsDev(process.env.NEXT_PUBLIC_ENABLE_DEV_LOGIN === 'true');
-    }
-
-    if (typeof window !== 'undefined' && window.location.search.includes('login=true')) {
-      handleLogin();
-    }
-
-    const storedTheme = localStorage.getItem('180_theme');
-    const isDarkMode = storedTheme ? storedTheme === 'dark' : false;
-    setIsDark(isDarkMode);
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('180_theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('180_theme', 'light');
-    }
-  };
 
   const heroTabContent = {
     track: {
@@ -603,6 +493,9 @@ export default function TrafficDirectorLandingPage() {
 
         </div>
       </section>
+
+      {/* About Us & Founder */}
+      <AboutSection />
 
       {/* Bottom CTA Banner (Keitaro Standard) */}
       <section className="py-20 md:py-28 px-4 sm:px-6 max-w-6xl mx-auto relative">

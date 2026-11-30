@@ -83,7 +83,7 @@ export function MarketingNavbar({
             {productMenuOpen && (
               <div className="absolute top-full left-0 mt-3 w-72 rounded-2xl bg-white dark:bg-[#101117] border border-zinc-200 dark:border-white/10 shadow-2xl p-2 z-50">
                 <a 
-                  href="#capabilities" 
+                  href="/#capabilities" 
                   onClick={() => setProductMenuOpen(false)}
                   className="flex items-start gap-3 p-3 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition group cursor-pointer"
                 >
@@ -101,7 +101,7 @@ export function MarketingNavbar({
                 </a>
 
                 <a 
-                  href="#capabilities" 
+                  href="/#capabilities" 
                   onClick={() => setProductMenuOpen(false)}
                   className="flex items-start gap-3 p-3 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition group cursor-pointer"
                 >
@@ -119,7 +119,7 @@ export function MarketingNavbar({
                 </a>
 
                 <a 
-                  href="#capabilities" 
+                  href="/#capabilities" 
                   onClick={() => setProductMenuOpen(false)}
                   className="flex items-start gap-3 p-3 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition group cursor-pointer"
                 >
@@ -139,10 +139,11 @@ export function MarketingNavbar({
             )}
           </div>
 
-          <a href="#capabilities" className="hover:text-violet-600 dark:hover:text-violet-400 transition">Capabilities</a>
-          <a href="#playbook" className="hover:text-violet-600 dark:hover:text-violet-400 transition">How It Works</a>
-          <a href="#simulator" className="hover:text-violet-600 dark:hover:text-violet-400 transition">Live Simulator</a>
-          <a href="#faqs" className="hover:text-violet-600 dark:hover:text-violet-400 transition">FAQs</a>
+          <a href="/#capabilities" className="hover:text-violet-600 dark:hover:text-violet-400 transition">Capabilities</a>
+          <a href="/#playbook" className="hover:text-violet-600 dark:hover:text-violet-400 transition">How It Works</a>
+          <a href="/#simulator" className="hover:text-violet-600 dark:hover:text-violet-400 transition">Live Simulator</a>
+          <a href="/#faqs" className="hover:text-violet-600 dark:hover:text-violet-400 transition">FAQs</a>
+          <Link href="/about" className="hover:text-violet-600 dark:hover:text-violet-400 transition">About Us</Link>
         </nav>
 
         {/* Right: Actions & Theme Switcher */}
