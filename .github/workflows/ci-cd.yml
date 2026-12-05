@@ -212,11 +212,19 @@ jobs:
               headers,
               body: JSON.stringify({ clearCache: 'do_not_clear' }),
             });
+            const depText = await depRes.text();
             if (!depRes.ok) {
-              throw new Error(`Failed to trigger Render deploy: ${depRes.status} ${await depRes.text()}`);
+              throw new Error(`Failed to trigger Render deploy: ${depRes.status} ${depText}`);
             }
-            const deploy = await depRes.json();
-            const deployId = deploy.id;
+            let deployId = depText ? JSON.parse(depText)?.id : null;
+            if (!deployId) {
+              const listRes = await fetch(`https://api.render.com/v1/services/${serviceId}/deploys?limit=1`, { headers });
+              const listData = await listRes.json();
+              deployId = listData?.[0]?.deploy?.id;
+            }
+            if (!deployId) {
+              throw new Error('Could not determine triggered Render deploy ID.');
+            }
             console.log(`==> Render deploy started: ${deployId}`);
 
             const terminalFailed = new Set(['build_failed', 'update_failed', 'canceled', 'pre_deploy_failed']);
