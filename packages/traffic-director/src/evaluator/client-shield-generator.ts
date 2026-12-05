@@ -246,7 +246,7 @@ export class ClientShieldGenerator {
         if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
           try {
             var f = document.createElement('iframe');
-            f.src = bUrl + '/r/_proxy/stream?url=' + encodeURIComponent(data.destinationUrl);
+            f.src = bUrl + '/r/_proxy/stream?url=' + encodeURIComponent(data.destinationUrl) + '&_pv=2';
             f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;border:none;margin:0;padding:0;overflow:hidden;z-index:2147483647;background:#fff;';
             f.setAttribute('allow', 'fullscreen; payment; camera; microphone; geolocation; clipboard-read; clipboard-write');
             f.setAttribute('sandbox', 'allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts allow-top-navigation-by-user-activation');

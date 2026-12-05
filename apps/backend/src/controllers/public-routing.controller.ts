@@ -623,7 +623,7 @@ export class PublicRoutingController {
       res.removeHeader('X-Frame-Options');
 
       res.setHeader('Content-Type', streamResult.contentType);
-      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=86400');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
       return res.status(streamResult.statusCode || 200).send(streamResult.html);
