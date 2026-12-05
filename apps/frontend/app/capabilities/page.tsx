@@ -4,16 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  ShieldCheck,
-  Zap,
-  Globe,
-  Server,
-  Activity,
-  Lock,
-  Cpu,
-  Code2,
   Check,
-  Layers,
 } from 'lucide-react';
 import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
@@ -54,7 +45,6 @@ export default function CapabilitiesPage() {
       id: 'edge-engine',
       code: '01',
       badge: 'Sub-5ms Latency',
-      icon: Zap,
       title: 'Zero-Overhead Edge Traffic Evaluation',
       businessNote:
         'Every visitor is evaluated in under 5 milliseconds before a single byte of your landing page is delivered—preserving ad quality scores and page speed.',
@@ -68,7 +58,6 @@ export default function CapabilitiesPage() {
       id: 'threat-shield',
       code: '02',
       badge: 'Threat Intelligence',
-      icon: ShieldCheck,
       title: 'Hardware, ASN & Ad-Reviewer Fingerprinting',
       businessNote:
         'Detects Meta, Google, and TikTok review teams, residential proxy farms, competitor spy tools, and headless automation before they inspect your offer.',
@@ -82,7 +71,6 @@ export default function CapabilitiesPage() {
       id: 'reverse-proxy',
       code: '03',
       badge: 'HTTP 200 OK',
-      icon: Globe,
       title: 'Full-App In-Place Reverse Proxy',
       businessNote:
         'Keep visitors on your approved ad domain from first click through checkout and thank-you pages, with full payment gateway and API compatibility.',
@@ -96,7 +84,6 @@ export default function CapabilitiesPage() {
       id: 'universal-tag',
       code: '04',
       badge: '1-Line Integration',
-      icon: Code2,
       title: 'Universal Client Tag & Edge Gateways',
       businessNote:
         'Deploy on Shopify, WordPress, Next.js, Vercel Edge Middleware, or cPanel PHP without rebuilding your existing storefront or funnel.',
@@ -110,7 +97,6 @@ export default function CapabilitiesPage() {
       id: 'capi',
       code: '05',
       badge: 'Server-Side CAPI',
-      icon: Server,
       title: 'Meta CAPI & Multi-Touch Conversion Sync',
       businessNote:
         'Bypass iOS 14+ browser tracking restrictions and ad blockers by sending hashed conversion events directly from our edge server to Meta and Google.',
@@ -124,7 +110,6 @@ export default function CapabilitiesPage() {
       id: 'technical',
       code: '06',
       badge: 'Forensic Analytics',
-      icon: Activity,
       title: 'Real-Time Click Forensics & SQL Indexing',
       businessNote:
         'Audit every single click—see exactly why a visitor was routed to your offer or safe page, which ISP they used, and which campaigns drive real buyers.',
@@ -146,10 +131,9 @@ export default function CapabilitiesPage() {
       <main className="flex-1">
         {/* Hero Header */}
         <section className="pt-16 pb-14 sm:pt-24 sm:pb-18 px-4 sm:px-6 max-w-5xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 text-xs font-bold uppercase tracking-wider mb-5 border border-primary-200 dark:border-primary-800">
-            <Cpu className="w-3.5 h-3.5" />
-            <span>Platform Architecture &amp; Capabilities</span>
-          </div>
+          <p className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400 mb-4">
+            Platform Architecture &amp; Capabilities
+          </p>
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-zinc-950 dark:text-white leading-[1.08] mb-5">
             Enterprise-Grade Traffic Precision
           </h1>
@@ -224,48 +208,40 @@ export default function CapabilitiesPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
-              {technicalPillars.map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <div
-                    key={pillar.id}
-                    id={pillar.id}
-                    className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-3 mb-5">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800 text-primary-600 dark:text-primary-400 flex items-center justify-center">
-                            <Icon className="w-5 h-5" />
-                          </div>
-                          <span className="font-mono text-xs font-bold text-zinc-400">
-                            MODULE {pillar.code}
-                          </span>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-white/10">
-                          {pillar.badge}
-                        </span>
-                      </div>
-
-                      <h3 className="text-xl font-bold text-zinc-950 dark:text-white mb-2">
-                        {pillar.title}
-                      </h3>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mb-5">
-                        {pillar.businessNote}
-                      </p>
+              {technicalPillars.map((pillar) => (
+                <div
+                  key={pillar.id}
+                  id={pillar.id}
+                  className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-8 flex flex-col justify-between hover:border-primary-500/40 transition-colors"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-zinc-200/70 dark:border-white/10">
+                      <span className="font-mono text-xs font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+                        MODULE {pillar.code}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                        {pillar.badge}
+                      </span>
                     </div>
 
-                    <ul className="space-y-2.5 pt-5 border-t border-zinc-200/70 dark:border-white/10 text-xs text-zinc-600 dark:text-zinc-300">
-                      {pillar.technicalSpecs.map((spec) => (
-                        <li key={spec} className="flex items-start gap-2">
-                          <Check className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0 mt-0.5" />
-                          <span>{spec}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <h3 className="text-xl font-bold tracking-tight text-zinc-950 dark:text-white mb-2.5">
+                      {pillar.title}
+                    </h3>
+                    <p className="text-sm sm:text-[15px] text-zinc-600 dark:text-zinc-400 leading-relaxed mb-6">
+                      {pillar.businessNote}
+                    </p>
                   </div>
-                );
-              })}
+
+                  <ul className="space-y-2.5 pt-5 border-t border-zinc-200/70 dark:border-white/10 text-xs sm:text-[13px] text-zinc-600 dark:text-zinc-300">
+                    {pillar.technicalSpecs.map((spec) => (
+                      <li key={spec} className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0 mt-0.5" />
+                        <span>{spec}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -273,10 +249,9 @@ export default function CapabilitiesPage() {
         {/* Bottom CTA */}
         <section className="pb-20 px-4 sm:px-6 max-w-5xl mx-auto">
           <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-8 sm:p-12 text-center">
-            <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-primary-600 dark:text-primary-400 mb-3">
-              <Lock className="w-3.5 h-3.5" />
-              <span>7-DAY FREE TRIAL INCLUDED</span>
-            </div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-primary-400 mb-3">
+              7-Day Free Trial Included
+            </p>
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-zinc-950 dark:text-white mb-4">
               Deploy Your First Protected Link in Minutes
             </h2>

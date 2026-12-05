@@ -4,13 +4,6 @@ import React from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  ShieldCheck,
-  Activity,
-  Network,
-  Fingerprint,
-  Globe,
-  Layers,
-  Server,
   ChevronRight,
 } from 'lucide-react';
 import { useMarketingAuth } from '../lib/useMarketingAuth';
@@ -29,31 +22,31 @@ export default function TrafficDirectorLandingPage() {
 
   const telemetryPillars = [
     {
-      icon: Network,
+      index: '01',
       label: 'Channel & Click Attribution',
       metric: 'fbclid · gclid · ttclid · UTM',
       title: 'Full-Funnel Source Normalization',
       description:
-        'Automatically classifies Meta Ads, Instagram, Google Ads, TikTok Ads, and organic traffic while preserving every click ID and UTM token across HTTP 200 reverse proxies without URL stripping.',
+        'Classifies Meta Ads, Instagram, Google Ads, TikTok Ads, and organic referrals automatically while preserving every click ID and UTM token across HTTP 200 reverse proxies with zero URL stripping.',
     },
     {
-      icon: ShieldCheck,
+      index: '02',
       label: 'ASN, Carrier & Threat Screening',
       metric: '<0.5ms Bloom Gate',
       title: 'Automated Reviewer & Datacenter Isolation',
       description:
-        'Screens incoming ASN, ISP, residential vs. cellular carrier, Tor exit nodes, and Meta/Google/ByteDance review subnets before serving a single byte of your offer page.',
+        'Screens incoming ASN, ISP, residential vs. cellular carrier, Tor exit nodes, and Meta, Google, and ByteDance review subnets before serving a single byte of your offer page.',
     },
     {
-      icon: Fingerprint,
+      index: '03',
       label: 'Hardware & Browser Forensics',
       metric: '25+ Client Signals',
-      title: 'Detect Headless Bots & Timezone Spoofing',
+      title: 'Headless Bot & Timezone Spoof Detection',
       description:
-        'Verifies WebGL GPU rasterizer, TouchPoints, WebDriver flags, Sec-Fetch headers, and IP-vs-browser timezone deltas to distinguish genuine buyers from automated crawlers.',
+        'Verifies WebGL GPU rasterizer, TouchPoints, WebDriver flags, Sec-Fetch headers, and IP-vs-browser timezone deltas to separate genuine buyers from automated crawlers.',
     },
     {
-      icon: Activity,
+      index: '04',
       label: 'Conversion & Session Correlation',
       metric: 'Server-Side CAPI',
       title: 'End-to-End ROAS & Returning Visitor LTV',
@@ -188,36 +181,30 @@ export default function TrafficDirectorLandingPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {telemetryPillars.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-8 flex flex-col justify-between hover:border-primary-500/40 transition-colors"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-3 mb-6">
-                      <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200/80 dark:border-primary-800/60 text-primary-600 dark:text-primary-400 flex items-center justify-center">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <span className="font-mono text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                        {item.metric}
-                      </span>
-                    </div>
-
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400 mb-1.5">
-                      {item.label}
-                    </p>
-                    <h3 className="text-xl font-bold tracking-tight text-zinc-950 dark:text-white mb-2.5">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                      {item.description}
-                    </p>
+            {telemetryPillars.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-8 flex flex-col justify-between hover:border-primary-500/40 transition-colors"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-zinc-200/70 dark:border-white/10">
+                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+                      {item.index} &middot; {item.label}
+                    </span>
+                    <span className="font-mono text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                      {item.metric}
+                    </span>
                   </div>
+
+                  <h3 className="text-xl font-bold tracking-tight text-zinc-950 dark:text-white mb-3">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm sm:text-[15px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    {item.description}
+                  </p>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
 
           <div className="mt-10 flex justify-center sm:justify-start">
