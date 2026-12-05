@@ -47,26 +47,24 @@ export function MarketingFooter() {
     {
       title: 'Portals',
       links: [
-        { label: 'Traffic Director App', href: '/traffic-director/links' },
-        { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
+        { label: 'Smart Links Dashboard', href: '/traffic-director/links' },
         { label: 'Billing & Plans', href: '/traffic-director/subscription' },
+        { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
       ],
     },
     {
       title: 'Company',
       links: [
-        { label: 'About Us', href: '/about' },
-        { label: 'Contact Us', href: 'mailto:simplicion.com@gmail.com' },
-        { label: 'Security & Trust', href: '/#capabilities' },
+        { label: 'Capabilities', href: '/#capabilities' },
         { label: 'FAQs', href: '/#faqs' },
+        { label: 'Contact Us', href: 'mailto:simplicion.com@gmail.com' },
       ],
     },
     {
       title: 'Legal',
       links: [
         { label: 'Trust & Safety', href: '/#capabilities' },
-        { label: 'Privacy Policy', href: '/about' },
-        { label: 'Terms of Service', href: '/about' },
+        { label: 'Terms & Privacy', href: 'mailto:simplicion.com@gmail.com' },
       ],
     },
   ];

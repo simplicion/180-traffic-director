@@ -13,7 +13,6 @@ import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
 import { OrbitingPlatformBadges } from '@/components/shared/OrbitingPlatformBadges';
 import { SimulationMetricsCard } from '@/components/shared/SimulationMetricsCard';
-import { AboutSection } from '@/components/shared/AboutSection';
 
 export default function TrafficDirectorLandingPage() {
   const {
@@ -26,26 +25,6 @@ export default function TrafficDirectorLandingPage() {
     handleDevLogin,
     isDevLoggingIn,
   } = useMarketingAuth({ redirectIfAuthenticated: true });
-  const [activeHeroTab, setActiveHeroTab] = useState<'track' | 'analyze' | 'optimize' | 'scale'>('track');
-
-  const heroTabContent = {
-    track: {
-      headline: 'Everything Starts Here',
-      description: '180 Traffic Director is your single source of truth for marketing attribution. Connecting every channel, campaign, and touchpoint in real time with the sub-5ms precision your business demands.',
-    },
-    analyze: {
-      headline: 'Inspect Every Click In-Depth',
-      description: 'Uncover 25+ real-time client signals: IP reputation, autonomous systems (ASN), WebGL hardware rasterizer, touch points, battery levels, and clock synchronization.',
-    },
-    optimize: {
-      headline: 'Shield Ad Spend & Boost Conversions',
-      description: 'Instantly isolate bot traffic, ad account review inspectors, and competitor scrapers, delivering compliant editorial pages without impacting high-converting real buyers.',
-    },
-    scale: {
-      headline: 'Global Anycast Performance',
-      description: 'Route millions of clicks per day across 300+ worldwide Cloudflare Anycast edge locations with zero database bottleneck and 99.99% operational uptime.',
-    },
-  };
 
   const trackingFeatures = [
     {
@@ -212,61 +191,27 @@ export default function TrafficDirectorLandingPage() {
         isDevLoggingIn={isDevLoggingIn}
       />
 
-      {/* Hero Section (Inspired by Keitaro Benchmark) */}
-      <section className="relative pt-10 pb-14 sm:pt-16 sm:pb-20 md:pt-28 md:pb-24 overflow-hidden">
+      {/* Hero Section */}
+      <section className="relative pt-14 pb-12 sm:pt-20 sm:pb-16 md:pt-28 md:pb-20 overflow-hidden">
         <div className="relative z-10 container mx-auto px-4 sm:px-6 max-w-5xl text-center">
-          
-          {/* Segmented Pill Switcher (Track / Analyze / Optimize / Scale) */}
-          <div className="inline-flex max-w-full mb-6 sm:mb-8">
-            <div className="pill-switcher-container">
-              <button
-                type="button"
-                onClick={() => setActiveHeroTab('track')}
-                className={`pill-switcher-btn ${activeHeroTab === 'track' ? 'pill-switcher-btn-active' : 'pill-switcher-btn-inactive'}`}
-              >
-                Track
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveHeroTab('analyze')}
-                className={`pill-switcher-btn ${activeHeroTab === 'analyze' ? 'pill-switcher-btn-active' : 'pill-switcher-btn-inactive'}`}
-              >
-                Analyze
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveHeroTab('optimize')}
-                className={`pill-switcher-btn ${activeHeroTab === 'optimize' ? 'pill-switcher-btn-active' : 'pill-switcher-btn-inactive'}`}
-              >
-                Optimize
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveHeroTab('scale')}
-                className={`pill-switcher-btn ${activeHeroTab === 'scale' ? 'pill-switcher-btn-active' : 'pill-switcher-btn-inactive'}`}
-              >
-                Scale
-              </button>
-            </div>
-          </div>
 
-          {/* Dynamic Gradient Title */}
-          <h1 className="text-[32px] leading-[1.12] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-slate-950 dark:text-white max-w-4xl mx-auto mb-4 sm:mb-6">
-            <span className="text-violet-600 dark:text-violet-400">
-              {heroTabContent[activeHeroTab].headline}
+          {/* Hero Headline */}
+          <h1 className="text-[34px] leading-[1.1] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-slate-950 dark:text-white max-w-4xl mx-auto mb-5 sm:mb-6">
+            <span className="text-primary-600 dark:text-primary-400">
+              Protect Your Ad Spend.
             </span>
-            <span className="block mt-2 text-zinc-950 dark:text-white text-xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
-              Attribution &amp; Ad Performance Tracker
+            <span className="block mt-2 text-zinc-950 dark:text-white text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
+              Scale Every Winning Campaign.
             </span>
           </h1>
 
           {/* Subtitle Description */}
           <p className="text-sm sm:text-lg md:text-xl text-slate-600 dark:text-zinc-400 font-medium leading-relaxed max-w-2xl sm:max-w-3xl mx-auto mb-8 sm:mb-10 px-1">
-            {heroTabContent[activeHeroTab].description}
+            Built for Meta Ads, Google Ads, and TikTok media buyers. Shield your ad accounts from review bots, spy tools, and click fraud in under 5ms — while routing real buyers straight to your highest-converting offers.
           </p>
 
-          {/* Dual Pill Action CTAs (Keitaro Standard) */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-8 sm:mb-12 w-full max-w-xs sm:max-w-none mx-auto">
+          {/* Dual Pill Action CTAs */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-4 w-full max-w-xs sm:max-w-none mx-auto">
             {isAuthenticated ? (
               <Link
                 href="/traffic-director/links"
@@ -282,24 +227,23 @@ export default function TrafficDirectorLandingPage() {
                   disabled={isOpeningIdentity}
                   className="btn-primary w-full sm:w-auto"
                 >
-                  <span>Start Tracking Free</span>
+                  <span>Start Protecting Ads Free</span>
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </button>
                 <a
                   href="#simulator"
                   className="btn-secondary w-full sm:w-auto"
                 >
-                  <Play className="mr-2 w-4 h-4 text-violet-600 dark:text-violet-400" />
+                  <Play className="mr-2 w-4 h-4 text-primary-600 dark:text-primary-400" />
                   <span>Live Demo &amp; Telemetry</span>
                 </a>
               </div>
             )}
           </div>
-
-          {/* Continuous Left-to-Right Loop Marquee of Official Social & Ad Platforms */}
-          <OrbitingPlatformBadges />
-
         </div>
+
+        {/* Full-Width Edge-to-Edge Marquee of Official Social & Ad Platforms */}
+        <OrbitingPlatformBadges />
       </section>
 
       {/* "What 180 Traffic Director Tracks" Section (Keitaro 4-Card Benchmark) */}
@@ -494,18 +438,15 @@ export default function TrafficDirectorLandingPage() {
         </div>
       </section>
 
-      {/* About Us & Founder */}
-      <AboutSection />
-
       {/* Bottom CTA Banner (Keitaro Standard) */}
       <section className="py-20 md:py-28 px-4 sm:px-6 max-w-6xl mx-auto relative">
         <div className="relative overflow-hidden rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white/90 dark:bg-[#101117]/90 backdrop-blur-2xl p-8 sm:p-14 lg:p-16 shadow-2xl text-center">
           
-          <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-tr from-violet-600/15 via-purple-600/10 to-emerald-500/10 blur-[110px] rounded-full pointer-events-none -z-10" />
+          <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-primary-600/10 blur-[110px] rounded-full pointer-events-none -z-10" />
 
           <div className="max-w-3xl mx-auto relative z-10">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 shadow-xs mb-6">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-primary-600 animate-pulse" />
               <span className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
                 Unlocked & Free For 180 Workspace Users
               </span>

@@ -216,19 +216,21 @@ const AD_PLATFORMS: AdPlatformItem[] = [
 
 export function OrbitingPlatformBadges() {
   return (
-    <div className="w-full pt-8 sm:pt-10">
-      <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400 dark:text-zinc-500 mb-4">
-        Unified Attribution &amp; Cloaking Across Every Ad Network
+    <div className="w-full pt-10 sm:pt-14">
+      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-500 text-center mb-5 px-4">
+        Built For Every Major Ad Network &amp; Traffic Source
       </p>
-      <div className="relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-        <div className="animate-marquee-ltr flex items-center gap-3 py-1">
+      <div className="relative w-full overflow-hidden">
+        <div className="animate-marquee-ltr flex items-center gap-4 py-1.5">
           {[...AD_PLATFORMS, ...AD_PLATFORMS].map((platform, idx) => (
             <div
               key={`${platform.name}-${idx}`}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#101117] border border-zinc-200/80 dark:border-white/10 shadow-xs shrink-0"
+              className="inline-flex items-center gap-3 px-5 py-2.5 rounded-full bg-white dark:bg-[#101117] border border-zinc-200/80 dark:border-white/10 shadow-sm shrink-0"
             >
-              {platform.svg}
-              <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+              <span className="[&>svg]:w-5 [&>svg]:h-5 sm:[&>svg]:w-6 sm:[&>svg]:h-6 flex items-center justify-center">
+                {platform.svg}
+              </span>
+              <span className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                 {platform.name}
               </span>
             </div>

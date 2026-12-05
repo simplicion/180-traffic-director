@@ -67,84 +67,12 @@ export function MarketingNavbar({
           </Link>
         </div>
 
-        {/* Center: Navigation Links (Keitaro Standard) */}
+        {/* Center: Clean Page & Section Navigation */}
         <nav className="hidden lg:flex items-center space-x-7 text-sm font-semibold text-zinc-600 dark:text-zinc-300">
-          
-          {/* Product Dropdown */}
-          <div className="relative" ref={dropdownRef}>
-            <button
-              type="button"
-              onClick={() => setProductMenuOpen(!productMenuOpen)}
-              className="flex items-center gap-1 hover:text-violet-600 dark:hover:text-violet-400 transition cursor-pointer"
-            >
-              <span>Product</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${productMenuOpen ? 'rotate-180 text-violet-600' : 'text-zinc-400'}`} />
-            </button>
-
-            {productMenuOpen && (
-              <div className="absolute top-full left-0 mt-3 w-72 rounded-2xl bg-white dark:bg-[#101117] border border-zinc-200 dark:border-white/10 shadow-2xl p-2 z-50">
-                <a 
-                  href="/#capabilities" 
-                  onClick={() => setProductMenuOpen(false)}
-                  className="flex items-start gap-3 p-3 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition group cursor-pointer"
-                >
-                  <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-violet-600 dark:group-hover:text-violet-400">
-                      Edge Cloaking Engine
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
-                      Sub-5ms bot and review crawler mitigation
-                    </div>
-                  </div>
-                </a>
-
-                <a 
-                  href="/#capabilities" 
-                  onClick={() => setProductMenuOpen(false)}
-                  className="flex items-start gap-3 p-3 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition group cursor-pointer"
-                >
-                  <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
-                    <Zap className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-violet-600 dark:group-hover:text-violet-400">
-                      In-Place Reverse Proxy
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
-                      Zero-flicker transparent content delivery
-                    </div>
-                  </div>
-                </a>
-
-                <a 
-                  href="/#capabilities" 
-                  onClick={() => setProductMenuOpen(false)}
-                  className="flex items-start gap-3 p-3 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition group cursor-pointer"
-                >
-                  <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-violet-600">
-                      Universal Tag Script
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
-                      1-line integration for Shopify & WordPress
-                    </div>
-                  </div>
-                </a>
-              </div>
-            )}
-          </div>
-
-          <a href="/#capabilities" className="hover:text-violet-600 dark:hover:text-violet-400 transition">Capabilities</a>
-          <a href="/#playbook" className="hover:text-violet-600 dark:hover:text-violet-400 transition">How It Works</a>
-          <a href="/#simulator" className="hover:text-violet-600 dark:hover:text-violet-400 transition">Live Simulator</a>
-          <a href="/#faqs" className="hover:text-violet-600 dark:hover:text-violet-400 transition">FAQs</a>
-          <Link href="/about" className="hover:text-violet-600 dark:hover:text-violet-400 transition">About Us</Link>
+          <a href="/#capabilities" className="hover:text-primary-600 dark:hover:text-primary-400 transition">Capabilities</a>
+          <a href="/#playbook" className="hover:text-primary-600 dark:hover:text-primary-400 transition">How It Works</a>
+          <a href="/#simulator" className="hover:text-primary-600 dark:hover:text-primary-400 transition">Live Simulator</a>
+          <a href="/#faqs" className="hover:text-primary-600 dark:hover:text-primary-400 transition">FAQs</a>
         </nav>
 
         {/* Right: Actions & Theme Switcher */}
@@ -228,7 +156,6 @@ export function MarketingNavbar({
           <a href="/#playbook" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5">How It Works</a>
           <a href="/#simulator" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5">Live Simulator</a>
           <a href="/#faqs" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5">FAQs</a>
-          <Link href="/about" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5">About Us</Link>
           {!isAuthenticated && (
             <button
               type="button"
