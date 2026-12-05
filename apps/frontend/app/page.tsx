@@ -120,14 +120,14 @@ export default function TrafficDirectorLandingPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-1 sm:top-0 md:-top-3 flex items-center justify-center select-none overflow-hidden z-0"
         >
-          <span className="text-[21vw] sm:text-[20vw] lg:text-[280px] xl:text-[310px] font-black tracking-[-0.05em] leading-none text-black/[0.09] dark:text-white/[0.08] uppercase whitespace-nowrap">
+          <span className="text-[21vw] sm:text-[20vw] lg:text-[280px] xl:text-[310px] font-black tracking-[-0.05em] leading-none text-black/[0.11] dark:text-white/[0.10] uppercase whitespace-nowrap">
             CLOAKING
           </span>
         </div>
 
         <div className="relative z-10 container mx-auto px-4 sm:px-6 max-w-4xl">
-          {/* Minimalist Glowing Blue Glass Card Frame */}
-          <div className="relative rounded-3xl border border-primary-500/20 dark:border-primary-400/20 bg-white/65 dark:bg-[#0d1018]/70 backdrop-blur-md px-5 py-10 sm:px-10 sm:py-14 md:px-14 md:py-16 text-center shadow-[0_0_55px_-18px_rgba(0,96,253,0.22)] dark:shadow-[0_0_65px_-18px_rgba(40,130,255,0.24)]">
+          {/* Minimalist Frosted Glass Card with Subtle Translucent Blue Glow */}
+          <div className="relative rounded-3xl border border-primary-500/25 dark:border-primary-400/25 bg-white/20 dark:bg-[#090c14]/25 backdrop-blur-sm px-5 py-10 sm:px-10 sm:py-14 md:px-14 md:py-16 text-center shadow-[0_0_55px_-18px_rgba(0,96,253,0.22)] dark:shadow-[0_0_65px_-18px_rgba(40,130,255,0.24)]">
             <h1 className="text-[28px] leading-[1.15] sm:text-[44px] sm:leading-[1.12] lg:text-[56px] lg:leading-[1.08] font-bold tracking-[-0.03em] text-zinc-950 dark:text-white max-w-3xl mx-auto mb-4 sm:mb-5">
               <span className="text-primary-600 dark:text-primary-400 block">
                 Protect Your Ad Spend.
