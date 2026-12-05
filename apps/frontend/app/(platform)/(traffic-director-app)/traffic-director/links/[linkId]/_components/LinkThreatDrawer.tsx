@@ -25,6 +25,7 @@ import {
   Crosshair
 } from 'lucide-react';
 import { LogoLoader, UniversalDateTimePicker } from '@workspace/ui';
+import CustomSelect from '@/components/ui/CustomSelect';
 import InfoTooltip from '@/components/ui/InfoTooltip';
 import api, { getApiBase } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -793,30 +794,34 @@ export default function LinkThreatDrawer({
                     <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 mb-1 block">
                       Target Type
                     </label>
-                    <select
+                    <CustomSelect
+                      size="sm"
+                      searchable={false}
                       value={newRuleType}
-                      onChange={(e) => setNewRuleType(e.target.value as any)}
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white"
-                    >
-                      <option value="ip">IP Address</option>
-                      <option value="cidr">CIDR Subnet</option>
-                      <option value="asn">ASN Number</option>
-                      <option value="user_agent">User-Agent Substring</option>
-                    </select>
+                      onChange={(e: any) => setNewRuleType((e?.target?.value ?? e) as any)}
+                      options={[
+                        { value: 'ip', label: 'IP Address' },
+                        { value: 'cidr', label: 'CIDR Subnet' },
+                        { value: 'asn', label: 'ASN Number' },
+                        { value: 'user_agent', label: 'User-Agent Substring' },
+                      ]}
+                    />
                   </div>
 
                   <div>
                     <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 mb-1 block">
                       Action Mode
                     </label>
-                    <select
+                    <CustomSelect
+                      size="sm"
+                      searchable={false}
                       value={newRuleAction}
-                      onChange={(e) => setNewRuleAction(e.target.value as any)}
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white font-semibold"
-                    >
-                      <option value="block">Block (Blacklist Drop)</option>
-                      <option value="allow">Allow (Whitelist Bypass)</option>
-                    </select>
+                      onChange={(e: any) => setNewRuleAction((e?.target?.value ?? e) as any)}
+                      options={[
+                        { value: 'block', label: 'Block (Blacklist Drop)' },
+                        { value: 'allow', label: 'Allow (Whitelist Bypass)' },
+                      ]}
+                    />
                   </div>
                 </div>
 

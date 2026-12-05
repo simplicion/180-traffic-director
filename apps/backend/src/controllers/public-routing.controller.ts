@@ -329,7 +329,7 @@ export class PublicRoutingController {
   public static clearTagCache(slug?: string) {
     if (slug) {
       for (const key of this.dynamicTagCache.keys()) {
-        if (key.startsWith(`${slug}:`)) {
+        if (key.startsWith(`${slug}:`) || key.startsWith(`tag:${slug}:`) || key.startsWith(`pixel:${slug}:`)) {
           this.dynamicTagCache.delete(key);
         }
       }
@@ -338,6 +338,29 @@ export class PublicRoutingController {
     }
   }
 
+  private static resolvePublicApiBaseUrl(req: Request): string {
+    const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim();
+    const host = forwardedHost || req.get('host');
+    const isLocal = host?.includes('localhost') || host?.includes('127.0.0.1');
+    const protocol = isLocal ? (req.protocol || 'http') : 'https';
+    return host
+      ? `${protocol}://${host}`
+      : (process.env.PUBLIC_EDGE_URL || 'https://api.180trafficdirector.pro').replace(/\/+$/, '');
+  }
+
+  private static sendJsResponse(res: Response, scriptJs: string) {
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.send(scriptJs);
+  }
+
+  /**
+   * Cloaking Gatekeeper Tag (/tag/:slug.js)
+   * Always serves the anti-flicker client shield script regardless of pixel configuration.
+   */
   static async handleDynamicTag(req: Request, res: Response) {
     try {
       const { slug } = req.params;
@@ -355,27 +378,73 @@ export class PublicRoutingController {
         return res.status(404).type('application/javascript').send('// Smart Link Not Found');
       }
 
-      // Generated scripts call back to the host they were served from (e.g. the edge domain
-      // the user selected), falling back to the configured public edge URL.
-      const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim();
-      const host = forwardedHost || req.get('host');
-      const isLocal = host?.includes('localhost') || host?.includes('127.0.0.1');
-      const protocol = isLocal ? (req.protocol || 'http') : 'https';
-      const apiBaseUrl = host
-        ? `${protocol}://${host}`
-        : (process.env.PUBLIC_EDGE_URL || 'https://api.180trafficdirector.pro').replace(/\/+$/, '');
+      const apiBaseUrl = PublicRoutingController.resolvePublicApiBaseUrl(req);
       if (!apiBaseUrl) {
         return res.status(500).type('application/javascript').send('// Edge host is not configured');
       }
       
       const targetUrl = link.rules?.[0]?.destinationUrl || link.fallbackUrl;
-      const cacheKey = `${cleanSlug}:${targetUrl}:${apiBaseUrl}`;
+      const cacheKey = `tag:${cleanSlug}:${targetUrl}:${apiBaseUrl}`;
       const now = Date.now();
       
-      // Cache for 15 minutes to avoid expensive JS obfuscation on every edge hit
+      // Cache for 15 minutes to avoid expensive JS generation on every edge hit
       const cached = PublicRoutingController.dynamicTagCache.get(cacheKey);
       let scriptJs = '';
       
+      if (cached && cached.expiresAt > now) {
+        scriptJs = cached.scriptJs;
+      } else {
+        scriptJs = ClientShieldGenerator.generateSelfHostedPixelJs({
+          slug: link.slug,
+          apiBaseUrl,
+          targetUrl,
+          fallbackUrl: link.fallbackUrl
+        });
+        
+        PublicRoutingController.dynamicTagCache.set(cacheKey, {
+          scriptJs,
+          expiresAt: now + 15 * 60 * 1000 
+        });
+      }
+
+      return PublicRoutingController.sendJsResponse(res, scriptJs);
+    } catch (error: any) {
+      console.error('[PublicRoutingController.handleDynamicTag]', error);
+      return res.status(500).type('application/javascript').send('// Dynamic Tag Error');
+    }
+  }
+
+  /**
+   * Async Universal Conversion Pixel & CAPI Script (/pixel/:slug.js)
+   * Dedicated conversion script to embed on Offer, Checkout, and Thank-You pages.
+   */
+  static async handlePixelScript(req: Request, res: Response) {
+    try {
+      const { slug } = req.params;
+      const cleanSlug = (slug || '').replace(/\.js$/, '');
+      if (!cleanSlug || cleanSlug === 'event') {
+        return res.status(404).type('application/javascript').send('// Smart Link Slug Required');
+      }
+
+      const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
+      let link = await TrafficLinksService.getLinkBySlug(cleanSlug);
+      if (!link && domainQuery) {
+        link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
+      }
+      if (!link) {
+        return res.status(404).type('application/javascript').send('// Smart Link Not Found');
+      }
+
+      const apiBaseUrl = PublicRoutingController.resolvePublicApiBaseUrl(req);
+      if (!apiBaseUrl) {
+        return res.status(500).type('application/javascript').send('// Edge host is not configured');
+      }
+
+      const cacheKey = `pixel:${cleanSlug}:${apiBaseUrl}`;
+      const now = Date.now();
+      const cached = PublicRoutingController.dynamicTagCache.get(cacheKey);
+      let scriptJs = '';
+
       if (cached && cached.expiresAt > now) {
         scriptJs = cached.scriptJs;
       } else {
@@ -400,29 +469,19 @@ export class PublicRoutingController {
             events: pixelCfg.events || []
           });
         } else {
-          scriptJs = ClientShieldGenerator.generateSelfHostedPixelJs({
-            slug: link.slug,
-            apiBaseUrl,
-            targetUrl,
-            fallbackUrl: link.fallbackUrl
-          });
+          scriptJs = `// 180 Traffic Director Pixel (${link.slug}): Configure a Meta Pixel ID or Google Conversion ID in Pixel Manager to activate.\n`;
         }
-        
+
         PublicRoutingController.dynamicTagCache.set(cacheKey, {
           scriptJs,
-          expiresAt: now + 15 * 60 * 1000 
+          expiresAt: now + 15 * 60 * 1000
         });
       }
 
-      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      return res.send(scriptJs);
+      return PublicRoutingController.sendJsResponse(res, scriptJs);
     } catch (error: any) {
-      console.error('[PublicRoutingController.handleDynamicTag]', error);
-      return res.status(500).type('application/javascript').send('// Dynamic Tag Error');
+      console.error('[PublicRoutingController.handlePixelScript]', error);
+      return res.status(500).type('application/javascript').send('// Pixel Script Error');
     }
   }
 
@@ -432,7 +491,25 @@ export class PublicRoutingController {
                        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
                        req.socket?.remoteAddress || '';
       const userAgent = req.headers['user-agent'] || '';
-      const body = req.body || {};
+      let body: any = req.body;
+      if (typeof body === 'string') {
+        try { body = JSON.parse(body); } catch { body = {}; }
+      }
+      body = body || {};
+
+      const rawUserData = { ...(body.userData || {}) };
+      if (!rawUserData.country && req.headers['cf-ipcountry']) {
+        rawUserData.country = String(req.headers['cf-ipcountry']);
+      }
+      if (!rawUserData.city && req.headers['cf-ipcity']) {
+        rawUserData.city = String(req.headers['cf-ipcity']);
+      }
+      if (!rawUserData.state && req.headers['cf-region']) {
+        rawUserData.state = String(req.headers['cf-region']);
+      }
+      if (!rawUserData.postalCode && req.headers['cf-postal-code']) {
+        rawUserData.postalCode = String(req.headers['cf-postal-code']);
+      }
 
       const result = await CapiDispatcherService.ingestAndDispatch({
         slug: body.slug || (req.params as any).slug || '',
@@ -440,7 +517,7 @@ export class PublicRoutingController {
         eventId: body.eventId || `evt_${Date.now()}`,
         eventSourceUrl: body.eventSourceUrl || req.headers.referer || '',
         customData: body.customData || {},
-        userData: body.userData || {},
+        userData: rawUserData,
         clientIp,
         userAgent,
         isBot: Boolean(body.isBot)

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Sparkles, Shield, ShieldCheck, CheckCircle2, AlertCircle, Check,
+  Sparkles, Shield, ShieldCheck, CheckCircle2, AlertCircle, Check, Copy,
   Plus, Trash2, Eye, EyeOff, Terminal, Zap, ArrowRight, Play, RefreshCw,
   Globe, Code2, Layers, Key, CheckCheck, HelpCircle, Activity, Sliders,
   Share2, Database, ShieldAlert
@@ -10,6 +10,9 @@ import {
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { LogoLoader } from '@workspace/ui';
+import CustomSelect from '@/components/ui/CustomSelect';
+import { buildPixelScriptUrl } from '@/lib/domains';
+import PixelEventsDrawer, { DEFAULT_EXPERT_EVENTS, META_STANDARD_EVENTS } from './PixelEventsDrawer';
 
 interface LinkPixelTabProps {
   linkId: string;
@@ -60,6 +63,10 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const [trackOutbound, setTrackOutbound] = useState(true);
   const [events, setEvents] = useState<any[]>([]);
 
+  // Drawer & Copy State
+  const [isEventsDrawerOpen, setIsEventsDrawerOpen] = useState(false);
+  const [copiedPixelScript, setCopiedPixelScript] = useState(false);
+
   // Logs & Diagnostics
   const [logs, setLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
@@ -67,7 +74,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
 
   // New Event Modal / Input State
   const [newEventName, setNewEventName] = useState('Purchase');
-  const [newTriggerType, setNewTriggerType] = useState('url_match');
+  const [newTriggerType, setNewTriggerType] = useState('auto_intent');
   const [newSelector, setNewSelector] = useState('');
   const [newUrlPattern, setNewUrlPattern] = useState('thankyou.html');
   const [newEventValueKey, setNewEventValueKey] = useState('amount');
@@ -103,9 +110,18 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         setTrackPageViews(cfg.trackPageViews !== false);
         setTrackOutbound(cfg.trackOutbound !== false);
         setEvents(cfg.events || []);
+      } else {
+        // First-time Expert Defaults for Meta & Google Conversion Funnels
+        setEnableCapi(true);
+        setFireOnBots(false);
+        setTrackPageViews(true);
+        setTrackOutbound(true);
+        setEnableGoogleEnhancedConversions(true);
+        setEnableGoogleConsentMode(true);
+        setEvents(DEFAULT_EXPERT_EVENTS);
       }
     } catch (err) {
-      // Configuration may not exist yet
+      setEvents((prev) => (prev.length > 0 ? prev : DEFAULT_EXPERT_EVENTS));
     } finally {
       setLoading(false);
       setTimeout(() => {
@@ -170,6 +186,10 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         return;
       }
       newEvt.urlPattern = newUrlPattern.trim();
+      if (newEventValueKey.trim()) newEvt.eventValueKey = newEventValueKey.trim();
+      if (newCurrency.trim()) newEvt.currency = newCurrency.trim();
+    } else if (newTriggerType === 'auto_intent') {
+      if (newUrlPattern.trim()) newEvt.urlPattern = newUrlPattern.trim();
       if (newEventValueKey.trim()) newEvt.eventValueKey = newEventValueKey.trim();
       if (newCurrency.trim()) newEvt.currency = newCurrency.trim();
     } else {
@@ -355,8 +375,74 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
     );
   }
 
+  const pixelScriptSrc = buildPixelScriptUrl(linkData?.slug || '');
+  const pixelScriptSnippet = `<script src="${pixelScriptSrc}" async></script>`;
+  const enabledEventsCount = events.filter((e) => e.isEnabled !== false).length + (trackPageViews ? 1 : 0);
+
+  const handleCopyPixelScript = async () => {
+    try {
+      await navigator.clipboard.writeText(pixelScriptSnippet);
+      setCopiedPixelScript(true);
+      toast.success('Async Pixel Script copied! Paste in <head> of target pages.');
+      setTimeout(() => setCopiedPixelScript(false), 2000);
+    } catch {
+      toast.error('Failed to copy script');
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* ─── Prominent Top Async Universal Pixel Script Card ─── */}
+      <div className="p-5 rounded-2xl bg-gradient-to-br from-violet-50/90 via-white to-emerald-50/70 dark:from-violet-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-violet-200/80 dark:border-violet-800/40 shadow-xs space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-gray-900 dark:text-white">
+                <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                Universal Async Conversion Pixel Script
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                {enabledEventsCount} Events Armed
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25">
+                {enableCapi ? 'CAPI + EMQ Deduplication ON' : 'Browser Pixel Mode'}
+              </span>
+              {!fireOnBots && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-900/5 dark:bg-white/10 text-gray-700 dark:text-gray-300">
+                  Bot Shield ON
+                </span>
+              )}
+            </div>
+            <p className="text-[11.5px] text-gray-600 dark:text-gray-400 leading-relaxed">
+              Paste this single async tag inside <code className="font-mono text-violet-600 dark:text-violet-400">&lt;head&gt;</code> on every Offer, Checkout, and Thank-You page where you want Meta &amp; Google to track data. All Pixel IDs and checked events sync automatically.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsEventsDrawerOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-800 hover:bg-violet-50 dark:hover:bg-violet-950/50 border border-violet-200 dark:border-violet-700/60 text-xs font-bold text-violet-700 dark:text-violet-300 transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              Select Events ({enabledEventsCount})
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyPixelScript}
+              className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+            >
+              {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedPixelScript ? 'Copied' : 'Copy Script'}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11.5px] overflow-x-auto">
+          <span className="whitespace-nowrap select-all">{pixelScriptSnippet}</span>
+        </div>
+      </div>
+
       {/* ─── Platform Selector & Tab Switcher Bar ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2.5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 shadow-xs">
         {/* Navigation Tabs */}
@@ -809,78 +895,73 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                     </h4>
                     <p className="text-[11px] text-gray-500">Automatically captures and fires conversions across both Meta and Google Ads</p>
                   </div>
-                  <button
-                    onClick={() => setIsAddingEvent(true)}
-                    className="px-3 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Event Trigger
-                  </button>
-                </div>
-
-                {isAddingEvent && (
-                  <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-zinc-700 space-y-3 animate-in fade-in">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                          Event Name (Meta & Google Standard)
-                        </label>
-                        <select
-                          value={newEventName}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setNewEventName(val);
-                            if (val === 'Purchase' || val === 'Donate') {
-                              setNewTriggerType('url_match');
-                              setNewUrlPattern('thankyou.html');
-                            }
-                          }}
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                        >
-                          <optgroup label="E-Commerce & Transactions">
-                            <option value="Purchase">Purchase (Order Confirmation)</option>
-                            <option value="Donate">Donate (Charity / NGO Contribution)</option>
-                            <option value="InitiateCheckout">InitiateCheckout (Checkout Started)</option>
-                            <option value="AddPaymentInfo">AddPaymentInfo (Payment Entered)</option>
-                            <option value="AddToCart">AddToCart (Cart Added)</option>
-                            <option value="AddToWishlist">AddToWishlist (Wishlist Added)</option>
-                            <option value="ViewContent">ViewContent (Product / Offer Viewed)</option>
-                          </optgroup>
-                          <optgroup label="Lead Gen & User Actions">
-                            <option value="Lead">Lead (Form Submit / Inquiry)</option>
-                            <option value="CompleteRegistration">CompleteRegistration (Sign Up / KYC)</option>
-                            <option value="SubmitApplication">SubmitApplication (Application Filed)</option>
-                            <option value="Contact">Contact (Phone / WhatsApp / Email)</option>
-                            <option value="Schedule">Schedule (Appointment / Demo Booked)</option>
-                            <option value="StartTrial">StartTrial (Free Trial Started)</option>
-                            <option value="Subscribe">Subscribe (Paid Subscription)</option>
-                          </optgroup>
-                          <optgroup label="Search & Discovery">
-                            <option value="Search">Search (Site Search)</option>
-                            <option value="CustomizeProduct">CustomizeProduct (Configured Option)</option>
-                            <option value="FindLocation">FindLocation (Store / Center Found)</option>
-                          </optgroup>
-                          <optgroup label="Custom Events">
-                            <option value="Custom">Custom Event Name...</option>
-                          </optgroup>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                          Trigger Mechanism
-                        </label>
-                        <select
-                          value={newTriggerType}
-                          onChange={(e) => setNewTriggerType(e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                        >
-                          <option value="url_match">URL Match / Page Visit (e.g. thankyou.html)</option>
-                          <option value="form_submit">Form Submit (Captures Inputs + User Data)</option>
-                          <option value="click">Element / Button Click (CSS Selector)</option>
-                        </select>
-                      </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsEventsDrawerOpen(true)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition flex items-center gap-1 cursor-pointer"
+                      >
+                        <Sliders className="w-3.5 h-3.5" />
+                        Standard Events Checklist
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingEvent(true)}
+                        className="px-3 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-900/60 transition flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Custom Trigger
+                      </button>
                     </div>
+                  </div>
+
+                  {isAddingEvent && (
+                    <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-zinc-700 space-y-3 animate-in fade-in">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                            Event Name (Meta & Google Standard)
+                          </label>
+                          <CustomSelect
+                            size="sm"
+                            value={newEventName}
+                            onChange={(e: any) => {
+                              const val = String(e?.target?.value ?? e);
+                              setNewEventName(val);
+                              if (val === 'Purchase' || val === 'Donate') {
+                                setNewTriggerType('auto_intent');
+                                setNewUrlPattern('thankyou.html');
+                              }
+                            }}
+                            options={[
+                              ...META_STANDARD_EVENTS.map((ev) => ({
+                                value: ev.name,
+                                label: `${ev.name} — ${ev.category === 'commerce' ? 'Commerce' : ev.category === 'lead' ? 'Lead' : 'Discovery'}`,
+                              })),
+                              { value: 'Custom', label: 'Custom Event Name...' },
+                            ]}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                            Trigger Mechanism
+                          </label>
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
+                            value={newTriggerType}
+                            onChange={(e: any) => setNewTriggerType(String(e?.target?.value ?? e))}
+                            options={[
+                              { value: 'auto_intent', label: 'Smart Auto Intent (Recommended)' },
+                              { value: 'url_match', label: 'URL Match / Page Visit (e.g. thankyou.html)' },
+                              { value: 'form_submit', label: 'Form Submit (Captures Inputs + User Data)' },
+                              { value: 'click', label: 'Element / Button Click (CSS Selector)' },
+                              { value: 'page_load', label: 'Every Page Load' },
+                            ]}
+                          />
+                        </div>
+                      </div>
 
                     {newEventName === 'Custom' && (
                       <div>
@@ -1109,6 +1190,16 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
           </div>
         </div>
       </div>
+
+      {/* Side Drawer for Checkbox Selection of All 18 Standard Events */}
+      <PixelEventsDrawer
+        isOpen={isEventsDrawerOpen}
+        onClose={() => setIsEventsDrawerOpen(false)}
+        events={events}
+        setEvents={setEvents}
+        trackPageViews={trackPageViews}
+        setTrackPageViews={setTrackPageViews}
+      />
     </div>
   );
 }

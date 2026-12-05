@@ -59,7 +59,7 @@ runTest('Generates valid stealth JavaScript tag with multi-pixel initialization'
   assert(scriptJs.includes('112233445566778'), 'Must include Master Pixel ID');
   assert(scriptJs.includes('998877665544332'), 'Must include Backup Pixel 1');
   assert(scriptJs.includes('554433221100998'), 'Must include Backup Pixel 2');
-  assert(scriptJs.includes("w.fbq('init', _pixels[i])"), 'Must loop over and initialize all configured pixels');
+  assert(scriptJs.includes("w.fbq('init', _pixels[i]"), 'Must loop over and initialize all configured pixels');
 });
 
 runTest('Embeds automated event listeners & triggers', () => {
@@ -98,8 +98,8 @@ runTest('Generates unique deterministic eventID for deduplication', () => {
   const scriptJs = ClientShieldGenerator.generateUniversalPixelTag(mockConfig);
 
   assert(scriptJs.includes('genEventId'), 'Must define event ID generator');
-  assert(scriptJs.includes("w.fbq('track', eventName, customData, { eventID: eventId })"), 'Must pass eventID to browser fbq');
-  assert(scriptJs.includes("fetch(_bUrl + '/api/v1/traffic-director/pixel/event'"), 'Must forward eventId to server CAPI');
+  assert(scriptJs.includes("w.fbq('trackSingle', _pixels[pi], eventName, customData, { eventID: eventId })"), 'Must pass eventID to browser fbq via trackSingle');
+  assert(scriptJs.includes("fetch(_bUrl + '/pixel/event'"), 'Must forward eventId to server CAPI');
 });
 
 console.log('\n========================================================================');

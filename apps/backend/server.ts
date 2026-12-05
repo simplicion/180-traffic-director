@@ -117,6 +117,7 @@ app.get(['/', '/dashboard', '/links', '/traffic-director'], (req, res, next) => 
         health: '/health',
         redirects: '/r/:slug',
         dynamicTags: '/tag/:slug.js',
+        universalPixel: '/pixel/:slug.js',
         edgeEvaluate: '/evaluate/:slug',
         capiPixel: '/pixel/event',
         managementApi: '/api/v1/traffic-director'
@@ -418,9 +419,11 @@ app.all('/api/v1/traffic-director/tag/:slug', PublicRoutingController.handleDyna
 
 app.options('/pixel/event', (_req, res) => res.status(200).end());
 app.post('/pixel/event', PublicRoutingController.handlePixelEvent);
+app.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
 
 app.options('/api/v1/traffic-director/pixel/event', (_req, res) => res.status(200).end());
 app.post('/api/v1/traffic-director/pixel/event', PublicRoutingController.handlePixelEvent);
+app.get('/api/v1/traffic-director/pixel/:slug', PublicRoutingController.handlePixelScript);
 
 app.all('/shield/:slug', PublicRoutingController.handleShieldRoute);
 app.all('/api/v1/traffic-director/shield/:slug', PublicRoutingController.handleShieldRoute);

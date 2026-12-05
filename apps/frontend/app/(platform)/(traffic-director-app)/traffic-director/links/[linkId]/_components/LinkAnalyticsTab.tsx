@@ -15,6 +15,7 @@ import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { LogoLoader, UniversalDateTimePicker, FeatureLock } from '@workspace/ui';
 import { Drawer } from '@/components/ui/Drawer';
+import CustomSelect from '@/components/ui/CustomSelect';
 import InfoTooltip from '@/components/ui/InfoTooltip';
 import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
@@ -226,32 +227,36 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           {/* Action & Secondary Dimension Filters */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Routing Action Filter */}
-            <select
+            <CustomSelect
+              size="sm"
+              searchable={false}
+              className="w-48"
               value={routingAction}
-              onChange={(e) => setRoutingAction(e.target.value as any)}
-              className="px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"
-            >
-              <option value="all">All Routing Decisions</option>
-              <option value="target_offer">🎯 Target Offer Only</option>
-              <option value="safe_page">🛡️ Safe Page Origin</option>
-              <option value="bot">🤖 Automated Bots Drop</option>
-              <option value="datacenter">🏢 Datacenter ASN Filter</option>
-            </select>
+              onChange={(e: any) => setRoutingAction((e?.target?.value ?? e) as any)}
+              options={[
+                { value: 'all', label: 'All Routing Decisions' },
+                { value: 'target_offer', label: '🎯 Target Offer Only' },
+                { value: 'safe_page', label: '🛡️ Safe Page Origin' },
+                { value: 'bot', label: '🤖 Automated Bots Drop' },
+                { value: 'datacenter', label: '🏢 Datacenter ASN Filter' },
+              ]}
+            />
 
             {/* Country Quick Filter */}
             {countryDistribution.length > 0 && (
-              <select
+              <CustomSelect
+                size="sm"
+                className="w-48"
                 value={selectedCountry}
-                onChange={(e) => setSelectedCountry(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"
-              >
-                <option value="">All Countries ({countryDistribution.length})</option>
-                {countryDistribution.map((c: any) => (
-                  <option key={c.code} value={c.code}>
-                    {c.flag} {c.name} ({c.total})
-                  </option>
-                ))}
-              </select>
+                onChange={(e: any) => setSelectedCountry(String(e?.target?.value ?? e ?? ''))}
+                options={[
+                  { value: '', label: `All Countries (${countryDistribution.length})` },
+                  ...countryDistribution.map((c: any) => ({
+                    value: c.code,
+                    label: `${c.flag} ${c.name} (${c.total})`,
+                  })),
+                ]}
+              />
             )}
 
             {/* Auto-Refresh Toggle */}

@@ -49,6 +49,10 @@ const nextConfig = {
         destination: `${backendUrl}/tag/:path*`,
       },
       {
+        source: '/pixel/:path*',
+        destination: `${backendUrl}/pixel/:path*`,
+      },
+      {
         source: '/shield/:path*',
         destination: `${backendUrl}/shield/:path*`,
       },

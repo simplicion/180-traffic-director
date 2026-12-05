@@ -119,6 +119,14 @@ export const buildTagScriptUrl = (slug: string, domain?: string): string => {
 };
 
 /**
+ * Build async Universal Conversion Pixel & CAPI script URL (https://<edge-domain>/pixel/<slug>.js)
+ */
+export const buildPixelScriptUrl = (slug: string, domain?: string): string => {
+  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDefaultEdgeDomain();
+  return activeDomain ? `https://${activeDomain}/pixel/${slug}.js` : `/pixel/${slug}.js`;
+};
+
+/**
  * Build dynamic edge evaluation API URL (https://<edge-domain>/api/v1/traffic-director/evaluate/<slug>)
  */
 export const buildEvaluateUrl = (slug: string, domain?: string): string => {

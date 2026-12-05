@@ -13,6 +13,7 @@ router.all('/shield/:slug', PublicRoutingController.handleShieldRoute);
 router.all('/tag/:slug', PublicRoutingController.handleDynamicTag);
 router.post('/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
 router.post('/pixel/event', PublicRoutingController.handlePixelEvent);
+router.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
 router.all(['/:slug', '/:slug/*'], PublicRoutingController.handleRedirect);
 
 export default router;

@@ -311,7 +311,7 @@ export interface LinkAnalyticsResponse {
 
 export type AdvertisingPlatformMode = 'meta' | 'google' | 'both';
 
-export type PixelTriggerType = 'form_submit' | 'click' | 'element_visible' | 'url_match' | 'custom_js';
+export type PixelTriggerType = 'auto_intent' | 'page_load' | 'form_submit' | 'click' | 'element_visible' | 'url_match' | 'custom_js';
 
 export interface PixelEventDto {
   id?: string;

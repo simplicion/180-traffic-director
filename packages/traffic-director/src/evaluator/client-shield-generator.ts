@@ -912,8 +912,10 @@ export default async function middleware(request) {
 
     ${enableLdu ? "try { w.fbq('dataProcessingOptions', ['LDU'], 0, 0); } catch(e) {}" : ''}
 
+    var _baseMatch = _extId ? { external_id: _extId } : {};
     for (var i = 0; i < _pixels.length; i++) {
-      w.fbq('init', _pixels[i]);
+      w.fbq('init', _pixels[i], _baseMatch);
+      try { w.fbq('set', 'autoConfig', true, _pixels[i]); } catch(acErr) {}
     }
 ` : '';
 
@@ -943,13 +945,26 @@ export default async function middleware(request) {
     w.gtag('config', _gId, { send_page_view: _trackPv });
 ` : '';
 
-        // Dynamic Meta Dispatch Block
+    // Dynamic Meta Dispatch Block (Single per-pixel dispatch — avoids double-counting)
     const metaDispatchBlock = hasMeta ? `
       try {
+        var amData = {};
+        if (_extId) amData.external_id = _extId;
+        if (extractedUser.email) amData.em = String(extractedUser.email).trim().toLowerCase();
+        if (extractedUser.phone) amData.ph = String(extractedUser.phone).replace(/\\D/g, '').replace(/^0+/, '');
+        if (extractedUser.firstName) amData.fn = String(extractedUser.firstName).trim().toLowerCase();
+        if (extractedUser.lastName) amData.ln = String(extractedUser.lastName).trim().toLowerCase();
+        if (extractedUser.city) amData.ct = String(extractedUser.city).trim().toLowerCase();
+        if (extractedUser.postalCode) amData.zp = String(extractedUser.postalCode).trim().toLowerCase();
+        if (extractedUser.country) amData.country = String(extractedUser.country).trim().toLowerCase();
+
+        var hasNewPii = Boolean(amData.em || amData.ph || amData.fn);
         for (var pi = 0; pi < _pixels.length; pi++) {
+          if (hasNewPii) {
+            try { w.fbq('init', _pixels[pi], amData); } catch(amErr) {}
+          }
           w.fbq('trackSingle', _pixels[pi], eventName, customData, { eventID: eventId });
         }
-        w.fbq('track', eventName, customData, { eventID: eventId });
       } catch(err) {}
 ` : '';
 
@@ -970,6 +985,7 @@ export default async function middleware(request) {
             city: extractedUser.city,
             postalCode: extractedUser.postalCode,
             country: extractedUser.country,
+            externalId: _extId,
             fbp: _fbp,
             fbc: _fbc,
             gclid: _gcl_aw,
@@ -979,13 +995,22 @@ export default async function middleware(request) {
           isBot: isBot
         };
 
+        var bodyStr = JSON.stringify(beaconPayload);
+        var sent = false;
         if (nav.sendBeacon) {
-          nav.sendBeacon(_bUrl + '/api/v1/traffic-director/pixel/event', JSON.stringify(beaconPayload));
-        } else {
-          fetch(_bUrl + '/api/v1/traffic-director/pixel/event', {
+          try {
+            if (typeof Blob !== 'undefined') {
+              sent = nav.sendBeacon(_bUrl + '/pixel/event', new Blob([bodyStr], { type: 'application/json' }));
+            } else {
+              sent = nav.sendBeacon(_bUrl + '/pixel/event', bodyStr);
+            }
+          } catch(sbErr) { sent = false; }
+        }
+        if (!sent) {
+          fetch(_bUrl + '/pixel/event', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(beaconPayload),
+            body: bodyStr,
             keepalive: true
           }).catch(function() {});
         }
@@ -1051,6 +1076,10 @@ export default async function middleware(request) {
 (function(w, d, s) {
   'use strict';
   try {
+    var _guardKey = '__td_px_' + ${safeSlug};
+    if (w[_guardKey]) return;
+    w[_guardKey] = true;
+
     var _bUrl = ${safeBaseUrl};
     var _slug = ${safeSlug};
     var _pixels = ${safePixelIds};
@@ -1059,6 +1088,8 @@ export default async function middleware(request) {
     var _rules = ${safeEvents};
     var _fireOnBots = ${fireOnBots ? 'true' : 'false'};
     var _trackPv = ${trackPageViews ? 'true' : 'false'};
+    var _trackOut = ${trackOutbound ? 'true' : 'false'};
+    var _firedKeys = {};
 
     // 1. Hardware Telemetry & Bot Detection Shield
     var nav = navigator || {};
@@ -1097,9 +1128,20 @@ export default async function middleware(request) {
     function setCookie(name, val, days) {
       try {
         var exp = new Date(Date.now() + (days || 90) * 864e5).toUTCString();
-        var host = w.location.hostname.replace(/^www\./, '');
-        d.cookie = name + '=' + encodeURIComponent(val) + '; expires=' + exp + '; path=/; domain=.' + host + '; SameSite=Lax';
+        var host = (w.location.hostname || '').replace(/^www\\./, '');
+        if (host && host !== 'localhost' && !/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(host)) {
+          d.cookie = name + '=' + encodeURIComponent(val) + '; expires=' + exp + '; path=/; domain=.' + host + '; SameSite=Lax';
+        }
+        if (d.cookie.indexOf(name + '=') === -1) {
+          d.cookie = name + '=' + encodeURIComponent(val) + '; expires=' + exp + '; path=/; SameSite=Lax';
+        }
       } catch(e) {}
+    }
+
+    var _extId = getCookie('_td_uid');
+    if (!_extId) {
+      _extId = 'td_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 11);
+      setCookie('_td_uid', _extId, 180);
     }
 
     var _fbc = getCookie('_fbc');
@@ -1107,6 +1149,26 @@ export default async function middleware(request) {
     var _gcl_aw = getCookie('_gcl_aw');
     var _gcl_wb = getCookie('_gcl_wb');
     var _gcl_gb = getCookie('_gcl_gb');
+
+    function mergeStoredUser(u) {
+      var out = {};
+      try {
+        var saved = w.sessionStorage ? JSON.parse(w.sessionStorage.getItem('_td_u') || '{}') : {};
+        var keys = ['email', 'phone', 'firstName', 'lastName', 'postalCode', 'city', 'country'];
+        for (var ki = 0; ki < keys.length; ki++) {
+          var k = keys[ki];
+          var val = (u && u[k]) ? String(u[k]).trim() : (saved[k] || '');
+          if (val) {
+            out[k] = val;
+            saved[k] = val;
+          }
+        }
+        if (w.sessionStorage) w.sessionStorage.setItem('_td_u', JSON.stringify(saved));
+      } catch(se) {
+        return u || {};
+      }
+      return out;
+    }
 
     try {
       var searchStr = w.location.search.substring(1);
@@ -1153,7 +1215,7 @@ export default async function middleware(request) {
 
       var eventId = genEventId();
       customData = customData || {};
-      extractedUser = extractedUser || {};
+      extractedUser = mergeStoredUser(extractedUser || {});
 
       ${metaDispatchBlock}
 
@@ -1219,51 +1281,15 @@ export default async function middleware(request) {
       return user;
     }
 
-    // Automated Form Submission Tracking (Lead, Purchase, etc.)
-    d.addEventListener('submit', function(e) {
-      var form = e.target;
-      if (!form || form.nodeName !== 'FORM') return;
+    function safeMatches(el, sel) {
+      if (!el || !sel || !el.matches) return false;
+      try { return el.matches(sel) || Boolean(el.closest && el.closest(sel)); } catch(e) { return false; }
+    }
 
-      var identity = extractFormIdentity(form);
-      var matchedEvent = 'Lead';
-
-      for (var r = 0; r < _rules.length; r++) {
-        var rule = _rules[r];
-        if (rule.triggerType === 'form_submit') {
-          if (!rule.selector || form.matches(rule.selector) || form.closest(rule.selector)) {
-            matchedEvent = rule.eventName || 'Lead';
-            break;
-          }
-        }
-      }
-
-      dispatchEvent(matchedEvent, { content_name: form.id || form.action || 'Lead Form' }, identity);
-    }, true);
-
-    // Click Triggers
-    d.addEventListener('click', function(e) {
-      var target = e.target;
-      if (!target) return;
-
-      for (var r = 0; r < _rules.length; r++) {
-        var rule = _rules[r];
-        if (rule.triggerType === 'click' && rule.selector) {
-          if (target.matches(rule.selector) || target.closest(rule.selector)) {
-            dispatchEvent(rule.eventName || 'Click', { content_name: rule.selector });
-          }
-        }
-      }
-    }, true);
-
-    // URL Match & Confirmation Page Triggers (e.g. thankyou.html, /success, /order-received)
-    function evaluateUrlTriggers() {
+    function parseQueryMap() {
+      var qParams = {};
       try {
-        var currentHref = (w.location.href || '').toLowerCase();
-        var currentPath = (w.location.pathname || '').toLowerCase();
         var searchStr = w.location.search || '';
-
-        // Parse query parameters
-        var qParams = {};
         if (searchStr.length > 1) {
           var pairs = searchStr.substring(1).split('&');
           for (var p = 0; p < pairs.length; p++) {
@@ -1273,66 +1299,258 @@ export default async function middleware(request) {
             }
           }
         }
+      } catch(e) {}
+      return qParams;
+    }
+
+    function buildCommercePayload(rule, qParams, fallbackName) {
+      var val = 0;
+      if (rule && rule.eventValueKey && qParams[rule.eventValueKey.toLowerCase()]) {
+        val = parseFloat(qParams[rule.eventValueKey.toLowerCase()]) || 0;
+      } else if (qParams['amount']) {
+        val = parseFloat(qParams['amount']) || 0;
+      } else if (qParams['value']) {
+        val = parseFloat(qParams['value']) || 0;
+      } else if (qParams['val']) {
+        val = parseFloat(qParams['val']) || 0;
+      } else if (qParams['price']) {
+        val = parseFloat(qParams['price']) || 0;
+      } else if (qParams['total']) {
+        val = parseFloat(qParams['total']) || 0;
+      } else if (rule && rule.value) {
+        val = parseFloat(rule.value) || 0;
+      }
+
+      var cur = (rule && rule.currency) || qParams['currency'] || qParams['curr'] || 'INR';
+      var orderId = qParams['txnid'] || qParams['order_id'] || qParams['orderid'] || qParams['transaction_id'] || qParams['payment_id'] || qParams['paymentid'] || '';
+      var customer = {
+        firstName: qParams['name'] || qParams['fname'] || qParams['first_name'] || '',
+        phone: qParams['phone'] || qParams['mobile'] || qParams['tel'] || '',
+        email: qParams['email'] || qParams['mail'] || ''
+      };
+      var payloadData = {
+        value: val,
+        currency: cur,
+        content_name: qParams['item'] || qParams['cause'] || qParams['product'] || d.title || fallbackName || (rule && rule.eventName) || 'Event'
+      };
+      if (orderId) {
+        payloadData.order_id = orderId;
+        payloadData.transaction_id = orderId;
+      }
+      return { payloadData: payloadData, customer: customer };
+    }
+
+    function isRuleActive(evName) {
+      for (var r = 0; r < _rules.length; r++) {
+        if (_rules[r].isEnabled !== false && _rules[r].eventName === evName) return _rules[r];
+      }
+      return null;
+    }
+
+    function matchUrlPattern(pattern, currentHref, currentPath) {
+      if (!pattern) return false;
+      var targets = [currentHref, currentPath];
+      for (var ti = 0; ti < targets.length; ti++) {
+        var s = targets[ti];
+        if (pattern.indexOf('*') === -1) {
+          if (s.indexOf(pattern) !== -1) return true;
+        } else {
+          var parts = pattern.split('*'), pos = 0, ok = true;
+          for (var pi = 0; pi < parts.length; pi++) {
+            if (!parts[pi]) continue;
+            var idx = s.indexOf(parts[pi], pos);
+            if (idx === -1) { ok = false; break; }
+            pos = idx + parts[pi].length;
+          }
+          if (ok) return true;
+        }
+      }
+      return false;
+    }
+
+    // Automated Form Submission Tracking (Lead, Purchase, CompleteRegistration, Subscribe, Contact, etc.)
+    d.addEventListener('submit', function(e) {
+      var form = e.target;
+      if (!form || form.nodeName !== 'FORM') return;
+
+      var identity = extractFormIdentity(form);
+      var qParams = parseQueryMap();
+      var matchedRule = null;
+
+      for (var r = 0; r < _rules.length; r++) {
+        var rule = _rules[r];
+        if (rule.isEnabled === false) continue;
+        if (rule.triggerType === 'form_submit') {
+          if (!rule.selector || safeMatches(form, rule.selector)) {
+            matchedRule = rule;
+            break;
+          }
+        }
+      }
+
+      if (!matchedRule) {
+        var formText = ((form.id || '') + ' ' + (form.className || '') + ' ' + (form.action || '')).toLowerCase();
+        if (/pay|checkout|donate|order|razorpay|payu|stripe/.test(formText)) {
+          matchedRule = isRuleActive('InitiateCheckout') || isRuleActive('Lead');
+        } else if (/search/.test(formText)) {
+          matchedRule = isRuleActive('Search');
+        } else if (/newsletter|subscribe/.test(formText)) {
+          matchedRule = isRuleActive('Subscribe') || isRuleActive('Lead');
+        } else if (/register|signup|sign-up/.test(formText)) {
+          matchedRule = isRuleActive('CompleteRegistration') || isRuleActive('Lead');
+        } else if (/apply|application/.test(formText)) {
+          matchedRule = isRuleActive('SubmitApplication') || isRuleActive('Lead');
+        } else if (/book|schedule|appointment/.test(formText)) {
+          matchedRule = isRuleActive('Schedule') || isRuleActive('Lead');
+        } else if (/contact/.test(formText)) {
+          matchedRule = isRuleActive('Contact') || isRuleActive('Lead');
+        } else {
+          matchedRule = isRuleActive('Lead');
+        }
+      }
+
+      var evName = matchedRule ? matchedRule.eventName : 'Lead';
+      var resPayload = buildCommercePayload(matchedRule, qParams, form.id || form.action || 'Lead Form');
+      dispatchEvent(evName, resPayload.payloadData, identity);
+    }, true);
+
+    // Click Triggers, Auto-Intent Checkout/Cart Buttons & Outbound Gateway Tracking
+    d.addEventListener('click', function(e) {
+      var target = e.target;
+      if (!target) return;
+      var qParams = parseQueryMap();
+
+      for (var r = 0; r < _rules.length; r++) {
+        var rule = _rules[r];
+        if (rule.isEnabled === false) continue;
+        if (rule.triggerType === 'click' && rule.selector && safeMatches(target, rule.selector)) {
+          var clickData = buildCommercePayload(rule, qParams, rule.selector);
+          dispatchEvent(rule.eventName || 'Click', clickData.payloadData, clickData.customer);
+        }
+      }
+
+      // Smart Intent & Outbound Link Detection (InitiateCheckout / AddToCart / Contact)
+      var clickable = target.closest ? (target.closest('a, button, [role="button"], input[type="submit"]') || target) : target;
+      var txt = (clickable.innerText || clickable.value || clickable.getAttribute && clickable.getAttribute('aria-label') || '').trim().toLowerCase();
+      var href = (clickable.getAttribute && clickable.getAttribute('href') || '').trim().toLowerCase();
+
+      if (href && (href.indexOf('tel:') === 0 || href.indexOf('mailto:') === 0 || href.indexOf('wa.me') !== -1 || href.indexOf('whatsapp.com') !== -1)) {
+        var contactRule = isRuleActive('Contact');
+        if (contactRule || _trackOut) {
+          dispatchEvent(contactRule ? 'Contact' : 'Contact', { content_name: href });
+        }
+        return;
+      }
+
+      var icRule = isRuleActive('InitiateCheckout');
+      if (icRule && icRule.triggerType === 'auto_intent') {
+        if (/pay now|checkout|buy now|proceed|donate now|place order|complete order/.test(txt) || /payu|razorpay|stripe|cashfree|phonepe|paypal|checkout/.test(href)) {
+          var icKey = 'ic_' + (w.location.pathname || '/');
+          if (!_firedKeys[icKey]) {
+            _firedKeys[icKey] = true;
+            var icData = buildCommercePayload(icRule, qParams, txt || href || 'Checkout Click');
+            dispatchEvent('InitiateCheckout', icData.payloadData, icData.customer);
+          }
+        }
+      }
+
+      var atcRule = isRuleActive('AddToCart');
+      if (atcRule && atcRule.triggerType === 'auto_intent') {
+        if (/add to cart|add-to-cart|add to bag|add-to-bag/.test(txt)) {
+          var atcData = buildCommercePayload(atcRule, qParams, txt || 'Add to Cart');
+          dispatchEvent('AddToCart', atcData.payloadData, atcData.customer);
+        }
+      }
+
+      if (_trackOut && href && href.indexOf('http') === 0 && href.indexOf(w.location.hostname) === -1) {
+        if (!icRule || !/payu|razorpay|stripe|cashfree|phonepe|paypal|checkout/.test(href)) {
+          // Non-payment external link click recorded silently via beacon without polluting conversion events
+        }
+      }
+    }, true);
+
+    // URL Match, Page Load & Auto-Intent Confirmation Triggers
+    function evaluateUrlTriggers() {
+      try {
+        var currentHref = (w.location.href || '').toLowerCase();
+        var currentPath = (w.location.pathname || '').toLowerCase();
+        var qParams = parseQueryMap();
 
         for (var r = 0; r < _rules.length; r++) {
           var rule = _rules[r];
+          if (rule.isEnabled === false) continue;
+
+          var dedupKey = (rule.id || rule.eventName) + '::' + currentPath;
+          if (_firedKeys[dedupKey]) continue;
+
+          if (rule.triggerType === 'page_load') {
+            _firedKeys[dedupKey] = true;
+            var plData = buildCommercePayload(rule, qParams, rule.eventName);
+            dispatchEvent(rule.eventName || 'ViewContent', plData.payloadData, plData.customer);
+            continue;
+          }
+
           if (rule.triggerType === 'url_match') {
             var pattern = (rule.urlPattern || rule.selector || '').trim().toLowerCase();
-            if (!pattern) continue;
+            if (matchUrlPattern(pattern, currentHref, currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var umData = buildCommercePayload(rule, qParams, rule.eventName);
+              dispatchEvent(rule.eventName || 'Purchase', umData.payloadData, umData.customer);
+            }
+            continue;
+          }
 
-            var matched = false;
-            if (pattern.indexOf('*') !== -1) {
-              var escaped = pattern.replace(/[-/\\^$+?.()|[\]{}]/g, '\\$&').replace(/\\\*/g, '.*');
-              matched = new RegExp(escaped, 'i').test(currentHref) || new RegExp(escaped, 'i').test(currentPath);
-            } else {
-              matched = currentHref.indexOf(pattern) !== -1 || currentPath.indexOf(pattern) !== -1;
+          if (rule.triggerType === 'auto_intent') {
+            var customPattern = (rule.urlPattern || '').trim().toLowerCase();
+            if (customPattern && matchUrlPattern(customPattern, currentHref, currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var cpData = buildCommercePayload(rule, qParams, rule.eventName);
+              dispatchEvent(rule.eventName, cpData.payloadData, cpData.customer);
+              continue;
             }
 
-            if (matched) {
-              // Extract dynamic or static value
-              var val = 0;
-              if (rule.eventValueKey && qParams[rule.eventValueKey.toLowerCase()]) {
-                val = parseFloat(qParams[rule.eventValueKey.toLowerCase()]) || 0;
-              } else if (qParams['amount']) {
-                val = parseFloat(qParams['amount']) || 0;
-              } else if (qParams['value']) {
-                val = parseFloat(qParams['value']) || 0;
-              } else if (qParams['val']) {
-                val = parseFloat(qParams['val']) || 0;
-              } else if (qParams['price']) {
-                val = parseFloat(qParams['price']) || 0;
-              } else if (rule.value) {
-                val = parseFloat(rule.value) || 0;
-              }
-
-              // Extract currency
-              var cur = rule.currency || qParams['currency'] || qParams['curr'] || 'INR';
-
-              // Extract order / transaction ID
-              var orderId = qParams['txnid'] || qParams['order_id'] || qParams['orderid'] || qParams['transaction_id'] || qParams['payment_id'] || qParams['paymentid'] || '';
-
-              // Extract customer details from URL query params (Enhanced Matching)
-              var customer = {
-                firstName: qParams['name'] || qParams['fname'] || qParams['first_name'] || '',
-                phone: qParams['phone'] || qParams['mobile'] || qParams['tel'] || '',
-                email: qParams['email'] || qParams['mail'] || ''
-              };
-
-              var payloadData = {
-                value: val,
-                currency: cur,
-                content_name: qParams['item'] || qParams['cause'] || qParams['product'] || d.title || rule.eventName
-              };
-              if (orderId) {
-                payloadData.order_id = orderId;
-                payloadData.transaction_id = orderId;
-              }
-
-              dispatchEvent(rule.eventName || 'Purchase', payloadData, customer);
+            // Default Smart Confirmation Detection by Standard Event Type
+            if ((rule.eventName === 'Purchase' || rule.eventName === 'Donate') && /thank[-_]?you|thankyou|order[-_]?received|order[-_]?confirmed|payment[-_]?success|donation[-_]?success|receipt|success\\.html|\\/success(?:[/?#]|$)/.test(currentHref)) {
+              _firedKeys[dedupKey] = true;
+              var buyData = buildCommercePayload(rule, qParams, rule.eventName);
+              dispatchEvent(rule.eventName, buyData.payloadData, buyData.customer);
+            } else if ((rule.eventName === 'CompleteRegistration' || rule.eventName === 'Subscribe' || rule.eventName === 'StartTrial' || rule.eventName === 'SubmitApplication' || rule.eventName === 'Schedule') && /thank|success|welcome|confirmed|subscribed|booking[-_]?confirmed/.test(currentHref)) {
+              _firedKeys[dedupKey] = true;
+              var regData = buildCommercePayload(rule, qParams, rule.eventName);
+              dispatchEvent(rule.eventName, regData.payloadData, regData.customer);
+            } else if (rule.eventName === 'InitiateCheckout' && /\\/checkout|\\/cart\\/checkout|\\/payment/.test(currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var chkData = buildCommercePayload(rule, qParams, 'Checkout Page');
+              dispatchEvent('InitiateCheckout', chkData.payloadData, chkData.customer);
+            } else if (rule.eventName === 'Search' && (qParams['q'] || qParams['s'] || qParams['search'] || qParams['query'])) {
+              _firedKeys[dedupKey] = true;
+              dispatchEvent('Search', { search_string: qParams['q'] || qParams['s'] || qParams['search'] || qParams['query'] });
             }
           }
         }
       } catch(urlEx) {}
+    }
+
+    // ViewContent Engagement Trigger (Dwell 3s or 35% Scroll — Only if ViewContent rule active)
+    var vcRule = isRuleActive('ViewContent');
+    if (vcRule && vcRule.triggerType === 'auto_intent') {
+      var vcFired = false;
+      var fireVc = function() {
+        if (vcFired) return;
+        vcFired = true;
+        var vcData = buildCommercePayload(vcRule, parseQueryMap(), d.title || 'Page ViewContent');
+        dispatchEvent('ViewContent', vcData.payloadData, vcData.customer);
+      };
+      setTimeout(fireVc, 3000);
+      w.addEventListener('scroll', function() {
+        try {
+          var docH = Math.max(d.body ? d.body.scrollHeight : 0, d.documentElement ? d.documentElement.scrollHeight : 0);
+          var winH = w.innerHeight || 0;
+          if (docH > winH && ((w.scrollY || 0) + winH) / docH >= 0.35) {
+            fireVc();
+          }
+        } catch(scEx) {}
+      }, { passive: true });
     }
 
     // Evaluate URL triggers on page initialization
@@ -1344,13 +1562,13 @@ export default async function middleware(request) {
       w.history.pushState = function() {
         origPush.apply(this, arguments);
         if (_trackPv) {
-          ${hasMeta ? "dispatchEvent('PageView');" : ''}
+          ${hasMeta || Boolean(googleConversionLabels?.PageView) ? "dispatchEvent('PageView');" : ''}
         }
         evaluateUrlTriggers();
       };
       w.addEventListener('popstate', function() {
         if (_trackPv) {
-          ${hasMeta ? "dispatchEvent('PageView');" : ''}
+          ${hasMeta || Boolean(googleConversionLabels?.PageView) ? "dispatchEvent('PageView');" : ''}
         }
         evaluateUrlTriggers();
       });

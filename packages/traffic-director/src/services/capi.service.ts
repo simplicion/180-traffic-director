@@ -1,5 +1,6 @@
 import { prisma } from '@workspace/db';
 import { PixelManagerService } from './pixel.service';
+import { IpIntelligenceService } from './ip-intelligence.service';
 import { CapiUserData, CapiCustomData } from '../types';
 
 export interface IngestPixelEventParams {
@@ -265,7 +266,11 @@ export class CapiDispatcherService {
       console.error('[CapiDispatcherService.dedupLookupError]', dedupErr);
     }
 
-    // 5. Assemble Normalized Meta CAPI Payload (Advanced Matching)
+    // 5. Assemble Normalized Meta CAPI Payload (Advanced Matching + Offline MMDB Geo Enrichment)
+    const geoCountry = !userData.country && clientIp
+      ? IpIntelligenceService.lookup(clientIp).country
+      : undefined;
+
     const normalizedUserData: CapiUserData = PixelManagerService.normalizeUserData({
       email: userData.email,
       phone: userData.phone,
@@ -274,7 +279,7 @@ export class CapiDispatcherService {
       city: userData.city,
       state: userData.state,
       postalCode: userData.postalCode,
-      country: userData.country,
+      country: userData.country || geoCountry,
       externalId: userData.externalId,
       ipAddress: clientIp,
       userAgent,
