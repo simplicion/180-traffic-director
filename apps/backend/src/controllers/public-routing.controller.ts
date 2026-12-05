@@ -94,18 +94,51 @@ export class PublicRoutingController {
       if (subpath) {
         try {
           const parsedDest = new URL(finalDestination);
-          const isStaticAsset = /\.(png|jpe?g|svg|webp|avif|ico|gif|mp4|webm|ogv|mov|mp3|wav|ogg|oga|opus|m4a|aac|flac|weba|mid|midi|woff2?|ttf|eot|otf|css|js|mjs|map|json|webmanifest|txt|xml|pdf)$/i.test(subpath.split('?')[0]);
-          
-          if (isStaticAsset) {
-            // Direct static asset & media streaming proxy (e.g. /logo.png, /audio.mp3, /favicon.ico)
-            const assetUrl = new URL(subpath, parsedDest.href).toString();
-            const assetResult = await ReverseProxyService.fetchAndStreamAsset(assetUrl, {
-              customHeaders: {
-                'user-agent': req.get('user-agent') || '',
-                'accept-language': req.get('accept-language') || '',
-                'accept': req.get('accept') || '*/*',
-                'range': req.get('range') || ''
+          const isNonGet = !['GET', 'HEAD'].includes((req.method || 'GET').toUpperCase());
+          const cleanSubpathNoQuery = subpath.split('?')[0];
+          const isStaticAsset = /\.(png|jpe?g|svg|webp|avif|ico|gif|mp4|webm|ogv|mov|mp3|wav|ogg|oga|opus|m4a|aac|flac|weba|mid|midi|woff2?|ttf|eot|otf|css|js|mjs|map|json|webmanifest|txt|xml|pdf)$/i.test(cleanSubpathNoQuery);
+          const isApiSubpath = cleanSubpathNoQuery.startsWith('api/') || cleanSubpathNoQuery === 'api';
+
+          if (isStaticAsset || isNonGet || isApiSubpath) {
+            // Direct static asset, media, or backend API streaming proxy (e.g. /api/create-order, /logo.png, /audio.mp3)
+            const extraQ = req.url.includes('?') ? req.url.split('?')[1] : '';
+            const assetUrlObj = new URL(subpath, parsedDest.href);
+            if (extraQ && !assetUrlObj.search) {
+              assetUrlObj.search = extraQ;
+            }
+            const method = (req.method || 'GET').toUpperCase();
+            if (method === 'OPTIONS') {
+              res.setHeader('Access-Control-Allow-Origin', '*');
+              res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD');
+              res.setHeader('Access-Control-Allow-Headers', '*');
+              return res.status(204).end();
+            }
+
+            let body: any = undefined;
+            if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+              if ((req as any).rawBody && Buffer.isBuffer((req as any).rawBody) && (req as any).rawBody.length > 0) {
+                body = (req as any).rawBody;
+              } else if (req.body && typeof req.body === 'object' && Object.keys(req.body).length > 0) {
+                body = JSON.stringify(req.body);
+              } else if (typeof req.body === 'string') {
+                body = req.body;
               }
+            }
+
+            const customHeaders: Record<string, string> = {
+              'user-agent': req.get('user-agent') || '',
+              'accept-language': req.get('accept-language') || '',
+              'accept': req.get('accept') || '*/*',
+              'range': req.get('range') || ''
+            };
+            if (req.get('content-type')) customHeaders['content-type'] = req.get('content-type')!;
+            if (req.get('authorization')) customHeaders['authorization'] = req.get('authorization')!;
+
+            const assetResult = await ReverseProxyService.fetchAndStreamAsset(assetUrlObj.toString(), {
+              method,
+              body,
+              bypassCache: method !== 'GET' && method !== 'HEAD' || isApiSubpath,
+              customHeaders
             });
 
             res.removeHeader('Cross-Origin-Opener-Policy');
@@ -118,9 +151,9 @@ export class PublicRoutingController {
             if (assetResult.headers['Content-Range']) {
               res.setHeader('Content-Range', assetResult.headers['Content-Range']);
             }
-            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            res.setHeader('Cache-Control', (method === 'GET' && !isApiSubpath) ? 'public, max-age=86400, stale-while-revalidate=604800' : 'no-cache, no-store');
             res.setHeader('Access-Control-Allow-Origin', '*');
-            res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+            res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD');
             res.setHeader('Access-Control-Allow-Headers', '*');
             res.setHeader('Timing-Allow-Origin', '*');
             return res.status(assetResult.statusCode || 200).send(assetResult.body);
@@ -721,6 +754,12 @@ export class PublicRoutingController {
 
   static async handleProxyAsset(req: Request, res: Response) {
     try {
+      if ((req.method || '').toUpperCase() === 'OPTIONS') {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD');
+        res.setHeader('Access-Control-Allow-Headers', '*');
+        return res.status(204).end();
+      }
       const assetUrl = String(req.query.url || '').trim();
       if (!assetUrl || !ReverseProxyService.isSafeUrl(assetUrl)) {
         return res.status(400).send('Invalid or blocked asset URL');

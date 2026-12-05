@@ -385,10 +385,10 @@ export class ReverseProxyService {
           full = targetOrigin + u.substring(window.location.origin.length);
         }
       } else if (!u.startsWith('http://') && !u.startsWith('https://')) {
-        full = targetOrigin + '/' + u.replace(/^\.\//, '');
+        full = targetOrigin + '/' + u.replace(/^\\.\\//, '');
       } else {
-        var isAnalytics = /google-analytics\.com|googletagmanager\.com|analytics\.google\.com|doubleclick\.net|connect\.facebook\.net|facebook\.com\/tr|analytics\.tiktok\.com|bat\.bing\.com|clarity\.ms|hotjar\.com/i.test(u);
-        if (!isAnalytics) {
+        var isBypass = /google-analytics\\.com|googletagmanager\\.com|analytics\\.google\\.com|doubleclick\\.net|connect\\.facebook\\.net|facebook\\.com\\/tr|analytics\\.tiktok\\.com|bat\\.bing\\.com|clarity\\.ms|hotjar\\.com|pay\\.vaishora\\.com|180core\\.cloud|razorpay\\.com|stripe\\.com|cashfree\\.com|phonepe\\.com|paypal\\.com/i.test(u);
+        if (!isBypass) {
           full = u;
         }
       }
@@ -456,10 +456,10 @@ export class ReverseProxyService {
                 fullTarget = targetOrigin + urlStr.substring(window.location.origin.length);
               }
             } else if (!urlStr.startsWith('http://') && !urlStr.startsWith('https://')) {
-              fullTarget = targetOrigin + '/' + urlStr.replace(/^\.\//, '');
+              fullTarget = targetOrigin + '/' + urlStr.replace(/^\\.\\//, '');
             } else if (urlStr.startsWith('http://') || urlStr.startsWith('https://')) {
-              var isAnalytics = /google-analytics\.com|googletagmanager\.com|analytics\.google\.com|doubleclick\.net|connect\.facebook\.net|facebook\.com\/tr|analytics\.tiktok\.com|bat\.bing\.com|clarity\.ms|hotjar\.com/i.test(urlStr);
-              if (!isAnalytics) {
+              var isBypass = /google-analytics\\.com|googletagmanager\\.com|analytics\\.google\\.com|doubleclick\\.net|connect\\.facebook\\.net|facebook\\.com\\/tr|analytics\\.tiktok\\.com|bat\\.bing\\.com|clarity\\.ms|hotjar\\.com|pay\\.vaishora\\.com|180core\\.cloud|razorpay\\.com|stripe\\.com|cashfree\\.com|phonepe\\.com|paypal\\.com/i.test(urlStr);
+              if (!isBypass) {
                 fullTarget = urlStr;
               }
             }
@@ -498,10 +498,10 @@ export class ReverseProxyService {
                 fullTarget = targetOrigin + url.substring(window.location.origin.length);
               }
             } else if (!url.startsWith('http://') && !url.startsWith('https://')) {
-              fullTarget = targetOrigin + '/' + url.replace(/^\.\//, '');
+              fullTarget = targetOrigin + '/' + url.replace(/^\\.\\//, '');
             } else if (url.startsWith('http://') || url.startsWith('https://')) {
-              var isAnalytics = /google-analytics\.com|googletagmanager\.com|analytics\.google\.com|doubleclick\.net|connect\.facebook\.net|facebook\.com\/tr|analytics\.tiktok\.com|bat\.bing\.com|clarity\.ms|hotjar\.com/i.test(url);
-              if (!isAnalytics) {
+              var isBypass = /google-analytics\\.com|googletagmanager\\.com|analytics\\.google\\.com|doubleclick\\.net|connect\\.facebook\\.net|facebook\\.com\\/tr|analytics\\.tiktok\\.com|bat\\.bing\\.com|clarity\\.ms|hotjar\\.com|pay\\.vaishora\\.com|180core\\.cloud|razorpay\\.com|stripe\\.com|cashfree\\.com|phonepe\\.com|paypal\\.com/i.test(url);
+              if (!isBypass) {
                 fullTarget = url;
               }
             }

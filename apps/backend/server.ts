@@ -490,11 +490,19 @@ app.get('/api/v1/ai/status', protect, (_req, res) => {
 });
 
 // Subpath and root fallback for connected custom domains and subdomains
-app.get('*', (req, res, next) => {
+app.all('*', (req, res, next) => {
   const host = (req.headers['x-forwarded-host'] as string) || (req.headers.host as string) || '';
   const isPlatformHost = isPlatformHostname(host);
+  const isInternalPlatformPath =
+    req.path.startsWith('/api/v1/') ||
+    req.path.startsWith('/api/public') ||
+    req.path.startsWith('/api/forms') ||
+    req.path.startsWith('/api/websites') ||
+    req.path.startsWith('/api/files') ||
+    req.path === '/api/users' ||
+    req.path.startsWith('/uploads');
 
-  if (!isPlatformHost && !req.path.startsWith('/api') && !req.path.startsWith('/uploads')) {
+  if (!isPlatformHost && !isInternalPlatformPath) {
     return PublicRoutingController.handleRedirect(req, res);
   }
   next();
