@@ -12,7 +12,6 @@ export default function ContactPage() {
           heading: 'Business & Support Channels',
           body: [
             'Email: simplicion.com@gmail.com',
-            'Phone: +91 9381420546',
             'Support hours: Monday through Saturday, 10:00 AM – 7:00 PM IST.',
           ],
         },

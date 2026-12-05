@@ -133,9 +133,6 @@ export function MarketingFooter() {
               Business Contact
             </p>
             <p className="text-zinc-500 dark:text-zinc-400 mt-1 font-mono text-[11px]">
-              Phone: +91 9381420546
-            </p>
-            <p className="text-zinc-500 dark:text-zinc-400 mt-0.5 font-mono text-[11px]">
               Email:{' '}
               <a
                 href="mailto:simplicion.com@gmail.com"

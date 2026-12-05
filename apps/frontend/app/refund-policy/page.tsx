@@ -24,7 +24,7 @@ export default function RefundPolicyPage() {
         {
           heading: '3. Refund Eligibility',
           body: [
-            'Duplicate charges or verified billing errors are refunded 100% upon review. For billing inquiries or refund requests within 7 days of an unintended renewal, contact simplicion.com@gmail.com or +91 9381420546 with your 180 Pay transaction ID.',
+            'Duplicate charges or verified billing errors are refunded 100% upon review. For billing inquiries or refund requests within 7 days of an unintended renewal, contact simplicion.com@gmail.com with your 180 Pay transaction ID.',
           ],
         },
       ]}
