@@ -476,6 +476,12 @@ export class PublicRoutingController {
         }
       }
 
+      const hasEmulatedGpu = Boolean(
+        effectiveGpuRenderer &&
+        /swiftshader|llvmpipe|software rasterizer|virtualbox|vmware/i.test(String(effectiveGpuRenderer))
+      );
+      const isClientHeadless = Boolean(clientBody.isWebdriver || hasEmulatedGpu);
+
       const mergedSignals = {
         ...serverSignals,
         ipAddress: effectiveIp,
@@ -486,7 +492,10 @@ export class PublicRoutingController {
         clientTimezone: clientTz || serverSignals.clientTimezone,
         hasTimezoneDelta,
         isVpn,
-        vpnReason
+        vpnReason,
+        isEmulated: Boolean(serverSignals.isEmulated || isClientHeadless),
+        isBot: Boolean(serverSignals.isBot || isClientHeadless),
+        botName: serverSignals.botName || (clientBody.isWebdriver ? 'HeadlessWebDriver' : (hasEmulatedGpu ? 'EmulatedGPU' : undefined))
       };
 
       // Re-evaluate bot patterns on effective user-agent if provided in client body

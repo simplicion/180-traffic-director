@@ -187,12 +187,7 @@ export class ClientShieldGenerator {
       return;
     }
 
-    // Fast-path client heuristic check: Headless webdriver automation detected -> stay on safe page quietly
-    if (isWd) {
-      return;
-    }
-
-    // WebGL software renderer verification
+    // WebGL software renderer check (passed to edge evaluator)
     var gpu = '';
     try {
       var cv = document.createElement('canvas');
@@ -201,9 +196,6 @@ export class ClientShieldGenerator {
         var dbg = gl.getExtension('WEBGL_debug_renderer_info');
         if (dbg) {
           gpu = (gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '').toLowerCase();
-          if (gpu.indexOf('swiftshader') !== -1 || gpu.indexOf('llvmpipe') !== -1 || gpu.indexOf('software rasterizer') !== -1) {
-            return; // Bot / Cloud sandbox detected -> silent exit
-          }
         }
       }
     } catch(e) {}
@@ -219,6 +211,7 @@ export class ClientShieldGenerator {
     var payload = {
       touchPoints: tp,
       gpuRenderer: gpu,
+      isWebdriver: isWd,
       screenWidth: window.screen ? window.screen.width : 0,
       screenHeight: window.screen ? window.screen.height : 0,
       referrer: document.referrer || '',
@@ -227,6 +220,15 @@ export class ClientShieldGenerator {
       timezoneOffset: new Date().getTimezoneOffset()
     };
 
+    function normEndpoint(u) {
+      try {
+        var p = new URL(u, window.location.origin);
+        return (p.origin + p.pathname).replace(/\\/+$/, '').toLowerCase();
+      } catch(e) {
+        return String(u || '').split('#')[0].split('?')[0].replace(/\\/+$/, '').toLowerCase();
+      }
+    }
+
     fetch(bUrl + '/api/v1/traffic-director/evaluate/' + s, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -234,17 +236,14 @@ export class ClientShieldGenerator {
     })
     .then(function(res) { return res.json(); })
     .then(function(data) {
-      // Only execute delivery when edge evaluation confirms a target offer match
-      if (data && data.success && data.route === 'target' && data.destinationUrl) {
-        var curUrl = window.location.href;
-        var destUrl = data.destinationUrl;
-        if (curUrl === destUrl || curUrl.indexOf(destUrl) === 0 || (destUrl.indexOf(window.location.pathname) !== -1 && window.location.pathname !== '/')) {
+      if (data && data.success && (data.route === 'target' || data.route === 'fallback') && data.destinationUrl) {
+        if (normEndpoint(window.location.href) === normEndpoint(data.destinationUrl)) {
           return;
         }
 
-        // If rule action is In-Place Reverse Proxy (200 OK - Cloaked), display target in-place on the same URL without CORS/framing blocks
+        // If rule action is In-Place Reverse Proxy (proxy_target_offer, proxy_safe_page, rewrite), display destination in-place on the same URL
         var action = (data.actionType || '').toLowerCase().trim();
-        if (action === 'proxy_target_offer' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
+        if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
           try {
             var f = document.createElement('iframe');
             f.src = bUrl + '/r/_proxy/stream?url=' + encodeURIComponent(data.destinationUrl);
