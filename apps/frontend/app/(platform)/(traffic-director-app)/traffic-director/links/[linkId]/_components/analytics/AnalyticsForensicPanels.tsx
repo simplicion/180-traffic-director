@@ -12,10 +12,13 @@ interface AnalyticsForensicPanelsProps {
   ruleDeliveryBreakdown: any[];
   hourlyHeatmap: any[];
   geoCityBreakdown: any[];
+  postalBreakdown?: any[];
   selectedChannel: string;
   onSelectChannel: (channel: string) => void;
   selectedAsn: string;
   onSelectAsn: (asn: string) => void;
+  blockedAsns?: string[];
+  onBlockAsn?: (asn: string, isp: string) => Promise<void> | void;
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -78,12 +81,17 @@ export default function AnalyticsForensicPanels({
   ruleDeliveryBreakdown,
   hourlyHeatmap,
   geoCityBreakdown,
+  postalBreakdown = [],
   selectedChannel,
   onSelectChannel,
   selectedAsn,
   onSelectAsn,
+  blockedAsns = [],
+  onBlockAsn,
 }: AnalyticsForensicPanelsProps) {
   const [heatMode, setHeatMode] = useState<'total' | 'target' | 'bots'>('total');
+  const [geoTab, setGeoTab] = useState<'cities' | 'postal'>('cities');
+  const [blockingAsn, setBlockingAsn] = useState<string | null>(null);
 
   const heatMapLookup = new Map<string, any>();
   let maxHeatVal = 0;
@@ -132,6 +140,7 @@ export default function AnalyticsForensicPanels({
                   <th className="py-2.5 px-3.5 text-right">Hits (Unique)</th>
                   <th className="py-2.5 px-3.5 text-right">Target %</th>
                   <th className="py-2.5 px-3.5 text-right">Bots</th>
+                  <th className="py-2.5 px-3.5 text-right">Conv</th>
                   <th className="py-2.5 px-3.5 text-right">Avg Risk</th>
                 </tr>
               </thead>
@@ -181,6 +190,9 @@ export default function AnalyticsForensicPanels({
                       </td>
                       <td className="py-2.5 px-3.5 text-right font-mono text-amber-600 dark:text-amber-400">
                         {row.bots}
+                      </td>
+                      <td className="py-2.5 px-3.5 text-right font-mono font-bold text-violet-600 dark:text-violet-400">
+                        {row.conversions || 0}
                       </td>
                       <td className="py-2.5 px-3.5 text-right">
                         <span className={`px-2 py-0.5 rounded-full border font-mono text-[10px] font-bold ${fraudBadgeClass(row.avgFraudScore)}`}>
@@ -260,9 +272,37 @@ export default function AnalyticsForensicPanels({
                       </div>
                       <p className="text-[10.5px] text-gray-400 truncate mt-0.5">{item.asnOrg}</p>
                     </div>
-                    <div className="text-right shrink-0 font-mono">
-                      <div className="font-bold text-gray-900 dark:text-white">{item.total} hits</div>
-                      <div className="text-[10.5px] text-emerald-600 dark:text-emerald-400">{item.targetRatePct}% target</div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right font-mono">
+                        <div className="font-bold text-gray-900 dark:text-white">{item.total} hits</div>
+                        <div className="text-[10.5px] text-emerald-600 dark:text-emerald-400">{item.targetRatePct}% target</div>
+                      </div>
+                      {onBlockAsn && item.asn && item.asn !== 'Unknown' && (() => {
+                        const cleanAsn = String(item.asn).replace(/^AS/i, '');
+                        const isBlocked = blockedAsns.some(b => b.replace(/^AS/i, '') === cleanAsn);
+                        return (
+                          <button
+                            type="button"
+                            disabled={isBlocked || blockingAsn === cleanAsn}
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              setBlockingAsn(cleanAsn);
+                              try {
+                                await onBlockAsn(cleanAsn, item.isp || item.asnOrg);
+                              } finally {
+                                setBlockingAsn(null);
+                              }
+                            }}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                              isBlocked
+                                ? 'bg-rose-500/10 text-rose-500 border-rose-500/20 cursor-default'
+                                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-zinc-700 hover:bg-rose-600 hover:text-white hover:border-rose-600'
+                            }`}
+                          >
+                            {isBlocked ? 'Blocked ✓' : (blockingAsn === cleanAsn ? '...' : 'Block ASN')}
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -390,50 +430,99 @@ export default function AnalyticsForensicPanels({
           </div>
         </div>
 
-        {/* City / Region Geo Drilldown */}
+        {/* City / Region & Postal Code Geo Drilldown */}
         <div className="p-6 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-emerald-500" />
-            <div>
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-                City &amp; Region Drilldown
-              </h3>
-              <p className="text-xs text-gray-400">Granular geo performance &amp; timezone spoof flags</p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-emerald-500" />
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                  Geo &amp; PIN Drilldown
+                </h3>
+                <p className="text-xs text-gray-400">Cities, regions &amp; postal codes</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 p-0.5 rounded-lg bg-gray-100 dark:bg-zinc-800 text-[10.5px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setGeoTab('cities')}
+                className={`px-2 py-1 rounded-md cursor-pointer transition ${
+                  geoTab === 'cities' ? 'bg-white dark:bg-zinc-900 text-violet-600 dark:text-violet-400 shadow-2xs' : 'text-gray-500'
+                }`}
+              >
+                Cities
+              </button>
+              <button
+                type="button"
+                onClick={() => setGeoTab('postal')}
+                className={`px-2 py-1 rounded-md cursor-pointer transition ${
+                  geoTab === 'postal' ? 'bg-white dark:bg-zinc-900 text-violet-600 dark:text-violet-400 shadow-2xs' : 'text-gray-500'
+                }`}
+              >
+                PIN / ZIP ({postalBreakdown.length})
+              </button>
             </div>
           </div>
 
-          {geoCityBreakdown.length > 0 ? (
+          {geoTab === 'cities' ? (
+            geoCityBreakdown.length > 0 ? (
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {geoCityBreakdown.map((g, idx) => (
+                  <div
+                    key={`${g.country}-${g.region}-${g.city}-${idx}`}
+                    className="p-2.5 rounded-xl bg-gray-50/70 dark:bg-zinc-800/40 border border-gray-200/70 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-base">{g.flag}</span>
+                      <div className="min-w-0">
+                        <div className="font-semibold text-gray-900 dark:text-white truncate">
+                          {g.city !== 'Unknown' ? g.city : g.country}
+                        </div>
+                        <div className="text-[10px] text-gray-400 truncate">
+                          {g.region !== 'Unknown Region' ? `${g.region}, ` : ''}{g.country}
+                          {g.spoofedTz > 0 && (
+                            <span className="ml-1.5 text-amber-500 font-semibold">
+                              · {g.spoofedTz} TZ spoof
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right font-mono shrink-0">
+                      <div className="font-bold text-gray-900 dark:text-white">{g.total}</div>
+                      <div className="text-[10px] text-emerald-600 dark:text-emerald-400">{g.targetRatePct}%</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-xs text-gray-400">No city/region telemetry yet.</div>
+            )
+          ) : postalBreakdown.length > 0 ? (
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-              {geoCityBreakdown.map((g, idx) => (
+              {postalBreakdown.map((p, idx) => (
                 <div
-                  key={`${g.country}-${g.region}-${g.city}-${idx}`}
+                  key={`${p.postalCode}-${p.country}-${idx}`}
                   className="p-2.5 rounded-xl bg-gray-50/70 dark:bg-zinc-800/40 border border-gray-200/70 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-base">{g.flag}</span>
+                    <span className="text-base">{p.flag}</span>
                     <div className="min-w-0">
-                      <div className="font-semibold text-gray-900 dark:text-white truncate">
-                        {g.city !== 'Unknown' ? g.city : g.country}
-                      </div>
+                      <div className="font-mono font-bold text-gray-900 dark:text-white">{p.postalCode}</div>
                       <div className="text-[10px] text-gray-400 truncate">
-                        {g.region !== 'Unknown Region' ? `${g.region}, ` : ''}{g.country}
-                        {g.spoofedTz > 0 && (
-                          <span className="ml-1.5 text-amber-500 font-semibold">
-                            · {g.spoofedTz} TZ spoof
-                          </span>
-                        )}
+                        {p.city !== 'Unknown' ? `${p.city}, ` : ''}{p.country}
                       </div>
                     </div>
                   </div>
                   <div className="text-right font-mono shrink-0">
-                    <div className="font-bold text-gray-900 dark:text-white">{g.total}</div>
-                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400">{g.targetRatePct}%</div>
+                    <div className="font-bold text-gray-900 dark:text-white">{p.total}</div>
+                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400">{p.targetRatePct}%</div>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="py-8 text-center text-xs text-gray-400">No city/region telemetry yet.</div>
+            <div className="py-8 text-center text-xs text-gray-400">No postal/PIN telemetry recorded yet.</div>
           )}
         </div>
       </div>

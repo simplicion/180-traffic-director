@@ -267,6 +267,7 @@ export interface TrafficAnalyticsKPIs {
   spoofedTzViews: number;
   avgLatencyMs: number;
   p95LatencyMs: number;
+  p99LatencyMs?: number;
   avgFraudScore: number;
   attributedClickIdRate: number; // percentage 0-100
   totalConversions: number;
@@ -291,6 +292,7 @@ export interface TrafficSourceStat {
   bots: number;
   targetRatePct: number;
   avgFraudScore: number;
+  conversions?: number;
 }
 
 export interface TrafficIspStat {
@@ -303,6 +305,7 @@ export interface TrafficIspStat {
   bots: number;
   targetRatePct: number;
   avgFraudScore: number;
+  conversions?: number;
 }
 
 export interface TrafficRuleDeliveryStat {
@@ -395,6 +398,15 @@ export interface LinkAnalyticsResponse {
   ruleDeliveryBreakdown?: TrafficRuleDeliveryStat[];
   hourlyHeatmap?: TrafficHeatmapCell[];
   geoCityBreakdown?: TrafficGeoCityStat[];
+  postalBreakdown?: Array<{
+    postalCode: string;
+    country: string;
+    flag: string;
+    city: string;
+    total: number;
+    target: number;
+    targetRatePct: number;
+  }>;
 }
 
 // ==========================================

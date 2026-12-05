@@ -52,6 +52,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   const [selectedGateway, setSelectedGateway] = useState<string>('');
   const [uniqueOnly, setUniqueOnly] = useState<boolean>(false);
   const [logSearch, setLogSearch] = useState<string>('');
+  const [extraBlockedAsns, setExtraBlockedAsns] = useState<string[]>([]);
   
   // Data state
   const [analyticsData, setAnalyticsData] = useState<any>(null);
@@ -228,6 +229,46 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   const ruleDeliveryBreakdown = analyticsData?.ruleDeliveryBreakdown || [];
   const hourlyHeatmap = analyticsData?.hourlyHeatmap || [];
   const geoCityBreakdown = analyticsData?.geoCityBreakdown || [];
+  const postalBreakdown = analyticsData?.postalBreakdown || [];
+
+  const existingBlockedAsns: string[] = [
+    ...((Array.isArray(linkData?.customThreatList) ? linkData.customThreatList : [])
+      .filter((e: any) => e.type === 'asn' && e.action === 'block')
+      .map((e: any) => String(e.value || '').replace(/^AS/i, ''))),
+    ...extraBlockedAsns,
+  ];
+
+  const handleBlockAsn = async (asn: string, isp: string) => {
+    const cleanAsn = asn.replace(/^AS/i, '').trim();
+    if (!cleanAsn) return;
+    try {
+      const linkRes = await api.get(`/api/v1/traffic-director/links/${linkId}`);
+      const currentList: any[] = Array.isArray(linkRes.data?.data?.customThreatList)
+        ? linkRes.data.data.customThreatList
+        : [];
+      const alreadyExists = currentList.some(
+        (e: any) => e.type === 'asn' && e.action === 'block' && String(e.value || '').replace(/^AS/i, '') === cleanAsn
+      );
+      if (!alreadyExists) {
+        const nextList = [
+          ...currentList,
+          {
+            id: `asn_${cleanAsn}_${Date.now()}`,
+            type: 'asn',
+            value: `AS${cleanAsn}`,
+            action: 'block',
+            note: `Blocked via ISP Forensics (${isp})`,
+            createdAt: new Date().toISOString(),
+          },
+        ];
+        await api.put(`/api/v1/traffic-director/links/${linkId}`, { customThreatList: nextList });
+      }
+      setExtraBlockedAsns((prev) => (prev.includes(cleanAsn) ? prev : [...prev, cleanAsn]));
+      toast.success(`AS${cleanAsn} (${isp}) added to Threat Shield blocklist!`);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to block ASN');
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -573,7 +614,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               {kpis.avgLatencyMs || 1} <span className="text-xs font-normal text-gray-400">ms</span>
             </span>
             <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
-              P95 {kpis.p95LatencyMs || kpis.avgLatencyMs || 1}ms
+              P95 {kpis.p95LatencyMs || kpis.avgLatencyMs || 1} · P99 {kpis.p99LatencyMs || kpis.p95LatencyMs || 1}ms
             </span>
           </div>
           <p className="text-[10px] text-gray-400 truncate">
@@ -937,10 +978,13 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           ruleDeliveryBreakdown={ruleDeliveryBreakdown}
           hourlyHeatmap={hourlyHeatmap}
           geoCityBreakdown={geoCityBreakdown}
+          postalBreakdown={postalBreakdown}
           selectedChannel={selectedChannel}
           onSelectChannel={setSelectedChannel}
           selectedAsn={selectedAsn}
           onSelectAsn={setSelectedAsn}
+          blockedAsns={existingBlockedAsns}
+          onBlockAsn={handleBlockAsn}
         />
       )}
 

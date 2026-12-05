@@ -435,7 +435,9 @@ export class TrafficAnalyticsService {
       ispRows,
       ruleDeliveryRows,
       heatmapRows,
-      geoCityRows
+      geoCityRows,
+      channelConversionRows,
+      postalRows
     ] = await Promise.all([
       // 1. Current Period KPIs v2
       db.$queryRawUnsafe(`
@@ -451,6 +453,7 @@ export class TrafficAnalyticsService {
           COUNT(*) FILTER (WHERE "hasTimezoneDelta" = true)::int as spoofed_tz_views,
           COALESCE(AVG("latencyMs"), 0)::int as avg_latency,
           COALESCE(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY "latencyMs"), 0)::int as p95_latency,
+          COALESCE(PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY "latencyMs"), 0)::int as p99_latency,
           COALESCE(AVG("fraudScore"), 0)::int as avg_fraud_score,
           COUNT(*) FILTER (WHERE "clickIdType" IS NOT NULL)::int as click_id_count
         FROM "TrafficLog"
@@ -654,6 +657,47 @@ export class TrafficAnalyticsService {
         GROUP BY 1, 2, 3
         ORDER BY total DESC
         LIMIT 20
+      `, ...sqlParams) as Promise<any[]>,
+
+      // 16. Per-Channel Pixel & CAPI Conversion Correlation
+      (timeRange === 'all'
+        ? db.$queryRawUnsafe(`
+            SELECT
+              COALESCE(
+                (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND tl."ipAddress" = tpl."ipAddress" ORDER BY tl."timestamp" DESC LIMIT 1),
+                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Direct / Dark Social' END
+              ) as channel,
+              COUNT(*)::int as conversions
+            FROM "TrafficPixelLog" tpl
+            WHERE tpl."linkId" = $1 AND tpl."isBotFiltered" = false AND tpl."eventName" != 'PageView'
+            GROUP BY 1
+          `, linkId)
+        : db.$queryRawUnsafe(`
+            SELECT
+              COALESCE(
+                (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND tl."ipAddress" = tpl."ipAddress" ORDER BY tl."timestamp" DESC LIMIT 1),
+                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Direct / Dark Social' END
+              ) as channel,
+              COUNT(*)::int as conversions
+            FROM "TrafficPixelLog" tpl
+            WHERE tpl."linkId" = $1 AND tpl."isBotFiltered" = false AND tpl."eventName" != 'PageView'
+              AND tpl."timestamp" >= $2 AND tpl."timestamp" <= $3
+            GROUP BY 1
+          `, linkId, start, end)) as Promise<any[]>,
+
+      // 17. Top Postal / PIN / ZIP Codes
+      db.$queryRawUnsafe(`
+        SELECT
+          "postalCode" as postal_code,
+          COALESCE("country", 'XX') as country,
+          COALESCE(NULLIF("city", ''), 'Unknown') as city,
+          COUNT(*)::int as total,
+          COUNT(*) FILTER (WHERE ${targetCond})::int as target
+        FROM "TrafficLog"
+        ${whereSql} AND "postalCode" IS NOT NULL AND "postalCode" != ''
+        GROUP BY 1, 2, 3
+        ORDER BY total DESC
+        LIMIT 15
       `, ...sqlParams) as Promise<any[]>
     ]);
 
@@ -672,6 +716,7 @@ export class TrafficAnalyticsService {
     const spoofedTzViews = kpi.spoofed_tz_views || 0;
     const avgLatencyMs = kpi.avg_latency || 0;
     const p95LatencyMs = kpi.p95_latency || avgLatencyMs;
+    const p99LatencyMs = kpi.p99_latency || p95LatencyMs;
     const avgFraudScore = kpi.avg_fraud_score || 0;
     const clickIdCount = kpi.click_id_count || 0;
     const totalConversions = conv.total_conversions || 0;
@@ -717,6 +762,7 @@ export class TrafficAnalyticsService {
       spoofedTzViews,
       avgLatencyMs,
       p95LatencyMs,
+      p99LatencyMs,
       avgFraudScore,
       attributedClickIdRate,
       totalConversions,
@@ -912,6 +958,13 @@ export class TrafficAnalyticsService {
       { name: 'Botnet / Proxies', count: botViews, percentage: botRate }
     ].filter(a => a.count > 0);
 
+    const channelConvMap = new Map<string, number>();
+    for (const cr of channelConversionRows) {
+      if (cr.channel) {
+        channelConvMap.set(cr.channel, cr.conversions || 0);
+      }
+    }
+
     const sourceAttribution: TrafficSourceStat[] = sourceRows.map((r: any) => ({
       channel: r.channel || 'Direct / Dark Social',
       referrerDomain: r.referrer_domain || 'Direct',
@@ -923,7 +976,8 @@ export class TrafficAnalyticsService {
       target: r.target || 0,
       bots: r.bots || 0,
       targetRatePct: r.total > 0 ? Math.round((r.target / r.total) * 1000) / 10 : 0,
-      avgFraudScore: r.avg_fraud_score || 0
+      avgFraudScore: r.avg_fraud_score || 0,
+      conversions: channelConvMap.get(r.channel || 'Direct / Dark Social') || 0
     }));
 
     const ispBreakdown: TrafficIspStat[] = ispRows.map((r: any) => ({
@@ -966,6 +1020,16 @@ export class TrafficAnalyticsService {
       targetRatePct: r.total > 0 ? Math.round((r.target / r.total) * 1000) / 10 : 0
     }));
 
+    const postalBreakdown = postalRows.map((r: any) => ({
+      postalCode: r.postal_code,
+      country: (r.country || 'XX').toUpperCase(),
+      flag: getCountryFlag(r.country),
+      city: r.city || 'Unknown',
+      total: r.total || 0,
+      target: r.target || 0,
+      targetRatePct: r.total > 0 ? Math.round((r.target / r.total) * 1000) / 10 : 0
+    }));
+
     return {
       linkId: link.id,
       linkName: link.name,
@@ -987,7 +1051,8 @@ export class TrafficAnalyticsService {
       ispBreakdown,
       ruleDeliveryBreakdown,
       hourlyHeatmap,
-      geoCityBreakdown
+      geoCityBreakdown,
+      postalBreakdown
     };
   }
 
