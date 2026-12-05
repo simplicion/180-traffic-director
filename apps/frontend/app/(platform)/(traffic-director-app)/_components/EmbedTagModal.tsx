@@ -703,7 +703,9 @@ serve_safe_page($config);
 
   const portalHost = getPortalOrigin().replace(/^https?:\/\//, '');
 
-  const renderDomainSelector = (contextLabel: string) => (
+  const renderDomainSelector = (contextLabel: string) => {
+    if (availableDomains.length <= 1) return null;
+    return (
     <div className="p-3.5 rounded-xl bg-gray-50/90 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700/60 space-y-2">
       <div className="flex items-center justify-between text-xs">
         <span className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
@@ -716,72 +718,56 @@ serve_safe_page($config);
       </div>
 
       <div className="relative" ref={domainDropdownRef}>
-        {availableDomains.length <= 1 ? (
-          <div className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-left text-xs font-semibold text-gray-900 dark:text-white shadow-xs">
-            <div className="flex items-center gap-2 truncate">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <span className="font-mono text-xs text-violet-600 dark:text-violet-400 truncate font-bold">
-                {selectedDomain || 'Select Domain'}
-              </span>
+        <button
+          type="button"
+          onClick={() => setIsDomainDropdownOpen(!isDomainDropdownOpen)}
+          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-left text-xs font-semibold text-gray-900 dark:text-white shadow-xs hover:border-violet-400 dark:hover:border-violet-500 transition cursor-pointer"
+        >
+          <div className="flex items-center gap-2 truncate">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="font-mono text-xs text-violet-600 dark:text-violet-400 truncate font-bold">
+              {selectedDomain || 'Select Domain'}
+            </span>
+            {selectedDomain === getDefaultEdgeDomain() && (
               <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded font-semibold shrink-0">
                 Default (Stealth)
               </span>
-            </div>
-          </div>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => setIsDomainDropdownOpen(!isDomainDropdownOpen)}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-left text-xs font-semibold text-gray-900 dark:text-white shadow-xs hover:border-violet-400 dark:hover:border-violet-500 transition cursor-pointer"
-            >
-              <div className="flex items-center gap-2 truncate">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                <span className="font-mono text-xs text-violet-600 dark:text-violet-400 truncate font-bold">
-                  {selectedDomain || 'Select Domain'}
-                </span>
-                {selectedDomain === getDefaultEdgeDomain() && (
-                  <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded font-semibold shrink-0">
-                    Default (Stealth)
-                  </span>
-                )}
-              </div>
-              <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${isDomainDropdownOpen ? 'rotate-180 text-violet-600' : ''}`} />
-            </button>
-
-            {isDomainDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-xl bg-white dark:bg-zinc-850 border border-gray-200 dark:border-zinc-700 shadow-2xl overflow-hidden py-1">
-                <div className="px-3.5 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/80 dark:bg-zinc-800/80">
-                  Select Routing Domain
-                </div>
-                {availableDomains.map((domain) => (
-                  <button
-                    key={domain}
-                    type="button"
-                    onClick={() => {
-                      setSelectedDomain(domain);
-                      setIsDomainDropdownOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2 text-xs transition cursor-pointer ${
-                      selectedDomain === domain 
-                        ? 'bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-300 font-semibold' 
-                        : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono">{domain}</span>
-                      {domain === getDefaultEdgeDomain() && (
-                        <span className="text-[9px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1 py-0.2 rounded font-semibold">
-                          Default Stealth
-                        </span>
-                      )}
-                    </div>
-                    {selectedDomain === domain && <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />}
-                  </button>
-                ))}
-              </div>
             )}
-          </>
+          </div>
+          <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${isDomainDropdownOpen ? 'rotate-180 text-violet-600' : ''}`} />
+        </button>
+
+        {isDomainDropdownOpen && (
+          <div className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-xl bg-white dark:bg-zinc-850 border border-gray-200 dark:border-zinc-700 shadow-2xl overflow-hidden py-1">
+            <div className="px-3.5 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/80 dark:bg-zinc-800/80">
+              Select Routing Domain
+            </div>
+            {availableDomains.map((domain) => (
+              <button
+                key={domain}
+                type="button"
+                onClick={() => {
+                  setSelectedDomain(domain);
+                  setIsDomainDropdownOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2 text-xs transition cursor-pointer ${
+                  selectedDomain === domain 
+                    ? 'bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-300 font-semibold' 
+                    : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-mono">{domain}</span>
+                  {domain === getDefaultEdgeDomain() && (
+                    <span className="text-[9px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1 py-0.2 rounded font-semibold">
+                      Default Stealth
+                    </span>
+                  )}
+                </div>
+                {selectedDomain === domain && <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
@@ -791,7 +777,8 @@ serve_safe_page($config);
           : `Operational traffic routes through the selected edge node.${portalHost ? ` Web portal remains on ${portalHost}.` : ''}`}
       </p>
     </div>
-  );
+    );
+  };
 
   return (
     <>
