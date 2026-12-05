@@ -111,9 +111,9 @@ export default function TrafficDirectorLandingPage() {
 
       {/* Hero Section */}
       <section className="relative pt-10 pb-12 sm:pt-16 sm:pb-16 md:pt-20 md:pb-20 overflow-hidden">
-        {/* Crisp Hero Coordinate Grid + Subtle Blue Ambient Spotlight */}
-        <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_35%,#000_55%,transparent_100%)] pointer-events-none -z-10" />
-        <div className="pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 h-72 w-[90%] max-w-3xl rounded-full bg-primary-600/10 dark:bg-primary-500/14 blur-[100px] -z-10" />
+        {/* Crisp Hero Graph Grid + Subtle Blue Ambient Spotlight */}
+        <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_85%_75%_at_50%_40%,#000_60%,transparent_100%)] pointer-events-none z-0" />
+        <div className="pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 h-72 w-[90%] max-w-3xl rounded-full bg-primary-600/12 dark:bg-primary-500/16 blur-[100px] z-0" />
 
         <div className="relative z-10 container mx-auto px-4 sm:px-6 max-w-4xl">
           {/* Minimalist Glowing Blue Glass Card Frame */}
