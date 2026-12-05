@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express';
+import crypto from 'crypto';
+import { getJwtSecret } from '../config/secrets';
 import {
   SignalExtractor,
   DecisionEngine,
@@ -10,7 +12,64 @@ import {
   CapiDispatcherService
 } from '@workspace/traffic-director';
 
+interface StickyRoutePayload {
+  linkId: string;
+  destinationUrl: string;
+  actionType: string;
+  isFallback: boolean;
+  exp: number;
+}
+
 export class PublicRoutingController {
+  private static getCookieValue(cookieHeader: string | undefined, name: string): string | null {
+    if (!cookieHeader) return null;
+    const parts = cookieHeader.split(';');
+    for (const part of parts) {
+      const idx = part.indexOf('=');
+      if (idx === -1) continue;
+      if (part.slice(0, idx).trim() === name) {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      }
+    }
+    return null;
+  }
+
+  private static signStickyRoute(payload: StickyRoutePayload): string {
+    const data = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto.createHmac('sha256', getJwtSecret()).update(data).digest('base64url');
+    return `${data}.${sig}`;
+  }
+
+  private static verifyStickyRoute(cookieHeader: string | undefined, expectedLinkId: string): StickyRoutePayload | null {
+    try {
+      const raw = this.getCookieValue(cookieHeader, '__td_route');
+      if (!raw || !raw.includes('.')) return null;
+      const [data, sig] = raw.split('.');
+      if (!data || !sig) return null;
+      const expectedSig = crypto.createHmac('sha256', getJwtSecret()).update(data).digest('base64url');
+      if (sig.length !== expectedSig.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+        return null;
+      }
+      const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as StickyRoutePayload;
+      if (!parsed || parsed.linkId !== expectedLinkId || !parsed.exp || Date.now() > parsed.exp) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  private static appendSetCookies(res: Response, cookies: string[]) {
+    if (!cookies || cookies.length === 0) return;
+    const existing = res.getHeader('Set-Cookie');
+    const merged: string[] = Array.isArray(existing)
+      ? existing.map(String)
+      : existing
+        ? [String(existing)]
+        : [];
+    res.setHeader('Set-Cookie', [...merged, ...cookies]);
+  }
   static async handleRedirect(req: Request, res: Response) {
     try {
       const rawSlug = req.params.slug || (req.params as any)['0'] || '';
@@ -53,43 +112,57 @@ export class PublicRoutingController {
         : true;
       const effectiveIsActive = Boolean(link.isActive && isSubActive);
 
-      // 3. Evaluate Rule Matrix
-      const result = DecisionEngine.evaluate(
-        {
-          id: link.id,
-          fallbackUrl: link.fallbackUrl,
-          isActive: effectiveIsActive,
-          warmupUntil: link.warmupUntil,
-          rampUpEnabled: link.rampUpEnabled,
-          rampUpDurationHours: link.rampUpDurationHours,
-          datacenterBlocked: link.datacenterBlocked,
-          blockSpyServices: (link as any).blockSpyServices,
-          blockVpn: (link as any).blockVpn,
-          safePageProxyMode: (link as any).safePageProxyMode,
-          reviewMode: Boolean((link as any).reviewMode),
-          safePageHtml: (link as any).safePageHtml,
-          threatFeeds: link.threatFeeds,
-          customThreatList: link.customThreatList,
-          createdAt: (link as any).createdAt,
-          rules: link.rules
-        },
-        signals
-      );
+      // 3. Evaluate Rule Matrix (or honor signed sticky route on subpaths/API calls from an already-evaluated session)
+      const subpath = req.query.subpath
+        ? String(req.query.subpath).replace(/^\/+/, '')
+        : (pathFromParams ? String(pathFromParams).replace(/^\/+/, '') : '');
+      const sticky = subpath ? this.verifyStickyRoute(req.headers.cookie, link.id) : null;
 
-      // 4. Asynchronous Non-Blocking Log Ingestion
-      setImmediate(async () => {
-        try {
-          await TrafficAnalyticsService.recordTrafficLog(link.id, result, signals, link.userId || undefined);
-        } catch (err) {
-          console.error('[PublicRoutingController] Async log error:', err);
-        }
-      });
+      const result = sticky
+        ? {
+            destinationUrl: sticky.destinationUrl,
+            actionType: sticky.actionType,
+            isFallback: sticky.isFallback,
+            matchedRuleId: null,
+            matchedRuleName: 'Sticky Session',
+            datacenterBlocked: false,
+            evaluationLatencyMs: 0,
+          }
+        : DecisionEngine.evaluate(
+            {
+              id: link.id,
+              fallbackUrl: link.fallbackUrl,
+              isActive: effectiveIsActive,
+              warmupUntil: link.warmupUntil,
+              rampUpEnabled: link.rampUpEnabled,
+              rampUpDurationHours: link.rampUpDurationHours,
+              datacenterBlocked: link.datacenterBlocked,
+              blockSpyServices: (link as any).blockSpyServices,
+              blockVpn: (link as any).blockVpn,
+              safePageProxyMode: (link as any).safePageProxyMode,
+              reviewMode: Boolean((link as any).reviewMode),
+              safePageHtml: (link as any).safePageHtml,
+              threatFeeds: link.threatFeeds,
+              customThreatList: link.customThreatList,
+              createdAt: (link as any).createdAt,
+              rules: link.rules
+            },
+            signals
+          );
+
+      // 4. Asynchronous Non-Blocking Log Ingestion (only on primary page loads, not static sub-assets)
+      if (!sticky) {
+        setImmediate(async () => {
+          try {
+            await TrafficAnalyticsService.recordTrafficLog(link.id, result as any, signals, link.userId || undefined);
+          } catch (err) {
+            console.error('[PublicRoutingController] Async log error:', err);
+          }
+        });
+      }
 
       // 5. Compute destination URL and handle subpaths for assets or deep routes
       let finalDestination = result.destinationUrl;
-      const subpath = req.query.subpath 
-        ? String(req.query.subpath).replace(/^\/+/, '') 
-        : (pathFromParams ? String(pathFromParams).replace(/^\/+/, '') : '');
       
       if (subpath) {
         try {
@@ -129,7 +202,8 @@ export class PublicRoutingController {
               'user-agent': req.get('user-agent') || '',
               'accept-language': req.get('accept-language') || '',
               'accept': req.get('accept') || '*/*',
-              'range': req.get('range') || ''
+              'range': req.get('range') || '',
+              'cookie': req.get('cookie') || ''
             };
             if (req.get('content-type')) customHeaders['content-type'] = req.get('content-type')!;
             if (req.get('authorization')) customHeaders['authorization'] = req.get('authorization')!;
@@ -145,6 +219,10 @@ export class PublicRoutingController {
             res.removeHeader('Cross-Origin-Resource-Policy');
             res.removeHeader('Content-Security-Policy');
             res.removeHeader('X-Frame-Options');
+
+            if (assetResult.setCookies && assetResult.setCookies.length > 0) {
+              this.appendSetCookies(res, assetResult.setCookies);
+            }
 
             res.setHeader('Content-Type', assetResult.contentType);
             res.setHeader('Accept-Ranges', 'bytes');
@@ -193,10 +271,17 @@ export class PublicRoutingController {
 
       if (shouldProxyInPlace) {
         try {
+          const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+          const rawProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+          const isHttpsReq = rawProto !== 'http';
+          const requestOrigin = rawHost ? `${isHttpsReq ? 'https' : 'http'}://${rawHost}` : undefined;
+
           const streamResult = await ReverseProxyService.fetchAndStreamHtml(finalDestination, {
+            requestOrigin,
             customHeaders: {
               'user-agent': req.get('user-agent') || '',
-              'accept-language': req.get('accept-language') || ''
+              'accept-language': req.get('accept-language') || '',
+              'cookie': req.get('cookie') || ''
             }
           });
 
@@ -204,6 +289,23 @@ export class PublicRoutingController {
           res.removeHeader('Cross-Origin-Resource-Policy');
           res.removeHeader('Content-Security-Policy');
           res.removeHeader('X-Frame-Options');
+
+          // Issue signed sticky route cookie on root navigation so subsequent /api/* and subpath fetches stay consistent
+          if (!subpath) {
+            const stickyToken = this.signStickyRoute({
+              linkId: link.id,
+              destinationUrl: result.destinationUrl,
+              actionType: result.actionType,
+              isFallback: result.isFallback,
+              exp: Date.now() + 30 * 60 * 1000,
+            });
+            this.appendSetCookies(res, [
+              `__td_route=${encodeURIComponent(stickyToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800${isHttpsReq ? '; Secure' : ''}`
+            ]);
+          }
+          if (streamResult.setCookies && streamResult.setCookies.length > 0) {
+            this.appendSetCookies(res, streamResult.setCookies);
+          }
 
           res.setHeader('Content-Type', streamResult.contentType);
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -732,7 +834,8 @@ export class PublicRoutingController {
         requestOrigin,
         customHeaders: {
           'user-agent': req.get('user-agent') || '',
-          'accept-language': req.get('accept-language') || ''
+          'accept-language': req.get('accept-language') || '',
+          'cookie': req.get('cookie') || ''
         }
       });
 
@@ -740,6 +843,10 @@ export class PublicRoutingController {
       res.removeHeader('Cross-Origin-Resource-Policy');
       res.removeHeader('Content-Security-Policy');
       res.removeHeader('X-Frame-Options');
+
+      if (streamResult.setCookies && streamResult.setCookies.length > 0) {
+        this.appendSetCookies(res, streamResult.setCookies);
+      }
 
       res.setHeader('Content-Type', streamResult.contentType);
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -781,7 +888,8 @@ export class PublicRoutingController {
         'user-agent': req.get('user-agent') || '',
         'accept-language': req.get('accept-language') || '',
         'accept': req.get('accept') || '*/*',
-        'range': req.get('range') || ''
+        'range': req.get('range') || '',
+        'cookie': req.get('cookie') || ''
       };
 
       if (req.get('content-type')) {
@@ -802,6 +910,10 @@ export class PublicRoutingController {
       res.removeHeader('Cross-Origin-Resource-Policy');
       res.removeHeader('Content-Security-Policy');
       res.removeHeader('X-Frame-Options');
+
+      if (assetResult.setCookies && assetResult.setCookies.length > 0) {
+        this.appendSetCookies(res, assetResult.setCookies);
+      }
 
       res.setHeader('Content-Type', assetResult.contentType);
       res.setHeader('Accept-Ranges', 'bytes');

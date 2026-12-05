@@ -13,6 +13,7 @@ export interface ProxyAssetResponse {
   headers: Record<string, string>;
   body: Buffer;
   contentType: string;
+  setCookies?: string[];
   isCached: boolean;
   latencyMs: number;
 }
@@ -182,6 +183,35 @@ export class ReverseProxyService {
 </html>`;
   }
 
+  static extractAndRewriteSetCookies(headers: Headers, isHttps = true): string[] {
+    let rawCookies: string[] = [];
+    if (typeof (headers as any).getSetCookie === 'function') {
+      rawCookies = (headers as any).getSetCookie();
+    } else {
+      const single = headers.get('set-cookie');
+      if (single) rawCookies = [single];
+    }
+    return rawCookies
+      .filter(Boolean)
+      .map((c) => {
+        let rewritten = c.replace(/;\s*Domain=[^;]+/gi, '');
+        if (!isHttps) {
+          rewritten = rewritten.replace(/;\s*Secure\b/gi, '');
+        }
+        return rewritten;
+      });
+  }
+
+  static filterForwardCookies(rawCookieHeader?: string): string | undefined {
+    if (!rawCookieHeader) return undefined;
+    const filtered = rawCookieHeader
+      .split(';')
+      .map((p) => p.trim())
+      .filter((p) => p && !p.startsWith('__td_route=') && !p.startsWith('__td_sticky_'))
+      .join('; ');
+    return filtered || undefined;
+  }
+
   /**
    * Fetches target URL, removes framing/CORS restrictions, and rewrites assets & favicons
    */
@@ -192,7 +222,7 @@ export class ReverseProxyService {
       customHeaders?: Record<string, string>;
       timeoutMs?: number;
     } = {}
-  ): Promise<{ statusCode: number; html: string; contentType: string; title: string }> {
+  ): Promise<{ statusCode: number; html: string; contentType: string; title: string; setCookies: string[] }> {
     const cleanUrl = targetUrl.trim();
     if (!this.isSafeUrl(cleanUrl)) {
       throw new Error(`Invalid or blocked destination URL: ${cleanUrl}`);
@@ -234,20 +264,28 @@ export class ReverseProxyService {
     const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 8000);
 
     try {
+      const fetchHeaders: Record<string, string> = {
+        'User-Agent': options.customHeaders?.['user-agent'] || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        'Accept-Language': options.customHeaders?.['accept-language'] || 'en-US,en;q=0.9',
+        'Cache-Control': 'no-cache',
+        'Pragma': 'no-cache'
+      };
+      const fwdCookie = this.filterForwardCookies(options.customHeaders?.['cookie']);
+      if (fwdCookie) {
+        fetchHeaders['Cookie'] = fwdCookie;
+      }
+
       const response = await fetch(cleanUrl, {
         method: 'GET',
-        headers: {
-          'User-Agent': options.customHeaders?.['user-agent'] || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-          'Accept-Language': options.customHeaders?.['accept-language'] || 'en-US,en;q=0.9',
-          'Cache-Control': 'no-cache',
-          'Pragma': 'no-cache'
-        },
+        headers: fetchHeaders,
         signal: controller.signal,
         redirect: 'follow'
       });
 
       clearTimeout(timeoutId);
+      const isHttpsReq = !options.requestOrigin || options.requestOrigin.startsWith('https://');
+      const setCookies = this.extractAndRewriteSetCookies(response.headers, isHttpsReq);
 
       let html = await response.text();
 
@@ -437,6 +475,60 @@ export class ReverseProxyService {
       }
     });
 
+    // Intercept dynamic <script src> and <link href> setters for lazy-loaded SPA chunks (Next.js/Webpack/Vite)
+    try {
+      if (window.HTMLScriptElement && window.HTMLScriptElement.prototype) {
+        var scDesc = Object.getOwnPropertyDescriptor(window.HTMLScriptElement.prototype, 'src');
+        if (scDesc && scDesc.set) {
+          var origScSet = scDesc.set;
+          var origScGet = scDesc.get;
+          Object.defineProperty(window.HTMLScriptElement.prototype, 'src', {
+            get: function() { return origScGet ? origScGet.call(this) : this.getAttribute('src'); },
+            set: function(val) { return origScSet.call(this, resolveAssetUrl(val)); },
+            configurable: true,
+            enumerable: true
+          });
+        }
+      }
+      if (window.HTMLLinkElement && window.HTMLLinkElement.prototype) {
+        var lkDesc = Object.getOwnPropertyDescriptor(window.HTMLLinkElement.prototype, 'href');
+        if (lkDesc && lkDesc.set) {
+          var origLkSet = lkDesc.set;
+          var origLkGet = lkDesc.get;
+          Object.defineProperty(window.HTMLLinkElement.prototype, 'href', {
+            get: function() { return origLkGet ? origLkGet.call(this) : this.getAttribute('href'); },
+            set: function(val) {
+              var rel = (this.getAttribute && this.getAttribute('rel') || '').toLowerCase();
+              if (rel === 'canonical' || rel === 'alternate' || rel === 'preconnect' || rel === 'dns-prefetch') {
+                return origLkSet.call(this, val);
+              }
+              return origLkSet.call(this, resolveAssetUrl(val));
+            },
+            configurable: true,
+            enumerable: true
+          });
+        }
+      }
+      if (window.Element && window.Element.prototype && window.Element.prototype.setAttribute) {
+        var origSetAttr = window.Element.prototype.setAttribute;
+        window.Element.prototype.setAttribute = function(name, value) {
+          try {
+            var attrLower = String(name || '').toLowerCase();
+            var tag = this.tagName ? this.tagName.toUpperCase() : '';
+            if (attrLower === 'src' && (tag === 'IMG' || tag === 'AUDIO' || tag === 'VIDEO' || tag === 'SOURCE' || tag === 'SCRIPT')) {
+              value = resolveAssetUrl(String(value || ''));
+            } else if (attrLower === 'href' && tag === 'LINK') {
+              var relAttr = (this.getAttribute('rel') || '').toLowerCase();
+              if (relAttr !== 'canonical' && relAttr !== 'alternate' && relAttr !== 'preconnect' && relAttr !== 'dns-prefetch') {
+                value = resolveAssetUrl(String(value || ''));
+              }
+            }
+          } catch(saErr) {}
+          return origSetAttr.call(this, name, value);
+        };
+      }
+    } catch(domPatchErr) {}
+
     // Intercept window.fetch for RSC flight payloads, RUM beacons, dynamic audio/asset chunks, and backend API calls
     var originalFetch = window.fetch;
     if (originalFetch) {
@@ -468,7 +560,11 @@ export class ReverseProxyService {
               if (typeof resource === 'string') {
                 resource = proxiedUrl;
               } else if (resource && typeof resource === 'object' && resource instanceof Request) {
-                resource = new Request(proxiedUrl, resource);
+                try {
+                  resource = new Request(proxiedUrl, resource);
+                } catch(reqErr) {
+                  resource = proxiedUrl;
+                }
               } else {
                 resource = proxiedUrl;
               }
@@ -476,6 +572,53 @@ export class ReverseProxyService {
           }
         } catch(fe) {}
         return originalFetch.call(this, resource, init);
+      };
+    }
+
+    // Intercept navigator.sendBeacon for analytics/form beacons to target origin
+    if (window.navigator && typeof window.navigator.sendBeacon === 'function') {
+      var origSendBeacon = window.navigator.sendBeacon.bind(window.navigator);
+      window.navigator.sendBeacon = function(url, data) {
+        try {
+          if (typeof url === 'string' && !url.startsWith('data:') && !url.startsWith('blob:') && url.indexOf('/r/_proxy/') === -1) {
+            var beaconTarget = '';
+            if (url.startsWith('/')) beaconTarget = targetOrigin + url;
+            else if (url.startsWith(targetOrigin)) beaconTarget = url;
+            else if (!url.startsWith('http://') && !url.startsWith('https://')) beaconTarget = targetOrigin + '/' + url.replace(/^\\.\\//, '');
+            if (beaconTarget) {
+              url = assetProxyBase + '?url=' + encodeURIComponent(beaconTarget);
+            }
+          }
+        } catch(be) {}
+        return origSendBeacon(url, data);
+      };
+    }
+
+    // Intercept window.EventSource (SSE) for relative/same-origin real-time streams
+    if (window.EventSource) {
+      var OrigEventSource = window.EventSource;
+      window.EventSource = function(url, eventSourceInitDict) {
+        try {
+          if (typeof url === 'string' && url.indexOf('/r/_proxy/') === -1) {
+            if (url.startsWith('/')) url = assetProxyBase + '?url=' + encodeURIComponent(targetOrigin + url);
+            else if (url.startsWith(targetOrigin)) url = assetProxyBase + '?url=' + encodeURIComponent(url);
+          }
+        } catch(esErr) {}
+        return new OrigEventSource(url, eventSourceInitDict);
+      };
+      window.EventSource.prototype = OrigEventSource.prototype;
+    }
+
+    // Intercept window.open so same-origin popups/downloads stay on cloaked origin (leaves payment gateways untouched)
+    var origWindowOpen = window.open;
+    if (origWindowOpen) {
+      window.open = function(url, target, features) {
+        try {
+          if (typeof url === 'string' && url.startsWith(targetOrigin)) {
+            url = window.location.origin + url.substring(targetOrigin.length);
+          }
+        } catch(woErr) {}
+        return origWindowOpen.call(this, url, target, features);
       };
     }
 
@@ -576,7 +719,8 @@ export class ReverseProxyService {
         statusCode: response.status,
         html,
         contentType: response.headers.get('content-type') || 'text/html; charset=utf-8',
-        title: pageTitle
+        title: pageTitle,
+        setCookies
       };
     } catch (err: any) {
       clearTimeout(timeoutId);
@@ -628,16 +772,24 @@ export class ReverseProxyService {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 10000);
 
+    const targetOriginHeader = new URL(cleanUrl).origin;
     const requestHeaders: Record<string, string> = {
       'User-Agent': options.customHeaders?.['user-agent'] || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
       'Accept': options.customHeaders?.['accept'] || '*/*',
       'Accept-Language': options.customHeaders?.['accept-language'] || 'en-US,en;q=0.9',
-      'Accept-Encoding': 'gzip, deflate, br'
+      'Accept-Encoding': 'gzip, deflate, br',
+      'Origin': targetOriginHeader,
+      'Referer': cleanUrl
     };
     if (options.customHeaders) {
       for (const [key, val] of Object.entries(options.customHeaders)) {
         if (val) {
-          requestHeaders[key] = val;
+          if (key.toLowerCase() === 'cookie') {
+            const filtered = this.filterForwardCookies(val);
+            if (filtered) requestHeaders['Cookie'] = filtered;
+          } else {
+            requestHeaders[key] = val;
+          }
         }
       }
     }
@@ -651,6 +803,7 @@ export class ReverseProxyService {
       });
 
       clearTimeout(timeoutId);
+      const setCookies = this.extractAndRewriteSetCookies(response.headers, true);
 
       const arrayBuffer = await response.arrayBuffer();
       let body = Buffer.from(arrayBuffer);
@@ -712,6 +865,7 @@ export class ReverseProxyService {
         headers,
         body,
         contentType,
+        setCookies,
         isCached: false,
         latencyMs
       };
