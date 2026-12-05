@@ -163,7 +163,7 @@ export function MarketingFooter() {
             &copy; {new Date().getFullYear()} SIMPLICION PRIVATE LIMITED (180 Traffic Director). All rights reserved.
           </p>
           <div className="inline-flex items-center gap-2 font-mono text-xs text-zinc-600 dark:text-zinc-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-violet-600 animate-pulse" />
             <span>180trafficdirector.pro operational</span>
           </div>
         </div>
@@ -182,7 +182,7 @@ export function MarketingFooter() {
 
       {/* Floating Live Edge Sentinel Pill */}
       <div className="fixed bottom-6 right-6 z-40 hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-white/10 shadow-xl backdrop-blur-md">
-        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+        <span className="w-2.5 h-2.5 rounded-full bg-violet-600 animate-pulse" />
         <span className="text-xs font-bold text-zinc-900 dark:text-white">Live Edge Sentinel Active</span>
       </div>
     </footer>

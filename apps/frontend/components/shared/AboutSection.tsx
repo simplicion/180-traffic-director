@@ -45,7 +45,7 @@ export function AboutSection() {
           <div className="lg:col-span-5 glass-card p-8 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-3 mb-6">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-800">
                   <UserCheck className="w-3.5 h-3.5" />
                   Founder
                 </span>
@@ -55,7 +55,7 @@ export function AboutSection() {
               </div>
 
               <div className="flex items-center gap-4 mb-6">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-emerald-500 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-lg shadow-violet-600/20">
+                <div className="w-14 h-14 rounded-2xl bg-violet-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-lg shadow-violet-600/20">
                   RM
                 </div>
                 <div>
@@ -75,7 +75,7 @@ export function AboutSection() {
 
             <div className="mt-6 pt-5 border-t border-zinc-200/80 dark:border-white/10 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Leadership &amp; Architecture</span>
-              <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="font-mono font-semibold text-violet-600 dark:text-violet-400">
                 EDGE V2
               </span>
             </div>

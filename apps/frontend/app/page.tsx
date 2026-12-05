@@ -73,7 +73,7 @@ export default function TrafficDirectorLandingPage() {
   const pillars = [
     {
       badge: 'Sub-5ms Latency',
-      badgeColor: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+      badgeColor: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800',
       title: 'Zero-Overhead Edge Traffic Evaluation',
       description: 'Evaluate incoming clicks in under 5 milliseconds directly on the edge network before routing visitors to destination offers or safe pages.',
       bullets: [
@@ -95,7 +95,7 @@ export default function TrafficDirectorLandingPage() {
     },
     {
       badge: 'Universal Tag',
-      badgeColor: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+      badgeColor: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800',
       title: 'Dynamic Client Tag Injection & Verification',
       description: 'Install one lightweight JS tag on external WordPress, Shopify, or Webflow landing pages to enable dynamic cloaking, headless lead capture, and visitor tracking.',
       bullets: [
@@ -106,7 +106,7 @@ export default function TrafficDirectorLandingPage() {
     },
     {
       badge: 'Reverse Proxy',
-      badgeColor: 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800',
+      badgeColor: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800',
       title: 'Seamless In-Place Proxy Streaming (200 OK)',
       description: 'Stream target offer content directly through the edge proxy (/r/_proxy/stream) without domain redirects, preserving complete URL integrity on the safe page domain.',
       bullets: [
@@ -117,7 +117,7 @@ export default function TrafficDirectorLandingPage() {
     },
     {
       badge: 'Server-Side CAPI',
-      badgeColor: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+      badgeColor: 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800',
       title: 'Full-Funnel Click & Revenue Attribution',
       description: 'Track every ad click from initial impression to closed CRM deal revenue. Dispatch hashed conversions directly via Meta Conversions API (CAPI) and Google Enhanced.',
       bullets: [
@@ -198,7 +198,7 @@ export default function TrafficDirectorLandingPage() {
       
       {/* Background Architectural Grid Pattern (Keitaro Standard) */}
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
-      <div className="pointer-events-none absolute -top-40 left-1/2 -z-10 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/12 via-purple-600/8 to-emerald-500/8 blur-[140px]" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 -z-10 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-violet-600/8 blur-[140px]" />
 
       {/* Standalone Reusable Corporate Navbar */}
       <MarketingNavbar 
@@ -252,7 +252,7 @@ export default function TrafficDirectorLandingPage() {
 
           {/* Dynamic Gradient Title */}
           <h1 className="text-[32px] leading-[1.12] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-slate-950 dark:text-white max-w-4xl mx-auto mb-4 sm:mb-6">
-            <span className="bg-gradient-to-r from-violet-600 via-purple-600 to-emerald-500 bg-clip-text text-transparent">
+            <span className="text-violet-600 dark:text-violet-400">
               {heroTabContent[activeHeroTab].headline}
             </span>
             <span className="block mt-2 text-zinc-950 dark:text-white text-xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
@@ -296,19 +296,7 @@ export default function TrafficDirectorLandingPage() {
             )}
           </div>
 
-          {/* Mobile Supported Ad Platforms Strip (Desktop uses OrbitingPlatformBadges) */}
-          <div className="lg:hidden flex flex-wrap items-center justify-center gap-2 pt-2">
-            {['Meta Ads', 'Google Ads', 'TikTok Ads', 'Instagram', 'Shopify'].map((channel) => (
-              <span
-                key={channel}
-                className="px-3 py-1 rounded-full text-[11px] font-bold bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-white/10 text-zinc-700 dark:text-zinc-300 shadow-xs"
-              >
-                {channel}
-              </span>
-            ))}
-          </div>
-
-          {/* Orbiting Omni-Channel Integration Badges (Google, Meta, TikTok, Shopify, etc.) */}
+          {/* Continuous Left-to-Right Loop Marquee of Official Social & Ad Platforms */}
           <OrbitingPlatformBadges />
 
         </div>
@@ -354,7 +342,7 @@ export default function TrafficDirectorLandingPage() {
       {/* Interactive Live Telemetry Sandbox Section */}
       <section id="simulator" className="py-16 md:py-24 max-w-6xl mx-auto px-4 sm:px-6">
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-4 border border-emerald-200 dark:border-emerald-800">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 text-xs font-bold uppercase tracking-wider mb-4 border border-violet-200 dark:border-violet-800">
             <Activity className="w-3.5 h-3.5" />
             Live Edge Simulation
           </div>
@@ -413,7 +401,7 @@ export default function TrafficDirectorLandingPage() {
                 <ul className="space-y-2.5 border-t border-zinc-100 dark:border-white/10 pt-5 text-xs text-zinc-600 dark:text-zinc-300 font-medium">
                   {pillar.bullets.map((bullet, bIdx) => (
                     <li key={bIdx} className="flex items-start gap-2">
-                      <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <Check className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
                       <span>{bullet}</span>
                     </li>
                   ))}

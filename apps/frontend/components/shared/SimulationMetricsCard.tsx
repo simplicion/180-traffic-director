@@ -12,39 +12,39 @@ export function SimulationMetricsCard() {
       action: 'Served Safe Page (Compliant Origin)',
       status: 'BLOCKED / CLOAKED',
       latency: '2.1 ms',
-      badgeColor: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800',
+      badgeColor: 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-white/10',
       ip: '66.249.66.1 (Googlebot / Meta Inspector)',
       asn: 'AS32934 Facebook, Inc. (Datacenter ASN)',
       browser: 'HeadlessChrome 128.0 (TouchPoints: 0 • WebGL Spoofed)',
       destination: 'https://brand-domain.com/clean-compliance-editorial.html',
       reason: 'Automated crawler signature matched ad review inspector pool. Cloaked with HTTP 200 OK.',
-      icon: <Bot className="w-4 h-4 text-amber-500" />
+      icon: <Bot className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
     },
     shopper: {
       type: 'Verified Real Shopper',
       action: 'Routed to Target Offer (Highest Conversion)',
       status: 'VERIFIED & ROUTED',
       latency: '3.4 ms',
-      badgeColor: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800',
+      badgeColor: 'text-violet-700 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 border-violet-200 dark:border-violet-800',
       ip: '73.189.44.12 (Residential Comcast, California US)',
       asn: 'AS7922 Comcast Cable (Residential ISP)',
       browser: 'Mobile Safari 17.5 • iPhone 15 Pro Max (TouchPoints: 5)',
       destination: 'https://offer.special-checkout.com/?fbclid=IwAR2...&sub1=vip',
       reason: 'Touch points active, WebGL hardware verified, residential US mobile IP. Routed instantaneously.',
-      icon: <Users className="w-4 h-4 text-emerald-500" />
+      icon: <Users className="w-4 h-4 text-violet-600 dark:text-violet-400" />
     },
     proxy: {
       type: 'Datacenter VPN / Proxy Node',
       action: 'Firewall Dropped (Safe Fallback)',
       status: 'PROXY MITIGATED',
       latency: '1.8 ms',
-      badgeColor: 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800',
+      badgeColor: 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-white/10',
       ip: '162.55.101.44 (Hetzner Cloud, Germany)',
       asn: 'AS24940 Hetzner Online GmbH (Hosting Subnet)',
       browser: 'Python-Requests / Scraper Automation',
       destination: 'https://brand-domain.com/safe-placeholder',
       reason: 'Known commercial datacenter ASN blacklisted by edge firewall. Sub-2ms drop.',
-      icon: <ShieldAlert className="w-4 h-4 text-rose-500" />
+      icon: <ShieldAlert className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
     }
   };
 
@@ -57,7 +57,7 @@ export function SimulationMetricsCard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200/80 dark:border-white/10">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2.5 h-2.5 rounded-full bg-violet-600 animate-pulse" />
             <h3 className="text-base font-black tracking-tight text-zinc-950 dark:text-white">
               Edge Telemetry Inspection Matrix
             </h3>
@@ -109,7 +109,7 @@ export function SimulationMetricsCard() {
           <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
             Edge Latency
           </div>
-          <div className="flex items-center gap-2 font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">
+          <div className="flex items-center gap-2 font-mono font-bold text-sm text-violet-600 dark:text-violet-400">
             <Zap className="w-3.5 h-3.5" />
             <span>{sim.latency}</span>
             <span className="text-[10px] text-zinc-400 font-sans font-normal">(Edge Memory)</span>
@@ -133,7 +133,7 @@ export function SimulationMetricsCard() {
             <Terminal className="w-3.5 h-3.5 text-violet-400" />
             180_edge_telemetry.log
           </span>
-          <span className="text-emerald-400">HTTP 200 IN-PLACE</span>
+          <span className="text-violet-400">HTTP 200 IN-PLACE</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -158,7 +158,7 @@ export function SimulationMetricsCard() {
         </div>
 
         <div className="pt-2 border-t border-zinc-900 text-[11px] text-zinc-400 flex items-center gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <CheckCircle2 className="w-3.5 h-3.5 text-violet-400 shrink-0" />
           <span>{sim.reason}</span>
         </div>
       </div>

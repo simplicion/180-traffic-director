@@ -58,9 +58,9 @@ export function MarketingNavbar({
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <span className="text-[15px] sm:text-lg font-black tracking-tight text-zinc-950 dark:text-white whitespace-nowrap truncate">
-                <span className="text-emerald-500 font-black">180</span> Traffic Director
+                <span className="text-violet-600 dark:text-violet-400 font-black">180</span> Traffic Director
               </span>
-              <span className="hidden sm:inline-flex shrink-0 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
+              <span className="hidden sm:inline-flex shrink-0 rounded-full bg-violet-50 dark:bg-violet-950/60 px-2 py-0.5 text-[10px] font-bold text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-800 whitespace-nowrap">
                 EDGE V2
               </span>
             </div>
@@ -106,11 +106,11 @@ export function MarketingNavbar({
                   onClick={() => setProductMenuOpen(false)}
                   className="flex items-start gap-3 p-3 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition group cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                  <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
                     <Zap className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                    <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-violet-600 dark:group-hover:text-violet-400">
                       In-Place Reverse Proxy
                     </div>
                     <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
@@ -154,7 +154,7 @@ export function MarketingNavbar({
             className="p-2 sm:p-2.5 rounded-full border border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
             title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
           >
-            {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-zinc-600" />}
+            {isDark ? <Sun className="w-4 h-4 text-zinc-100" /> : <Moon className="w-4 h-4 text-zinc-700" />}
           </button>
 
           {isAuthenticated ? (
@@ -172,10 +172,11 @@ export function MarketingNavbar({
                 <button
                   onClick={handleDevLogin}
                   disabled={isDevLoggingIn}
-                  className="hidden sm:inline-flex items-center space-x-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 px-3.5 py-2 text-xs font-bold transition-all cursor-pointer shadow-xs"
+                  className="hidden sm:inline-flex items-center space-x-1.5 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 dark:text-violet-300 border border-violet-300 dark:border-violet-800 px-3.5 py-2 text-xs font-bold transition-all cursor-pointer shadow-xs"
                   title="Direct Dev Login for Localhost"
                 >
-                  <span>⚡ Quick Dev Login</span>
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Quick Dev Login</span>
                 </button>
               )}
 

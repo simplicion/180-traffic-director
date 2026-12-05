@@ -21,9 +21,9 @@ export default function AboutPage() {
   } = useMarketingAuth({ redirectIfAuthenticated: false });
 
   return (
-    <div className="relative min-h-screen bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased selection:bg-violet-600 selection:text-white transition-colors duration-200 flex flex-col">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased selection:bg-violet-600 selection:text-white transition-colors duration-200 flex flex-col">
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
-      <div className="pointer-events-none absolute -top-40 left-1/2 -z-10 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/12 via-purple-600/8 to-emerald-500/8 blur-[140px]" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 -z-10 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-violet-600/8 blur-[140px]" />
 
       <MarketingNavbar
         isAuthenticated={isAuthenticated}
