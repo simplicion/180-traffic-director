@@ -1,9 +1,19 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'react-hot-toast';
 
-const inter = Inter({ subsets: ['latin'] });
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: '180 Traffic Director | Sovereign Edge Traffic Engine',
@@ -22,17 +32,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                var theme = localStorage.getItem('180_theme');
-                if (!theme) {
-                  theme = 'dark';
-                }
-                if (theme === 'dark') {
+                var stored = localStorage.getItem('180_theme');
+                var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var isDark = stored ? stored === 'dark' : prefersDark;
+                if (isDark) {
                   document.documentElement.classList.add('dark');
                 } else {
                   document.documentElement.classList.remove('dark');
@@ -42,12 +51,12 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.className} min-h-screen bg-slate-50 dark:bg-black text-gray-900 dark:text-zinc-100 antialiased selection:bg-blue-600 selection:text-white transition-colors duration-200`}>
+      <body className={`${inter.className} min-h-screen bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 antialiased selection:bg-primary-600 selection:text-white transition-colors duration-200`}>
         <Toaster
           position="top-right"
           toastOptions={{
             duration: 4000,
-            className: 'text-sm font-medium border border-gray-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 text-gray-900 dark:text-zinc-100 shadow-xl backdrop-blur-md rounded-2xl',
+            className: 'text-sm font-medium border border-zinc-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 text-zinc-900 dark:text-zinc-100 shadow-xl backdrop-blur-md rounded-2xl',
           }}
         />
         {children}
@@ -55,4 +64,3 @@ export default function RootLayout({
     </html>
   );
 }
-

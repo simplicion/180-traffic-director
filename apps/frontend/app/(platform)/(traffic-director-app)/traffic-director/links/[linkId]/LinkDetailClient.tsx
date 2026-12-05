@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -19,12 +20,16 @@ import { useLinkDetailNav } from '@/context/LinkDetailNavContext';
 import { SPRING_SNAPPY, EASE_FLUID } from '@/components/ui/MotionPrimitives';
 import CreateRuleModal from '../../../_components/CreateRuleModal';
 import EditRuleModal from '../../../_components/EditRuleModal';
-import EmbedTagModal from '../../../_components/EmbedTagModal';
 import EditLinkModal from '../../../_components/EditLinkModal';
 import LinkThreatDrawer from './_components/LinkThreatDrawer';
 import LinkAnalyticsTab from './_components/LinkAnalyticsTab';
 import LinkPixelTab from './_components/LinkPixelTab';
 import LinkRoutingRulesTab from './_components/LinkRoutingRulesTab';
+
+const EmbedTagModal = dynamic(() => import('../../../_components/EmbedTagModal'), {
+  ssr: false,
+  loading: () => <AdaptiveSkeleton variant="modal" rows={4} />,
+});
 
 export default function SmartLinkRuleCanvasPage() {
   const params = useParams();

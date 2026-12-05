@@ -147,7 +147,7 @@ export const OneEightyAuthButton: React.FC<OneEightyAuthButtonProps> = ({
     >
       {/* 180 Brand Logo Emblem (Large Left Icon) */}
       <div className="relative shrink-0 flex items-center justify-center">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#6366f1] via-[#8b5cf6] to-[#d946ef] p-[1.5px] shadow-sm group-hover:shadow-md transition-shadow">
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0060fd] via-[#2882ff] to-[#388cff] p-[1.5px] shadow-sm group-hover:shadow-md transition-shadow">
           <div className="w-full h-full bg-[#09090b] rounded-[10px] flex items-center justify-center">
             <svg
               className="w-5 h-5 text-white"

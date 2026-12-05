@@ -117,14 +117,26 @@ export function useMarketingAuth({ redirectIfAuthenticated = false }: UseMarketi
       }
     }
 
+    const applyTheme = (dark: boolean) => {
+      setIsDark(dark);
+      if (dark) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    };
+
     const storedTheme = localStorage.getItem('180_theme');
-    const isDarkMode = storedTheme ? storedTheme === 'dark' : false;
-    setIsDark(isDarkMode);
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    applyTheme(storedTheme ? storedTheme === 'dark' : mediaQuery.matches);
+
+    const handleSystemChange = (e: MediaQueryListEvent) => {
+      if (!localStorage.getItem('180_theme')) {
+        applyTheme(e.matches);
+      }
+    };
+    mediaQuery.addEventListener('change', handleSystemChange);
+    return () => mediaQuery.removeEventListener('change', handleSystemChange);
   }, [redirectIfAuthenticated, handleLogin]);
 
   const toggleTheme = useCallback(() => {

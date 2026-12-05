@@ -18,29 +18,28 @@ interface FooterSection {
 export function MarketingFooter() {
   const footerSections: FooterSection[] = [
     {
-      title: 'Product',
+      title: 'Platform',
       links: [
-        { label: 'Smart Links & Rules', href: '/#capabilities' },
-        { label: 'Bot Shield & Cloaking', href: '/#simulator' },
-        { label: 'In-Place Reverse Proxy', href: '/#capabilities' },
-        { label: 'Attribution & CAPI', href: '/#capabilities' },
+        { label: 'Home', href: '/' },
+        { label: 'Capabilities', href: '/capabilities' },
+        { label: 'Telemetry & Attribution', href: '/#tracks' },
+        { label: 'How It Works', href: '/#playbook' },
       ],
     },
     {
-      title: 'Edge Platform',
+      title: 'Architecture',
       links: [
-        { label: 'Universal JS Tag', href: '/#capabilities' },
-        { label: 'Custom CNAME Domains', href: '/#capabilities' },
-        { label: 'Threat Intel Feeds', href: '/#capabilities' },
-        { label: 'Live Traffic Simulator', href: '/#simulator' },
+        { label: 'Edge Cloaking Engine', href: '/capabilities#edge-engine' },
+        { label: 'In-Place Reverse Proxy', href: '/capabilities#reverse-proxy' },
+        { label: 'Bot & ASN Threat Shield', href: '/capabilities#threat-shield' },
+        { label: 'Server-Side CAPI', href: '/capabilities#capi' },
       ],
     },
     {
       title: 'Developers',
       links: [
-        { label: 'How It Works', href: '/#playbook' },
-        { label: 'Integration Guide', href: '/#playbook' },
-        { label: 'Edge Telemetry', href: '/#simulator' },
+        { label: 'Technical Overview', href: '/capabilities#technical' },
+        { label: 'Integration Methods', href: '/#playbook' },
         { label: 'API Status', href: 'https://api.180trafficdirector.pro/health', external: true },
       ],
     },
@@ -55,15 +54,14 @@ export function MarketingFooter() {
     {
       title: 'Company',
       links: [
-        { label: 'Capabilities', href: '/#capabilities' },
-        { label: 'FAQs', href: '/#faqs' },
+        { label: 'Capabilities', href: '/capabilities' },
         { label: 'Contact Us', href: 'mailto:simplicion.com@gmail.com' },
       ],
     },
     {
       title: 'Legal',
       links: [
-        { label: 'Trust & Safety', href: '/#capabilities' },
+        { label: 'Trust & Safety', href: '/capabilities' },
         { label: 'Terms & Privacy', href: 'mailto:simplicion.com@gmail.com' },
       ],
     },
@@ -88,7 +86,7 @@ export function MarketingFooter() {
                         href={link.href}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-400 transition inline-flex items-center gap-0.5 group"
+                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-primary-600 dark:hover:text-primary-400 transition inline-flex items-center gap-0.5 group"
                       >
                         <span>{link.label}</span>
                         <ArrowUpRight className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -96,14 +94,14 @@ export function MarketingFooter() {
                     ) : link.href.startsWith('/') && !link.href.startsWith('/#') ? (
                       <Link
                         href={link.href}
-                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-400 transition"
+                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-primary-600 dark:hover:text-primary-400 transition"
                       >
                         {link.label}
                       </Link>
                     ) : (
                       <a
                         href={link.href}
-                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-400 transition"
+                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-primary-600 dark:hover:text-primary-400 transition"
                       >
                         {link.label}
                       </a>
@@ -147,7 +145,7 @@ export function MarketingFooter() {
               Email:{' '}
               <a
                 href="mailto:simplicion.com@gmail.com"
-                className="hover:text-violet-600 dark:hover:text-violet-400 transition"
+                className="hover:text-primary-600 dark:hover:text-primary-400 transition"
               >
                 simplicion.com@gmail.com
               </a>
@@ -161,7 +159,7 @@ export function MarketingFooter() {
             &copy; {new Date().getFullYear()} SIMPLICION PRIVATE LIMITED (180 Traffic Director). All rights reserved.
           </p>
           <div className="inline-flex items-center gap-2 font-mono text-xs text-zinc-600 dark:text-zinc-300">
-            <span className="w-2 h-2 rounded-full bg-violet-600 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-primary-600 animate-pulse" />
             <span>180trafficdirector.pro operational</span>
           </div>
         </div>
@@ -176,12 +174,6 @@ export function MarketingFooter() {
           </span>
         </div>
 
-      </div>
-
-      {/* Floating Live Edge Sentinel Pill */}
-      <div className="fixed bottom-6 right-6 z-40 hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-white/10 shadow-xl backdrop-blur-md">
-        <span className="w-2.5 h-2.5 rounded-full bg-violet-600 animate-pulse" />
-        <span className="text-xs font-bold text-zinc-900 dark:text-white">Live Edge Sentinel Active</span>
       </div>
     </footer>
   );

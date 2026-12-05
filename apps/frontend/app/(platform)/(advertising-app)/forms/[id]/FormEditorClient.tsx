@@ -1744,11 +1744,11 @@ print(response.json())`}
                             className="px-2.5 py-1 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg text-xs text-zinc-800 dark:text-zinc-200"
                           >
                             <option value={field.mapping || field.name || ''}>{(field.mapping || field.name || 'Custom Key')} (Direct Key)</option>
-                            <option value="name">👤 Client Name</option>
-                            <option value="email">📧 Client Email</option>
-                            <option value="phone">📞 Phone Number</option>
-                            <option value="company">🏢 Company Name</option>
-                            <option value="budget">💰 Deal Budget / Value</option>
+                            <option value="name">Client Name</option>
+                            <option value="email">Client Email</option>
+                            <option value="phone">Phone Number</option>
+                            <option value="company">Company Name</option>
+                            <option value="budget">Deal Budget / Value</option>
                           </select>
                         </td>
                         <td className="px-4 py-2.5 text-right">
@@ -2569,7 +2569,7 @@ print(response.json())`}
                     className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500"
                     value={settings.footerText || ''}
                     onChange={(e) => setSettings(prev => ({ ...prev, footerText: e.target.value }))}
-                    placeholder="e.g. 🔒 We respect your privacy"
+                    placeholder="e.g. We respect your privacy"
                   />
                 </div>
 

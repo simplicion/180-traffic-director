@@ -763,7 +763,7 @@ serve_safe_page($config);
     }>;
   }> = [
     {
-      group: '🛡️ Server-Side Gateways (Stealth 100% — Clean View-Source, Recommended)',
+      group: 'Server-Side Gateways (Stealth 100% — Clean View-Source, Recommended)',
       items: [
         {
           id: 'vercel_edge',
@@ -808,7 +808,7 @@ serve_safe_page($config);
       ]
     },
     {
-      group: '⚠️ Fallback Quick Tags (Client-Side JS — Static HTML Hosts Only)',
+      group: 'Fallback Quick Tags (Client-Side JS — Static HTML Hosts Only)',
       items: [
         {
           id: 'html_script',
@@ -914,7 +914,7 @@ serve_safe_page($config);
           {contextLabel}
         </span>
         <span className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">
-          {selectedDomain === getDefaultEdgeDomain() ? '⚡ Default Stealth Mode' : 'Routing Edge Node'}
+          {selectedDomain === getDefaultEdgeDomain() ? 'Default Stealth Mode' : 'Routing Edge Node'}
         </span>
       </div>
 

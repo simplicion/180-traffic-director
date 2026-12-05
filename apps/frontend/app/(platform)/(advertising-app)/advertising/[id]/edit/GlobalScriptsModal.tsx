@@ -126,7 +126,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                                 onClick={() => handleApplyTemplate('head', 'metaPixel')}
                                 className="p-2.5 text-left border border-violet-200 hover:border-violet-500 hover:bg-violet-50/50 rounded-xl text-xs font-bold text-violet-900 flex flex-col gap-1 transition-all"
                             >
-                                <span className="flex items-center gap-1">🟦 Meta Pixel</span>
+                                <span className="flex items-center gap-1">Meta Pixel</span>
                                 <span className="text-[10px] text-violet-600 font-normal">Base + PageView</span>
                             </button>
 
@@ -135,7 +135,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                                 onClick={() => handleApplyTemplate('head', 'ga4')}
                                 className="p-2.5 text-left border border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/50 rounded-xl text-xs font-bold text-emerald-900 flex flex-col gap-1 transition-all"
                             >
-                                <span className="flex items-center gap-1">🟩 Google Analytics 4</span>
+                                <span className="flex items-center gap-1">Google Analytics 4</span>
                                 <span className="text-[10px] text-emerald-600 font-normal">gtag.js SDK</span>
                             </button>
 
@@ -144,7 +144,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                                 onClick={() => handleApplyTemplate('head', 'gtmHead')}
                                 className="p-2.5 text-left border border-amber-200 hover:border-amber-500 hover:bg-amber-50/50 rounded-xl text-xs font-bold text-amber-900 flex flex-col gap-1 transition-all"
                             >
-                                <span className="flex items-center gap-1">🟨 GTM (Head)</span>
+                                <span className="flex items-center gap-1">GTM (Head)</span>
                                 <span className="text-[10px] text-amber-600 font-normal">Tag Manager</span>
                             </button>
 

@@ -1,5 +1,6 @@
 import { prisma, requestContext } from '@workspace/db';
 import { CreateTrafficRuleDTO, UpdateTrafficRuleDTO } from '../types';
+import { TrafficLinksService } from './links.service';
 
 const db = prisma as any;
 
@@ -105,6 +106,7 @@ export class TrafficRulesService {
       rule = await db.trafficRule.create(createPayload);
     }
 
+    TrafficLinksService.invalidateLinkCache(link.slug, link.customDomain || undefined);
     return { rule };
   }
 
@@ -132,6 +134,7 @@ export class TrafficRulesService {
       }
     });
 
+    TrafficLinksService.invalidateLinkCache(rule.link?.slug, rule.link?.customDomain || undefined);
     return { rule: updated };
   }
 
@@ -150,6 +153,7 @@ export class TrafficRulesService {
       where: { id: ruleId }
     });
 
+    TrafficLinksService.invalidateLinkCache(rule.link?.slug, rule.link?.customDomain || undefined);
     return { success: true };
   }
 
