@@ -232,19 +232,20 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* ─── Filter Toolbar & Control Header ─────────────────────────────── */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="relative z-30 p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-white/10 shadow-sm space-y-3.5">
+        {/* Row 1: Time Range Strip + Quick Actions */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           {/* Time Range Quick Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800/70 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/70 rounded-xl">
             {[
               { id: 'all', label: 'All Time' },
               { id: 'today', label: 'Today' },
               { id: 'yesterday', label: 'Yesterday' },
               { id: '24h', label: 'Last 24h' },
-              { id: '7d', label: 'Last 7 Days' },
-              { id: '30d', label: 'Last 30 Days' },
+              { id: '7d', label: '7 Days' },
+              { id: '30d', label: '30 Days' },
               { id: 'this_month', label: 'This Month' },
-              { id: 'custom', label: 'Custom Range' },
+              { id: 'custom', label: 'Custom' },
             ].map(tab => (
               <button
                 key={tab.id}
@@ -254,9 +255,9 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                     setIsCustomModalOpen(true);
                   }
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   timeRange === tab.id
-                    ? 'bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md text-violet-600 dark:text-violet-400 shadow-xs'
+                    ? 'bg-white dark:bg-zinc-900 text-violet-600 dark:text-violet-400 shadow-xs'
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
@@ -265,95 +266,23 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             ))}
           </div>
 
-          {/* Action & Secondary Dimension Filters */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Routing Action Filter */}
-            <CustomSelect
-              size="sm"
-              searchable={false}
-              className="w-48"
-              value={routingAction}
-              onChange={(e: any) => setRoutingAction((e?.target?.value ?? e) as any)}
-              options={[
-                { value: 'all', label: 'All Routing Decisions' },
-                { value: 'target_offer', label: '🎯 Target Offer Only' },
-                { value: 'safe_page', label: '🛡️ Safe Page Origin' },
-                { value: 'bot', label: '🤖 Automated Bots Drop' },
-                { value: 'datacenter', label: '🏢 Datacenter ASN Filter' },
-              ]}
-            />
-
-            {/* Country Quick Filter */}
-            {countryDistribution.length > 0 && (
-              <CustomSelect
-                size="sm"
-                className="w-48"
-                value={selectedCountry}
-                onChange={(e: any) => setSelectedCountry(String(e?.target?.value ?? e ?? ''))}
-                options={[
-                  { value: '', label: `All Countries (${countryDistribution.length})` },
-                  ...countryDistribution.map((c: any) => ({
-                    value: c.code,
-                    label: `${c.flag} ${c.name} (${c.total})`,
-                  })),
-                ]}
-              />
-            )}
-
-            {/* Channel Filter */}
-            <CustomSelect
-              size="sm"
-              searchable={false}
-              className="w-44"
-              value={selectedChannel}
-              onChange={(e: any) => setSelectedChannel(String(e?.target?.value ?? e ?? ''))}
-              options={[
-                { value: '', label: 'All Traffic Channels' },
-                { value: 'Meta Ads', label: 'Meta Ads' },
-                { value: 'Instagram', label: 'Instagram' },
-                { value: 'Google Ads', label: 'Google Ads' },
-                { value: 'TikTok Ads', label: 'TikTok Ads' },
-                { value: 'Organic Search', label: 'Organic Search' },
-                { value: 'Direct / Dark Social', label: 'Direct / Dark Social' },
-                { value: 'Referral', label: 'Referral' },
-                { value: 'Bot / Automated Probe', label: 'Bot / Automated Probe' },
-              ]}
-            />
-
-            {/* Gateway Method Filter */}
-            <CustomSelect
-              size="sm"
-              searchable={false}
-              className="w-40"
-              value={selectedGateway}
-              onChange={(e: any) => setSelectedGateway(String(e?.target?.value ?? e ?? ''))}
-              options={[
-                { value: '', label: 'All Gateways' },
-                { value: 'subdomain', label: 'Subdomain Edge' },
-                { value: 'php_gateway', label: 'index.php' },
-                { value: 'edge_middleware', label: 'Edge Middleware' },
-                { value: 'js_tag', label: 'JS Tag' },
-                { value: 'direct_route', label: 'Direct /r/ Link' },
-              ]}
-            />
-
-            {/* Unique Visitors Toggle */}
+          {/* Quick Actions (Unique Toggle, Live Feed, CSV Export) */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setUniqueOnly(!uniqueOnly)}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 uniqueOnly
                   ? 'border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300'
-                  : 'border-gray-200 dark:border-zinc-800 text-gray-500 hover:bg-gray-50 dark:hover:bg-zinc-800'
+                  : 'border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-800'
               }`}
             >
               {uniqueOnly ? 'Unique Only ✓' : 'Unique Only'}
             </button>
 
-            {/* Auto-Refresh Toggle */}
             <button
               onClick={() => setAutoRefresh(!autoRefresh)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 autoRefresh
                   ? 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400'
                   : 'border-gray-200 dark:border-zinc-800 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800'
@@ -364,16 +293,88 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               <span>{autoRefresh ? 'Live Feed' : 'Paused'}</span>
             </button>
 
-            {/* CSV Export Button */}
             <button
               onClick={handleExportCSV}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-zinc-800 text-xs font-semibold transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-zinc-800 text-xs font-semibold whitespace-nowrap transition cursor-pointer"
               title="Download filtered decision analytics as CSV"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
             </button>
           </div>
+        </div>
+
+        {/* Row 2: Dimension Filters */}
+        <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-gray-100 dark:border-white/5">
+          {/* Routing Action Filter */}
+          <CustomSelect
+            size="sm"
+            searchable={false}
+            className="w-48"
+            value={routingAction}
+            onChange={(e: any) => setRoutingAction((e?.target?.value ?? e) as any)}
+            options={[
+              { value: 'all', label: 'All Routing Decisions' },
+              { value: 'target_offer', label: '🎯 Target Offer Only' },
+              { value: 'safe_page', label: '🛡️ Safe Page Origin' },
+              { value: 'bot', label: '🤖 Automated Bots Drop' },
+              { value: 'datacenter', label: '🏢 Datacenter ASN Filter' },
+            ]}
+          />
+
+          {/* Country Quick Filter */}
+          {countryDistribution.length > 0 && (
+            <CustomSelect
+              size="sm"
+              className="w-48"
+              value={selectedCountry}
+              onChange={(e: any) => setSelectedCountry(String(e?.target?.value ?? e ?? ''))}
+              options={[
+                { value: '', label: `All Countries (${countryDistribution.length})` },
+                ...countryDistribution.map((c: any) => ({
+                  value: c.code,
+                  label: `${c.flag} ${c.name} (${c.total})`,
+                })),
+              ]}
+            />
+          )}
+
+          {/* Channel Filter */}
+          <CustomSelect
+            size="sm"
+            searchable={false}
+            className="w-44"
+            value={selectedChannel}
+            onChange={(e: any) => setSelectedChannel(String(e?.target?.value ?? e ?? ''))}
+            options={[
+              { value: '', label: 'All Traffic Channels' },
+              { value: 'Meta Ads', label: 'Meta Ads' },
+              { value: 'Instagram', label: 'Instagram' },
+              { value: 'Google Ads', label: 'Google Ads' },
+              { value: 'TikTok Ads', label: 'TikTok Ads' },
+              { value: 'Organic Search', label: 'Organic Search' },
+              { value: 'Direct / Dark Social', label: 'Direct / Dark Social' },
+              { value: 'Referral', label: 'Referral' },
+              { value: 'Bot / Automated Probe', label: 'Bot / Automated Probe' },
+            ]}
+          />
+
+          {/* Gateway Method Filter */}
+          <CustomSelect
+            size="sm"
+            searchable={false}
+            className="w-44"
+            value={selectedGateway}
+            onChange={(e: any) => setSelectedGateway(String(e?.target?.value ?? e ?? ''))}
+            options={[
+              { value: '', label: 'All Gateways' },
+              { value: 'subdomain', label: 'Subdomain Edge' },
+              { value: 'php_gateway', label: 'index.php' },
+              { value: 'edge_middleware', label: 'Edge Middleware' },
+              { value: 'js_tag', label: 'JS Tag' },
+              { value: 'direct_route', label: 'Direct /r/ Link' },
+            ]}
+          />
         </div>
 
         {/* Custom Date Range Active Badge */}
