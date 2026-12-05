@@ -66,6 +66,10 @@ export class PublicRoutingController {
           blockSpyServices: (link as any).blockSpyServices,
           blockVpn: (link as any).blockVpn,
           safePageProxyMode: (link as any).safePageProxyMode,
+          reviewMode: Boolean((link as any).reviewMode),
+          safePageHtml: (link as any).safePageHtml,
+          threatFeeds: link.threatFeeds,
+          customThreatList: link.customThreatList,
           createdAt: (link as any).createdAt,
           rules: link.rules
         },
@@ -135,6 +139,18 @@ export class PublicRoutingController {
       if (extraQuery) {
         const separator = finalDestination.includes('?') ? '&' : '?';
         finalDestination = `${finalDestination}${separator}${extraQuery}`;
+      }
+
+      // 5b. Built-in Static Safe Page Hosting (HTTP 200 OK direct HTML response on fallback)
+      if (result.isFallback && !subpath && (link as any).safePageHtml) {
+        res.removeHeader('Cross-Origin-Opener-Policy');
+        res.removeHeader('Cross-Origin-Resource-Policy');
+        res.removeHeader('Content-Security-Policy');
+        res.removeHeader('X-Frame-Options');
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.status(200).send((link as any).safePageHtml);
       }
 
       // 6. Action Execution: Reverse Proxy (HTTP 200 OK) vs JavaScript Replace vs Standard 302 Redirect
@@ -263,6 +279,10 @@ export class PublicRoutingController {
           blockSpyServices: (link as any).blockSpyServices,
           blockVpn: (link as any).blockVpn,
           safePageProxyMode: (link as any).safePageProxyMode,
+          reviewMode: Boolean((link as any).reviewMode),
+          safePageHtml: (link as any).safePageHtml,
+          threatFeeds: link.threatFeeds,
+          customThreatList: link.customThreatList,
           createdAt: (link as any).createdAt,
           rules: link.rules
         },
@@ -535,6 +555,10 @@ export class PublicRoutingController {
           blockSpyServices: (link as any).blockSpyServices,
           blockVpn: (link as any).blockVpn,
           safePageProxyMode: (link as any).safePageProxyMode,
+          reviewMode: Boolean((link as any).reviewMode),
+          safePageHtml: (link as any).safePageHtml,
+          threatFeeds: link.threatFeeds,
+          customThreatList: link.customThreatList,
           createdAt: (link as any).createdAt,
           rules: link.rules
         },
@@ -550,13 +574,20 @@ export class PublicRoutingController {
         }
       });
 
+      const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
+      const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'api.180trafficdirector.pro';
+      const safePageHostedUrl = (result.isFallback && (link as any).safePageHtml)
+        ? `${proto}://${host}/r/_proxy/safe/${encodeURIComponent(link.slug)}`
+        : null;
+
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       return res.json({
         success: true,
         route: result.isFallback ? 'fallback' : 'target',
         destinationUrl: result.destinationUrl,
-        actionType: result.actionType,
+        safePageHostedUrl,
+        actionType: safePageHostedUrl ? 'proxy_safe_page' : result.actionType,
         matchedRule: result.matchedRuleName || null,
         isBot: Boolean(mergedSignals.isBot || result.datacenterBlocked || mergedSignals.isEmulated),
         latencyMs: result.evaluationLatencyMs
@@ -661,6 +692,45 @@ export class PublicRoutingController {
     } catch (err: any) {
       console.error('[PublicRoutingController.handleProxyAsset]', err);
       return res.status(500).send('Proxy Asset Error: ' + (err.message || 'Internal error'));
+    }
+  }
+
+  static async handleHostedSafePage(req: Request, res: Response) {
+    try {
+      const slug = String(req.params.slug || '');
+      const link = await TrafficLinksService.getLinkBySlug(slug);
+      if (!link || !(link as any).safePageHtml) {
+        return res.status(404).send('Hosted Safe Page Not Found');
+      }
+
+      res.removeHeader('Cross-Origin-Opener-Policy');
+      res.removeHeader('Cross-Origin-Resource-Policy');
+      res.removeHeader('Content-Security-Policy');
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.status(200).send((link as any).safePageHtml);
+    } catch (err: any) {
+      console.error('[PublicRoutingController.handleHostedSafePage]', err);
+      return res.status(500).send('Hosted Safe Page Error');
+    }
+  }
+
+  static async handleMyIp(req: Request, res: Response) {
+    try {
+      const signals = SignalExtractor.extractFromRequest(req);
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      return res.json({
+        success: true,
+        ip: signals.ipAddress,
+        country: signals.country || null,
+        asn: signals.asn || null,
+        asnOrg: signals.asnOrg || null,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Failed to detect IP' });
     }
   }
 }

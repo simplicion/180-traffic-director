@@ -119,6 +119,8 @@ model TrafficLink {
   shieldMode          String             @default("server") // server, client_shield, hybrid
   datacenterBlocked   Boolean            @default(true)
   safePageProxyMode   Boolean            @default(false)
+  reviewMode          Boolean            @default(false)
+  safePageHtml        String?
   threatFeeds         Json?
   customThreatList    Json?
   rules               TrafficRule[]

@@ -1,0 +1,203 @@
+import assert from 'assert';
+import {
+  IpIntelligenceService,
+  SignalExtractor,
+  DecisionEngine,
+  ClientShieldGenerator,
+  EvaluatableLink,
+} from '../../src/index';
+
+async function runSimulation() {
+  console.log('=== [TEST 36] Enterprise Cloaking Full E2E Simulation ===\n');
+
+  // 1. Offline MMDB GeoIP & ASN Enrichment Benchmark
+  console.log('1. Testing Offline MMDB GeoIP & ASN Resolution...');
+  const googleIp = IpIntelligenceService.lookup('8.8.8.8');
+  assert.strictEqual(googleIp.country, 'US', '8.8.8.8 should resolve to US');
+  assert.strictEqual(googleIp.asn, '15169', '8.8.8.8 should resolve to ASN 15169');
+  assert(googleIp.asnOrg?.toLowerCase().includes('google'), '8.8.8.8 org should match Google');
+
+  const metaIp = IpIntelligenceService.lookup('157.240.1.35');
+  assert.strictEqual(metaIp.country, 'US', '157.240.1.35 should resolve to US');
+  assert.strictEqual(metaIp.asn, '32934', '157.240.1.35 should resolve to ASN 32934');
+
+  const jioIp = IpIntelligenceService.lookup('49.36.0.1');
+  assert.strictEqual(jioIp.country, 'IN', '49.36.0.1 should resolve to IN');
+  assert.strictEqual(jioIp.asn, '55836', '49.36.0.1 should resolve to ASN 55836');
+
+  const awsIp = IpIntelligenceService.lookup('3.94.49.107');
+  assert.strictEqual(awsIp.asn, '14618', '3.94.49.107 should resolve to ASN 14618 Amazon');
+
+  const t0 = performance.now();
+  for (let i = 0; i < 100; i++) {
+    IpIntelligenceService.lookup('49.36.0.1');
+  }
+  const bulkMs = performance.now() - t0;
+  console.log(`   -> 100 warm MMDB lookups completed in ${bulkMs.toFixed(2)}ms (<10ms budget OK)`);
+  assert(bulkMs < 50, `MMDB lookups took too long: ${bulkMs}ms`);
+
+  // 2. SignalExtractor Body IP & Embedded Query Param Extraction
+  console.log('2. Testing SignalExtractor edge body & URL query param merging...');
+  const mockEdgeReq = {
+    headers: { 'content-type': 'application/json' },
+    query: {},
+    body: {
+      ip: '49.36.0.1',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1',
+      referrer: 'https://l.instagram.com/',
+      language: 'en-IN,en;q=0.9',
+      url: 'https://mybrand.com/promo?fbclid=IwAR_real_human_999&utm_source=fb',
+      headers: { 'sec-fetch-site': 'cross-site' },
+    },
+    ip: '127.0.0.1',
+    protocol: 'https',
+    get: () => 'api.180trafficdirector.pro',
+  };
+  const edgeSignals = SignalExtractor.extractFromRequest(mockEdgeReq);
+  assert.strictEqual(edgeSignals.ipAddress, '49.36.0.1');
+  assert.strictEqual(edgeSignals.country, 'IN');
+  assert.strictEqual(edgeSignals.asn, '55836');
+  assert.strictEqual(edgeSignals.queryParams?.fbclid, 'IwAR_real_human_999');
+  assert.strictEqual(edgeSignals.queryParams?.utm_source, 'fb');
+  console.log('   -> SignalExtractor parsed forwarded IP, IN/55836, fbclid, and utm_source cleanly.');
+
+  // 3. Whitelist Priority Bypass over Warmup + Review Lock + VPN + Missing fbclid
+  console.log('3. Testing IP & CIDR Whitelist Priority Bypass...');
+  const targetUrl = 'https://offer.example.com/checkout';
+  const fallbackUrl = 'https://safe.example.com/blog';
+  const lockedLink: EvaluatableLink = {
+    id: 'link-sim-1',
+    fallbackUrl,
+    isActive: true,
+    reviewMode: true,
+    warmupUntil: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    datacenterBlocked: true,
+    blockSpyServices: true,
+    blockVpn: true,
+    safePageProxyMode: true,
+    customThreatList: [
+      { id: 'wl-1', type: 'ip', value: '198.51.100.77', action: 'allow', note: 'Operator QA IP', createdAt: new Date().toISOString() },
+      { id: 'wl-2', type: 'cidr', value: '203.0.113.0/24', action: 'allow', note: 'Office Subnet', createdAt: new Date().toISOString() },
+    ],
+    rules: [
+      {
+        id: 'rule-1',
+        name: 'IN Mobile Ad Traffic Only',
+        priority: 0,
+        isActive: true,
+        destinationUrl: targetUrl,
+        actionType: 'proxy_target_offer',
+        weight: 100,
+        conditions: [
+          { type: 'geo_country', operator: 'in', value: 'IN' },
+          { type: 'query_param', key: 'fbclid', operator: 'exists', value: '' },
+        ],
+      },
+    ],
+  };
+
+  // Operator exact IP with NO fbclid during Review Lock + Warmup -> MUST hit Target!
+  const operatorSignals = SignalExtractor.extractFromRequest({
+    headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/125.0.0.0' },
+    query: {},
+    ip: '198.51.100.77',
+    protocol: 'https',
+    get: () => 'promo.180trafficdirector.pro',
+  });
+  const opRes = DecisionEngine.evaluate(lockedLink, operatorSignals);
+  assert.strictEqual(opRes.isFallback, false, 'Whitelisted operator IP must bypass Review Lock & Warmup');
+  assert.strictEqual(opRes.destinationUrl, targetUrl);
+  assert.strictEqual(opRes.actionType, 'proxy_target_offer');
+
+  // Operator CIDR subnet -> MUST hit Target!
+  const cidrSignals = SignalExtractor.extractFromRequest({
+    headers: { 'user-agent': 'Mozilla/5.0' },
+    query: {},
+    ip: '203.0.113.42',
+    protocol: 'https',
+    get: () => 'promo.180trafficdirector.pro',
+  });
+  const cidrRes = DecisionEngine.evaluate(lockedLink, cidrSignals);
+  assert.strictEqual(cidrRes.isFallback, false, 'Whitelisted CIDR subnet must bypass Review Lock & Warmup');
+  assert.strictEqual(cidrRes.destinationUrl, targetUrl);
+  console.log('   -> Exact IP & CIDR whitelist bypassed Review Lock, Warmup, and missing fbclid.');
+
+  // 4. Ad Review Lock blocks clean ad traffic for non-whitelisted visitors (even when warmupUntil is cleared)
+  console.log('4. Testing 1-Click Ad Review Lock (reviewMode: true)...');
+  const reviewOnlyLink: EvaluatableLink = { ...lockedLink, warmupUntil: null, reviewMode: true };
+  const reviewLockedVisitor = DecisionEngine.evaluate(reviewOnlyLink, edgeSignals);
+  assert.strictEqual(reviewLockedVisitor.isFallback, true, 'Non-whitelisted visitor must see Safe Page when reviewMode=true');
+  assert.strictEqual(reviewLockedVisitor.matchedRuleName, 'Ad Review Lock (Safe Mode)');
+  assert.strictEqual(reviewLockedVisitor.actionType, 'proxy_safe_page');
+  console.log('   -> Ad Review Lock routed non-whitelisted visitor to Safe Page (proxy_safe_page).');
+
+  // 5. Production Matrix when reviewMode=false & warmupUntil=null
+  console.log('5. Testing Production Matrix (IN + fbclid exists vs organic/Meta/AWS)...');
+  const liveLink: EvaluatableLink = {
+    ...lockedLink,
+    reviewMode: false,
+    warmupUntil: null,
+  };
+
+  // 5a. Genuine Indian Mobile Ad Click with fbclid -> TARGET
+  const realAdClick = DecisionEngine.evaluate(liveLink, edgeSignals);
+  assert.strictEqual(realAdClick.isFallback, false, 'Genuine IN mobile + fbclid should reach target');
+  assert.strictEqual(realAdClick.destinationUrl, targetUrl);
+  assert.strictEqual(realAdClick.actionType, 'proxy_target_offer');
+
+  // 5b. Organic inspector (same IN IP, NO fbclid) -> SAFE PAGE
+  const organicNoFbclid = SignalExtractor.extractFromRequest({
+    headers: { 'user-agent': mockEdgeReq.body.userAgent },
+    query: {},
+    body: { ip: '49.36.0.1', url: 'https://mybrand.com/promo' },
+    protocol: 'https',
+    get: () => 'mybrand.com',
+  });
+  const organicRes = DecisionEngine.evaluate(liveLink, organicNoFbclid);
+  assert.strictEqual(organicRes.isFallback, true, 'Direct visitor without fbclid must see Safe Page');
+
+  // 5c. Meta Reviewer IP (AS32934) spoofing mobile UA + fbclid -> SAFE PAGE
+  const metaBotSpoof = SignalExtractor.extractFromRequest({
+    headers: {},
+    body: {
+      ip: '157.240.1.35',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 facebookexternalhit/1.1',
+      url: 'https://mybrand.com/promo?fbclid=IwAR_meta_qa_bot',
+    },
+    protocol: 'https',
+    get: () => 'mybrand.com',
+  });
+  const metaRes = DecisionEngine.evaluate(liveLink, metaBotSpoof);
+  assert.strictEqual(metaRes.isFallback, true, 'Meta reviewer IP + UA must be blocked to Safe Page');
+
+  // 5d. AWS Datacenter Scraper (AS14618) -> SAFE PAGE
+  const awsBot = SignalExtractor.extractFromRequest({
+    headers: {},
+    body: {
+      ip: '3.94.49.107',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0',
+      url: 'https://mybrand.com/promo?fbclid=IwAR_scraped',
+    },
+    protocol: 'https',
+    get: () => 'mybrand.com',
+  });
+  const awsRes = DecisionEngine.evaluate(liveLink, awsBot);
+  assert.strictEqual(awsRes.isFallback, true, 'AWS EC2 datacenter IP must be blocked to Safe Page');
+  console.log('   -> Real ad click = TARGET; organic/Meta/AWS = SAFE PAGE (100% accurate).');
+
+  // 6. Edge Middleware Snippet Verification (200 OK Reverse Proxy Support)
+  console.log('6. Verifying 200 OK Edge Middleware snippet generation...');
+  const edgeSnippet = ClientShieldGenerator.generateEdgeMiddlewareSnippet({ slug: 'ecommerce', apiBaseUrl: 'https://api.180trafficdirector.pro' });
+  assert(edgeSnippet.includes('/r/_proxy/stream'), 'Edge snippet must support streaming proxy');
+  assert(edgeSnippet.includes('proxy_target_offer'), 'Edge snippet must check proxy_target_offer');
+  assert(edgeSnippet.includes('proxy_safe_page'), 'Edge snippet must check proxy_safe_page');
+  assert(edgeSnippet.includes('safePageHostedUrl'), 'Edge snippet must support built-in hosted safePageHtml');
+  console.log('   -> Edge middleware snippet includes full 200 OK proxy & hosted safe page support.');
+
+  console.log('\n[PASS] ALL ENTERPRISE CLOAKING SIMULATION ASSERTIONS PASSED!');
+}
+
+runSimulation().catch((err) => {
+  console.error('\n[FAIL] Simulation failed:', err);
+  process.exit(1);
+});

@@ -103,6 +103,9 @@ export interface EvaluationResult {
   warmupBlocked?: boolean;
   datacenterBlocked?: boolean;
   rampUpApplied?: boolean;
+  threatBlocked?: boolean;
+  threatReason?: string;
+  safePageHostedUrl?: string;
 }
 
 export interface LinkThreatFeedsConfig {
@@ -158,6 +161,8 @@ export interface CreateTrafficLinkDTO {
   shieldMode?: 'server' | 'client_shield' | 'hybrid';
   datacenterBlocked?: boolean;
   safePageProxyMode?: boolean;
+  reviewMode?: boolean;
+  safePageHtml?: string | null;
   threatFeeds?: LinkThreatFeedsConfig | Record<string, boolean>;
   customThreatList?: CustomThreatEntry[];
 }
@@ -176,6 +181,8 @@ export interface UpdateTrafficLinkDTO {
   shieldMode?: 'server' | 'client_shield' | 'hybrid';
   datacenterBlocked?: boolean;
   safePageProxyMode?: boolean;
+  reviewMode?: boolean;
+  safePageHtml?: string | null;
   threatFeeds?: LinkThreatFeedsConfig | Record<string, boolean>;
   customThreatList?: CustomThreatEntry[];
 }

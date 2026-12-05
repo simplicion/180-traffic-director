@@ -58,13 +58,16 @@ export class TrafficLinksService {
       try {
         const ids = links.map((l: any) => l.id);
         const rawModes = await db.$queryRawUnsafe(
-          `SELECT "id", "safePageProxyMode" FROM "TrafficLink" WHERE "id" = ANY($1::text[])`,
+          `SELECT "id", "safePageProxyMode", "reviewMode", "safePageHtml" FROM "TrafficLink" WHERE "id" = ANY($1::text[])`,
           ids
         );
-        const modeMap = new Map((rawModes as any[]).map((r: any) => [r.id, Boolean(r.safePageProxyMode)]));
+        const modeMap = new Map((rawModes as any[]).map((r: any) => [r.id, r]));
         for (const l of links) {
-          if (modeMap.has(l.id)) {
-            l.safePageProxyMode = modeMap.get(l.id);
+          const r = modeMap.get(l.id);
+          if (r) {
+            l.safePageProxyMode = Boolean(r.safePageProxyMode);
+            (l as any).reviewMode = Boolean(r.reviewMode);
+            (l as any).safePageHtml = r.safePageHtml ?? null;
           }
         }
       } catch (e) {}
@@ -111,11 +114,13 @@ export class TrafficLinksService {
 
     try {
       const raw = await db.$queryRawUnsafe(
-        `SELECT "safePageProxyMode" FROM "TrafficLink" WHERE "id" = $1`,
+        `SELECT "safePageProxyMode", "reviewMode", "safePageHtml" FROM "TrafficLink" WHERE "id" = $1`,
         link.id
       );
       if (raw && raw[0]) {
         link.safePageProxyMode = Boolean(raw[0].safePageProxyMode);
+        (link as any).reviewMode = Boolean(raw[0].reviewMode);
+        (link as any).safePageHtml = raw[0].safePageHtml ?? null;
       }
     } catch (e) {}
 
@@ -272,7 +277,7 @@ export class TrafficLinksService {
     const linkName = data.name || data.title || 'Untitled Link';
     const rawSlug = data.slug || linkName.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Math.random().toString(36).substring(2, 7);
     const cleanedSlug = rawSlug.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-    const finalFallbackUrl = data.fallbackUrl || data.destinationUrl || data.targetUrl;
+    const finalFallbackUrl = data.fallbackUrl || data.destinationUrl || data.targetUrl || (data.safePageHtml ? 'https://safe-page.internal' : '');
     if (!finalFallbackUrl) {
       throw new Error('A destination or fallback URL is required to create a traffic link');
     }
@@ -337,6 +342,29 @@ export class TrafficLinksService {
           link.id
         );
         link.safePageProxyMode = Boolean(data.safePageProxyMode);
+      } catch (e) {}
+    }
+
+    if (data.reviewMode !== undefined) {
+      try {
+        await db.$executeRawUnsafe(
+          `UPDATE "TrafficLink" SET "reviewMode" = $1 WHERE "id" = $2`,
+          Boolean(data.reviewMode),
+          link.id
+        );
+        (link as any).reviewMode = Boolean(data.reviewMode);
+      } catch (e) {}
+    }
+
+    if (data.safePageHtml !== undefined) {
+      try {
+        const htmlVal = data.safePageHtml && String(data.safePageHtml).trim().length > 0 ? String(data.safePageHtml) : null;
+        await db.$executeRawUnsafe(
+          `UPDATE "TrafficLink" SET "safePageHtml" = $1 WHERE "id" = $2`,
+          htmlVal,
+          link.id
+        );
+        (link as any).safePageHtml = htmlVal;
       } catch (e) {}
     }
 
@@ -428,6 +456,29 @@ export class TrafficLinksService {
           linkId
         );
         updated.safePageProxyMode = Boolean(data.safePageProxyMode);
+      } catch (e) {}
+    }
+
+    if (data.reviewMode !== undefined) {
+      try {
+        await db.$executeRawUnsafe(
+          `UPDATE "TrafficLink" SET "reviewMode" = $1 WHERE "id" = $2`,
+          Boolean(data.reviewMode),
+          linkId
+        );
+        (updated as any).reviewMode = Boolean(data.reviewMode);
+      } catch (e) {}
+    }
+
+    if (data.safePageHtml !== undefined) {
+      try {
+        const htmlVal = data.safePageHtml && String(data.safePageHtml).trim().length > 0 ? String(data.safePageHtml) : null;
+        await db.$executeRawUnsafe(
+          `UPDATE "TrafficLink" SET "safePageHtml" = $1 WHERE "id" = $2`,
+          htmlVal,
+          linkId
+        );
+        (updated as any).safePageHtml = htmlVal;
       } catch (e) {}
     }
 

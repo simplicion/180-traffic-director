@@ -21,11 +21,12 @@ import {
   Layers,
   ArrowRight,
   RefreshCw,
-  Flame
+  Flame,
+  Crosshair
 } from 'lucide-react';
 import { LogoLoader, UniversalDateTimePicker } from '@workspace/ui';
 import InfoTooltip from '@/components/ui/InfoTooltip';
-import api from '@/lib/api';
+import api, { getApiBase } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
@@ -130,6 +131,7 @@ export default function LinkThreatDrawer({
   const [mounted, setMounted] = useState(false);
 
   // Security & Warmup Shield Controls
+  const [reviewMode, setReviewMode] = useState(false);
   const [datacenterBlocked, setDatacenterBlocked] = useState(true);
   const [blockSpyServices, setBlockSpyServices] = useState(true);
   const [blockVpn, setBlockVpn] = useState(true);
@@ -137,6 +139,7 @@ export default function LinkThreatDrawer({
   const [rampUpEnabled, setRampUpEnabled] = useState(false);
   const [rampUpDurationHours, setRampUpDurationHours] = useState(12);
   const [savingShield, setSavingShield] = useState(false);
+  const [detectingIp, setDetectingIp] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -177,6 +180,7 @@ export default function LinkThreatDrawer({
         setCustomThreatList([]);
       }
 
+      setReviewMode(Boolean(linkData.reviewMode));
       setDatacenterBlocked(linkData.datacenterBlocked ?? true);
       setBlockSpyServices(!linkData.tags || linkData.tags.length === 0 ? true : linkData.tags.includes('block_spy'));
       setBlockVpn(!linkData.tags || linkData.tags.length === 0 ? true : linkData.tags.includes('block_vpn'));
@@ -282,6 +286,36 @@ export default function LinkThreatDrawer({
     toast.success('Rule removed from link configuration');
   };
 
+  const handleDetectMyIp = async () => {
+    try {
+      setDetectingIp(true);
+      let detectedIp = '';
+      try {
+        const res = await fetch(`${getApiBase().replace(/\/+$/, '')}/r/_proxy/my-ip`);
+        const json = await res.json();
+        if (json?.ip) detectedIp = json.ip;
+      } catch {}
+      if (!detectedIp) {
+        const res = await fetch('https://api.ipify.org?format=json');
+        const json = await res.json();
+        if (json?.ip) detectedIp = json.ip;
+      }
+      if (!detectedIp) {
+        toast.error('Could not auto-detect your public IP');
+        return;
+      }
+      setNewRuleType('ip');
+      setNewRuleAction('allow');
+      setNewRuleValue(detectedIp);
+      if (!newRuleNote.trim()) setNewRuleNote('Operator QA Whitelist');
+      toast.success(`Detected IP ${detectedIp} — click "Add Rule to Link" and Save to apply`);
+    } catch {
+      toast.error('Failed to detect current IP address');
+    } finally {
+      setDetectingIp(false);
+    }
+  };
+
   const handleSaveShieldSettings = async () => {
     try {
       setSavingShield(true);
@@ -291,6 +325,7 @@ export default function LinkThreatDrawer({
       if (blockVpn) updatedTags.push('block_vpn');
 
       await api.put(`/api/v1/traffic-director/links/${linkId}`, {
+        reviewMode,
         datacenterBlocked,
         tags: updatedTags,
         warmupUntil: warmupUntil ? new Date(warmupUntil).toISOString() : null,
@@ -319,6 +354,7 @@ export default function LinkThreatDrawer({
       await api.put(`/api/v1/traffic-director/links/${linkId}`, {
         threatFeeds,
         customThreatList,
+        reviewMode,
         datacenterBlocked,
         tags: updatedTags,
         warmupUntil: warmupUntil ? new Date(warmupUntil).toISOString() : null,
@@ -491,6 +527,30 @@ export default function LinkThreatDrawer({
               </div>
 
               <div className="space-y-2.5">
+                {/* 0. 1-Click Ad Review Lock */}
+                <div className={`p-2.5 px-3 rounded-xl border flex items-center justify-between gap-2 transition ${
+                  reviewMode
+                    ? 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60'
+                    : 'bg-gray-50/80 dark:bg-zinc-800/50 border-gray-200/80 dark:border-zinc-700/60'
+                }`}>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Lock className={`w-3.5 h-3.5 shrink-0 ${reviewMode ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400'}`} />
+                    <span className="text-xs font-semibold text-gray-900 dark:text-white">Ad Review Lock (Safe Mode)</span>
+                    <InfoTooltip content="Forces 100% of visitors to the Safe Page while ads are under review. Only your whitelisted Allow IPs still route directly to the Target Page." />
+                    {reviewMode && (
+                      <span className="text-[9px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 rounded uppercase">
+                        Locked
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={reviewMode}
+                    onChange={(e) => setReviewMode(e.target.checked)}
+                    className="w-4 h-4 rounded text-amber-600 accent-amber-600 cursor-pointer shrink-0"
+                  />
+                </div>
+
                 {/* 1. Datacenter ASN Firewall */}
                 <div className="p-2.5 px-3 rounded-xl bg-gray-50/80 dark:bg-zinc-800/50 border border-gray-200/80 dark:border-zinc-700/60 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
@@ -719,14 +779,25 @@ export default function LinkThreatDrawer({
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddCustomRule}
-                  className="w-full py-2 px-3 rounded-lg bg-gray-900 dark:bg-zinc-800 hover:bg-gray-800 dark:hover:bg-zinc-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Rule to Link</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDetectMyIp}
+                    disabled={detectingIp}
+                    className="py-2 px-3 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <Crosshair className="w-3.5 h-3.5" />
+                    <span>{detectingIp ? 'Detecting...' : 'Use My Current IP'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddCustomRule}
+                    className="flex-1 py-2 px-3 rounded-lg bg-gray-900 dark:bg-zinc-800 hover:bg-gray-800 dark:hover:bg-zinc-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Rule to Link</span>
+                  </button>
+                </div>
               </div>
 
               {/* Active Custom Rules List */}

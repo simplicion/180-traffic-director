@@ -545,23 +545,78 @@ export const config = {
 };
 
 export default async function middleware(request) {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || '';
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip') ||
+    '';
   const ua = request.headers.get('user-agent') || '';
   const ref = request.headers.get('referer') || '';
+  const lang = request.headers.get('accept-language') || '';
   const url = request.url;
+  const baseOrigin = new URL(url).origin + '/';
+  const evaluateUrl = '${apiBaseUrl.replace(/\/+$/, '')}/api/v1/traffic-director/evaluate/${slug}';
+  const streamProxyBase = '${apiBaseUrl.replace(/\/+$/, '')}/r/_proxy/stream';
+
+  const fwdHeaders = {
+    'sec-ch-ua': request.headers.get('sec-ch-ua') || '',
+    'sec-ch-ua-mobile': request.headers.get('sec-ch-ua-mobile') || '',
+    'sec-ch-ua-platform': request.headers.get('sec-ch-ua-platform') || '',
+    'sec-fetch-site': request.headers.get('sec-fetch-site') || '',
+    'sec-fetch-mode': request.headers.get('sec-fetch-mode') || '',
+    'sec-fetch-dest': request.headers.get('sec-fetch-dest') || '',
+    'accept-language': lang,
+  };
 
   try {
-    const res = await fetch('${apiBaseUrl.replace(/\/+$/, '')}/api/v1/traffic-director/evaluate/${slug}', {
+    const res = await fetch(evaluateUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip, userAgent: ua, referrer: ref, url }),
+      body: JSON.stringify({ ip, userAgent: ua, referrer: ref, language: lang, url, headers: fwdHeaders }),
       signal: AbortSignal.timeout(1200)
     });
 
     if (res.ok) {
       const data = await res.json();
+      const action = (data?.actionType || '').toLowerCase();
+      const isProxyAction = action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.includes('proxy');
+
+      // Hosted Safe Page override (fallback + uploaded static safePageHtml)
+      if (data?.route === 'fallback' && data?.safePageHostedUrl) {
+        const safeRes = await fetch(data.safePageHostedUrl, { signal: AbortSignal.timeout(2500) });
+        if (safeRes.ok) {
+          return new Response(await safeRes.text(), {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+          });
+        }
+      }
+
+      // 200 OK In-Place Reverse Proxy for target OR proxied fallback
+      if (data?.success && isProxyAction && data?.destinationUrl) {
+        if (url !== data.destinationUrl && !url.startsWith(data.destinationUrl)) {
+          const proxyRes = await fetch(
+            streamProxyBase + '?url=' + encodeURIComponent(data.destinationUrl) + '&base=' + encodeURIComponent(baseOrigin),
+            {
+              headers: { 'User-Agent': ua, 'Accept-Language': lang },
+              signal: AbortSignal.timeout(3500)
+            }
+          );
+          if (proxyRes.ok) {
+            return new Response(await proxyRes.text(), {
+              status: 200,
+              headers: {
+                'Content-Type': proxyRes.headers.get('content-type') || 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store, no-cache, must-revalidate'
+              }
+            });
+          }
+        }
+      }
+
+      // 302 Redirect for target rules configured with standard redirection
       if (data?.success && data?.route === 'target' && data?.destinationUrl) {
-        if (url !== data.destinationUrl) {
+        if (url !== data.destinationUrl && !url.startsWith(data.destinationUrl)) {
           return Response.redirect(data.destinationUrl, 302);
         }
       }

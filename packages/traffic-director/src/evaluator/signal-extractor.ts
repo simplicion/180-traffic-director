@@ -1,5 +1,6 @@
 import { ExtractedSignals } from '../types';
 import { TorExitSyncService } from '../services/tor-exit-sync.service';
+import { IpIntelligenceService } from '../services/ip-intelligence.service';
 
 const BOT_PATTERNS = [
   { name: 'Googlebot', regex: /googlebot/i },
@@ -96,11 +97,35 @@ export class SignalExtractor {
   }
 
   static extractFromRequest(req: any): ExtractedSignals {
-    const headers = req.headers || {};
-    const query = req.query || {};
+    const rawHeaders = req.headers || {};
     const body = req.body || {};
+    const bodyHeaders = body.headers && typeof body.headers === 'object' ? body.headers : {};
+    const headers: Record<string, any> = { ...rawHeaders };
+    for (const [k, v] of Object.entries(bodyHeaders)) {
+      if (v !== undefined && v !== null && v !== '') {
+        headers[k.toLowerCase()] = v;
+      }
+    }
 
-    const rawIp = 
+    // Merge query params from URL query, body.queryParams, and body.url search string
+    const queryFromBodyUrl: Record<string, any> = {};
+    if (typeof body.url === 'string' && body.url.includes('?')) {
+      try {
+        const parsedUrl = new URL(body.url);
+        parsedUrl.searchParams.forEach((v, k) => {
+          queryFromBodyUrl[k] = v;
+        });
+      } catch {}
+    }
+    const query = {
+      ...queryFromBodyUrl,
+      ...(body.queryParams && typeof body.queryParams === 'object' ? body.queryParams : {}),
+      ...(req.query || {}),
+    };
+
+    const candidateIp =
+      (typeof body.clientIp === 'string' && body.clientIp.trim() ? body.clientIp.trim() : '') ||
+      (typeof body.ip === 'string' && body.ip.trim() ? body.ip.trim() : '') ||
       (typeof headers['x-td-visitor-ip'] === 'string' ? headers['x-td-visitor-ip'] : '') ||
       (typeof headers['cf-connecting-ip'] === 'string' ? headers['cf-connecting-ip'] : '') ||
       (typeof headers['true-client-ip'] === 'string' ? headers['true-client-ip'] : '') ||
@@ -111,17 +136,26 @@ export class SignalExtractor {
       req.socket?.remoteAddress ||
       '127.0.0.1';
 
-    const userAgent = typeof headers['user-agent'] === 'string' ? headers['user-agent'] : '';
-    const referrer = typeof headers['referer'] === 'string' ? headers['referer'] : (typeof headers['referrer'] === 'string' ? headers['referrer'] : '');
-    
-    // Country detection (Edge headers or fallback)
-    const country = 
+    const rawIp = IpIntelligenceService.normalizeIp(candidateIp) || candidateIp;
+    const ipIntel = IpIntelligenceService.lookup(rawIp);
+
+    const userAgent =
+      (typeof body.userAgent === 'string' && body.userAgent.trim() ? body.userAgent : '') ||
+      (typeof headers['user-agent'] === 'string' ? headers['user-agent'] : '');
+    const referrer =
+      (typeof body.referrer === 'string' && body.referrer.trim() ? body.referrer : '') ||
+      (typeof headers['referer'] === 'string' ? headers['referer'] : (typeof headers['referrer'] === 'string' ? headers['referrer'] : ''));
+
+    // Country detection (Edge headers -> Offline MMDB lookup -> Fallback)
+    const headerCountry =
       (typeof headers['x-td-visitor-country'] === 'string' ? headers['x-td-visitor-country'] : '') ||
-      (typeof headers['cf-ipcountry'] === 'string' ? headers['cf-ipcountry'] : '') || 
-      (typeof headers['x-country-code'] === 'string' ? headers['x-country-code'] : '') || 
-      (typeof headers['x-geo-country'] === 'string' ? headers['x-geo-country'] : '') || 
-      (typeof query.country === 'string' ? query.country : undefined) ||
-      'US';
+      (typeof headers['cf-ipcountry'] === 'string' ? headers['cf-ipcountry'] : '') ||
+      (typeof headers['x-country-code'] === 'string' ? headers['x-country-code'] : '') ||
+      (typeof headers['x-geo-country'] === 'string' ? headers['x-geo-country'] : '') ||
+      (typeof query.country === 'string' ? query.country : '');
+    const country = headerCountry && headerCountry.toUpperCase() !== 'XX'
+      ? headerCountry
+      : (ipIntel.country || 'US');
 
     const city =
       (typeof headers['x-td-visitor-city'] === 'string' ? headers['x-td-visitor-city'] : '') ||
@@ -182,11 +216,12 @@ export class SignalExtractor {
       }
     }
 
-    // Datacenter & ASN classification
+    // Datacenter & ASN classification (Edge headers -> Offline MMDB ASN fallback)
     const rawAsn =
       (headers['x-td-visitor-asn'] as string) ||
       (headers['cf-ipasn'] as string) ||
       (headers['x-asn'] as string) ||
+      ipIntel.asn ||
       '';
     const rawAsnOrg = 
       (headers['x-td-visitor-as-org'] as string) ||
@@ -195,6 +230,7 @@ export class SignalExtractor {
       (headers['x-asn-org'] as string) || 
       (headers['x-ip-org'] as string) ||
       (headers['x-organization'] as string) ||
+      ipIntel.asnOrg ||
       '';
     
     let networkType: 'residential' | 'datacenter' | 'cellular' | 'vpn' | 'unknown' = 'residential';
@@ -202,9 +238,13 @@ export class SignalExtractor {
 
     for (const cloud of CLOUD_ASN_PATTERNS) {
       if ((rawAsnOrg && cloud.regex.test(rawAsnOrg)) || (rawAsn && cloud.asns.includes(rawAsn))) {
-        networkType = 'datacenter';
         asnOrg = cloud.org;
-        isBot = true; // Flag cloud datacenter traffic as automated review/scanner traffic
+        // AS13335 (Cloudflare) carries genuine mobile iCloud Private Relay / WARP users (104.28.x.x);
+        // keep asnOrg = 'CLOUDFLARE' for explicit rule targeting without auto-banning real Safari visitors.
+        if (cloud.org !== 'CLOUDFLARE') {
+          networkType = 'datacenter';
+          isBot = true; // Flag cloud datacenter traffic as automated review/scanner traffic
+        }
         if (cloud.org.includes('SPY') || cloud.org.includes('PROXY')) {
           isSpyService = true;
           if (!spyServiceName) spyServiceName = (cloud as any).name || cloud.org;

@@ -236,6 +236,12 @@ importers:
 
   packages/traffic-director:
     dependencies:
+      '@ip-location-db/asn-mmdb':
+        specifier: ^2.3.2026061719
+        version: 2.3.2026061719
+      '@ip-location-db/geo-whois-asn-country-mmdb':
+        specifier: ^2.3.2026061719
+        version: 2.3.2026061719
       '@prisma/client':
         specifier: ^5.x.x
         version: 5.22.0(prisma@5.22.0)
@@ -251,6 +257,9 @@ importers:
       javascript-obfuscator:
         specifier: ^5.9.0
         version: 5.9.0
+      mmdb-lib:
+        specifier: ^3.0.5
+        version: 3.0.5
     devDependencies:
       '@types/javascript-obfuscator':
         specifier: ^0.17.0
@@ -652,6 +661,12 @@ packages:
 
   '@ioredis/commands@1.10.0':
     resolution: {integrity: sha512-UmeW7z4LfctwoQ5wkhVzgq8tXkreED2xZGpX+Bg+zA+WJFZCT6c062AfCK/Dfk81xZnnwdhJCUMkitihRaoC2Q==}
+
+  '@ip-location-db/asn-mmdb@2.3.2026061719':
+    resolution: {integrity: sha512-8GFgnXN4sLbWpZKqyoPh/qJpIpWFfOvS6rL95ioWgWJ5mDZCO765YNsNf4Z5kPFMcL09ZscTU/6iKBW0hIOodQ==}
+
+  '@ip-location-db/geo-whois-asn-country-mmdb@2.3.2026061719':
+    resolution: {integrity: sha512-xemBDNQl4mCYDuVbqe3jKGKsVDykZGkfvebhtOh/3VGLadq8vsp7t7ontpMUt3hH7sAGT0eLDyJ99SV+0waxZg==}
 
   '@javascript-obfuscator/escodegen@2.4.2':
     resolution: {integrity: sha512-3N7EUdYxuldwvtOtZIlAxNwPW1qTUFwWt3PxNkik6hB1uSSXLXj9JMlSyUbTCXK3Osjn0Nu0s/aa4mbvkGouXQ==}
@@ -1854,6 +1869,10 @@ packages:
     resolution: {integrity: sha512-FP+p8RB8OWpF3YZBCrP5gtADmtXApB5AMLn+vdyA+PyxCjrCs00mjyUozssO33cwDeT3wNGdLxJ5M//YqtHAJw==}
     hasBin: true
 
+  mmdb-lib@3.0.5:
+    resolution: {integrity: sha512-fBhq5SQHKXwL4dPwF4/Xesw6Ai5nsPlft7RWQwBOm5fhfrQs0r1dR7FbLCaaKH9pkub2s4BKrHAeZUjq+KrX7g==}
+    engines: {node: '>=10', npm: '>=6'}
+
   motion-dom@12.43.0:
     resolution: {integrity: sha512-azKON4d9S65PEoFUiQTMTgPheEmzf2QngdRc50AKfJp9Q9mmcBVw22c8eMq9k8kxOFHdL7+WZY7N/5F/lwiDag==}
 
@@ -2732,6 +2751,10 @@ snapshots:
       reflect-metadata: 0.2.2
 
   '@ioredis/commands@1.10.0': {}
+
+  '@ip-location-db/asn-mmdb@2.3.2026061719': {}
+
+  '@ip-location-db/geo-whois-asn-country-mmdb@2.3.2026061719': {}
 
   '@javascript-obfuscator/escodegen@2.4.2':
     dependencies:
@@ -3940,6 +3963,8 @@ snapshots:
   mkdirp@0.5.6:
     dependencies:
       minimist: 1.2.8
+
+  mmdb-lib@3.0.5: {}
 
   motion-dom@12.43.0:
     dependencies:

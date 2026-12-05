@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Settings, Sparkles, ArrowRightLeft, Eye, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
+import { Settings, Sparkles, ArrowRightLeft, Eye, CheckCircle2, XCircle, Loader2, Upload, FileCode2 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Drawer } from '@/components/ui/Drawer';
@@ -22,6 +22,8 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
   const [slugStatus, setSlugStatus] = useState<'idle' | 'checking' | 'available' | 'unavailable' | 'invalid'>('idle');
   const [slugMessage, setSlugMessage] = useState('');
   const [fallbackUrl, setFallbackUrl] = useState('');
+  const [safePageHtml, setSafePageHtml] = useState('');
+  const [showSafeHtmlEditor, setShowSafeHtmlEditor] = useState(false);
   const [safePageProxyMode, setSafePageProxyMode] = useState(false);
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
@@ -31,6 +33,8 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
       setName(link.name || '');
       setSlug(link.slug || '');
       setFallbackUrl(link.fallbackUrl || '');
+      setSafePageHtml(link.safePageHtml || '');
+      setShowSafeHtmlEditor(Boolean(link.safePageHtml));
       setSafePageProxyMode(Boolean(link.safePageProxyMode));
       setDescription(link.description || '');
       setSlugStatus('available');
@@ -87,10 +91,24 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
 
   const isFormValid = Boolean(
     name.trim() &&
-    fallbackUrl.trim() &&
+    (fallbackUrl.trim() || safePageHtml.trim()) &&
     slug.trim() &&
     slugStatus === 'available'
   );
+
+  const handleSafeHtmlUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setSafePageHtml(reader.result);
+        setShowSafeHtmlEditor(true);
+        toast.success(`Loaded Safe Page HTML (${file.name})`);
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -111,7 +129,8 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
       await api.put(`/api/v1/traffic-director/links/${link.id}`, {
         name: name.trim(),
         slug: slug.toLowerCase().replace(/[^a-z0-9-_]/g, '-'),
-        fallbackUrl: ensureExternalUrl(fallbackUrl),
+        fallbackUrl: fallbackUrl.trim() ? ensureExternalUrl(fallbackUrl) : 'https://safe-page.internal',
+        safePageHtml: safePageHtml.trim() ? safePageHtml : null,
         safePageProxyMode,
         description: description.trim() || undefined
       });
@@ -258,17 +277,57 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
 
         <div>
           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-            Default Fallback Destination URL <span className="text-rose-500">*</span>
+            Default Fallback Destination URL {!safePageHtml.trim() && <span className="text-rose-500">*</span>}
           </label>
           <input
             type="url"
-            required
+            required={!safePageHtml.trim()}
             placeholder="https://example.com/main-landing"
             value={fallbackUrl}
             onChange={(e) => setFallbackUrl(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
           />
           <p className="text-[11px] text-gray-400 mt-1">Served when zero custom rules match or when cloud crawler filtering intercepts.</p>
+        </div>
+
+        <div className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-900/50 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <FileCode2 className="w-3.5 h-3.5 text-emerald-500" />
+              <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">Built-In Static Safe Page HTML (Optional)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-[11px] font-semibold text-gray-700 dark:text-gray-200 hover:border-violet-400 cursor-pointer transition">
+                <Upload className="w-3 h-3" />
+                <span>Upload .html</span>
+                <input type="file" accept=".html,.htm,text/html" onChange={handleSafeHtmlUpload} className="hidden" />
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowSafeHtmlEditor(!showSafeHtmlEditor)}
+                className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+              >
+                {showSafeHtmlEditor ? 'Hide HTML' : safePageHtml ? 'Edit HTML' : 'Paste HTML'}
+              </button>
+            </div>
+          </div>
+          {safePageHtml.trim() && (
+            <div className="flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+              <span>Hosted Safe Page active ({safePageHtml.length.toLocaleString()} chars — served 200 OK to bots)</span>
+              <button type="button" onClick={() => setSafePageHtml('')} className="text-rose-500 hover:underline cursor-pointer">
+                Clear
+              </button>
+            </div>
+          )}
+          {showSafeHtmlEditor && (
+            <textarea
+              rows={4}
+              placeholder="<!DOCTYPE html><html>...</html>"
+              value={safePageHtml}
+              onChange={(e) => setSafePageHtml(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-900 text-xs font-mono text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:outline-none"
+            />
+          )}
         </div>
 
         {link?.shieldMode !== 'client_shield' && (

@@ -49,6 +49,8 @@ export const OPERATOR_OPTIONS = [
   { value: 'starts_with', label: 'Starts With (Prefix)' },
   { value: 'contains', label: 'Contains Substring' },
   { value: 'not_contains', label: 'Does Not Contain' },
+  { value: 'exists', label: 'Exists (Present / Non-Empty)' },
+  { value: 'not_exists', label: 'Does Not Exist (Missing / Empty)' },
   { value: 'regex', label: 'Regular Expression Match' },
 ];
 

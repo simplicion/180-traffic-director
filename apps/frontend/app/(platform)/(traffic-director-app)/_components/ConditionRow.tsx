@@ -259,6 +259,11 @@ export default function ConditionRow({
       )}
 
       {/* Target Value Section */}
+      {condition.operator === 'exists' || condition.operator === 'not_exists' ? (
+        <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+          Presence check ({condition.operator === 'exists' ? 'Exists' : 'Does Not Exist'}) — matches automatically based on presence without a target value.
+        </div>
+      ) : (
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <label className="flex items-center gap-1.5 text-[11px] uppercase font-bold text-gray-500 dark:text-gray-400 tracking-wider">
@@ -644,6 +649,7 @@ export default function ConditionRow({
           </p>
         )}
       </div>
+      )}
 
       {/* Remove Button */}
       {totalCount > 1 && (

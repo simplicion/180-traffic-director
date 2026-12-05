@@ -6,6 +6,9 @@ const router = Router();
 // Fast Public Redirect & Proxy Routes
 router.all('/_proxy/stream', PublicRoutingController.handleProxyStream);
 router.all('/_proxy/asset', PublicRoutingController.handleProxyAsset);
+router.get('/_proxy/safe/:slug', PublicRoutingController.handleHostedSafePage);
+router.get('/_proxy/my-ip', PublicRoutingController.handleMyIp);
+router.get('/_proxy/safe/:slug', PublicRoutingController.handleHostedSafePage);
 router.all('/shield/:slug', PublicRoutingController.handleShieldRoute);
 router.all('/tag/:slug', PublicRoutingController.handleDynamicTag);
 router.post('/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);

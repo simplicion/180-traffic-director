@@ -9,11 +9,14 @@
     "dev": "tsc -w"
   },
   "dependencies": {
+    "@ip-location-db/asn-mmdb": "^2.3.2026061719",
+    "@ip-location-db/geo-whois-asn-country-mmdb": "^2.3.2026061719",
     "@prisma/client": "^5.x.x",
     "@workspace/backend-infra": "workspace:*",
     "@workspace/db": "workspace:*",
     "axios": "^1.7.9",
-    "javascript-obfuscator": "^5.9.0"
+    "javascript-obfuscator": "^5.9.0",
+    "mmdb-lib": "^3.0.5"
   },
   "devDependencies": {
     "@types/javascript-obfuscator": "^0.17.0",

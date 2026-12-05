@@ -106,13 +106,14 @@ export default function EmbedTagModal({
 
   const activeBase = buildDomainBase(selectedDomain) || getApiBase();
   const activeEvaluateUrl = buildEvaluateUrl(slug, selectedDomain);
+  const activeProxyBase = `${activeBase.replace(/\/+$/, '')}/r/_proxy/stream`;
   const activeTagScriptUrl = buildTagScriptUrl(slug, selectedDomain);
   const activeSmartLinkUrl = buildSmartLinkUrl(slug, selectedDomain, customDomain);
 
   // 1. Vercel / Next.js / Edge Middleware Snippet (Full Developer Guide)
   const vercelEdgeCode = `/**
  * --------------------------------------------------------------------------
- * 180workspace Traffic Director - Server-Side Edge Middleware
+ * 180workspace Traffic Director - Server-Side Edge Middleware (200 OK Stealth)
  * --------------------------------------------------------------------------
  * 
  * 📍 WHERE TO PLACE:
@@ -121,8 +122,8 @@ export default function EmbedTagModal({
  * 
  * 🛡️ HOW IT WORKS:
  * Runs on Vercel/Edge network BEFORE any HTML is generated or sent to the browser.
- * Ad Review bots (Google AdsBot, Meta Crawler) are served the clean safe page with HTTP 200.
- * Real targeted human traffic is redirected with HTTP 302.
+ * Ad Review bots (Google AdsBot, Meta Crawler) stay on the clean Safe Page with HTTP 200 OK.
+ * Real targeted human traffic gets either In-Place Reverse Proxy (HTTP 200 OK) or HTTP 302 Redirect.
  * 
  * 🔒 SECURITY ADVANTAGE:
  * 0% Footprint in HTML. No external script tags visible to ad crawlers (view-source is 100% clean).
@@ -134,28 +135,74 @@ export const config = {
 };
 
 export default async function middleware(request) {
-  // 1. Extract visitor identity headers (Handles Cloudflare & Reverse Proxies)
-  const ip = request.headers.get('cf-connecting-ip') || 
-             request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
+  // 1. Extract visitor identity headers, Client Hints & full request URL (?fbclid=... etc.)
+  const ip = request.headers.get('cf-connecting-ip') ||
+             request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+             request.headers.get('x-real-ip') || '';
   const userAgent = request.headers.get('user-agent') || '';
   const referrer = request.headers.get('referer') || request.headers.get('referrer') || '';
+  const language = request.headers.get('accept-language') || '';
   const url = request.url;
+  const baseOrigin = new URL(url).origin + '/';
+  const headers = {
+    'sec-ch-ua': request.headers.get('sec-ch-ua') || '',
+    'sec-ch-ua-mobile': request.headers.get('sec-ch-ua-mobile') || '',
+    'sec-ch-ua-platform': request.headers.get('sec-ch-ua-platform') || '',
+    'sec-fetch-site': request.headers.get('sec-fetch-site') || '',
+    'sec-fetch-mode': request.headers.get('sec-fetch-mode') || '',
+    'sec-fetch-dest': request.headers.get('sec-fetch-dest') || '',
+    'accept-language': language,
+  };
 
   try {
     // 2. Edge Evaluation Request with 1.2s timeout
     const res = await fetch('${activeEvaluateUrl}', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip, userAgent, referrer, url }),
+      body: JSON.stringify({ ip, userAgent, referrer, language, url, headers }),
       signal: AbortSignal.timeout(1200)
     });
 
     if (res.ok) {
       const data = await res.json();
-      
-      // 3. If evaluated as Target Human -> Redirect with 302
+      const action = (data?.actionType || '').toLowerCase();
+      const isProxyAction = action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.includes('proxy');
+
+      // 3a. Built-In Static Safe Page HTML override on fallback
+      if (data?.route === 'fallback' && data?.safePageHostedUrl) {
+        const safeRes = await fetch(data.safePageHostedUrl, { signal: AbortSignal.timeout(2500) });
+        if (safeRes.ok) {
+          return new Response(await safeRes.text(), {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+          });
+        }
+      }
+
+      // 3b. In-Place HTTP 200 OK Reverse Proxy (mirrors target offer OR proxied fallback on exact same URL)
+      if (data?.success && isProxyAction && data?.destinationUrl) {
+        if (url !== data.destinationUrl && !url.startsWith(data.destinationUrl)) {
+          const proxyRes = await fetch(
+            '${activeProxyBase}?url=' + encodeURIComponent(data.destinationUrl) + '&base=' + encodeURIComponent(baseOrigin),
+            {
+              headers: { 'User-Agent': userAgent, 'Accept-Language': language },
+              signal: AbortSignal.timeout(3500)
+            }
+          );
+          if (proxyRes.ok) {
+            return new Response(await proxyRes.text(), {
+              status: 200,
+              headers: {
+                'Content-Type': proxyRes.headers.get('content-type') || 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store, no-cache, must-revalidate'
+              }
+            });
+          }
+        }
+      }
+
+      // 3c. Standard 302 Redirect for target rules
       if (data?.success && data?.route === 'target' && data?.destinationUrl) {
-        // Loop Guard: Prevent redirect loop if visitor is already on destination
         if (url !== data.destinationUrl && !url.startsWith(data.destinationUrl)) {
           return Response.redirect(data.destinationUrl, 302);
         }
@@ -169,7 +216,7 @@ export default async function middleware(request) {
   // 2. Node.js / Express Server Middleware Snippet (Full Developer Guide)
   const nodeExpressCode = `/**
  * --------------------------------------------------------------------------
- * 180workspace Traffic Director - Express.js Server Middleware
+ * 180workspace Traffic Director - Express.js Server Middleware (200 OK Stealth)
  * --------------------------------------------------------------------------
  * 
  * 📍 WHERE TO PLACE:
@@ -177,7 +224,8 @@ export default async function middleware(request) {
  * 👉 IMPORTANT: Paste this BEFORE your static frontend / page route handlers!
  * 
  * 🛡️ HOW IT WORKS:
- * Intercepts incoming HTTP requests on your server. Evaluates visitor signals in real-time.
+ * Intercepts incoming HTTP requests on your server. Evaluates visitor signals + IP + ASN in real-time,
+ * and either proxies your target/safe offer with HTTP 200 OK or performs a 302 redirect.
  * 
  * 🔒 SECURITY ADVANTAGE:
  * 100% Server-Side execution. No client-side JavaScript tags required.
@@ -193,12 +241,25 @@ app.use(async (req, res, next) => {
   // 2. Extract visitor headers & target full URL
   const slug = '${slug}';
   const apiUrl = '${activeEvaluateUrl}';
-  const ip = req.headers['cf-connecting-ip'] || 
-             req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 
+  const proxyBase = '${activeProxyBase}';
+  const ip = req.headers['cf-connecting-ip'] ||
+             req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+             req.headers['x-real-ip'] ||
              req.socket?.remoteAddress || '';
   const userAgent = req.headers['user-agent'] || '';
   const referrer = req.headers['referer'] || req.headers['referrer'] || '';
+  const language = req.headers['accept-language'] || '';
   const fullUrl = req.protocol + '://' + req.get('host') + req.originalUrl;
+  const baseOrigin = req.protocol + '://' + req.get('host') + '/';
+  const headers = {
+    'sec-ch-ua': req.headers['sec-ch-ua'] || '',
+    'sec-ch-ua-mobile': req.headers['sec-ch-ua-mobile'] || '',
+    'sec-ch-ua-platform': req.headers['sec-ch-ua-platform'] || '',
+    'sec-fetch-site': req.headers['sec-fetch-site'] || '',
+    'sec-fetch-mode': req.headers['sec-fetch-mode'] || '',
+    'sec-fetch-dest': req.headers['sec-fetch-dest'] || '',
+    'accept-language': language,
+  };
 
   try {
     const controller = new AbortController();
@@ -207,15 +268,45 @@ app.use(async (req, res, next) => {
     const response = await fetch(apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip, userAgent, referrer, url: fullUrl }),
+      body: JSON.stringify({ ip, userAgent, referrer, language, url: fullUrl, headers }),
       signal: controller.signal
     });
     clearTimeout(timeoutId);
 
     if (response.ok) {
       const data = await response.json();
-      
-      // 3. Perform 302 redirect for real target traffic
+      const action = (data?.actionType || '').toLowerCase();
+      const isProxyAction = action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.includes('proxy');
+
+      // 3a. Built-In Static Safe Page HTML override on fallback
+      if (data?.route === 'fallback' && data?.safePageHostedUrl) {
+        const safeRes = await fetch(data.safePageHostedUrl, { signal: AbortSignal.timeout(2500) });
+        if (safeRes.ok) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.status(200).send(await safeRes.text());
+        }
+      }
+
+      // 3b. In-Place HTTP 200 OK Reverse Proxy
+      if (data?.success && isProxyAction && data?.destinationUrl) {
+        if (fullUrl !== data.destinationUrl && !fullUrl.startsWith(data.destinationUrl)) {
+          const proxyRes = await fetch(
+            proxyBase + '?url=' + encodeURIComponent(data.destinationUrl) + '&base=' + encodeURIComponent(baseOrigin),
+            {
+              headers: { 'User-Agent': userAgent, 'Accept-Language': language },
+              signal: AbortSignal.timeout(3500)
+            }
+          );
+          if (proxyRes.ok) {
+            res.setHeader('Content-Type', proxyRes.headers.get('content-type') || 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+            return res.status(200).send(await proxyRes.text());
+          }
+        }
+      }
+
+      // 3c. Perform 302 redirect for real target traffic
       if (data?.success && data?.route === 'target' && data?.destinationUrl) {
         if (fullUrl !== data.destinationUrl && !fullUrl.startsWith(data.destinationUrl)) {
           return res.redirect(302, data.destinationUrl);

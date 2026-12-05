@@ -10,12 +10,15 @@ export interface EvaluatableRule {
   actionType: string;
   conditions: any; // RuleCondition[] or stringified JSON
   weight?: number;
+  expiresAt?: Date | string | null;
 }
 
 export interface EvaluatableLink {
   id: string;
   fallbackUrl: string;
   isActive: boolean;
+  reviewMode?: boolean;
+  safePageHtml?: string | null;
   warmupUntil?: Date | string | null;
   rampUpEnabled?: boolean;
   rampUpDurationHours?: number;
@@ -23,6 +26,8 @@ export interface EvaluatableLink {
   blockSpyServices?: boolean;
   blockVpn?: boolean;
   safePageProxyMode?: boolean;
+  threatFeeds?: any;
+  customThreatList?: any;
   createdAt?: Date | string | null;
   rules: EvaluatableRule[];
 }
@@ -56,6 +61,34 @@ export class DecisionEngine {
 
     const now = Date.now();
 
+    // 0. Enterprise Custom IP Whitelist Priority Bypass:
+    // Explicitly whitelisted IPs / CIDRs (action: 'allow') bypass Warmup, Review Lock,
+    // Datacenter/VPN/Spy firewalls, and tracking conditions (e.g. fbclid) and route
+    // straight to the primary active target rule for instant QA/operator verification.
+    const earlyThreatCheck = ThreatIntelligenceService.checkThreat(
+      signals,
+      (link as any).threatFeeds,
+      (link as any).customThreatList
+    );
+    if (earlyThreatCheck.isWhitelisted) {
+      const sortedRules = [...link.rules]
+        .filter((r) => r.isActive && (!r.expiresAt || new Date(r.expiresAt).getTime() > now))
+        .sort((a, b) => a.priority - b.priority);
+      const primaryRule = sortedRules[0];
+      if (primaryRule) {
+        const elapsed = Math.round(performance.now() - startTime);
+        return {
+          matchedRuleId: primaryRule.id,
+          matchedRuleName: earlyThreatCheck.reason || `IP Whitelist Bypass -> ${primaryRule.name}`,
+          destinationUrl: ensureAbsoluteUrl(primaryRule.destinationUrl),
+          actionType: (primaryRule.actionType as TrafficActionType) || 'redirect_302',
+          isFallback: false,
+          evaluationLatencyMs: elapsed,
+          signals,
+        };
+      }
+    }
+
     // 1. Temporal Warmup Check (Serve 100% clean fallback during ad QA review window)
     if (link.warmupUntil) {
       const warmupTime = new Date(link.warmupUntil).getTime();
@@ -72,6 +105,22 @@ export class DecisionEngine {
           signals
         };
       }
+    }
+
+    // 1b. 1-Click Ad Review Lock: force all non-whitelisted traffic to the Safe Page
+    if (link.reviewMode) {
+      const elapsed = Math.round(performance.now() - startTime);
+      return {
+        matchedRuleId: null,
+        matchedRuleName: 'Ad Review Lock (Safe Mode)',
+        destinationUrl: safeFallbackUrl,
+        actionType: fallbackAction,
+        isFallback: true,
+        threatBlocked: false,
+        threatReason: 'Ad Review Lock active (only whitelisted operator IPs see target)',
+        evaluationLatencyMs: elapsed,
+        signals,
+      };
     }
 
     // 2. 1-Click Datacenter ASN Firewall (Instantly drop AWS, GCP, Azure, DigitalOcean IPs)
