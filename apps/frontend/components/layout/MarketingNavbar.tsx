@@ -25,17 +25,15 @@ export function MarketingNavbar({
     <header className="sticky top-0 z-50 border-b border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-[#090a0f]/85 backdrop-blur-xl transition-colors duration-200">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 h-16">
         
-        {/* Left: Brand Identity */}
-        <Link href="/" className="flex items-center gap-3 group cursor-pointer min-w-0">
-          <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center bg-white dark:bg-[#101117] border border-zinc-200 dark:border-white/10 shadow-xs group-hover:border-primary-500/50 transition-all">
-            <img
-              src="/traffic-director-icon.svg"
-              alt="180 Traffic Director"
-              className="w-5 h-5 object-contain"
-            />
-          </div>
-          <span className="text-[15px] sm:text-base font-bold tracking-tight text-zinc-950 dark:text-white whitespace-nowrap truncate">
-            <span className="text-primary-600 dark:text-primary-400 font-extrabold">180</span> Traffic Director
+        {/* Left: Professional Brand Identity */}
+        <Link href="/" className="flex items-center gap-2.5 group cursor-pointer min-w-0">
+          <img
+            src="/traffic-director-icon.svg"
+            alt="180 Traffic Director"
+            className="w-8 h-8 shrink-0 object-contain"
+          />
+          <span className="text-[15px] sm:text-[17px] font-bold tracking-[-0.02em] text-black dark:text-white whitespace-nowrap truncate">
+            180 Traffic Director
           </span>
         </Link>
 

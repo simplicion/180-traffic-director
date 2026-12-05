@@ -110,42 +110,46 @@ export default function TrafficDirectorLandingPage() {
       />
 
       {/* Hero Section */}
-      <section className="relative pt-16 pb-14 sm:pt-24 sm:pb-20 md:pt-32 md:pb-24 overflow-hidden">
-        {/* Subtle Hero Inner Grid Glow */}
-        <div className="pointer-events-none absolute inset-x-0 top-12 mx-auto h-72 max-w-3xl rounded-full bg-primary-600/[0.07] dark:bg-primary-500/[0.10] blur-[90px] -z-10" />
+      <section className="relative pt-10 pb-12 sm:pt-16 sm:pb-16 md:pt-20 md:pb-20 overflow-hidden">
+        {/* Crisp Hero Coordinate Grid + Subtle Blue Ambient Spotlight */}
+        <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_35%,#000_55%,transparent_100%)] pointer-events-none -z-10" />
+        <div className="pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 h-72 w-[90%] max-w-3xl rounded-full bg-primary-600/10 dark:bg-primary-500/14 blur-[100px] -z-10" />
 
-        <div className="relative z-10 container mx-auto px-4 sm:px-6 max-w-5xl text-center">
-          <h1 className="text-[34px] leading-[1.08] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-zinc-950 dark:text-white max-w-4xl mx-auto mb-5 sm:mb-6">
-            <span className="text-primary-600 dark:text-primary-400">
-              Protect Your Ad Spend.
-            </span>
-            <span className="block mt-2 text-zinc-950 dark:text-white text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
-              Scale Every Winning Campaign.
-            </span>
-          </h1>
+        <div className="relative z-10 container mx-auto px-4 sm:px-6 max-w-4xl">
+          {/* Minimalist Glowing Blue Glass Card Frame */}
+          <div className="relative rounded-3xl border border-primary-500/20 dark:border-primary-400/20 bg-white/75 dark:bg-[#0d1018]/75 backdrop-blur-xl px-5 py-10 sm:px-10 sm:py-14 md:px-14 md:py-16 text-center shadow-[0_0_55px_-18px_rgba(0,96,253,0.22)] dark:shadow-[0_0_65px_-18px_rgba(40,130,255,0.24)]">
+            <h1 className="text-[28px] leading-[1.15] sm:text-[44px] sm:leading-[1.12] lg:text-[56px] lg:leading-[1.08] font-bold tracking-[-0.03em] text-zinc-950 dark:text-white max-w-3xl mx-auto mb-4 sm:mb-5">
+              <span className="text-primary-600 dark:text-primary-400 block">
+                Protect Your Ad Spend.
+              </span>
+              <span className="block mt-1.5 text-zinc-950 dark:text-white text-[22px] leading-[1.2] sm:text-3xl lg:text-[40px] font-semibold tracking-[-0.02em]">
+                Scale Every Winning Campaign.
+              </span>
+            </h1>
 
-          <p className="text-sm sm:text-lg md:text-xl text-zinc-600 dark:text-zinc-400 font-medium leading-relaxed max-w-2xl sm:max-w-3xl mx-auto mb-8 sm:mb-10 px-1">
-            Built for Meta Ads, Google Ads, and TikTok media buyers. Shield your ad accounts from review bots, spy tools, and click fraud in under 5ms—while routing real buyers straight to your highest-converting offers.
-          </p>
+            <p className="text-sm sm:text-base lg:text-lg text-zinc-600 dark:text-zinc-400 font-normal leading-relaxed max-w-2xl mx-auto mb-7 sm:mb-9">
+              Built for Meta Ads, Google Ads, and TikTok media buyers. Shield your ad accounts from review bots, spy tools, and click fraud in under 5ms—while routing real buyers straight to your highest-converting offers.
+            </p>
 
-          {/* Single Primary CTA */}
-          <div className="flex items-center justify-center mb-4">
-            {isAuthenticated ? (
-              <Link href="/traffic-director/links" className="btn-primary">
-                <span>Launch Platform Dashboard</span>
-                <ArrowRight className="ml-2 w-4 h-4" />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={handleLogin}
-                disabled={isOpeningIdentity}
-                className="btn-primary"
-              >
-                <span>Start Protecting Ads Free</span>
-                <ArrowRight className="ml-2 w-4 h-4" />
-              </button>
-            )}
+            {/* Single Primary CTA */}
+            <div className="flex items-center justify-center">
+              {isAuthenticated ? (
+                <Link href="/traffic-director/links" className="btn-primary">
+                  <span>Launch Platform Dashboard</span>
+                  <ArrowRight className="ml-2 w-4 h-4" />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleLogin}
+                  disabled={isOpeningIdentity}
+                  className="btn-primary"
+                >
+                  <span>Start Protecting Ads Free</span>
+                  <ArrowRight className="ml-2 w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
