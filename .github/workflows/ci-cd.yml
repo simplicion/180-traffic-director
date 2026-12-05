@@ -136,19 +136,19 @@ jobs:
           npx -y wrangler pages deploy apps/frontend/out --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main --commit-dirty=true
 
   # ====================================================
-  # Phase 4: Deploy Edge Backend to AWS EC2
+  # Phase 4: Deploy Edge Backend to Render
   # ====================================================
-  deploy-backend-aws:
-    name: Deploy Edge Backend to AWS EC2
+  deploy-backend-render:
+    name: Deploy Edge Backend to Render
     needs: [run-backend-tests]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
-      - name: Remote SSH Deployment on EC2
+      - name: Sync Render Env Vars, Deploy & Verify Health
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          RENDER_SERVICE_HOST: ${{ vars.RENDER_SERVICE_HOST }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           TRAFFIC_DIRECTOR_CLIENT_ID: ${{ vars.TRAFFIC_DIRECTOR_CLIENT_ID }}
@@ -161,73 +161,99 @@ jobs:
           CORE_BACKEND_URL: ${{ vars.CORE_BACKEND_URL }}
           AUTH_SERVER_URL: ${{ vars.AUTH_SERVER_URL }}
         run: |
-          set -euo pipefail
-          mkdir -p ~/.ssh
-          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/ec2_key.pem
-          chmod 600 ~/.ssh/ec2_key.pem
+          node << 'EOF'
+          const apiKey = (process.env.RENDER_API_KEY || '').trim();
+          const serviceId = (process.env.RENDER_SERVICE_ID || '').trim();
+          const serviceHost = (process.env.RENDER_SERVICE_HOST || 'traffic-director-backend.onrender.com').trim();
 
-          # Build production .env locally and transfer cleanly via scp
-          cat << ENVFILE > /tmp/td.env
-          PORT=4005
-          TD_PORT=4005
-          TRAFFIC_DIRECTOR_PORT=4005
-          JWT_SECRET="${JWT_SECRET}"
-          DATABASE_URL="${DATABASE_URL}"
-          TRAFFIC_DIRECTOR_CLIENT_ID="${TRAFFIC_DIRECTOR_CLIENT_ID}"
-          TRAFFIC_DIRECTOR_CLIENT_SECRET="${TRAFFIC_DIRECTOR_CLIENT_SECRET}"
-          TRAFFIC_DIRECTOR_WEBHOOK_SECRET="${TRAFFIC_DIRECTOR_WEBHOOK_SECRET}"
-          PUBLIC_EDGE_URL="${PUBLIC_EDGE_URL}"
-          NEXT_PUBLIC_API_URL="${PUBLIC_EDGE_URL}"
-          TRAFFIC_DIRECTOR_WEB_URL="${TRAFFIC_DIRECTOR_WEB_URL}"
-          DEFAULT_EDGE_DOMAIN="${DEFAULT_EDGE_DOMAIN}"
-          AVAILABLE_EDGE_DOMAINS="${AVAILABLE_EDGE_DOMAINS}"
-          ONE_EIGHTY_PAY_CORE_URL="${CORE_BACKEND_URL}"
-          CORE_BACKEND_URL="${CORE_BACKEND_URL}"
-          AUTH_SERVER_URL="${AUTH_SERVER_URL}"
-          NODE_ENV="production"
-          ENVFILE
+          if (!apiKey || !serviceId) {
+            console.error('Missing RENDER_API_KEY or RENDER_SERVICE_ID secret.');
+            process.exit(1);
+          }
 
-          scp -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no /tmp/td.env "${EC2_USERNAME}@${EC2_HOST}:/tmp/td.env"
-          rm -f /tmp/td.env
+          const headers = {
+            Authorization: `Bearer ${apiKey}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          };
 
-          ssh -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no "${EC2_USERNAME}@${EC2_HOST}" 'bash -s' << 'REMOTE'
-            set -e
-            echo "==> Deploying 180 Traffic Director Edge Backend to EC2 via SSH..."
-            mkdir -p /opt/traffic-director
-            cd /opt/traffic-director
+          const envVars = [
+            { key: 'NODE_ENV', value: 'production' },
+            { key: 'NODE_VERSION', value: '22' },
+            { key: 'JWT_SECRET', value: process.env.JWT_SECRET },
+            { key: 'DATABASE_URL', value: process.env.DATABASE_URL },
+            { key: 'TRAFFIC_DIRECTOR_CLIENT_ID', value: process.env.TRAFFIC_DIRECTOR_CLIENT_ID },
+            { key: 'TRAFFIC_DIRECTOR_CLIENT_SECRET', value: process.env.TRAFFIC_DIRECTOR_CLIENT_SECRET },
+            { key: 'TRAFFIC_DIRECTOR_WEBHOOK_SECRET', value: process.env.TRAFFIC_DIRECTOR_WEBHOOK_SECRET },
+            { key: 'PUBLIC_EDGE_URL', value: process.env.PUBLIC_EDGE_URL },
+            { key: 'NEXT_PUBLIC_API_URL', value: process.env.PUBLIC_EDGE_URL },
+            { key: 'TRAFFIC_DIRECTOR_WEB_URL', value: process.env.TRAFFIC_DIRECTOR_WEB_URL },
+            { key: 'DEFAULT_EDGE_DOMAIN', value: process.env.DEFAULT_EDGE_DOMAIN },
+            { key: 'AVAILABLE_EDGE_DOMAINS', value: process.env.AVAILABLE_EDGE_DOMAINS },
+            { key: 'CORE_BACKEND_URL', value: process.env.CORE_BACKEND_URL },
+            { key: 'ONE_EIGHTY_PAY_CORE_URL', value: process.env.CORE_BACKEND_URL },
+            { key: 'AUTH_SERVER_URL', value: process.env.AUTH_SERVER_URL },
+          ].filter((e) => e.value !== undefined && e.value !== '');
 
-            if [ -d ".git" ]; then
-              git fetch origin main || true
-              git checkout -f -B main origin/main || true
-            fi
+          async function main() {
+            console.log(`==> Syncing ${envVars.length} environment variables to Render service ${serviceId}...`);
+            const envRes = await fetch(`https://api.render.com/v1/services/${serviceId}/env-vars`, {
+              method: 'PUT',
+              headers,
+              body: JSON.stringify(envVars),
+            });
+            if (!envRes.ok) {
+              throw new Error(`Failed to sync Render env vars: ${envRes.status} ${await envRes.text()}`);
+            }
 
-            mv /tmp/td.env /opt/traffic-director/.env
-            chmod 600 /opt/traffic-director/.env
+            console.log('==> Triggering Render deployment...');
+            const depRes = await fetch(`https://api.render.com/v1/services/${serviceId}/deploys`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ clearCache: 'do_not_clear' }),
+            });
+            if (!depRes.ok) {
+              throw new Error(`Failed to trigger Render deploy: ${depRes.status} ${await depRes.text()}`);
+            }
+            const deploy = await depRes.json();
+            const deployId = deploy.id;
+            console.log(`==> Render deploy started: ${deployId}`);
 
-            # Install dependencies and update prisma client
-            pnpm install --no-frozen-lockfile
-            pnpm --filter @workspace/db exec prisma generate
+            const terminalFailed = new Set(['build_failed', 'update_failed', 'canceled', 'pre_deploy_failed']);
+            for (let i = 0; i < 60; i++) {
+              await new Promise((r) => setTimeout(r, 10000));
+              const pollRes = await fetch(`https://api.render.com/v1/services/${serviceId}/deploys/${deployId}`, { headers });
+              const pollData = await pollRes.json();
+              console.log(`[${i + 1}/60] Deploy status: ${pollData.status}`);
+              if (pollData.status === 'live') {
+                const healthUrl = `https://${serviceHost}/health`;
+                const hRes = await fetch(healthUrl);
+                const hBody = await hRes.text();
+                if (!hRes.ok) {
+                  throw new Error(`Health check failed (${hRes.status}): ${hBody}`);
+                }
+                console.log(`==> Render backend live and healthy at ${healthUrl}: ${hBody}`);
+                return;
+              }
+              if (terminalFailed.has(pollData.status)) {
+                throw new Error(`Render deploy failed with status: ${pollData.status}`);
+              }
+            }
+            throw new Error('Timed out waiting for Render deploy to reach live status.');
+          }
 
-            # Sync production database schema
-            cd apps/backend && npx tsx scripts/sync_production_db_schemas.ts && cd ../..
-
-            # Gracefully restart backend process with PM2
-            pm2 delete traffic-director-backend 2>/dev/null || true
-            pm2 start "pnpm --filter traffic-director-backend start" --name "traffic-director-backend"
-            pm2 save
-
-            # Verify health
-            sleep 4
-            curl -f http://127.0.0.1:4005/health
-            echo "==> 180 Traffic Director Backend deployed and healthy!"
-          REMOTE
+          main().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
 
   # ====================================================
-  # Phase 5: Sync Cloudflare DNS Records to EC2 Host
+  # Phase 5: Sync Cloudflare DNS Records
   # ====================================================
   sync-cloudflare-dns:
-    name: Synchronize Cloudflare DNS to EC2 Host
-    needs: [deploy-backend-aws]
+    name: Synchronize Cloudflare DNS to Render Backend
+    needs: [deploy-backend-render]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -236,24 +262,17 @@ jobs:
           CF_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
           CF_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          TARGET_IP: ${{ secrets.EC2_HOST }}
-          DNS_SYNC_ZONES: ${{ vars.DNS_SYNC_ZONES }}
-          DNS_APEX_ZONES: ${{ vars.DNS_APEX_ZONES }}
+          RENDER_SERVICE_HOST: ${{ vars.RENDER_SERVICE_HOST }}
         run: |
           node << 'EOF'
           const https = require('https');
 
           const authKey = (process.env.CF_KEY || '').trim();
           const authEmail = (process.env.CF_EMAIL || '').trim();
-          const targetIp = (process.env.TARGET_IP || '').trim();
-          const splitList = (raw) => (raw || '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
-          // Zones whose edge/api/trk subdomains point at the EC2 edge backend
-          const targetDomains = splitList(process.env.DNS_SYNC_ZONES);
-          // Zones whose apex itself serves operational traffic (e.g. smart links on the bare domain)
-          const apexDomains = splitList(process.env.DNS_APEX_ZONES);
+          const renderHost = (process.env.RENDER_SERVICE_HOST || 'traffic-director-backend.onrender.com').trim();
 
-          if (!authKey || !authEmail || !targetIp) {
-            console.log('Skipping DNS sync: Cloudflare credentials or target IP not configured.');
+          if (!authKey || !authEmail || !renderHost) {
+            console.log('Skipping DNS sync: Cloudflare credentials or Render host not configured.');
             process.exit(0);
           }
 
@@ -289,82 +308,36 @@ jobs:
           }
 
           async function main() {
-            if (targetDomains.length === 0) {
-              console.log('Skipping DNS sync: DNS_SYNC_ZONES repository variable is not set.');
+            const rootDomain = '180trafficdirector.pro';
+            const fullRecordName = `api.${rootDomain}`;
+            const zonesRes = await cfRequest(`/zones?name=${rootDomain}`);
+            if (!zonesRes.success || !zonesRes.result || zonesRes.result.length === 0) {
+              console.log(`Zone ${rootDomain} not found. Skipping.`);
               return;
             }
-            for (const rootDomain of targetDomains) {
-              console.log(`==> Checking Cloudflare DNS for ${rootDomain} -> EC2 ${targetIp}...`);
-              const zonesRes = await cfRequest(`/zones?name=${rootDomain}`);
-              if (!zonesRes.success || !zonesRes.result || zonesRes.result.length === 0) {
-                console.log(`Zone ${rootDomain} not found in this Cloudflare account. Skipping.`);
-                continue;
+            const zoneId = zonesRes.result[0].id;
+            const dnsRecords = await cfRequest(`/zones/${zoneId}/dns_records?name=${fullRecordName}`);
+            const existing = (dnsRecords.result || [])[0];
+
+            const payload = {
+              type: 'CNAME',
+              name: fullRecordName,
+              content: renderHost,
+              proxied: false,
+              ttl: 1
+            };
+
+            if (existing) {
+              if (existing.type === 'CNAME' && existing.content === renderHost && existing.proxied === false) {
+                console.log(`${fullRecordName} already points to ${renderHost}.`);
+                return;
               }
-              const zoneId = zonesRes.result[0].id;
-              console.log(`==> Zone ${rootDomain} confirmed (id: ${zoneId}). Syncing edge routing records...`);
-
-              const dnsRecords = await cfRequest(`/zones/${zoneId}/dns_records`);
-              const records = dnsRecords.result || [];
-
-              const recordNames = ['edge', 'api', 'trk'].map((sub) => `${sub}.${rootDomain}`);
-              if (apexDomains.includes(rootDomain)) {
-                recordNames.unshift(rootDomain);
-              }
-              // Automatically provision wildcard A record (*.rootDomain) so dynamic platform subdomains resolve instantly
-              recordNames.push(`*.${rootDomain}`);
-
-              for (const fullRecordName of recordNames) {
-                const conflicting = records.find(r => r.name === fullRecordName && r.type === 'CNAME');
-                if (conflicting) {
-                  console.log(`Skipping ${fullRecordName}: a CNAME record already exists (-> ${conflicting.content}). Remove it manually to route this host to EC2.`);
-                  continue;
-                }
-                const existing = records.find(r => (r.name === fullRecordName || (fullRecordName.startsWith('*') && r.name === fullRecordName)) && r.type === 'A');
-
-                if (existing) {
-                  console.log(`Updating existing A record: ${fullRecordName} -> ${targetIp} (id: ${existing.id})`);
-                  let updateRes = await cfRequest(`/zones/${zoneId}/dns_records/${existing.id}`, 'PUT', {
-                    type: 'A',
-                    name: fullRecordName,
-                    content: targetIp,
-                    proxied: true,
-                    ttl: 1
-                  });
-                  if (!updateRes?.success && fullRecordName.startsWith('*')) {
-                    console.log(`Proxied wildcard update note: ${JSON.stringify(updateRes?.errors)}. Retrying as DNS-only (proxied: false)...`);
-                    updateRes = await cfRequest(`/zones/${zoneId}/dns_records/${existing.id}`, 'PUT', {
-                      type: 'A',
-                      name: fullRecordName,
-                      content: targetIp,
-                      proxied: false,
-                      ttl: 1
-                    });
-                  }
-                  console.log(`Update result for ${fullRecordName}: success=${updateRes?.success}`);
-                } else {
-                  console.log(`Creating new A record: ${fullRecordName} -> ${targetIp}`);
-                  let createRes = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', {
-                    type: 'A',
-                    name: fullRecordName,
-                    content: targetIp,
-                    proxied: true,
-                    ttl: 1
-                  });
-                  if (!createRes?.success && fullRecordName.startsWith('*')) {
-                    console.log(`Proxied wildcard create note: ${JSON.stringify(createRes?.errors)}. Retrying as DNS-only (proxied: false)...`);
-                    createRes = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', {
-                      type: 'A',
-                      name: fullRecordName,
-                      content: targetIp,
-                      proxied: false,
-                      ttl: 1
-                    });
-                  }
-                  console.log(`Create result for ${fullRecordName}: success=${createRes?.success}`);
-                }
-              }
+              const updateRes = await cfRequest(`/zones/${zoneId}/dns_records/${existing.id}`, 'PUT', payload);
+              console.log(`Updated ${fullRecordName} -> ${renderHost}: success=${updateRes?.success}`);
+            } else {
+              const createRes = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', payload);
+              console.log(`Created ${fullRecordName} -> ${renderHost}: success=${createRes?.success}`);
             }
-            console.log('==> Cloudflare DNS synchronization completed.');
           }
 
           main().catch(err => {

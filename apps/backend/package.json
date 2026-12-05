@@ -5,6 +5,7 @@
   "main": "server.ts",
   "scripts": {
     "start": "cross-env PORT=4005 tsx server.ts",
+    "start:render": "tsx server.ts",
     "dev": "cross-env PORT=4005 tsx watch server.ts",
     "build": "tsc"
   },

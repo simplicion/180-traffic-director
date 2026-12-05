@@ -27,7 +27,20 @@ dotenv.config();
 
 // Dedicated Traffic Director Backend Server (User Scoped)
 const app = express();
-const PORT = process.env.TD_PORT || process.env.TRAFFIC_DIRECTOR_PORT || 4005;
+app.set('trust proxy', 1);
+const PORT = process.env.PORT || process.env.TD_PORT || process.env.TRAFFIC_DIRECTOR_PORT || 4005;
+
+function isPlatformHostname(hostHeader: string): boolean {
+  const cleanHost = hostHeader.toLowerCase().split(':')[0].trim();
+  return (
+    cleanHost === '180trafficdirector.pro' ||
+    cleanHost === 'www.180trafficdirector.pro' ||
+    cleanHost === 'api.180trafficdirector.pro' ||
+    cleanHost === 'localhost' ||
+    cleanHost === '127.0.0.1' ||
+    cleanHost.endsWith('.onrender.com')
+  );
+}
 
 // Basic security headers
 app.use(helmet({
@@ -79,12 +92,7 @@ app.get(['/health', '/status'], (_req, res) => {
 // Root Gateway Handler - Seamlessly redirects web browsers to Dashboard or serves Edge JSON
 app.get(['/', '/dashboard', '/links', '/traffic-director'], (req, res, next) => {
   const host = (req.headers['x-forwarded-host'] as string) || (req.headers.host as string) || '';
-  const cleanHost = host.toLowerCase().split(':')[0].trim();
-  const isPlatformHost = cleanHost === '180trafficdirector.pro' ||
-    cleanHost === 'www.180trafficdirector.pro' ||
-    cleanHost === 'api.180trafficdirector.pro' ||
-    cleanHost === 'localhost' ||
-    cleanHost === '127.0.0.1';
+  const isPlatformHost = isPlatformHostname(host);
 
   // If this request is arriving at root on a connected custom domain or platform subdomain (not the main platform landing host)
   if (!isPlatformHost && req.path === '/') {
@@ -481,12 +489,7 @@ app.get('/api/v1/ai/status', protect, (_req, res) => {
 // Subpath and root fallback for connected custom domains and subdomains
 app.get('*', (req, res, next) => {
   const host = (req.headers['x-forwarded-host'] as string) || (req.headers.host as string) || '';
-  const cleanHost = host.toLowerCase().split(':')[0].trim();
-  const isPlatformHost = cleanHost === '180trafficdirector.pro' ||
-    cleanHost === 'www.180trafficdirector.pro' ||
-    cleanHost === 'api.180trafficdirector.pro' ||
-    cleanHost === 'localhost' ||
-    cleanHost === '127.0.0.1';
+  const isPlatformHost = isPlatformHostname(host);
 
   if (!isPlatformHost && !req.path.startsWith('/api') && !req.path.startsWith('/uploads')) {
     return PublicRoutingController.handleRedirect(req, res);
