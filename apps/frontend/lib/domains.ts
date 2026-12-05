@@ -77,10 +77,36 @@ export const getAvailableEdgeDomains = (customDomain?: string | null): string[] 
 };
 
 /**
- * Build a standard Smart Link URL (https://<edge-domain>/r/<slug>)
+ * Normalize a domain or subdomain string to a bare hostname (no protocol, www., or trailing slash).
  */
-export const buildSmartLinkUrl = (slug: string, domain?: string): string => {
-  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDefaultEdgeDomain();
+export const cleanDomainHost = (domain?: string | null): string => {
+  return (domain || '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\.www\./i, '.')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '');
+};
+
+/**
+ * Build root URL for a connected custom domain or subdomain (https://<custom-domain>, without /r/<slug>).
+ */
+export const buildCustomDomainUrl = (customDomain: string): string => {
+  const host = cleanDomainHost(customDomain);
+  return host ? `https://${host}` : '';
+};
+
+/**
+ * Build a Smart Link URL:
+ * - Custom domains & subdomains route at root (https://<custom-domain>)
+ * - Shared platform edge domains route via /r/<slug> (https://<edge-domain>/r/<slug>)
+ */
+export const buildSmartLinkUrl = (slug: string, domain?: string, customDomain?: string | null): string => {
+  const activeDomain = cleanDomainHost(domain) || getDefaultEdgeDomain();
+  const cleanCustom = cleanDomainHost(customDomain);
+  if (cleanCustom && activeDomain === cleanCustom) {
+    return `https://${activeDomain}`;
+  }
   return activeDomain ? `https://${activeDomain}/r/${slug}` : `/r/${slug}`;
 };
 

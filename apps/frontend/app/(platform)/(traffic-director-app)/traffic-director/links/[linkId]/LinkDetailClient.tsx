@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 import { LogoLoader, ConfirmModal } from '@workspace/ui';
 import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
-import { getDefaultEdgeDomain } from '@/lib/domains';
+import { getDefaultEdgeDomain, buildCustomDomainUrl } from '@/lib/domains';
 import { useLinkDetailNav } from '@/context/LinkDetailNavContext';
 import { SPRING_SNAPPY, EASE_FLUID } from '@/components/ui/MotionPrimitives';
 import CreateRuleModal from '../../../_components/CreateRuleModal';
@@ -249,9 +249,11 @@ export default function SmartLinkRuleCanvasPage() {
     .replace(/\/+$/, '');
 
   const handleCopyUrl = () => {
-    const url = activeEdgeDomain
-      ? `https://${activeEdgeDomain}/r/${linkData?.slug}`
-      : `${window.location.origin}/r/${linkData?.slug}`;
+    const url = linkData?.customDomain
+      ? buildCustomDomainUrl(linkData.customDomain)
+      : (activeEdgeDomain
+          ? `https://${activeEdgeDomain}/r/${linkData?.slug}`
+          : `${window.location.origin}/r/${linkData?.slug}`);
     navigator.clipboard.writeText(url);
     setCopied(true);
     toast.success('Routing URL copied!');

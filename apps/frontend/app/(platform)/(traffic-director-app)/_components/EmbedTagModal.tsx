@@ -10,6 +10,8 @@ import api, { getApiBase } from '@/lib/api';
 import { 
   getDefaultEdgeDomain, 
   getAvailableEdgeDomains, 
+  cleanDomainHost,
+  buildCustomDomainUrl,
   buildSmartLinkUrl, 
   buildTagScriptUrl, 
   buildEvaluateUrl, 
@@ -105,7 +107,7 @@ export default function EmbedTagModal({
   const activeBase = buildDomainBase(selectedDomain) || getApiBase();
   const activeEvaluateUrl = buildEvaluateUrl(slug, selectedDomain);
   const activeTagScriptUrl = buildTagScriptUrl(slug, selectedDomain);
-  const activeSmartLinkUrl = buildSmartLinkUrl(slug, selectedDomain);
+  const activeSmartLinkUrl = buildSmartLinkUrl(slug, selectedDomain, customDomain);
 
   // 1. Vercel / Next.js / Edge Middleware Snippet (Full Developer Guide)
   const vercelEdgeCode = `/**
@@ -697,7 +699,7 @@ serve_safe_page($config);
     ? `${protocol}${customDomain.includes(':') ? customDomain : `${customDomain}${portSuffix}`}`
     : directUrl;
 
-  const brandedUrl = customDomain ? (customDomain.startsWith('http') ? `${customDomain}/r/${slug}` : `https://${customDomain}/r/${slug}`) : directUrl;
+  const brandedUrl = customDomain ? buildCustomDomainUrl(customDomain) : directUrl;
 
   const portalHost = getPortalOrigin().replace(/^https?:\/\//, '');
 
@@ -791,7 +793,7 @@ serve_safe_page($config);
         isOpen={isOpen}
         onClose={onClose}
         title={activeTab === 'smart_link' ? 'Smart Link Deployment' : 'Script & Code Injection'}
-        description={`${linkName} (/r/${slug})`}
+        description={customDomain ? `${linkName} (${cleanDomainHost(customDomain)})` : `${linkName} (/r/${slug})`}
         maxWidth="max-w-xl"
       >
         <div className="px-5 pt-3">

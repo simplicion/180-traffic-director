@@ -16,7 +16,7 @@ import clsx from 'clsx';
 import { useSubscription } from '@/lib/useSubscription';
 import CreateLinkModal from '../../_components/CreateLinkModal';
 import EditLinkModal from '../../_components/EditLinkModal';
-import { getDefaultEdgeDomain } from '@/lib/domains';
+import { getDefaultEdgeDomain, buildCustomDomainUrl } from '@/lib/domains';
 import { AliveProgressBar, AlivePillTabs, AliveListCard } from '@/components/ui/MotionPrimitives';
 
 export default function SmartLinksDirectoryPage() {
@@ -129,8 +129,9 @@ export default function SmartLinksDirectoryPage() {
   const defaultEdgeDomain = getDefaultEdgeDomain();
 
   const handleCopy = (slug: string, id: string, customDomain?: string | null) => {
-    const domain = customDomain || defaultEdgeDomain;
-    const url = domain ? `https://${domain}/r/${slug}` : `${window.location.origin}/r/${slug}`;
+    const url = customDomain
+      ? buildCustomDomainUrl(customDomain)
+      : (defaultEdgeDomain ? `https://${defaultEdgeDomain}/r/${slug}` : `${window.location.origin}/r/${slug}`);
     navigator.clipboard.writeText(url);
     setCopiedId(id);
     toast.success('Routing URL copied to clipboard!');

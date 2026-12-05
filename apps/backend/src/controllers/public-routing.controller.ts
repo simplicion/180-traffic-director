@@ -336,7 +336,8 @@ export class PublicRoutingController {
 
       // Generated scripts call back to the host they were served from (e.g. the edge domain
       // the user selected), falling back to the configured public edge URL.
-      const host = req.get('host');
+      const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim();
+      const host = forwardedHost || req.get('host');
       const isLocal = host?.includes('localhost') || host?.includes('127.0.0.1');
       const protocol = isLocal ? (req.protocol || 'http') : 'https';
       const apiBaseUrl = host
