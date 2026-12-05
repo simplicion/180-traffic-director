@@ -200,9 +200,35 @@ export class ReverseProxyService {
 
     const parsedUrl = new URL(cleanUrl);
     const origin = `${parsedUrl.protocol}//${parsedUrl.host}`;
-    // Always use root-relative path for asset proxying so subresources resolve seamlessly on any custom domain or subdomain
-    // without leaking internal container hostnames (e.g. backend:4000).
-    const assetProxyBase = '/r/_proxy/asset';
+    const cleanReqOrigin = options.requestOrigin ? options.requestOrigin.replace(/\/+$/, '') : '';
+    const assetProxyBase = cleanReqOrigin ? `${cleanReqOrigin}/r/_proxy/asset` : '/r/_proxy/asset';
+
+    const resolveSubresourceUrl = (rawVal: string, allowExternalHost = false): string | null => {
+      const trimmed = (rawVal || '').trim();
+      if (
+        !trimmed ||
+        /^(?:data:|blob:|javascript:|mailto:|tel:|#)/i.test(trimmed) ||
+        trimmed.startsWith('/r/_proxy/') ||
+        trimmed.includes('/r/_proxy/asset')
+      ) {
+        return null;
+      }
+      try {
+        if (trimmed.startsWith('//')) {
+          const abs = `${parsedUrl.protocol}${trimmed}`;
+          if (allowExternalHost || new URL(abs).host === parsedUrl.host) return abs;
+          return null;
+        }
+        if (/^https?:\/\//i.test(trimmed)) {
+          if (allowExternalHost || new URL(trimmed).host === parsedUrl.host) return trimmed;
+          return null;
+        }
+        // Relative path (/assets/..., ./assets/..., ../img.png, assets/app.css)
+        return new URL(trimmed, cleanUrl).toString();
+      } catch {
+        return null;
+      }
+    };
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 8000);
@@ -244,45 +270,30 @@ export class ReverseProxyService {
       html = html.replace(/\s+crossorigin(=["'][^"']*["']|(?=[\s>]))/gi, '');
       html = html.replace(/\s+integrity=["'][^"']*["']/gi, '');
 
-      // 4. Rewrite scripts, stylesheets, modulepreloads, and favicons through the edge asset proxy (/r/_proxy/asset)
-      // This guarantees same-origin delivery with universal CORS (Access-Control-Allow-Origin: *)
+      // 4. Rewrite scripts, stylesheets, modulepreloads, and favicons through the edge asset proxy
+      // Handles /..., ./..., ../..., bare relative paths, //..., and same-origin URLs seamlessly
       html = html.replace(/<(script|link)([^>]*?)>/gi, (_match, tag, attrs) => {
         let updatedAttrs = attrs;
         const tagLower = tag.toLowerCase();
-        
-        // Rewrite src on scripts (clean single-pass replacement)
+
         if (tagLower === 'script') {
           const srcMatch = updatedAttrs.match(/\bsrc=["']([^"']+)["']/i);
           if (srcMatch) {
-            const rawSrc = srcMatch[1];
-            let absoluteAsset = '';
-            if (rawSrc.startsWith('//')) {
-              absoluteAsset = `${parsedUrl.protocol}${rawSrc}`;
-            } else if (rawSrc.startsWith('/')) {
-              absoluteAsset = `${origin}${rawSrc}`;
-            } else if (rawSrc.startsWith(origin)) {
-              absoluteAsset = rawSrc;
-            }
+            const absoluteAsset = resolveSubresourceUrl(srcMatch[1]);
             if (absoluteAsset) {
               const proxiedSrc = `${assetProxyBase}?url=${encodeURIComponent(absoluteAsset)}`;
               updatedAttrs = updatedAttrs.replace(/\bsrc=["'][^"']+["']/i, `src="${proxiedSrc}"`);
             }
           }
         }
-        
-        // Rewrite href on link tags (stylesheets, modulepreload, icons, shortcut icons, apple-touch-icon, fonts)
+
         if (tagLower === 'link') {
+          const relMatch = updatedAttrs.match(/\brel=["']([^"']+)["']/i);
+          const relVal = (relMatch ? relMatch[1] : '').toLowerCase();
+          const isNonAssetRel = /\b(preconnect|dns-prefetch|canonical|alternate)\b/.test(relVal);
           const hrefMatch = updatedAttrs.match(/\bhref=["']([^"']+)["']/i);
-          if (hrefMatch) {
-            const rawHref = hrefMatch[1];
-            let absoluteAsset = '';
-            if (rawHref.startsWith('//')) {
-              absoluteAsset = `${parsedUrl.protocol}${rawHref}`;
-            } else if (rawHref.startsWith('/')) {
-              absoluteAsset = `${origin}${rawHref}`;
-            } else if (rawHref.startsWith(origin)) {
-              absoluteAsset = rawHref;
-            }
+          if (hrefMatch && !isNonAssetRel) {
+            const absoluteAsset = resolveSubresourceUrl(hrefMatch[1]);
             if (absoluteAsset) {
               const proxiedHref = `${assetProxyBase}?url=${encodeURIComponent(absoluteAsset)}`;
               updatedAttrs = updatedAttrs.replace(/\bhref=["'][^"']+["']/i, `href="${proxiedHref}"`);
@@ -293,20 +304,12 @@ export class ReverseProxyService {
         return `<${tag}${updatedAttrs}>`;
       });
 
-      // 5. Rewrite media tags (audio, video, source, track) through the edge asset proxy (/r/_proxy/asset)
+      // 5. Rewrite media tags (audio, video, source, track) through the edge asset proxy
       html = html.replace(/<(audio|video|source|track)([^>]*?)>/gi, (_match, tag, attrs) => {
         let updatedAttrs = attrs;
         const srcMatch = updatedAttrs.match(/\bsrc=["']([^"']+)["']/i);
         if (srcMatch) {
-          const rawSrc = srcMatch[1];
-          let absoluteAsset = '';
-          if (rawSrc.startsWith('//')) {
-            absoluteAsset = `${parsedUrl.protocol}${rawSrc}`;
-          } else if (rawSrc.startsWith('/')) {
-            absoluteAsset = `${origin}${rawSrc}`;
-          } else if (rawSrc.startsWith(origin)) {
-            absoluteAsset = rawSrc;
-          }
+          const absoluteAsset = resolveSubresourceUrl(srcMatch[1]);
           if (absoluteAsset) {
             const proxiedSrc = `${assetProxyBase}?url=${encodeURIComponent(absoluteAsset)}`;
             updatedAttrs = updatedAttrs.replace(/\bsrc=["'][^"']+["']/i, `src="${proxiedSrc}"`);
@@ -324,18 +327,30 @@ export class ReverseProxyService {
         }
       }
 
-      // 7. Rewrite remaining general root-relative assets (images, audio, video posters, etc.) to absolute target URLs
-      // (Explicitly excluding our edge asset proxy path /r/_proxy/)
+      // 7. Rewrite remaining relative & same-origin media/image attributes (./assets/..., /assets/..., poster, srcset, inline url(...))
       html = html
-        .replace(/\b(src|poster|data-src)=["']\/(?!r\/_proxy\/|\/)([^"']*)["']/gi, `$1="${origin}/$2"`)
-        .replace(/\bsrcset=["']([^"']+)["']/gi, (_m, val) => {
-          const rewritten = val.split(',').map((part: string) => {
-            const p = part.trim();
-            return p.startsWith('/') && !p.startsWith('//') && !p.startsWith('/r/_proxy/') ? `${origin}${p}` : p;
-          }).join(', ');
-          return `srcset="${rewritten}"`;
+        .replace(/\b(src|poster|data-src)=["']([^"']+)["']/gi, (m, attr, rawVal) => {
+          const absoluteAsset = resolveSubresourceUrl(rawVal);
+          if (!absoluteAsset) return m;
+          return `${attr}="${assetProxyBase}?url=${encodeURIComponent(absoluteAsset)}"`;
         })
-        .replace(/url\(\s*["']?\/(?!r\/_proxy\/|\/)([^"')]+)["']?\s*\)/gi, `url("${origin}/$1")`);
+        .replace(/\b(srcset|data-srcset)=["']([^"']+)["']/gi, (_m, attr, val) => {
+          const rewritten = val.split(',').map((part: string) => {
+            const trimmedPart = part.trim();
+            if (!trimmedPart) return trimmedPart;
+            const tokens = trimmedPart.split(/\s+/);
+            const absUrl = resolveSubresourceUrl(tokens[0]);
+            if (!absUrl) return trimmedPart;
+            tokens[0] = `${assetProxyBase}?url=${encodeURIComponent(absUrl)}`;
+            return tokens.join(' ');
+          }).join(', ');
+          return `${attr}="${rewritten}"`;
+        })
+        .replace(/url\(\s*["']?([^"')]+)["']?\s*\)/gi, (m, rawVal) => {
+          const absUrl = resolveSubresourceUrl(rawVal);
+          if (!absUrl) return m;
+          return `url("${assetProxyBase}?url=${encodeURIComponent(absUrl)}")`;
+        });
 
       // 8. Rewrite internal links (<a href>) and forms (<form action>) pointing to origin so clicking internal navigation stays on the cloaked domain
       const originEscaped = origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -357,7 +372,7 @@ export class ReverseProxyService {
     // Helper to resolve full asset URL
     function resolveAssetUrl(u) {
       if (!u || typeof u !== 'string') return u;
-      if (u.startsWith('data:') || u.startsWith('blob:') || u.startsWith(assetProxyBase) || u.startsWith('/r/')) return u;
+      if (u.startsWith('data:') || u.startsWith('blob:') || u.startsWith(assetProxyBase) || u.startsWith('/r/') || u.indexOf('/r/_proxy/') !== -1) return u;
       var full = '';
       if (u.startsWith('//')) {
         full = window.location.protocol + u;
@@ -428,7 +443,7 @@ export class ReverseProxyService {
       window.fetch = function(resource, init) {
         try {
           var urlStr = typeof resource === 'string' ? resource : (resource && resource.url ? resource.url : '');
-          if (urlStr && !urlStr.startsWith('data:') && !urlStr.startsWith('blob:') && !urlStr.startsWith(assetProxyBase) && !urlStr.startsWith('/r/')) {
+          if (urlStr && !urlStr.startsWith('data:') && !urlStr.startsWith('blob:') && !urlStr.startsWith(assetProxyBase) && !urlStr.startsWith('/r/') && urlStr.indexOf('/r/_proxy/') === -1) {
             var fullTarget = '';
             if (urlStr.startsWith('//')) {
               fullTarget = window.location.protocol + urlStr;
@@ -470,7 +485,7 @@ export class ReverseProxyService {
       var origOpen = OriginalXHR.prototype.open;
       OriginalXHR.prototype.open = function(method, url, async, user, password) {
         try {
-          if (typeof url === 'string' && !url.startsWith('data:') && !url.startsWith('blob:') && !url.startsWith(assetProxyBase) && !url.startsWith('/r/')) {
+          if (typeof url === 'string' && !url.startsWith('data:') && !url.startsWith('blob:') && !url.startsWith(assetProxyBase) && !url.startsWith('/r/') && url.indexOf('/r/_proxy/') === -1) {
             var fullTarget = '';
             if (url.startsWith('//')) {
               fullTarget = window.location.protocol + url;
@@ -638,9 +653,25 @@ export class ReverseProxyService {
       clearTimeout(timeoutId);
 
       const arrayBuffer = await response.arrayBuffer();
-      const body = Buffer.from(arrayBuffer);
+      let body = Buffer.from(arrayBuffer);
       const upstreamContentType = response.headers.get('content-type');
       const contentType = this.detectMimeType(cleanUrl, upstreamContentType);
+
+      // Resolve relative url(...) imports inside proxied stylesheets (e.g. ./fonts/font.woff2)
+      if (isGetOrHead && contentType.includes('text/css') && body.length < 2 * 1024 * 1024) {
+        const cssText = body.toString('utf8');
+        const rewrittenCss = cssText.replace(/url\(\s*["']?([^"')]+)["']?\s*\)/gi, (m, rawUrl) => {
+          const t = (rawUrl || '').trim();
+          if (!t || /^(?:data:|blob:|https?:|\/\/|#)/i.test(t) || t.includes('/r/_proxy/')) return m;
+          try {
+            const abs = new URL(t, cleanUrl).toString();
+            return `url("/r/_proxy/asset?url=${encodeURIComponent(abs)}")`;
+          } catch {
+            return m;
+          }
+        });
+        body = Buffer.from(rewrittenCss, 'utf8');
+      }
 
       const headers: Record<string, string> = {
         'Content-Type': contentType,

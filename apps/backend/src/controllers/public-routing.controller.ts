@@ -605,9 +605,9 @@ export class PublicRoutingController {
         return res.status(400).send('Invalid or blocked proxy destination URL');
       }
 
-      const host = req.get('host') || '';
-      const proto = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
-      const requestOrigin = host ? `${proto}://${host}` : undefined;
+      const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+      const rawProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+      const requestOrigin = rawHost ? `${rawProto === 'http' ? 'http' : 'https'}://${rawHost}` : undefined;
 
       const streamResult = await ReverseProxyService.fetchAndStreamHtml(targetUrl, {
         requestOrigin,

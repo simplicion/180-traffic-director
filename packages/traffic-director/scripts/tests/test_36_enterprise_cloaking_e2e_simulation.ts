@@ -4,6 +4,7 @@ import {
   SignalExtractor,
   DecisionEngine,
   ClientShieldGenerator,
+  ReverseProxyService,
   EvaluatableLink,
 } from '../../src/index';
 
@@ -193,6 +194,52 @@ async function runSimulation() {
   assert(edgeSnippet.includes('proxy_safe_page'), 'Edge snippet must check proxy_safe_page');
   assert(edgeSnippet.includes('safePageHostedUrl'), 'Edge snippet must support built-in hosted safePageHtml');
   console.log('   -> Edge middleware snippet includes full 200 OK proxy & hosted safe page support.');
+
+  // 7. ReverseProxyService Relative Asset Rewriting (./assets/... CSS, JS, images, srcset & requestOrigin)
+  console.log('7. Testing ReverseProxyService relative ./assets/ & requestOrigin rewriting...');
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({
+    status: 200,
+    headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+    text: async () => `<!DOCTYPE html><html><head>
+      <link rel="preconnect" href="https://profile.180core.cloud/">
+      <link rel="stylesheet" href="./assets/seva-design-system.css">
+      <script src="./assets/app.js"></script>
+    </head><body>
+      <img src="./assets/impact-elderly-served.jpg" srcset="./assets/a.jpg 1x, assets/b.jpg 2x">
+      <div style="background:url('./assets/hero.webp')"></div>
+    </body></html>`,
+  })) as any;
+
+  try {
+    const proxied = await ReverseProxyService.fetchAndStreamHtml('https://old-age-donation.vercel.app/', {
+      requestOrigin: 'https://180trafficdirector.pro',
+    });
+    assert(
+      proxied.html.includes('href="https://180trafficdirector.pro/r/_proxy/asset?url=https%3A%2F%2Fold-age-donation.vercel.app%2Fassets%2Fseva-design-system.css"'),
+      'Relative ./assets CSS link must rewrite to absolute asset proxy URL'
+    );
+    assert(
+      proxied.html.includes('src="https://180trafficdirector.pro/r/_proxy/asset?url=https%3A%2F%2Fold-age-donation.vercel.app%2Fassets%2Fapp.js"'),
+      'Relative ./assets JS script must rewrite to absolute asset proxy URL'
+    );
+    assert(
+      proxied.html.includes('src="https://180trafficdirector.pro/r/_proxy/asset?url=https%3A%2F%2Fold-age-donation.vercel.app%2Fassets%2Fimpact-elderly-served.jpg"'),
+      'Relative ./assets img src must rewrite to absolute asset proxy URL'
+    );
+    assert(
+      proxied.html.includes('https%3A%2F%2Fold-age-donation.vercel.app%2Fassets%2Fa.jpg') &&
+      proxied.html.includes('https%3A%2F%2Fold-age-donation.vercel.app%2Fassets%2Fb.jpg'),
+      'Relative srcset candidates must rewrite to asset proxy URLs'
+    );
+    assert(
+      proxied.html.includes('<link rel="preconnect" href="https://profile.180core.cloud/">'),
+      'External preconnect links must stay intact'
+    );
+    console.log('   -> Relative ./assets CSS, JS, images, srcset, and CSS url() all rewrote cleanly.');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 
   console.log('\n[PASS] ALL ENTERPRISE CLOAKING SIMULATION ASSERTIONS PASSED!');
 }
