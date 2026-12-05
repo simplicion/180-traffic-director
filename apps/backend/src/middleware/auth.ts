@@ -57,9 +57,25 @@ export async function protect(req: any, res: Response, next: NextFunction) {
 
     try {
       const { prisma } = require('@workspace/db');
-      const user = await prisma.user.findFirst({
-        where: decoded.email ? { email: { equals: decoded.email, mode: 'insensitive' } } : { id: userId }
-      });
+      const lookupWhere = decoded.email
+        ? { email: { equals: decoded.email, mode: 'insensitive' } }
+        : { id: userId };
+      let user = await prisma.user.findFirst({ where: lookupWhere });
+      if (!user) {
+        const fallbackEmail = (decoded.email || '').trim() || `${userId}@180user.local`;
+        try {
+          user = await prisma.user.create({
+            data: {
+              ...(userId ? { id: String(userId) } : {}),
+              email: fallbackEmail,
+              name: decoded.name || '180 User',
+              role: decoded.role || 'ADMIN',
+            },
+          });
+        } catch (_createErr) {
+          user = await prisma.user.findFirst({ where: lookupWhere });
+        }
+      }
       if (user) {
         userId = user.id;
       }
