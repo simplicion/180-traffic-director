@@ -45,9 +45,6 @@ export function MarketingNavbar({
           <Link href="/security" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
             Security
           </Link>
-          <Link href="/about" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
-            About
-          </Link>
           <Link href="/contact" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
             Contact
           </Link>
@@ -92,13 +89,6 @@ export function MarketingNavbar({
             className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
             Security
-          </Link>
-          <Link
-            href="/about"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
-          >
-            About
           </Link>
           <Link
             href="/contact"

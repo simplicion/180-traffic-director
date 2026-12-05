@@ -37,8 +37,8 @@ export function MarketingFooter() {
     {
       title: 'Company',
       links: [
-        { label: 'About Us', href: '/about' },
         { label: 'Contact Us', href: '/contact' },
+        { label: 'Capabilities', href: '/capabilities' },
         { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
       ],
     },
