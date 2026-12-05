@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
 import { OneEightyPay } from '@/lib/pay';
 import { AliveProgressBar, AliveListCard } from '@/components/ui/MotionPrimitives';
+import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 
 interface SubscriptionData {
   id: string;
@@ -208,12 +209,7 @@ export default function SubscriptionPage() {
   };
 
   if (loading && !subData) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
-        <RefreshCw className="w-8 h-8 text-violet-600 animate-spin" />
-        <p className="text-xs text-zinc-500 font-medium">Loading sovereign subscription status...</p>
-      </div>
-    );
+    return <AdaptiveSkeleton variant="card-grid" cards={3} />;
   }
 
   const currentTier = subData?.planTier || 'FREE';

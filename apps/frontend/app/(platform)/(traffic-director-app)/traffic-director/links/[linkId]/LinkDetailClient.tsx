@@ -11,6 +11,7 @@ import {
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { LogoLoader, ConfirmModal } from '@workspace/ui';
+import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
 import { getDefaultEdgeDomain, buildCustomDomainUrl } from '@/lib/domains';
@@ -261,11 +262,7 @@ export default function SmartLinkRuleCanvasPage() {
   };
 
   if (loading || !linkData) {
-    return (
-      <div className="flex h-96 items-center justify-center">
-        <LogoLoader className="w-8 h-8 animate-spin text-violet-500" />
-      </div>
-    );
+    return <AdaptiveSkeleton variant="analytics" />;
   }
 
   const navItems = [

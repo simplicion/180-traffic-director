@@ -10,6 +10,7 @@ import {
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { LogoLoader } from '@workspace/ui';
+import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { buildPixelScriptUrl } from '@/lib/domains';
 import PixelEventsDrawer, { DEFAULT_EXPERT_EVENTS, META_STANDARD_EVENTS } from './PixelEventsDrawer';
@@ -367,12 +368,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   };
 
   if (loading) {
-    return (
-      <div className="py-16 flex flex-col items-center justify-center space-y-3">
-        <LogoLoader />
-        <span className="text-xs text-gray-500 dark:text-gray-400">Loading Universal Pixel Manager...</span>
-      </div>
-    );
+    return <AdaptiveSkeleton variant="form" rows={6} />;
   }
 
   const pixelScriptSrc = buildPixelScriptUrl(linkData?.slug || '');

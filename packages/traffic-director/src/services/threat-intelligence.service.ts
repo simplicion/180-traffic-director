@@ -1,5 +1,6 @@
 import { ExtractedSignals, DEFAULT_LINK_THREAT_FEEDS, LinkThreatFeedsConfig, CustomThreatEntry } from '../types';
 import { TorExitSyncService } from './tor-exit-sync.service';
+import { BloomFilter } from '../utils/bloom-filter';
 
 export interface SystemThreatFeed {
   key: string;
@@ -41,6 +42,25 @@ export function isIpInCidr(ip: string, cidr: string): boolean {
 }
 
 export class ThreatIntelligenceService {
+  private static asnBloom: BloomFilter | null = null;
+
+  private static getAsnBloom(): BloomFilter {
+    if (this.asnBloom) return this.asnBloom;
+    const bf = new BloomFilter(2048, 0.001);
+    for (const feed of Object.values(this.SYSTEM_FEEDS)) {
+      for (const asn of feed.asns) {
+        bf.add(String(asn));
+      }
+    }
+    this.asnBloom = bf;
+    return bf;
+  }
+
+  static mightBeSystemThreatAsn(asn?: number | string | null): boolean {
+    if (!asn) return false;
+    return this.getAsnBloom().mightContain(String(asn));
+  }
+
   // Pre-configured system threat feeds
   private static readonly SYSTEM_FEEDS: Record<string, SystemThreatFeed> = {
     meta_reviewers: {

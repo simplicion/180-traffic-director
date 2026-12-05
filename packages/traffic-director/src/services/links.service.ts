@@ -1,10 +1,71 @@
 import { prisma, requestContext } from '@workspace/db';
 import { CreateTrafficLinkDTO, UpdateTrafficLinkDTO, DEFAULT_LINK_THREAT_FEEDS } from '../types';
 import { TrafficDirectorBillingService } from './billing.service';
+import { BloomFilter } from '../utils/bloom-filter';
 
 const db = prisma as any;
 
 export class TrafficLinksService {
+  private static slugBloom = new BloomFilter(10000, 0.001);
+  private static domainBloom = new BloomFilter(10000, 0.001);
+  private static bloomWarmed = false;
+  private static bloomWarmPromise: Promise<void> | null = null;
+  private static linkLookupCache = new Map<string, { link: any; expiresAt: number }>();
+  private static readonly LINK_CACHE_TTL_MS = 15_000;
+
+  static async ensureBloomWarmed(): Promise<void> {
+    if (this.bloomWarmed) return;
+    if (this.bloomWarmPromise) return this.bloomWarmPromise;
+    this.bloomWarmPromise = (async () => {
+      try {
+        const [links, registries] = await Promise.all([
+          db.trafficLink.findMany({ select: { slug: true, customDomain: true }, take: 10000 }),
+          typeof db.domainRegistry?.findMany === 'function'
+            ? db.domainRegistry.findMany({ where: { type: 'TRAFFIC_LINK' }, select: { domain: true }, take: 10000 })
+            : Promise.resolve([]),
+        ]);
+        for (const l of links || []) {
+          if (l.slug) this.slugBloom.add(l.slug);
+          if (l.customDomain) {
+            this.domainBloom.add(l.customDomain);
+            const prefix = String(l.customDomain).split('.')[0];
+            if (prefix) this.domainBloom.add(prefix);
+          }
+        }
+        for (const r of registries || []) {
+          if (r.domain) {
+            this.domainBloom.add(r.domain);
+            const prefix = String(r.domain).split('.')[0];
+            if (prefix) this.domainBloom.add(prefix);
+          }
+        }
+        this.bloomWarmed = true;
+      } catch {
+        // Non-fatal: DB lookup still proceeds safely
+      } finally {
+        this.bloomWarmPromise = null;
+      }
+    })();
+    return this.bloomWarmPromise;
+  }
+
+  static invalidateLinkCache(slug?: string, customDomain?: string) {
+    if (!slug && !customDomain) {
+      this.linkLookupCache.clear();
+      return;
+    }
+    if (slug) this.linkLookupCache.delete(`slug:${slug.toLowerCase()}`);
+    if (customDomain) this.linkLookupCache.clear();
+  }
+
+  static getBloomStats() {
+    return {
+      warmed: this.bloomWarmed,
+      slugBloom: this.slugBloom.getStats(),
+      domainBloom: this.domainBloom.getStats(),
+      cacheEntries: this.linkLookupCache.size,
+    };
+  }
   private static resolveUserId(providedUserId?: string): string | undefined {
     return providedUserId || requestContext.getStore()?.userId;
   }
@@ -140,6 +201,19 @@ export class TrafficLinksService {
   }
 
   static async getLinkBySlug(slug: string) {
+    const cleanSlug = (slug || '').trim().toLowerCase();
+    if (!cleanSlug) return null;
+
+    const cached = this.linkLookupCache.get(`slug:${cleanSlug}`);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.link;
+    }
+
+    await this.ensureBloomWarmed();
+    if (this.bloomWarmed && !this.slugBloom.mightContain(cleanSlug)) {
+      return null;
+    }
+
     const link = await db.trafficLink.findUnique({
       where: { slug },
       include: {
@@ -180,12 +254,20 @@ export class TrafficLinksService {
     if (link) {
       if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
       if (!link.customThreatList) link.customThreatList = [];
+      this.slugBloom.add(cleanSlug);
+      this.linkLookupCache.set(`slug:${cleanSlug}`, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
     }
+
     return link;
   }
 
   static async getLinkByCustomDomain(domain: string) {
     const cleanDomain = domain.toLowerCase().split(':')[0].trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+    const cached = this.linkLookupCache.get(`domain:${cleanDomain}`);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.link;
+    }
+
     const cleanWithoutWww = cleanDomain.replace(/\.www\./i, '.').replace(/^www\./i, '');
     const cleanWithWww = cleanDomain.includes('.www.') ? cleanDomain : cleanDomain.replace(/([^.]+)\.(180trafficdirector\.pro)/i, '$1.www.$2');
     const subdomainPrefix = cleanWithoutWww.includes('.') ? cleanWithoutWww.split('.')[0] : cleanWithoutWww;
@@ -200,6 +282,11 @@ export class TrafficLinksService {
       cleanWithoutWww.replace('.localhost', ''),
       subdomainPrefix
     ])).filter(Boolean);
+
+    await this.ensureBloomWarmed();
+    if (this.bloomWarmed && !candidateDomains.some((d) => this.domainBloom.mightContain(d))) {
+      return null;
+    }
 
     // 1. Try finding in DomainRegistry
     const registry = await db.domainRegistry.findFirst({
@@ -270,6 +357,14 @@ export class TrafficLinksService {
           (link as any).safePageLocalPath = raw[0].safePageLocalPath ?? null;
         }
       } catch (e) {}
+    }
+
+    if (link) {
+      if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
+      if (!link.customThreatList) link.customThreatList = [];
+      this.domainBloom.add(cleanDomain);
+      if (subdomainPrefix) this.domainBloom.add(subdomainPrefix);
+      this.linkLookupCache.set(`domain:${cleanDomain}`, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
     }
 
     return link;
@@ -416,6 +511,14 @@ export class TrafficLinksService {
       } catch (e) {}
     }
 
+    this.slugBloom.add(cleanedSlug);
+    if (resolvedCustomDomain) {
+      this.domainBloom.add(resolvedCustomDomain);
+      const prefix = resolvedCustomDomain.split('.')[0];
+      if (prefix) this.domainBloom.add(prefix);
+    }
+    this.invalidateLinkCache();
+
     if (data.cloakedUrl || data.safePageUrl) {
       try {
         const rule = await db.trafficRule.create({
@@ -520,6 +623,9 @@ export class TrafficLinksService {
     });
 
     await this.persistSafePageExtensions(updated, data);
+    this.slugBloom.add(updated.slug);
+    if (updated.customDomain) this.domainBloom.add(updated.customDomain);
+    this.invalidateLinkCache();
 
     return { link: updated };
   }
@@ -540,6 +646,7 @@ export class TrafficLinksService {
     await db.trafficLink.delete({
       where: { id: linkId }
     });
+    this.invalidateLinkCache();
 
     return { success: true };
   }

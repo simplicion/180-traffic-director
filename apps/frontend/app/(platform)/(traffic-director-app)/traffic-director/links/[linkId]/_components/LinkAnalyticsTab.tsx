@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { 
   BarChart3, Activity, ShieldCheck, ShieldAlert, Globe, Smartphone, Monitor, Tablet, 
   Bot, Cpu, Flame, Clock, RefreshCw, Download, Calendar, Filter, ArrowUpRight, 
@@ -19,18 +20,24 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import InfoTooltip from '@/components/ui/InfoTooltip';
 import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
-import AnalyticsForensicPanels, { fraudBadgeClass } from './analytics/AnalyticsForensicPanels';
-import ForensicLogDrawer from './analytics/ForensicLogDrawer';
+import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
+import { fraudBadgeClass } from './analytics/AnalyticsForensicPanels';
+
+const AnalyticsForensicPanels = dynamic(() => import('./analytics/AnalyticsForensicPanels'), {
+  ssr: false,
+  loading: () => <AdaptiveSkeleton variant="card-grid" cards={3} />,
+});
+
+const ForensicLogDrawer = dynamic(() => import('./analytics/ForensicLogDrawer'), {
+  ssr: false,
+  loading: () => <AdaptiveSkeleton variant="drawer" rows={6} />,
+});
 
 function getCountryFlag(code?: string | null): string {
-  if (!code || typeof code !== 'string' || code.length !== 2) return '🌐';
+  if (!code || typeof code !== 'string' || code.length !== 2) return '';
   const upper = code.toUpperCase();
-  if (upper === 'XX' || upper === 'UN') return '🌐';
-  try {
-    return String.fromCodePoint(...[...upper].map(c => 127397 + c.charCodeAt(0)));
-  } catch {
-    return '🌐';
-  }
+  if (upper === 'XX' || upper === 'UN') return '';
+  return upper;
 }
 
 interface LinkAnalyticsTabProps {
@@ -356,10 +363,10 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             onChange={(e: any) => setRoutingAction((e?.target?.value ?? e) as any)}
             options={[
               { value: 'all', label: 'All Routing Decisions' },
-              { value: 'target_offer', label: '🎯 Target Offer Only' },
-              { value: 'safe_page', label: '🛡️ Safe Page Origin' },
-              { value: 'bot', label: '🤖 Automated Bots Drop' },
-              { value: 'datacenter', label: '🏢 Datacenter ASN Filter' },
+              { value: 'target_offer', label: 'Target Offer Only' },
+              { value: 'safe_page', label: 'Safe Page Origin' },
+              { value: 'bot', label: 'Automated Bots Drop' },
+              { value: 'datacenter', label: 'Datacenter ASN Filter' },
             ]}
           />
 

@@ -12,6 +12,7 @@ import {
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { LogoLoader, ConfirmModal, BulkActionBar } from '@workspace/ui';
+import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 import clsx from 'clsx';
 import { useSubscription } from '@/lib/useSubscription';
 import CreateLinkModal from '../../_components/CreateLinkModal';
@@ -429,9 +430,7 @@ export default function SmartLinksDirectoryPage() {
           SECTION 5: SMART LINKS LIST DIRECTORY
           ────────────────────────────────────────────────────────────────────────── */}
       {loading ? (
-        <div className="flex h-64 items-center justify-center">
-          <LogoLoader className="w-8 h-8 animate-spin text-violet-500" />
-        </div>
+        <AdaptiveSkeleton variant="card-grid" cards={4} rows={4} />
       ) : filteredLinks.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {filteredLinks.map((link, idx) => (

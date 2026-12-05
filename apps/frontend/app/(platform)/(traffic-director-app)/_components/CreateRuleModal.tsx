@@ -217,11 +217,11 @@ export default function CreateRuleModal({ isOpen, onClose, linkId, onSuccess }: 
               value={actionType}
               onChange={(e: any) => setActionType(e.target.value)}
               options={[
-                { value: 'proxy_target_offer', label: '🛡️ In-Place Reverse Proxy (200 OK - URL Preserved)' },
-                { value: 'redirect_302', label: '🔀 302 Temporary Redirect (Standard Browser Redirect)' },
-                { value: 'js_replace', label: '⚡ Client-Side JavaScript Replace (Clean Back Button)' },
-                { value: 'redirect_307', label: '📦 307 Temporary Redirect (Preserve Method)' },
-                { value: 'redirect_301', label: '🔗 301 Permanent Redirect (SEO Link Equity)' }
+                { value: 'proxy_target_offer', label: 'In-Place Reverse Proxy (200 OK - URL Preserved)' },
+                { value: 'redirect_302', label: '302 Temporary Redirect (Standard Browser Redirect)' },
+                { value: 'js_replace', label: 'Client-Side JavaScript Replace (Clean Back Button)' },
+                { value: 'redirect_307', label: '307 Temporary Redirect (Preserve Method)' },
+                { value: 'redirect_301', label: '301 Permanent Redirect (SEO Link Equity)' }
               ]}
             />
           </div>

@@ -1,4 +1,5 @@
 export * from './types/index';
+export * from './utils/bloom-filter';
 export * from './evaluator/signal-extractor';
 export * from './evaluator/attribution-classifier';
 export * from './evaluator/decision-engine';

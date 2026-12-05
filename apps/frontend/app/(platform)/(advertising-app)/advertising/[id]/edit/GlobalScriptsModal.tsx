@@ -87,7 +87,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
     };
 
     const modalContent = (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-4" style={{ zIndex: 99999 }}>
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-4">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[92vh] border border-gray-100 overflow-hidden">
                 {/* Header */}
                 <div className="p-4 px-6 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-gray-50 to-violet-50/40">

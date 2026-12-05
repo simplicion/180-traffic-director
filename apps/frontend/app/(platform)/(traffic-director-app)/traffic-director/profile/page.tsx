@@ -10,6 +10,7 @@ import {
 import toast from 'react-hot-toast';
 import { getAuthToken, clearAuthTokens } from '@/lib/api';
 import { AliveListCard } from '@/components/ui/MotionPrimitives';
+import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 
 interface UserProfile {
   id: string;
@@ -78,12 +79,7 @@ export default function ProfilePage() {
   };
 
   if (loading && !profile) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
-        <RefreshCw className="w-8 h-8 text-violet-600 animate-spin" />
-        <p className="text-xs text-zinc-500 font-medium">Loading profile...</p>
-      </div>
-    );
+    return <AdaptiveSkeleton variant="form" rows={5} className="max-w-4xl mx-auto" />;
   }
 
   return (

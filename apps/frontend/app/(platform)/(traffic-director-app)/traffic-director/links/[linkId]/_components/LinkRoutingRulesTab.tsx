@@ -97,35 +97,35 @@ export default function LinkRoutingRulesTab({
                         const act = (rule.actionType || '').toLowerCase();
                         if (act === 'proxy_target_offer' || act === 'proxy_safe_page' || act.includes('proxy')) {
                           return (
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-[10px] font-semibold flex items-center gap-1">
-                              🛡️ In-Place Reverse Proxy (200 OK)
+                            <span className="px-2 py-0.5 rounded bg-primary-500/10 dark:bg-primary-500/20 text-primary-600 dark:text-primary-400 border border-primary-500/25 text-[10px] font-semibold flex items-center gap-1">
+                              In-Place Reverse Proxy (200 OK)
                             </span>
                           );
                         }
                         if (act === 'js_replace') {
                           return (
-                            <span className="px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 text-[10px] font-semibold">
-                              ⚡ JS Replace
+                            <span className="px-2 py-0.5 rounded bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 text-[10px] font-semibold">
+                              JS Replace
                             </span>
                           );
                         }
                         if (act === 'redirect_301') {
                           return (
-                            <span className="px-2 py-0.5 rounded bg-violet-500/10 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 border border-violet-500/25 text-[10px] font-semibold">
-                              🔗 301 Permanent
+                            <span className="px-2 py-0.5 rounded bg-primary-500/10 dark:bg-primary-500/20 text-primary-600 dark:text-primary-400 border border-primary-500/25 text-[10px] font-semibold">
+                              301 Permanent
                             </span>
                           );
                         }
                         if (act === 'redirect_307') {
                           return (
-                            <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 text-[10px] font-semibold">
-                              📦 307 Temporary
+                            <span className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-[10px] font-semibold">
+                              307 Temporary
                             </span>
                           );
                         }
                         return (
-                          <span className="px-2 py-0.5 rounded bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/25 text-[10px] font-semibold">
-                            🔀 302 Redirect
+                          <span className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-white/10 text-[10px] font-semibold">
+                            302 Redirect
                           </span>
                         );
                       })()}

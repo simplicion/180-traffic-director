@@ -98,6 +98,7 @@ model DomainRegistry {
   updatedAt        DateTime  @updatedAt
 
   @@index([domain])
+  @@index([domain, type])
   @@index([userId])
   @@index([type, targetId])
 }
@@ -181,6 +182,7 @@ model TrafficRule {
   link           TrafficLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
 
   @@index([linkId])
+  @@index([linkId, isActive, priority])
   @@index([priority])
   @@index([userId])
 }
@@ -259,6 +261,10 @@ model TrafficLog {
   @@index([linkId, visitorHash, timestamp])
   @@index([linkId, trafficChannel])
   @@index([linkId, decision])
+  @@index([linkId, country, timestamp])
+  @@index([linkId, asn, timestamp])
+  @@index([linkId, integrationMethod, timestamp])
+  @@index([linkId, isUnique, timestamp])
   @@index([timestamp])
   @@index([userId])
 }
@@ -340,6 +346,7 @@ model TrafficPixelLog {
   link           TrafficLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
 
   @@index([linkId, timestamp])
+  @@index([linkId, eventName, timestamp])
   @@index([eventId])
   @@index([userId])
   @@index([platform])

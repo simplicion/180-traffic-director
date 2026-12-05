@@ -3,20 +3,20 @@
 @tailwind utilities;
 
 :root {
-  /* 180 Workspace Enterprise Ad-Tech Theme: Royal Violet & Precision Emerald */
-  --theme-color: #7c3aed;
-  --primary-rgb: 124 58 237;        /* violet-600 */
-  --primary-dark-rgb: 109 40 217;   /* violet-700 */
+  /* 180 Traffic Director Centralized Design System: Logo Blue (#0060FD), Black & White */
+  --theme-color: #0060fd;
+  --primary-rgb: 0 96 253;          /* Logo Blue #0060FD */
+  --primary-dark-rgb: 0 76 224;     /* Deep Logo Blue #004CE0 */
 
-  --secondary: #10b981;             /* emerald-500 */
+  --secondary: #0060fd;
   --secondary-foreground: #ffffff;
 
-  --accent-violet: #7c3aed;
-  --accent-emerald: #10b981;
+  --accent-blue: #0060fd;
+  --accent-blue-light: #388cff;
 
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
+  --success: #0060fd;
+  --warning: #52525b;
+  --danger: #18181b;
 
   --background: #fafafa;
   --foreground: #09090b;
@@ -24,23 +24,23 @@
   --card-foreground: #09090b;
   --border: #e4e4e7;
   --input: #e4e4e7;
-  --ring: #7c3aed;
+  --ring: #0060fd;
   --muted: #f4f4f5;
-  --muted-foreground: #64748b;
+  --muted-foreground: #52525b;
   --radius: 1rem;
 }
 
 .dark {
-  /* 180 Workspace Carbon Obsidian & Imperial Violet Dark Mode */
-  --theme-color: #8b5cf6;
-  --primary-rgb: 139 92 246;        /* violet-500 */
-  --primary-dark-rgb: 124 58 237;   /* violet-600 */
+  /* 180 Traffic Director Carbon Obsidian & Luminous Logo Blue Dark Mode */
+  --theme-color: #2882ff;
+  --primary-rgb: 40 130 255;        /* Luminous Logo Blue #2882FF */
+  --primary-dark-rgb: 0 96 253;     /* Logo Blue #0060FD */
 
-  --secondary: #10b981;
+  --secondary: #2882ff;
   --secondary-foreground: #ffffff;
 
-  --accent-violet: #8b5cf6;
-  --accent-emerald: #34d399;
+  --accent-blue: #2882ff;
+  --accent-blue-light: #6bb0ff;
 
   --background: #090a0f;
   --foreground: #f4f4f5;
@@ -48,9 +48,9 @@
   --card-foreground: #ffffff;
   --border: rgba(255, 255, 255, 0.08);
   --input: rgba(255, 255, 255, 0.12);
-  --ring: #8b5cf6;
+  --ring: #2882ff;
   --muted: #151620;
-  --muted-foreground: #94a3b8;
+  --muted-foreground: #a1a1aa;
 }
 
 @layer base {

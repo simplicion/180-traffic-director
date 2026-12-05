@@ -16,10 +16,10 @@ The visual language of **180 Traffic Director** is modeled after elite, institut
 2. **True Neutral Palette (Light & Dark)**:
    - **Light Mode**: Ultra-crisp off-white / light slate canvas (`bg-[#fafafa]` or `bg-[#f8fafc]`), white cards (`bg-white`), dark slate headings (`text-slate-950`).
    - **Dark Mode**: Deep carbon obsidian base (`bg-[#090a0f]` / `bg-black`), elevated dark surfaces (`bg-[#101117]`, `bg-[#151620]`), neutral light zinc text (`text-zinc-100`).
-3. **Unique Brand Signature Color (Moving Away from Generic Blue)**:
-   - **Primary Action Accent**: **Royal Violet & Imperial Purple** (`#7c3aed` / `#6d28d9` / `#8b5cf6`). Gives the commanding presence of an institutional, high-tier software suite.
-   - **Live Telemetry & Security Accent**: **Precision Emerald** (`#10b981` / `#059669`). Used for edge status indicators, verified shopper routes, high-converting signals, and the platform shield badge.
-   - **Headline Gradients**: Multi-stop gradient moving from deep Royal Violet (`#7c3aed`) through Electric Amethyst (`#a855f7`) to Precision Emerald (`#10b981`).
+3. **Strict 3-Color Signature Palette (Logo Blue + Black + White)**:
+   - **Primary Action Accent**: **180 Logo Blue** (`#0060FD` / `#004CE0` hover / `#2882FF` dark mode). Extracted directly from the official brand emblem (`traffic-director-icon.svg`).
+   - **Neutral Surfaces**: Crisp White (`#FFFFFF` / `#FAFAFA`) and Carbon Obsidian Black (`#090A0F` / `#101117`).
+   - **Zero Emojis & Centralized Tokens**: Use Lucide icons instead of emojis across all UI surfaces, and use centralized CSS tokens (`globals.css`) + `AdaptiveSkeleton.tsx` for all loading states.
 4. **Zero Hardcoded CSS Rule**:
    - Absolutely **NO inline `style={{ ... }}`** for colors, fonts, margins, or padding.
    - Every color, surface, and font size must map directly to centralized design tokens defined in `globals.css` and `tailwind.config.js`.
