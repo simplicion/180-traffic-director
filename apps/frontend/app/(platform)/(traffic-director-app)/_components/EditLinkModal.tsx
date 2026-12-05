@@ -283,7 +283,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
           )}
 
           <p className="text-[11px] text-gray-400 mt-1">
-            Public edge redirect: <code className="text-violet-500 font-mono">{edgeRedirectBase}/r/{slug || '...'}</code>
+            Branded subdomain URL: <code className="text-violet-500 font-mono">https://{slug || '...'}.{defaultEdgeDomain || '180trafficdirector.pro'}</code>
           </p>
         </div>
 

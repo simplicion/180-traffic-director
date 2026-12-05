@@ -369,6 +369,11 @@ export class TrafficLinksService {
     // Server-Side Billing Gatekeeper: Strictly enforce quota & active subscription status
     await TrafficDirectorBillingService.assertCanCreateLink(effectiveUserId);
 
+    const resolvedCustomDomain =
+      data.customDomain && String(data.customDomain).trim()
+        ? String(data.customDomain).trim().toLowerCase()
+        : await this.allocateUniqueSubdomain(cleanedSlug);
+
     const link = await db.trafficLink.create({
       data: {
         userId: effectiveUserId,
@@ -376,7 +381,7 @@ export class TrafficLinksService {
         slug: cleanedSlug,
         description: data.description,
         fallbackUrl: finalFallbackUrl,
-        customDomain: data.customDomain,
+        customDomain: resolvedCustomDomain,
         tags: data.tags || [],
         warmupUntil: data.warmupUntil ? new Date(data.warmupUntil) : undefined,
         rampUpEnabled: data.rampUpEnabled !== undefined ? Boolean(data.rampUpEnabled) : false,
@@ -390,6 +395,26 @@ export class TrafficLinksService {
         rules: true
       }
     });
+
+    if (resolvedCustomDomain && typeof db.domainRegistry?.create === 'function') {
+      try {
+        const existingReg = await db.domainRegistry.findFirst({ where: { domain: resolvedCustomDomain }, select: { id: true } });
+        if (!existingReg) {
+          await db.domainRegistry.create({
+            data: {
+              domain: resolvedCustomDomain,
+              type: 'TRAFFIC_LINK',
+              targetId: link.id,
+              userId: effectiveUserId,
+              status: 'ACTIVE',
+              sslStatus: 'ACTIVE',
+              isApex: false,
+              verifiedAt: new Date(),
+            }
+          });
+        }
+      } catch (e) {}
+    }
 
     if (data.cloakedUrl || data.safePageUrl) {
       try {
@@ -538,5 +563,57 @@ export class TrafficLinksService {
     }
 
     return { available: false, slug: cleanSlug, reason: 'This slug is already in use.' };
+  }
+
+  private static readonly RESERVED_SUBDOMAINS = new Set([
+    'www', 'api', 'pay', 'app', 'admin', 'mail', 'cdn', 'static', 'assets',
+    'docs', 'blog', 'status', 'dashboard', 'auth', 'sso', 'edge', 'portal', 'ns1', 'ns2'
+  ]);
+
+  /**
+   * Allocates a collision-free, non-reserved platform subdomain for a newly created Smart Link.
+   */
+  static async allocateUniqueSubdomain(rawSlug: string, edgeRootDomain?: string): Promise<string> {
+    const edgeRoot = (
+      edgeRootDomain ||
+      process.env.EDGE_ROOT_DOMAIN ||
+      process.env.DEFAULT_EDGE_DOMAIN ||
+      '180trafficdirector.pro'
+    )
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/+$/, '');
+
+    const baseLabel =
+      rawSlug
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || 'go';
+
+    const candidates: string[] = [];
+    if (!this.RESERVED_SUBDOMAINS.has(baseLabel)) {
+      candidates.push(`${baseLabel}.${edgeRoot}`);
+    }
+    for (let i = 1; i <= 25; i++) {
+      candidates.push(`${baseLabel}-${i}.${edgeRoot}`);
+    }
+    candidates.push(`${baseLabel}-${Math.floor(100 + Math.random() * 900)}.${edgeRoot}`);
+    candidates.push(`${baseLabel}-${Date.now().toString(36).slice(-4)}.${edgeRoot}`);
+
+    for (const candidate of candidates) {
+      const [existingLink, existingDomain] = await Promise.all([
+        db.trafficLink.findFirst({ where: { customDomain: candidate }, select: { id: true } }),
+        typeof db.domainRegistry?.findFirst === 'function'
+          ? db.domainRegistry.findFirst({ where: { domain: candidate }, select: { id: true } })
+          : Promise.resolve(null),
+      ]);
+      if (!existingLink && !existingDomain) {
+        return candidate;
+      }
+    }
+
+    return `${baseLabel}-${Date.now().toString(36)}.${edgeRoot}`;
   }
 }

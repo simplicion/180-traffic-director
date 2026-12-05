@@ -388,7 +388,7 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
           )}
 
           <p className="text-[11px] text-gray-400 mt-1">
-            Public edge redirect: <code className="text-violet-500 font-mono">{edgeRedirectBase}/r/{slug || '...'}</code>
+            Auto-created branded subdomain: <code className="text-violet-500 font-mono">https://{slug || '...'}.{defaultEdgeDomain || '180trafficdirector.pro'}</code>
           </p>
         </div>
 

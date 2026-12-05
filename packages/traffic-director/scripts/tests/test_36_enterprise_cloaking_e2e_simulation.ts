@@ -5,8 +5,10 @@ import {
   DecisionEngine,
   ClientShieldGenerator,
   ReverseProxyService,
+  TrafficLinksService,
   EvaluatableLink,
 } from '../../src/index';
+import { prisma } from '@workspace/db';
 
 async function runSimulation() {
   console.log('=== [TEST 36] Enterprise Cloaking Full E2E Simulation ===\n');
@@ -283,6 +285,26 @@ async function runSimulation() {
   });
   assert(obfTagJs.length > 5000, 'Obfuscated anti-flicker tag JS should build cleanly');
   console.log('   -> Anti-Flicker Curtain & obfuscated bundle generated and verified cleanly.');
+
+  // 10. Auto-Subdomain Allocation & Duplicate/Reserved Prevention
+  console.log('10. Testing Auto-Subdomain Allocation & Duplicate Prevention...');
+  const origLinkFindFirst = prisma.trafficLink.findFirst;
+  const origRegFindFirst = prisma.domainRegistry.findFirst;
+  try {
+    const taken = new Set(['ecommerce.180trafficdirector.pro', 'ecommerce-1.180trafficdirector.pro']);
+    (prisma.trafficLink as any).findFirst = async (args: any) => (taken.has(args?.where?.customDomain) ? { id: 'existing' } : null);
+    (prisma.domainRegistry as any).findFirst = async () => null;
+
+    const allocated = await TrafficLinksService.allocateUniqueSubdomain('ecommerce', '180trafficdirector.pro');
+    assert.strictEqual(allocated, 'ecommerce-2.180trafficdirector.pro', 'Should auto-increment around colliding subdomains');
+
+    const reservedCheck = await TrafficLinksService.allocateUniqueSubdomain('api', '180trafficdirector.pro');
+    assert.strictEqual(reservedCheck, 'api-1.180trafficdirector.pro', 'Should never assign reserved subdomains like api/www/pay');
+    console.log('   -> Auto-subdomain allocation handled collisions (ecommerce-2) and reserved hosts (api-1) cleanly.');
+  } finally {
+    (prisma.trafficLink as any).findFirst = origLinkFindFirst;
+    (prisma.domainRegistry as any).findFirst = origRegFindFirst;
+  }
 
   console.log('\n[PASS] ALL ENTERPRISE CLOAKING SIMULATION ASSERTIONS PASSED!');
 }

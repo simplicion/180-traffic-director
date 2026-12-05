@@ -986,39 +986,14 @@ serve_safe_page($config);
       <Drawer
         isOpen={isOpen}
         onClose={onClose}
-        title={activeTab === 'smart_link' ? 'Smart Link Deployment' : 'Script & Code Injection'}
-        description={customDomain ? `${linkName} (${cleanDomainHost(customDomain)})` : `${linkName} (/r/${slug})`}
+        title="Connect & Deploy"
+        description={
+          customDomain
+            ? `${linkName} (${cleanDomainHost(customDomain)})`
+            : `${linkName} (${slug}.${getDefaultEdgeDomain() || '180trafficdirector.pro'})`
+        }
         maxWidth="max-w-xl"
       >
-        <div className="px-5 pt-3">
-          <div className="grid grid-cols-2 p-1 bg-gray-100 dark:bg-zinc-800 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setActiveTab('smart_link')}
-              className={`py-2 px-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition cursor-pointer ${
-                activeTab === 'smart_link'
-                  ? 'bg-white dark:bg-zinc-900 text-violet-600 dark:text-violet-400 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Smart Link Setup</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('script_injection')}
-              className={`py-2 px-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition cursor-pointer ${
-                activeTab === 'script_injection'
-                  ? 'bg-white dark:bg-zinc-900 text-purple-600 dark:text-purple-400 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
-              }`}
-            >
-              <Code className="w-3.5 h-3.5" />
-              <span>Script Injection</span>
-            </button>
-          </div>
-        </div>
-
         <div className="p-5 space-y-4">
           {!hasRules && (
             <div className="p-3.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
@@ -1054,9 +1029,81 @@ serve_safe_page($config);
             </div>
           )}
 
-          {/* VIEW 1: CODE INJECTION */}
-          {activeTab === 'script_injection' && (
-            <div className="space-y-3.5 animate-in fade-in duration-200">
+          {/* Custom Domain & Subdomain Card (Above Integration Method — Single Panel) */}
+          <div className="p-4 rounded-xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400">
+                  <Globe className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                    Custom Domain &amp; Subdomain
+                    {customDomain && (
+                      <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.2 rounded-full font-semibold">
+                        Connected
+                      </span>
+                    )}
+                  </h4>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    {customDomain
+                      ? `Routing via ${cleanDomainHost(customDomain)}`
+                      : 'Assign a branded domain or auto-generated platform subdomain.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {customDomain ? (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={brandedUrl || ''}
+                    className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-800 dark:text-gray-200 select-all font-medium"
+                  />
+                  <button
+                    type="button"
+                    disabled={isDeploymentLocked}
+                    onClick={() => copyToClipboard(brandedUrl || '', 'branded')}
+                    className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+                  >
+                    {copiedType === 'branded' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    Copy
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <span className="text-[11px] text-gray-500 font-mono">
+                    Host: <strong>{cleanDomainHost(customDomain)}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsDomainManagerOpen(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+                  >
+                    <Settings2 className="w-3.5 h-3.5" />
+                    Manage Settings
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsDomainManagerOpen(true)}
+                  className="w-full py-2.5 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold transition border border-gray-200 dark:border-zinc-800 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Globe className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                  Configure Custom Domain or Subdomain
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Script & Gateway Integration Section */}
+          <div className="space-y-3.5">
               {/* Domain Switcher */}
               {renderDomainSelector('Cloaking Host & Edge Domain')}
 
@@ -1273,123 +1320,7 @@ serve_safe_page($config);
                   </div>
                 );
               })()}
-            </div>
-          )}
-
-          {/* VIEW 2: SMART LINK */}
-          {activeTab === 'smart_link' && (
-            <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <p className="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
-                  <strong>Smart Link Setup (Zero Code):</strong> Submit your connected domain/subdomain URL to ad networks. Meta/Google review bots will automatically see your compliant safe page directly on your custom domain with <strong>HTTP 200 OK</strong> without touching any website code.
-                </p>
-              </div>
-
-              {/* Card 1: Custom Domain / Subdomain */}
-              <div className="p-4 rounded-xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 space-y-3 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400">
-                      <Globe className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                        Custom Domain & Subdomain
-                        {customDomain && (
-                          <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.2 rounded-full font-semibold">
-                            Connected
-                          </span>
-                        )}
-                      </h4>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                        {customDomain 
-                          ? `Routing via ${customDomain}`
-                          : 'Use your own branded domain or an instant platform subdomain.'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {customDomain ? (
-                  <div className="space-y-2.5 pt-1">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        value={brandedUrl || ''}
-                        className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-800 dark:text-gray-200 select-all font-medium"
-                      />
-                      <button
-                        onClick={() => copyToClipboard(brandedUrl || '', 'branded')}
-                        className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs"
-                      >
-                        {copiedType === 'branded' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        Copy
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs pt-0.5">
-                      <span className="text-[11px] text-gray-500 font-mono">
-                        Host: <strong>{customDomain}</strong>
-                      </span>
-                      <button
-                        onClick={() => setIsDomainManagerOpen(true)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline"
-                      >
-                        <Settings2 className="w-3.5 h-3.5" />
-                        Manage Settings
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="pt-1">
-                    <button
-                      onClick={() => setIsDomainManagerOpen(true)}
-                      className="w-full py-2.5 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold transition border border-gray-200 dark:border-zinc-800 flex items-center justify-center gap-2"
-                    >
-                      <Globe className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                      Configure Custom Domain or Subdomain
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Domain Switcher */}
-              {renderDomainSelector('Direct Smart Link Edge Domain')}
-
-              {/* Card 2: Direct Smart Link */}
-              <div className="p-4 rounded-xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 space-y-3 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400">
-                      <MonitorSmartphone className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-gray-900 dark:text-white">Direct Smart Link</h4>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400">Standard edge redirect link</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    readOnly
-                    value={activeSmartLinkUrl}
-                    className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-800 dark:text-gray-200 select-all font-medium"
-                  />
-                  <button
-                    onClick={() => copyToClipboard(activeSmartLinkUrl, 'direct')}
-                    className="px-3.5 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs"
-                  >
-                    {copiedType === 'direct' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    Copy
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+          </div>
         </div>
       </Drawer>
 
