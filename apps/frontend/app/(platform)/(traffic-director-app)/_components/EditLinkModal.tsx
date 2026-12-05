@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Settings, Sparkles, ArrowRightLeft, Eye, CheckCircle2, XCircle, Loader2, Upload, FileCode2 } from 'lucide-react';
+import { Settings, Sparkles, ArrowRightLeft, Eye, CheckCircle2, XCircle, Loader2, Upload, FileCode2, Globe, FolderOpen } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Drawer } from '@/components/ui/Drawer';
@@ -22,8 +22,9 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
   const [slugStatus, setSlugStatus] = useState<'idle' | 'checking' | 'available' | 'unavailable' | 'invalid'>('idle');
   const [slugMessage, setSlugMessage] = useState('');
   const [fallbackUrl, setFallbackUrl] = useState('');
+  const [safePageSourceMode, setSafePageSourceMode] = useState<'url' | 'local_file' | 'hosted_html'>('url');
+  const [safePageLocalPath, setSafePageLocalPath] = useState('safe.html');
   const [safePageHtml, setSafePageHtml] = useState('');
-  const [showSafeHtmlEditor, setShowSafeHtmlEditor] = useState(false);
   const [safePageProxyMode, setSafePageProxyMode] = useState(false);
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,9 +33,11 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
     if (link) {
       setName(link.name || '');
       setSlug(link.slug || '');
-      setFallbackUrl(link.fallbackUrl || '');
+      setFallbackUrl(link.fallbackUrl === 'https://safe-page.internal' ? '' : (link.fallbackUrl || ''));
+      const inferredMode = link.safePageSourceMode || (link.safePageHtml ? 'hosted_html' : 'url');
+      setSafePageSourceMode(inferredMode as 'url' | 'local_file' | 'hosted_html');
+      setSafePageLocalPath(link.safePageLocalPath || 'safe.html');
       setSafePageHtml(link.safePageHtml || '');
-      setShowSafeHtmlEditor(Boolean(link.safePageHtml));
       setSafePageProxyMode(Boolean(link.safePageProxyMode));
       setDescription(link.description || '');
       setSlugStatus('available');
@@ -89,9 +92,16 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
     return () => clearTimeout(timer);
   }, [slug, link]);
 
+  const hasSafePageTarget =
+    safePageSourceMode === 'url'
+      ? Boolean(fallbackUrl.trim())
+      : safePageSourceMode === 'local_file'
+      ? Boolean(safePageLocalPath.trim())
+      : Boolean(safePageHtml.trim());
+
   const isFormValid = Boolean(
     name.trim() &&
-    (fallbackUrl.trim() || safePageHtml.trim()) &&
+    hasSafePageTarget &&
     slug.trim() &&
     slugStatus === 'available'
   );
@@ -103,7 +113,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setSafePageHtml(reader.result);
-        setShowSafeHtmlEditor(true);
+        setSafePageSourceMode('hosted_html');
         toast.success(`Loaded Safe Page HTML (${file.name})`);
       }
     };
@@ -130,7 +140,9 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
         name: name.trim(),
         slug: slug.toLowerCase().replace(/[^a-z0-9-_]/g, '-'),
         fallbackUrl: fallbackUrl.trim() ? ensureExternalUrl(fallbackUrl) : 'https://safe-page.internal',
-        safePageHtml: safePageHtml.trim() ? safePageHtml : null,
+        safePageSourceMode,
+        safePageLocalPath: safePageSourceMode === 'local_file' ? (safePageLocalPath.trim() || 'safe.html') : (safePageLocalPath.trim() || null),
+        safePageHtml: safePageSourceMode === 'hosted_html' && safePageHtml.trim() ? safePageHtml : null,
         safePageProxyMode,
         description: description.trim() || undefined
       });
@@ -275,62 +287,143 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
           </p>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-            Default Fallback Destination URL {!safePageHtml.trim() && <span className="text-rose-500">*</span>}
+        <div className="space-y-3">
+          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+            Safe Page Source <span className="text-rose-500">*</span>
           </label>
-          <input
-            type="url"
-            required={!safePageHtml.trim()}
-            placeholder="https://example.com/main-landing"
-            value={fallbackUrl}
-            onChange={(e) => setFallbackUrl(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
-          />
-          <p className="text-[11px] text-gray-400 mt-1">Served when zero custom rules match or when cloud crawler filtering intercepts.</p>
-        </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setSafePageSourceMode('url')}
+              className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                safePageSourceMode === 'url'
+                  ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
+                  : 'border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <Globe className="w-3.5 h-3.5 text-violet-500" />
+                <span>Live Safe URL</span>
+              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Reverse proxy external link</p>
+            </button>
 
-        <div className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-900/50 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <FileCode2 className="w-3.5 h-3.5 text-emerald-500" />
-              <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">Built-In Static Safe Page HTML (Optional)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-[11px] font-semibold text-gray-700 dark:text-gray-200 hover:border-violet-400 cursor-pointer transition">
-                <Upload className="w-3 h-3" />
-                <span>Upload .html</span>
-                <input type="file" accept=".html,.htm,text/html" onChange={handleSafeHtmlUpload} className="hidden" />
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowSafeHtmlEditor(!showSafeHtmlEditor)}
-                className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
-              >
-                {showSafeHtmlEditor ? 'Hide HTML' : safePageHtml ? 'Edit HTML' : 'Paste HTML'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSafePageSourceMode('local_file')}
+              className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                safePageSourceMode === 'local_file'
+                  ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
+                  : 'border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <FolderOpen className="w-3.5 h-3.5 text-amber-500" />
+                <span>Local Folder File</span>
+              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">safe.html next to index.php</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSafePageSourceMode('hosted_html')}
+              className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                safePageSourceMode === 'hosted_html'
+                  ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
+                  : 'border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <FileCode2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Hosted HTML</span>
+              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Upload or paste HTML</p>
+            </button>
           </div>
-          {safePageHtml.trim() && (
-            <div className="flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-              <span>Hosted Safe Page active ({safePageHtml.length.toLocaleString()} chars — served 200 OK to bots)</span>
-              <button type="button" onClick={() => setSafePageHtml('')} className="text-rose-500 hover:underline cursor-pointer">
-                Clear
-              </button>
+
+          {safePageSourceMode === 'url' && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+                Default Fallback Destination URL <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="url"
+                required
+                placeholder="https://example.com/main-landing"
+                value={fallbackUrl}
+                onChange={(e) => setFallbackUrl(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+              />
+              <p className="text-[11px] text-gray-400 mt-1">Served via reverse proxy or 302 when bots arrive or rules do not match.</p>
             </div>
           )}
-          {showSafeHtmlEditor && (
-            <textarea
-              rows={4}
-              placeholder="<!DOCTYPE html><html>...</html>"
-              value={safePageHtml}
-              onChange={(e) => setSafePageHtml(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-900 text-xs font-mono text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:outline-none"
-            />
+
+          {safePageSourceMode === 'local_file' && (
+            <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20 space-y-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-1.5">
+                  Safe Page File / Folder Path <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="safe.html  or  /pages/clean.html  or  white_page.php"
+                  value={safePageLocalPath}
+                  onChange={(e) => setSafePageLocalPath(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white text-xs font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                />
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                  Place this file alongside <code className="text-violet-600 dark:text-violet-400 font-semibold">index.php</code> in your domain root folder. <code className="font-semibold">index.php</code> runs it directly at HTTP 200 OK when safe mode triggers.
+                </p>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider mb-1">
+                  Backup Live Fallback URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://example.com/safe-backup (used if Smart Link /r/ URL is opened directly)"
+                  value={fallbackUrl}
+                  onChange={(e) => setFallbackUrl(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white text-xs focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {safePageSourceMode === 'hosted_html' && (
+            <div className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-900/50 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <FileCode2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">Built-In Static Safe Page HTML</span>
+                </div>
+                <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-[11px] font-semibold text-gray-700 dark:text-gray-200 hover:border-violet-400 cursor-pointer transition">
+                  <Upload className="w-3 h-3" />
+                  <span>Upload .html</span>
+                  <input type="file" accept=".html,.htm,text/html" onChange={handleSafeHtmlUpload} className="hidden" />
+                </label>
+              </div>
+              {safePageHtml.trim() && (
+                <div className="flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span>Hosted Safe Page active ({safePageHtml.length.toLocaleString()} chars — served 200 OK to bots)</span>
+                  <button type="button" onClick={() => setSafePageHtml('')} className="text-rose-500 hover:underline cursor-pointer">
+                    Clear
+                  </button>
+                </div>
+              )}
+              <textarea
+                rows={4}
+                placeholder="<!DOCTYPE html><html>...</html>"
+                value={safePageHtml}
+                onChange={(e) => setSafePageHtml(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-900 text-xs font-mono text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:outline-none"
+              />
+            </div>
           )}
         </div>
 
-        {link?.shieldMode !== 'client_shield' && (
+        {safePageSourceMode === 'url' && link?.shieldMode !== 'client_shield' && (
           <div>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
               Fallback Delivery Action

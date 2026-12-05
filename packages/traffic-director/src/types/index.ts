@@ -161,6 +161,8 @@ export interface CreateTrafficLinkDTO {
   shieldMode?: 'server' | 'client_shield' | 'hybrid';
   datacenterBlocked?: boolean;
   safePageProxyMode?: boolean;
+  safePageSourceMode?: 'url' | 'local_file' | 'hosted_html';
+  safePageLocalPath?: string | null;
   reviewMode?: boolean;
   safePageHtml?: string | null;
   threatFeeds?: LinkThreatFeedsConfig | Record<string, boolean>;
@@ -181,6 +183,8 @@ export interface UpdateTrafficLinkDTO {
   shieldMode?: 'server' | 'client_shield' | 'hybrid';
   datacenterBlocked?: boolean;
   safePageProxyMode?: boolean;
+  safePageSourceMode?: 'url' | 'local_file' | 'hosted_html';
+  safePageLocalPath?: string | null;
   reviewMode?: boolean;
   safePageHtml?: string | null;
   threatFeeds?: LinkThreatFeedsConfig | Record<string, boolean>;

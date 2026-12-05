@@ -313,6 +313,9 @@ export default function SmartLinkRuleCanvasPage() {
         linkName={linkData.name}
         linkId={linkId}
         customDomain={linkData.customDomain}
+        fallbackUrl={linkData.fallbackUrl}
+        safePageSourceMode={linkData.safePageSourceMode}
+        safePageLocalPath={linkData.safePageLocalPath}
         shieldMode={shieldMode}
         initialTab={embedModalTab}
         onDomainUpdated={() => fetchLinkDetails()}

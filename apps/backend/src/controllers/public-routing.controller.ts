@@ -142,7 +142,8 @@ export class PublicRoutingController {
       }
 
       // 5b. Built-in Static Safe Page Hosting (HTTP 200 OK direct HTML response on fallback)
-      if (result.isFallback && !subpath && (link as any).safePageHtml) {
+      const effectiveSafeSourceMode = (link as any).safePageSourceMode || ((link as any).safePageHtml ? 'hosted_html' : 'url');
+      if (result.isFallback && !subpath && (link as any).safePageHtml && effectiveSafeSourceMode === 'hosted_html') {
         res.removeHeader('Cross-Origin-Opener-Policy');
         res.removeHeader('Cross-Origin-Resource-Policy');
         res.removeHeader('Content-Security-Policy');
@@ -576,7 +577,9 @@ export class PublicRoutingController {
 
       const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
       const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'api.180trafficdirector.pro';
-      const safePageHostedUrl = (result.isFallback && (link as any).safePageHtml)
+      const safePageSourceMode = ((link as any).safePageSourceMode as 'url' | 'local_file' | 'hosted_html') || ((link as any).safePageHtml ? 'hosted_html' : 'url');
+      const safePageLocalPath = (link as any).safePageLocalPath || null;
+      const safePageHostedUrl = (result.isFallback && (link as any).safePageHtml && safePageSourceMode === 'hosted_html')
         ? `${proto}://${host}/r/_proxy/safe/${encodeURIComponent(link.slug)}`
         : null;
 
@@ -586,6 +589,8 @@ export class PublicRoutingController {
         success: true,
         route: result.isFallback ? 'fallback' : 'target',
         destinationUrl: result.destinationUrl,
+        safePageSourceMode,
+        safePageLocalPath,
         safePageHostedUrl,
         actionType: safePageHostedUrl ? 'proxy_safe_page' : result.actionType,
         matchedRule: result.matchedRuleName || null,

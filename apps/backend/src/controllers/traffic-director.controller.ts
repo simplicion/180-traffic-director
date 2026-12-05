@@ -303,12 +303,12 @@ export class TrafficDirectorController {
       const { 
         name, slug, description, fallbackUrl, customDomain, tags,
         warmupUntil, rampUpEnabled, rampUpDurationHours, shieldMode, datacenterBlocked,
-        safePageProxyMode, reviewMode, safePageHtml, threatFeeds, customThreatList
+        safePageProxyMode, safePageSourceMode, safePageLocalPath, reviewMode, safePageHtml, threatFeeds, customThreatList
       } = req.body;
 
-      const resolvedFallbackUrl = fallbackUrl || (safePageHtml ? 'https://safe-page.internal' : '');
+      const resolvedFallbackUrl = fallbackUrl || (safePageHtml || safePageSourceMode === 'local_file' ? 'https://safe-page.internal' : '');
       if (!name || !slug || !resolvedFallbackUrl) {
-        return res.status(400).json({ success: false, error: 'Name, slug, and either fallbackUrl or safePageHtml are required' });
+        return res.status(400).json({ success: false, error: 'Name, slug, and Safe Page configuration are required' });
       }
 
       const result = await TrafficLinksService.createLink(userId, {
@@ -325,6 +325,8 @@ export class TrafficDirectorController {
         shieldMode,
         datacenterBlocked,
         safePageProxyMode,
+        safePageSourceMode,
+        safePageLocalPath,
         reviewMode,
         safePageHtml,
         threatFeeds,

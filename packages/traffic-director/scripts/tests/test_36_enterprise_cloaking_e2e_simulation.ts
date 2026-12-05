@@ -241,6 +241,29 @@ async function runSimulation() {
     globalThis.fetch = origFetch;
   }
 
+  // 8. Standalone index.php Safe Page Source Mode Verification
+  console.log('8. Testing Standalone index.php generator (Live URL vs Local Folder File)...');
+  const phpLocal = ClientShieldGenerator.generateStandalonePhpFile({
+    slug: 'promo-php',
+    apiBaseUrl: 'https://api.180trafficdirector.pro',
+    safePageSourceMode: 'local_file',
+    safePageLocalPath: '/pages/white_page.html',
+    fallbackUrl: 'https://safe.example.com',
+  });
+  assert(phpLocal.includes("'safe_mode'    => 'local_file'"), 'PHP generator must embed safe_mode local_file');
+  assert(phpLocal.includes("'local_path'   => 'pages/white_page.html'"), 'PHP generator must strip leading slash safely');
+  assert(phpLocal.includes("sanitize_local_file"), 'PHP generator must guard against path traversal');
+  assert(phpLocal.includes("/r/_proxy/stream"), 'PHP generator must proxy remote URLs through /r/_proxy/stream');
+
+  const phpUrl = ClientShieldGenerator.generateStandalonePhpFile({
+    slug: 'promo-php',
+    apiBaseUrl: 'https://api.180trafficdirector.pro',
+    safePageSourceMode: 'url',
+    fallbackUrl: 'https://safe.example.com',
+  });
+  assert(phpUrl.includes("'safe_mode'    => 'url'"), 'PHP generator must embed safe_mode url');
+  console.log('   -> Standalone index.php respects Live Safe URL and Local Folder File modes with traversal protection.');
+
   console.log('\n[PASS] ALL ENTERPRISE CLOAKING SIMULATION ASSERTIONS PASSED!');
 }
 

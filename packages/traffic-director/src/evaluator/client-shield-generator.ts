@@ -370,8 +370,23 @@ add_action('template_redirect', function() {
   /**
    * Generates a drop-in standalone index.php gateway for Apache, Nginx, cPanel, or LiteSpeed servers
    */
-  static generateStandalonePhpFile(config: { slug: string; apiBaseUrl: string }): string {
-    const { slug, apiBaseUrl } = config;
+  static generateStandalonePhpFile(config: {
+    slug: string;
+    apiBaseUrl: string;
+    safePageSourceMode?: 'url' | 'local_file' | 'hosted_html';
+    safePageLocalPath?: string;
+    fallbackUrl?: string;
+  }): string {
+    const {
+      slug,
+      apiBaseUrl,
+      safePageSourceMode = 'url',
+      safePageLocalPath = 'safe.html',
+      fallbackUrl = '',
+    } = config;
+    const cleanApi = apiBaseUrl.replace(/\/+$/, '');
+    const cleanLocal = (safePageLocalPath || 'safe.html').replace(/['"\\]/g, '').replace(/^\/+/, '');
+    const cleanFallback = (fallbackUrl || '').replace(/['"\\]/g, '');
     return `<?php
 /**
  * ============================================================================
@@ -379,27 +394,28 @@ add_action('template_redirect', function() {
  * ============================================================================
  * 
  * 📍 DEPLOYMENT INSTRUCTIONS:
- * 1. Upload this file as index.php to your web server (Apache, Nginx, cPanel, LiteSpeed).
- * 2. Place your compliant Safe Page HTML as safe.html or white_page.html in the same directory.
- *    (Alternatively, if your Safe Page is a remote URL, the gateway will transparently reverse-proxy it).
+ * 1. Upload this file as index.php to your web server root (public_html).
+ * 2. In your Smart Link settings, choose either:
+ *    - "Live Safe Link (URL)" -> Automatically reverse-proxies your external Safe URL (200 OK).
+ *    - "Local Folder File"    -> Serves your local file (e.g. ${cleanLocal || 'safe.html'}) directly from this folder (200 OK).
+ * 3. Settings synchronize dynamically on every request without re-uploading index.php!
  * 
  * 🛡️ HOW IT WORKS:
- * - When an Ad Review bot (Meta Crawler, Google AdsBot, TikTok Bot) or Datacenter/Spy IP arrives:
- *   HTTP 200 OK is returned with the compliant Safe Page without changing the URL.
- * - When a real human visitor arrives:
- *   They are routed to your Offer/Target Page (via 302 Redirect or transparent Reverse-Proxy).
- * 
- * 🔒 ZERO FOOTPRINT:
- * 100% Server-side evaluation. View-source displays pure clean HTML. No JavaScript trackers.
+ * - Ad Review bots / bots / non-qualifying traffic -> Safe Page served at HTTP 200 OK on your exact domain.
+ * - Qualifying human traffic -> Routed to Target Offer (HTTP 302 or transparent 200 OK Proxy).
  */
 
-// Configuration
+// Default Fail-Open Configuration (also auto-updated live via API response)
 $config = [
     'slug'         => '${slug}',
-    'api_endpoint' => '${apiBaseUrl.replace(/\/+$/, '')}/api/v1/traffic-director/evaluate/${slug}',
+    'api_endpoint' => '${cleanApi}/api/v1/traffic-director/evaluate/${slug}',
+    'proxy_stream' => '${cleanApi}/r/_proxy/stream',
     'timeout_sec'  => 1.5,
-    'local_safe'   => __DIR__ . '/safe.html',     // Local safe page fallback if present
-    'white_page'   => __DIR__ . '/white_page.html' // Alternate local safe page
+    'safe_mode'    => '${safePageSourceMode}',
+    'local_path'   => '${cleanLocal || 'safe.html'}',
+    'fallback_url' => '${cleanFallback}',
+    'local_safe'   => __DIR__ . '/safe.html',
+    'white_page'   => __DIR__ . '/white_page.html'
 ];
 
 // 1. Resolve Real Visitor IP (Handles Cloudflare, Reverse Proxies & Load Balancers)
@@ -423,35 +439,92 @@ function get_client_ip() {
     return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 }
 
-// 2. Fallback Safe Page Handler
-function serve_safe_page($config, $fallback_url = '') {
-    if (file_exists($config['local_safe'])) {
-        include $config['local_safe'];
-        exit;
+function sanitize_local_file($rel_path) {
+    $clean = str_replace(["\0", "\\\\"], [''], trim((string)$rel_path));
+    $clean = ltrim(preg_replace('/\\.\\.+/', '', $clean), '/');
+    if (empty($clean)) return null;
+    $full = __DIR__ . '/' . $clean;
+    if (is_file($full) && basename($full) !== basename(__FILE__)) {
+        return $full;
     }
-    if (file_exists($config['white_page'])) {
-        include $config['white_page'];
-        exit;
-    }
-    if (!empty($fallback_url)) {
-        if (function_exists('curl_init')) {
-            $ch = curl_init($fallback_url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_USERAGENT, $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0');
-            $html = curl_exec($ch);
-            $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if ($http_code === 200 && $html) {
-                http_response_code(200);
-                echo $html;
-                exit;
-            }
+    return null;
+}
+
+function serve_remote_url_200($url, $config) {
+    if (empty($url)) return false;
+    if (function_exists('curl_init')) {
+        // First try stream proxy so relative ./assets/ CSS & images render properly
+        $stream_url = $config['proxy_stream'] . '?url=' . urlencode($url);
+        $ch = curl_init($stream_url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 4);
+        curl_setopt($ch, CURLOPT_USERAGENT, $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0');
+        $html = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($http_code === 200 && !empty($html)) {
+            http_response_code(200);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate');
+            echo $html;
+            exit;
         }
-        header("Location: " . $fallback_url, true, 302);
-        exit;
     }
+    header("Location: " . $url, true, 302);
+    exit;
+}
+
+// 2. Dynamic Safe Page Handler (Respects Live Dashboard Mode: local_file | hosted_html | url)
+function serve_safe_page($config, $data = []) {
+    $mode = $data['safePageSourceMode'] ?? $config['safe_mode'] ?? 'url';
+    $local_rel = $data['safePageLocalPath'] ?? $config['local_path'] ?? 'safe.html';
+    $fallback_url = $data['destinationUrl'] ?? $config['fallback_url'] ?? '';
+
+    if ($mode === 'local_file') {
+        $chosen = sanitize_local_file($local_rel);
+        if ($chosen) {
+            http_response_code(200);
+            include $chosen;
+            exit;
+        }
+    }
+
+    if ($mode === 'hosted_html' && !empty($data['safePageHostedUrl']) && function_exists('curl_init')) {
+        $ch = curl_init($data['safePageHostedUrl']);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+        $html = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($code === 200 && !empty($html)) {
+            http_response_code(200);
+            header('Content-Type: text/html; charset=utf-8');
+            echo $html;
+            exit;
+        }
+    }
+
+    if ($mode === 'url' && !empty($fallback_url) && $fallback_url !== 'https://safe-page.internal') {
+        serve_remote_url_200($fallback_url, $config);
+    }
+
+    // Secondary fail-safe: check custom path, safe.html, or white_page.html on disk
+    foreach ([$local_rel, 'safe.html', 'white_page.html'] as $candidate) {
+        $f = sanitize_local_file($candidate);
+        if ($f) {
+            http_response_code(200);
+            include $f;
+            exit;
+        }
+    }
+
+    if (!empty($fallback_url) && $fallback_url !== 'https://safe-page.internal') {
+        serve_remote_url_200($fallback_url, $config);
+    }
+
     http_response_code(200);
     echo '<!DOCTYPE html><html><head><title>Welcome</title></head><body><h1>Welcome to our site</h1></body></html>';
     exit;
@@ -490,7 +563,7 @@ curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
 curl_setopt($ch, CURLOPT_TIMEOUT, $config['timeout_sec']);
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.0');
+curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.1');
 
 $response = curl_exec($ch);
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -504,16 +577,7 @@ if ($http_code === 200 && $response) {
 
         // Transparent Reverse-Proxy Mode (Loads offer without changing browser URL)
         if ($action === 'proxy_target_offer' || $action === 'rewrite' || strpos($action, 'proxy') !== false) {
-            $ch = curl_init($dest);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_USERAGENT, $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0');
-            $body = curl_exec($ch);
-            curl_close($ch);
-            http_response_code(200);
-            echo $body;
-            exit;
+            serve_remote_url_200($dest, $config);
         }
 
         // Standard 302 Redirect
@@ -522,11 +586,11 @@ if ($http_code === 200 && $response) {
             exit;
         }
     }
-    // Evaluated as bot, moderator, or fallback -> Serve clean safe page
-    serve_safe_page($config, $data['destinationUrl'] ?? '');
+    // Evaluated as bot, moderator, or fallback -> Serve configured safe page
+    serve_safe_page($config, $data ?? []);
 }
 
-// Fail-open default: serve safe page
+// Fail-open default: serve configured safe page
 serve_safe_page($config);
 ?>`;
   }
@@ -580,6 +644,20 @@ export default async function middleware(request) {
       const data = await res.json();
       const action = (data?.actionType || '').toLowerCase();
       const isProxyAction = action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.includes('proxy');
+
+      // Local folder file override on fallback (e.g. safe.html or /landing/white.html inside host root)
+      if (data?.route === 'fallback' && data?.safePageSourceMode === 'local_file' && data?.safePageLocalPath) {
+        const cleanLocal = '/' + data.safePageLocalPath.replace(/^\/+/, '');
+        if (new URL(url).pathname !== cleanLocal) {
+          const localRes = await fetch(new URL(cleanLocal, url), { signal: AbortSignal.timeout(2000) });
+          if (localRes.ok) {
+            return new Response(await localRes.text(), {
+              status: 200,
+              headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+            });
+          }
+        }
+      }
 
       // Hosted Safe Page override (fallback + uploaded static safePageHtml)
       if (data?.route === 'fallback' && data?.safePageHostedUrl) {
