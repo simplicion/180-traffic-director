@@ -213,8 +213,8 @@ export default function TrafficDirectorLandingPage() {
       />
 
       {/* Hero Section (Inspired by Keitaro Benchmark) */}
-      <section className="relative pt-16 pb-16 md:pt-24 md:pb-20 overflow-hidden">
-        <div className="container mx-auto px-4 sm:px-6 max-w-5xl text-center">
+      <section className="relative pt-20 pb-20 md:pt-28 md:pb-24 overflow-hidden">
+        <div className="relative z-10 container mx-auto px-4 sm:px-6 max-w-5xl text-center">
           
           {/* Segmented Pill Switcher (Track / Analyze / Optimize / Scale) */}
           <div className="inline-block mb-8">

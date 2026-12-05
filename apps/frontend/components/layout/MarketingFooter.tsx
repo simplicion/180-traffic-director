@@ -2,93 +2,84 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ShieldCheck, Globe, Activity, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
+
+interface FooterLink {
+  label: string;
+  href: string;
+  external?: boolean;
+}
+
+interface FooterSection {
+  title: string;
+  links: FooterLink[];
+}
 
 export function MarketingFooter() {
-  const footerSections = [
+  const footerSections: FooterSection[] = [
     {
       title: 'Product',
       links: [
-        { label: 'Changelog', href: '#capabilities' },
-        { label: 'Features', href: '#capabilities' },
-        { label: 'Edge Routing', href: '#capabilities' },
-        { label: 'Bot Shield & Cloaking', href: '#simulator' },
-        { label: 'Dynamic Tag Injection', href: '#capabilities' },
-        { label: 'In-Place Reverse Proxy', href: '#capabilities' },
-      ]
+        { label: 'Smart Links & Rules', href: '/#capabilities' },
+        { label: 'Bot Shield & Cloaking', href: '/#simulator' },
+        { label: 'In-Place Reverse Proxy', href: '/#capabilities' },
+        { label: 'Attribution & CAPI', href: '/#capabilities' },
+      ],
     },
     {
-      title: 'Resources',
+      title: 'Edge Platform',
       links: [
-        { label: 'Blog', href: '#playbook' },
-        { label: '180 Academy', href: '#playbook' },
-        { label: 'Traffic Simulation', href: '#simulator' },
-        { label: 'Bot Intelligence Feeds', href: '#capabilities' },
-        { label: 'System Status (99.99%)', href: '/health', external: true },
-      ]
+        { label: 'Universal JS Tag', href: '/#capabilities' },
+        { label: 'Custom CNAME Domains', href: '/#capabilities' },
+        { label: 'Threat Intel Feeds', href: '/#capabilities' },
+        { label: 'Live Traffic Simulator', href: '/#simulator' },
+      ],
     },
     {
-      title: 'Help',
+      title: 'Developers',
       links: [
-        { label: 'How to install', href: '#playbook' },
-        { label: 'Documentation', href: '#playbook' },
-        { label: 'FAQ', href: '#faqs' },
-        { label: 'API Reference', href: '/?format=json', external: true },
-        { label: 'Enterprise Support', href: 'mailto:support@180trafficdirector.pro' },
-      ]
+        { label: 'How It Works', href: '/#playbook' },
+        { label: 'Integration Guide', href: '/#playbook' },
+        { label: 'Edge Telemetry', href: '/#simulator' },
+        { label: 'API Status', href: 'https://api.180trafficdirector.pro/health', external: true },
+      ],
     },
     {
-      title: 'Social',
+      title: 'Portals',
       links: [
-        { label: 'LinkedIn', href: 'https://linkedin.com', external: true },
-        { label: 'X (Twitter)', href: 'https://x.com', external: true },
-        { label: 'Telegram', href: 'https://t.me', external: true },
-        { label: 'Facebook', href: 'https://facebook.com', external: true },
-        { label: 'Instagram', href: 'https://instagram.com', external: true },
-        { label: 'YouTube', href: 'https://youtube.com', external: true },
-      ]
+        { label: 'Traffic Director App', href: '/traffic-director/links' },
+        { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
+        { label: 'Billing & Plans', href: '/traffic-director/subscription' },
+      ],
     },
     {
       title: 'Company',
       links: [
-        { label: 'About us', href: '/about' },
-        { label: 'Founder: Rahul Mishra', href: '/about' },
-        { label: 'Careers', href: '/' },
-        { label: 'Contact us', href: 'mailto:contact@180trafficdirector.pro' },
+        { label: 'About Us', href: '/about' },
+        { label: 'Contact Us', href: 'mailto:simplicion.com@gmail.com' },
         { label: 'Security & Trust', href: '/#capabilities' },
-        { label: 'Media Kit', href: '/' },
-      ]
+        { label: 'FAQs', href: '/#faqs' },
+      ],
     },
     {
       title: 'Legal',
       links: [
-        { label: 'Trust & Safety', href: '/' },
-        { label: 'Terms of Use', href: '/' },
-        { label: 'Privacy Policy', href: '/' },
-        { label: 'DPA & GDPR', href: '/' },
-        { label: 'Cookie Preferences', href: '/' },
-      ]
-    }
+        { label: 'Trust & Safety', href: '/#capabilities' },
+        { label: 'Privacy Policy', href: '/about' },
+        { label: 'Terms of Service', href: '/about' },
+      ],
+    },
   ];
 
   return (
-    <footer className="relative bg-white dark:bg-[#07080c] border-t border-zinc-200/80 dark:border-white/10 pt-20 pb-12 overflow-hidden transition-colors duration-200">
-      
-      {/* Keitaro Watermark Brand Typography in Background */}
-      <div 
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 select-none text-[15vw] sm:text-[18vw] font-black tracking-tighter text-zinc-900/[0.03] dark:text-white/[0.025] leading-none whitespace-nowrap z-0"
-      >
-        180 TRAFFIC
-      </div>
-
+    <footer className="relative bg-white dark:bg-[#07080c] border-t border-zinc-200/80 dark:border-white/10 pt-16 pb-4 overflow-hidden transition-colors duration-200">
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        
-        {/* 6-Column Navigation Directory (Keitaro Standard) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-8 pb-16">
+
+        {/* 6-Column Navigation Directory */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-8 pb-12">
           {footerSections.map((section) => (
-            <div key={section.title} className="space-y-4">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-white">
+            <div key={section.title} className="space-y-3.5">
+              <h4 className="text-xs font-bold text-zinc-900 dark:text-white">
                 {section.title}
               </h4>
               <ul className="space-y-2.5">
@@ -126,31 +117,74 @@ export function MarketingFooter() {
           ))}
         </div>
 
-        {/* Bottom Bar: Operational Status Pill + Copyright */}
-        <div className="border-t border-zinc-200/80 dark:border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            </div>
-            <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
-              Global Edge Network: <span className="text-emerald-600 dark:text-emerald-400 font-bold">300+ Anycast PoPs Operational</span> (Sub-5ms)
-            </span>
+        {/* 3-Column Corporate & Contact Bar */}
+        <div className="border-t border-zinc-200/80 dark:border-white/10 py-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+          <div>
+            <p className="font-bold text-zinc-900 dark:text-white uppercase tracking-wide">
+              SIMPLICION PRIVATE LIMITED
+            </p>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1 font-mono text-[11px]">
+              CIN: U62099DL2026PTC469027
+            </p>
           </div>
 
-          <div className="text-xs text-zinc-500 dark:text-zinc-500 text-center sm:text-right">
-            &copy; {new Date().getFullYear()} 180 Traffic Director. Sovereign High-Speed Ad-Tech Engine &bull; Founded by{' '}
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">Rahul Mishra</span>.
+          <div>
+            <p className="font-bold text-zinc-900 dark:text-white">
+              Registered Office
+            </p>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+              DPT 808B, F-79 &amp; 80, DLF Prime Tower, Okhla Industrial Area Phase-I,
+              New Delhi, South Delhi - 110020, Delhi, India
+            </p>
           </div>
+
+          <div>
+            <p className="font-bold text-zinc-900 dark:text-white">
+              Business Contact
+            </p>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1 font-mono text-[11px]">
+              Phone: +91 9381420546
+            </p>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-0.5 font-mono text-[11px]">
+              Email:{' '}
+              <a
+                href="mailto:simplicion.com@gmail.com"
+                className="hover:text-violet-600 dark:hover:text-violet-400 transition"
+              >
+                simplicion.com@gmail.com
+              </a>
+            </p>
+          </div>
+        </div>
+
+        {/* Copyright & Operational Status Row */}
+        <div className="border-t border-zinc-200/80 dark:border-white/10 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+          <p>
+            &copy; {new Date().getFullYear()} SIMPLICION PRIVATE LIMITED (180 Traffic Director). All rights reserved.
+          </p>
+          <div className="inline-flex items-center gap-2 font-mono text-xs text-zinc-600 dark:text-zinc-300">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>180trafficdirector.pro operational</span>
+          </div>
+        </div>
+
+        {/* Full-Width Bottom Wordmark */}
+        <div
+          aria-hidden="true"
+          className="pt-4 pb-2 select-none text-center overflow-hidden"
+        >
+          <span className="block text-[7.4vw] xl:text-[106px] font-black tracking-tighter leading-[0.86] text-zinc-900 dark:text-white uppercase whitespace-nowrap">
+            180 TRAFFIC DIRECTOR
+          </span>
         </div>
 
       </div>
 
-      {/* Floating Keitaro-style Live Status / Quick Contact Widget */}
+      {/* Floating Live Edge Sentinel Pill */}
       <div className="fixed bottom-6 right-6 z-40 hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-white/10 shadow-xl backdrop-blur-md">
         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
         <span className="text-xs font-bold text-zinc-900 dark:text-white">Live Edge Sentinel Active</span>
       </div>
-
     </footer>
   );
 }

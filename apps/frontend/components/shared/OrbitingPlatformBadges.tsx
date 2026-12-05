@@ -20,7 +20,7 @@ export function OrbitingPlatformBadges() {
       color: '#4285F4',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'top-2 right-[18%] sm:right-[22%]',
+      positionClass: 'top-8 right-[14%] xl:right-[18%]',
       delay: 0,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
@@ -33,7 +33,7 @@ export function OrbitingPlatformBadges() {
       color: '#0081FB',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'bottom-8 right-[10%] sm:right-[15%]',
+      positionClass: 'bottom-10 right-[8%] xl:right-[12%]',
       delay: 0.2,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="#0081FB">
@@ -46,7 +46,7 @@ export function OrbitingPlatformBadges() {
       color: '#E4405F',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'top-16 right-[4%] sm:right-[8%]',
+      positionClass: 'top-28 right-[3%] xl:right-[6%]',
       delay: 0.4,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
@@ -67,7 +67,7 @@ export function OrbitingPlatformBadges() {
       color: '#000000',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'bottom-16 left-[5%] sm:left-[10%]',
+      positionClass: 'bottom-20 left-[4%] xl:left-[7%]',
       delay: 0.3,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
@@ -80,7 +80,7 @@ export function OrbitingPlatformBadges() {
       color: '#95BF47',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'bottom-2 right-[28%] sm:right-[32%]',
+      positionClass: 'bottom-6 right-[24%] xl:right-[28%]',
       delay: 0.5,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="#95BF47">
@@ -93,7 +93,7 @@ export function OrbitingPlatformBadges() {
       color: '#0A66C2',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'top-14 left-[4%] sm:left-[8%]',
+      positionClass: 'top-28 left-[3%] xl:left-[6%]',
       delay: 0.1,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="#0A66C2">
@@ -106,7 +106,7 @@ export function OrbitingPlatformBadges() {
       color: '#FFFC00',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'bottom-4 left-[24%] sm:left-[28%]',
+      positionClass: 'bottom-6 left-[20%] xl:left-[24%]',
       delay: 0.6,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="#FFCC00">
@@ -119,7 +119,7 @@ export function OrbitingPlatformBadges() {
       color: '#008373',
       bg: 'bg-white dark:bg-zinc-900',
       borderColor: 'border-zinc-200 dark:border-white/10',
-      positionClass: 'top-2 left-[20%] sm:left-[24%]',
+      positionClass: 'top-8 left-[14%] xl:left-[18%]',
       delay: 0.35,
       svg: (
         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="#008373">
@@ -149,7 +149,7 @@ export function OrbitingPlatformBadges() {
               ease: "easeInOut"
             }
           }}
-          className={`absolute ${p.positionClass} hidden md:flex items-center gap-2 p-2.5 rounded-2xl ${p.bg} ${p.borderColor} border shadow-lg shadow-black/5 dark:shadow-white/[0.02] backdrop-blur-md`}
+          className={`absolute ${p.positionClass} hidden lg:flex items-center gap-2 px-3 py-2 rounded-2xl ${p.bg} ${p.borderColor} border shadow-lg shadow-black/5 dark:shadow-white/[0.02] backdrop-blur-md`}
         >
           {p.svg}
           <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200 pr-1">
