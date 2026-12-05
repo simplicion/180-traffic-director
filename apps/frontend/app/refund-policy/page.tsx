@@ -1,0 +1,33 @@
+import React from 'react';
+import { DocumentPageLayout } from '@/components/layout/DocumentPageLayout';
+
+export default function RefundPolicyPage() {
+  return (
+    <DocumentPageLayout
+      category="Compliance"
+      title="Billing, Subscriptions & Refund Policy"
+      subtitle="Clear terms for 7-day free trials, monthly plan upgrades, cancellations, and refund eligibility via 180 Pay."
+      sections={[
+        {
+          heading: '1. 7-Day Free Trial',
+          body: [
+            'Every new account starts with a 7-day free trial including 1 Smart Link, 1 Form, and 1 Website so you can test edge routing, reverse proxying, and pixel tracking before upgrading.',
+          ],
+        },
+        {
+          heading: '2. Subscription Tiers & Cancellation',
+          body: [
+            'Paid plans—Starter Edge ($50/mo for 2 links), Pro Armor ($100/mo for 4 links), and Enterprise Sovereign ($300/mo for 10 links)—renew monthly. You may cancel or manage auto-renewal anytime through the 180 Pay Subscription Manager.',
+            'Upon cancellation, your active quota remains available until the end of the current billing period.',
+          ],
+        },
+        {
+          heading: '3. Refund Eligibility',
+          body: [
+            'Duplicate charges or verified billing errors are refunded 100% upon review. For billing inquiries or refund requests within 7 days of an unintended renewal, contact simplicion.com@gmail.com or +91 9381420546 with your 180 Pay transaction ID.',
+          ],
+        },
+      ]}
+    />
+  );
+}

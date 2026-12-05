@@ -1,0 +1,35 @@
+import React from 'react';
+import { DocumentPageLayout } from '@/components/layout/DocumentPageLayout';
+
+export default function ContactPage() {
+  return (
+    <DocumentPageLayout
+      category="Company"
+      title="Contact & Enterprise Support"
+      subtitle="Reach SIMPLICION PRIVATE LIMITED for technical integration support, enterprise onboarding, billing, or compliance inquiries."
+      sections={[
+        {
+          heading: 'Business & Support Channels',
+          body: [
+            'Email: simplicion.com@gmail.com',
+            'Phone: +91 9381420546',
+            'Support hours: Monday through Saturday, 10:00 AM – 7:00 PM IST.',
+          ],
+        },
+        {
+          heading: 'Registered Corporate Office',
+          body: [
+            'SIMPLICION PRIVATE LIMITED (CIN: U62099DL2026PTC469027)',
+            'DPT 808B, F-79 & 80, DLF Prime Tower, Okhla Industrial Area Phase-I, New Delhi, South Delhi - 110020, Delhi, India.',
+          ],
+        },
+        {
+          heading: 'Security & Legal Disclosures',
+          body: [
+            'For abuse reports, DMCA/legal notices, DPA execution requests, or responsible vulnerability disclosures, write directly to simplicion.com@gmail.com with relevant Smart Link URLs or timestamps.',
+          ],
+        },
+      ]}
+    />
+  );
+}

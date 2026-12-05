@@ -39,19 +39,19 @@ export function MarketingNavbar({
           </span>
         </Link>
 
-        {/* Center: Clean Page Navigation */}
+        {/* Center: Dedicated Page Navigation */}
         <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-zinc-600 dark:text-zinc-300">
           <Link href="/capabilities" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
             Capabilities
           </Link>
-          <a href="/#tracks" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
-            Telemetry
-          </a>
-          <a href="/#playbook" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
-            How It Works
-          </a>
-          <Link href="/traffic-director/links" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
-            Dashboard
+          <Link href="/security" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+            Security
+          </Link>
+          <Link href="/about" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+            About
+          </Link>
+          <Link href="/contact" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+            Contact
           </Link>
         </nav>
 
@@ -88,26 +88,26 @@ export function MarketingNavbar({
           >
             Capabilities
           </Link>
-          <a
-            href="/#tracks"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
-          >
-            Telemetry
-          </a>
-          <a
-            href="/#playbook"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
-          >
-            How It Works
-          </a>
           <Link
-            href="/traffic-director/links"
+            href="/security"
             onClick={() => setMobileMenuOpen(false)}
             className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
-            Dashboard
+            Security
+          </Link>
+          <Link
+            href="/about"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+          >
+            About
+          </Link>
+          <Link
+            href="/contact"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+          >
+            Contact
           </Link>
         </div>
       )}

@@ -22,47 +22,48 @@ export function MarketingFooter() {
       links: [
         { label: 'Home', href: '/' },
         { label: 'Capabilities', href: '/capabilities' },
-        { label: 'Telemetry & Attribution', href: '/#tracks' },
-        { label: 'How It Works', href: '/#playbook' },
+        { label: 'Billing & Plans', href: '/traffic-director/subscription' },
+        { label: 'Smart Links', href: '/traffic-director/links' },
       ],
     },
     {
       title: 'Architecture',
       links: [
-        { label: 'Edge Cloaking Engine', href: '/capabilities#edge-engine' },
-        { label: 'In-Place Reverse Proxy', href: '/capabilities#reverse-proxy' },
-        { label: 'Bot & ASN Threat Shield', href: '/capabilities#threat-shield' },
-        { label: 'Server-Side CAPI', href: '/capabilities#capi' },
-      ],
-    },
-    {
-      title: 'Developers',
-      links: [
-        { label: 'Technical Overview', href: '/capabilities#technical' },
-        { label: 'Integration Methods', href: '/#playbook' },
+        { label: 'Traffic Precision', href: '/capabilities' },
+        { label: 'Security & Encryption', href: '/security' },
         { label: 'API Status', href: 'https://api.180trafficdirector.pro/health', external: true },
-      ],
-    },
-    {
-      title: 'Portals',
-      links: [
-        { label: 'Smart Links Dashboard', href: '/traffic-director/links' },
-        { label: 'Billing & Plans', href: '/traffic-director/subscription' },
-        { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
       ],
     },
     {
       title: 'Company',
       links: [
-        { label: 'Capabilities', href: '/capabilities' },
-        { label: 'Contact Us', href: 'mailto:simplicion.com@gmail.com' },
+        { label: 'About Us', href: '/about' },
+        { label: 'Contact Us', href: '/contact' },
+        { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
+      ],
+    },
+    {
+      title: 'Compliance',
+      links: [
+        { label: 'Data Processing (DPA)', href: '/dpa' },
+        { label: 'Acceptable Use Policy', href: '/acceptable-use' },
+        { label: 'Refund & Billing Policy', href: '/refund-policy' },
+      ],
+    },
+    {
+      title: 'Policies',
+      links: [
+        { label: 'Privacy Policy', href: '/privacy' },
+        { label: 'Cookie Policy', href: '/cookies' },
+        { label: 'Security & Trust', href: '/security' },
       ],
     },
     {
       title: 'Legal',
       links: [
-        { label: 'Trust & Safety', href: '/capabilities' },
-        { label: 'Terms & Privacy', href: 'mailto:simplicion.com@gmail.com' },
+        { label: 'Terms & Conditions', href: '/terms' },
+        { label: 'Privacy Policy', href: '/privacy' },
+        { label: 'Contact Legal', href: '/contact' },
       ],
     },
   ];
@@ -71,7 +72,7 @@ export function MarketingFooter() {
     <footer className="relative bg-white dark:bg-[#07080c] border-t border-zinc-200/80 dark:border-white/10 pt-16 pb-4 overflow-hidden transition-colors duration-200">
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
 
-        {/* 6-Column Navigation Directory */}
+        {/* 6-Column Dedicated Page Navigation */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-8 pb-12">
           {footerSections.map((section) => (
             <div key={section.title} className="space-y-3.5">
@@ -80,7 +81,7 @@ export function MarketingFooter() {
               </h4>
               <ul className="space-y-2.5">
                 {section.links.map((link) => (
-                  <li key={link.label}>
+                  <li key={`${section.title}-${link.label}`}>
                     {link.external ? (
                       <a
                         href={link.href}
@@ -91,20 +92,13 @@ export function MarketingFooter() {
                         <span>{link.label}</span>
                         <ArrowUpRight className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity" />
                       </a>
-                    ) : link.href.startsWith('/') && !link.href.startsWith('/#') ? (
+                    ) : (
                       <Link
                         href={link.href}
                         className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-primary-600 dark:hover:text-primary-400 transition"
                       >
                         {link.label}
                       </Link>
-                    ) : (
-                      <a
-                        href={link.href}
-                        className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-primary-600 dark:hover:text-primary-400 transition"
-                      >
-                        {link.label}
-                      </a>
                     )}
                   </li>
                 ))}
