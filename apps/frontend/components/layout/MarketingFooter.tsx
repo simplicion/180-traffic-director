@@ -22,7 +22,7 @@ export function MarketingFooter() {
       links: [
         { label: 'Home', href: '/' },
         { label: 'Capabilities', href: '/capabilities' },
-        { label: 'Billing & Plans', href: '/traffic-director/subscription' },
+        { label: 'Pricing', href: '/pricing' },
         { label: 'Smart Links', href: '/traffic-director/links' },
       ],
     },
