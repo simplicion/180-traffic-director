@@ -132,13 +132,13 @@ async function runSubscriptionTrialAndLockingTest() {
     // -------------------------------------------------------------
     // Test 4: Upgrade to PRO Plan ($80, 5 Links, Advanced Analytics)
     // -------------------------------------------------------------
-    console.log('\n4️⃣ Testing Upgrade to PRO Plan ($80 Armor)...');
+    console.log('\n4️⃣ Testing Upgrade to PRO Plan ($100 Armor)...');
     
     // Simulate paid subscription activation
     try {
       await (db as any).$executeRawUnsafe(
         `UPDATE "TrafficDirectorSubscription" 
-         SET "planTier" = 'PRO', "maxLinks" = 5, "status" = 'ACTIVE', "amountCharged" = 80.0, "updatedAt" = NOW()
+         SET "planTier" = 'PRO', "maxLinks" = 4, "status" = 'ACTIVE', "amountCharged" = 100.0, "updatedAt" = NOW()
          WHERE "userId" = $1`,
         testUserId
       );
@@ -147,7 +147,7 @@ async function runSubscriptionTrialAndLockingTest() {
     const proStatus = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
     assert(proStatus.subscription.status === 'ACTIVE', `PRO status is ACTIVE (got: ${proStatus.subscription.status})`);
     assert(proStatus.subscription.planTier === 'PRO', `planTier is PRO (got: ${proStatus.subscription.planTier})`);
-    assert(proStatus.subscription.maxLinks === 5, `maxLinks is 5 (got: ${proStatus.subscription.maxLinks})`);
+    assert(proStatus.subscription.maxLinks === 4, `maxLinks is 4 (got: ${proStatus.subscription.maxLinks})`);
     assert(proStatus.subscription.isSubscriptionActive === true, 'isSubscriptionActive is true for PRO');
     assert(proStatus.subscription.cloakingEnabled === true, 'cloakingEnabled is true for PRO');
     assert(proStatus.subscription.hasAdvancedAnalytics === true, 'hasAdvancedAnalytics is true for PRO');
@@ -157,24 +157,24 @@ async function runSubscriptionTrialAndLockingTest() {
     const activatedLink = await TrafficLinksService.updateLink(testUserId, link1.id, { isActive: true });
     assert(activatedLink.link.isActive === true, 'Cloaking power button successfully activated after upgrade to PRO');
 
-    // Test: Can create link 3 (now quota allows up to 5)
+    // Test: Can create link 3 (now quota allows up to 4)
     const { link: link3 } = await TrafficLinksService.createLink(testUserId, {
       name: 'PRO Link 3',
       slug: `pro-link-3-${Date.now()}`,
       fallbackUrl: 'https://example.com/safe',
       userId: testUserId,
     });
-    assert(Boolean(link3?.id), 'Successfully created Link 3 under PRO tier (3/5)');
+    assert(Boolean(link3?.id), 'Successfully created Link 3 under PRO tier (3/4)');
 
     // -------------------------------------------------------------
-    // Test 5: Upgrade to ENTERPRISE Plan ($120, Unlimited Links)
+    // Test 5: Upgrade to ENTERPRISE Plan ($300, 10 Links)
     // -------------------------------------------------------------
-    console.log('\n5️⃣ Testing Upgrade to ENTERPRISE Plan ($120 Sovereign)...');
+    console.log('\n5️⃣ Testing Upgrade to ENTERPRISE Plan ($300 Sovereign)...');
 
     try {
       await (db as any).$executeRawUnsafe(
         `UPDATE "TrafficDirectorSubscription" 
-         SET "planTier" = 'ENTERPRISE', "maxLinks" = -1, "status" = 'ACTIVE', "amountCharged" = 120.0, "updatedAt" = NOW()
+         SET "planTier" = 'ENTERPRISE', "maxLinks" = 10, "status" = 'ACTIVE', "amountCharged" = 300.0, "updatedAt" = NOW()
          WHERE "userId" = $1`,
         testUserId
       );
@@ -182,9 +182,9 @@ async function runSubscriptionTrialAndLockingTest() {
 
     const entStatus = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
     assert(entStatus.subscription.planTier === 'ENTERPRISE', 'planTier is ENTERPRISE');
-    assert(entStatus.subscription.maxLinks === -1, 'maxLinks is -1 (Unlimited)');
-    assert(entStatus.subscription.isUnlimited === true, 'isUnlimited is true');
-    assert(entStatus.subscription.canCreateMoreLinks === true, 'canCreateMoreLinks is true for Unlimited');
+    assert(entStatus.subscription.maxLinks === 10, `maxLinks is 10 (got: ${entStatus.subscription.maxLinks})`);
+    assert(entStatus.subscription.isUnlimited === false, 'isUnlimited is false (capped at 10)');
+    assert(entStatus.subscription.canCreateMoreLinks === true, 'canCreateMoreLinks is true for Enterprise (10 links)');
     assert(entStatus.subscription.hasAdvancedAnalytics === true, 'hasAdvancedAnalytics is true for ENTERPRISE');
 
     // Cleanup test data

@@ -101,7 +101,7 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
   STARTER: {
     tier: 'STARTER',
     name: 'Starter Edge',
-    price: 30,
+    price: 50,
     currency: 'USD',
     interval: 'monthly',
     maxLinks: 2,
@@ -119,38 +119,38 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
   PRO: {
     tier: 'PRO',
     name: 'Pro Armor',
-    price: 80,
+    price: 100,
     currency: 'USD',
     interval: 'monthly',
-    maxLinks: 5,
-    maxForms: 5,
-    maxWebsites: 5,
+    maxLinks: 4,
+    maxForms: 4,
+    maxWebsites: 4,
     features: [
-      'Up to 5 Active Smart Links',
-      'Up to 5 180 Forms & Headless Endpoints',
-      'Up to 5 Published Websites',
+      'Up to 4 Active Smart Links',
+      'Up to 4 180 Forms & Headless Endpoints',
+      'Up to 4 Published Websites',
       'Dynamic Client-Side Shield Injection',
       'Meta, Google & TikTok AdBot Cloaking',
       'Subpath Media Proxy & Automated Ramp-Up Warmer',
-      '5 Custom Domain Allocations',
+      '4 Custom Domain Allocations',
       'Advanced Geo & Device Telemetry',
     ],
   },
   ENTERPRISE: {
     tier: 'ENTERPRISE',
     name: 'Enterprise Sovereign',
-    price: 120,
+    price: 300,
     currency: 'USD',
     interval: 'monthly',
-    maxLinks: -1, // Unlimited
-    maxForms: -1, // Unlimited
-    maxWebsites: -1, // Unlimited
+    maxLinks: 10,
+    maxForms: 10,
+    maxWebsites: 10,
     features: [
-      'Unlimited Smart Links, 180 Forms & Websites',
+      'Up to 10 Active Smart Links, 10 Forms & 10 Websites',
       'Sub-Millisecond Zero-Database Tor RAM Sets',
       'Comprehensive Spy-Tool & Competitor Shields',
       'Sovereign Dedicated Edge Shield Generation',
-      'Unlimited Custom Domains & Safe Pages',
+      'Up to 10 Custom Domains & Safe Pages',
       'Full Website Builder & Lead Capture Suite',
       '24/7 Dedicated Account Operations Support',
       'Real-Time Live Edge Telemetry Stream',
@@ -217,7 +217,7 @@ export class TrafficDirectorBillingService {
 
           const maxLinks = typeof meta.maxLinks === 'number'
             ? meta.maxLinks
-            : (tier === 'ENTERPRISE' ? -1 : tier === 'PRO' ? 5 : tier === 'FREE' ? 1 : 2);
+            : (tier === 'ENTERPRISE' ? 10 : tier === 'PRO' ? 4 : tier === 'FREE' ? 1 : 2);
 
           resolved[tier] = {
             tier,
@@ -695,7 +695,7 @@ export class TrafficDirectorBillingService {
     if (!sub.canCreateMoreLinks) {
       if (sub.planTier === 'FREE') {
         throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free accounts can create only 1 Smart Link free of cost (${sub.currentLinksCount}/${sub.maxLinks} used). Upgrade to Starter ($30/mo), Pro ($80/mo), or Enterprise ($120/mo) to create more links.`
+          `SUBSCRIPTION_REQUIRED: Free accounts can create only 1 Smart Link free of cost (${sub.currentLinksCount}/${sub.maxLinks} used). Upgrade to Starter ($50/mo), Pro ($100/mo), or Enterprise ($300/mo) to create more links.`
         );
       }
       throw new Error(
@@ -730,7 +730,7 @@ export class TrafficDirectorBillingService {
     if (!sub.canCreateMoreForms) {
       if (sub.planTier === 'FREE') {
         throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Form (${sub.currentFormsCount}/${sub.maxForms} used). Upgrade to Starter (2), Pro (5), or Enterprise (Unlimited) to create more forms.`
+          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Form (${sub.currentFormsCount}/${sub.maxForms} used). Upgrade to Starter (2), Pro (4), or Enterprise (10) to create more forms.`
         );
       }
       throw new Error(
@@ -765,7 +765,7 @@ export class TrafficDirectorBillingService {
     if (!sub.canCreateMoreWebsites) {
       if (sub.planTier === 'FREE') {
         throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Website (${sub.currentWebsitesCount}/${sub.maxWebsites} used). Upgrade to Starter (2), Pro (5), or Enterprise (Unlimited) to create more websites.`
+          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Website (${sub.currentWebsitesCount}/${sub.maxWebsites} used). Upgrade to Starter (2), Pro (4), or Enterprise (10) to create more websites.`
         );
       }
       throw new Error(
@@ -1106,7 +1106,7 @@ export class TrafficDirectorBillingService {
         else if (sessionId.includes('_pro_')) devTier = 'PRO';
 
         const dynamicPlans = await this.getPlans();
-        const tierPrice = dynamicPlans[devTier]?.price || (devTier === 'ENTERPRISE' ? 120 : devTier === 'STARTER' ? 30 : 80);
+        const tierPrice = dynamicPlans[devTier]?.price || (devTier === 'ENTERPRISE' ? 300 : devTier === 'STARTER' ? 50 : 100);
 
         const updatedRecord = await this.activateSubscriptionFromSessionRecord(userId, {
           id: sessionId,

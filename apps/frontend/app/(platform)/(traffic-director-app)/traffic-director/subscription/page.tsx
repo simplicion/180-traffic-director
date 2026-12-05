@@ -220,20 +220,20 @@ export default function SubscriptionPage() {
   const isPaid = subData?.status === 'ACTIVE' && currentTier !== 'FREE';
   const isTrial = subData?.isTrialing || currentTier === 'FREE' || subData?.status === 'TRIALING';
   const targetPlan = plans.find((p) => p.tier === selectedTier) || plans[0] || {
-    price: selectedTier === 'STARTER' ? 30 : selectedTier === 'PRO' ? 80 : 120,
+    price: selectedTier === 'STARTER' ? 50 : selectedTier === 'PRO' ? 100 : 300,
     name: selectedTier,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: selectedTier === 'STARTER' ? 30 : selectedTier === 'PRO' ? 80 : 120,
+    basePriceUsd: selectedTier === 'STARTER' ? 50 : selectedTier === 'PRO' ? 100 : 300,
   };
 
   const starterPlan = plans.find((p) => p.tier === 'STARTER') || {
     tier: 'STARTER' as const,
     name: 'Starter Edge',
-    price: 30,
+    price: 50,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: 30,
+    basePriceUsd: 50,
     interval: 'monthly',
     maxLinks: 2,
     features: [],
@@ -241,23 +241,23 @@ export default function SubscriptionPage() {
   const proPlan = plans.find((p) => p.tier === 'PRO') || {
     tier: 'PRO' as const,
     name: 'Pro Armor',
-    price: 80,
+    price: 100,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: 80,
+    basePriceUsd: 100,
     interval: 'monthly',
-    maxLinks: 5,
+    maxLinks: 4,
     features: [],
   };
   const enterprisePlan = plans.find((p) => p.tier === 'ENTERPRISE') || {
     tier: 'ENTERPRISE' as const,
     name: 'Enterprise Sovereign',
-    price: 120,
+    price: 300,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: 120,
+    basePriceUsd: 300,
     interval: 'monthly',
-    maxLinks: -1,
+    maxLinks: 10,
     features: [],
   };
 
@@ -331,7 +331,7 @@ export default function SubscriptionPage() {
             </div>
             <p className="text-[11px] text-zinc-500">
               {isPaid
-                ? (currentTier === 'ENTERPRISE' ? 'Unlimited Links · Forms · Websites' : `${subData?.maxLinks ?? (currentTier === 'PRO' ? 5 : 2)} Links · ${subData?.maxForms ?? (subData?.maxLinks ?? (currentTier === 'PRO' ? 5 : 2))} Forms · ${subData?.maxWebsites ?? (subData?.maxLinks ?? (currentTier === 'PRO' ? 5 : 2))} Websites`)
+                ? `${subData?.maxLinks ?? (currentTier === 'ENTERPRISE' ? 10 : currentTier === 'PRO' ? 4 : 2)} Links · ${subData?.maxForms ?? (subData?.maxLinks ?? (currentTier === 'ENTERPRISE' ? 10 : currentTier === 'PRO' ? 4 : 2))} Forms · ${subData?.maxWebsites ?? (subData?.maxLinks ?? (currentTier === 'ENTERPRISE' ? 10 : currentTier === 'PRO' ? 4 : 2))} Websites`
                 : `${subData?.trialDaysLeft ?? 7} Days Remaining · 1 Link · 1 Form · 1 Website Free`}
             </p>
           </div>
@@ -598,7 +598,7 @@ export default function SubscriptionPage() {
               <div className="p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-5">
                 <span className="text-xs font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5" />
-                  5 Smart Links · 5 Forms · 5 Websites
+                  4 Smart Links · 4 Forms · 4 Websites
                 </span>
               </div>
 
@@ -606,7 +606,7 @@ export default function SubscriptionPage() {
               <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400">
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 5 Smart Links, 5 Forms & 5 Websites</span>
+                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 4 Smart Links, 4 Forms & 4 Websites</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
@@ -626,7 +626,7 @@ export default function SubscriptionPage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>5 Custom Domain Allocations</span>
+                  <span>4 Custom Domain Allocations</span>
                 </li>
               </ul>
             </div>
@@ -689,7 +689,7 @@ export default function SubscriptionPage() {
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Full sovereign allocation with unlimited links, dedicated RAM blacklists and safe pages.
+                  Full sovereign allocation with 10 smart links, dedicated RAM blacklists and safe pages.
                 </p>
               </div>
 
@@ -697,7 +697,7 @@ export default function SubscriptionPage() {
               <div className="p-3 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/50 dark:border-purple-800/40 mb-5">
                 <span className="text-xs font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
-                  Unlimited Links · Forms · Websites
+                  10 Smart Links · 10 Forms · 10 Websites
                 </span>
               </div>
 
@@ -705,7 +705,7 @@ export default function SubscriptionPage() {
               <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400">
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span className="font-semibold text-zinc-900 dark:text-white">Unlimited Smart Links, Forms & Websites</span>
+                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 10 Smart Links, 10 Forms & 10 Websites</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
@@ -717,7 +717,7 @@ export default function SubscriptionPage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>Unlimited Custom Domains</span>
+                  <span>10 Custom Domain Allocations</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
