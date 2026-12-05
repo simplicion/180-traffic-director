@@ -485,7 +485,7 @@ export class TrafficDirectorController {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
       const linkId = String(req.params.linkId);
-      const { timeRange, startDate, endDate, country, routingAction, isBot, deviceType } = req.query;
+      const { timeRange, startDate, endDate, country, routingAction, trafficChannel, clickIdType, asn, integrationMethod, uniqueOnly, isBot, deviceType } = req.query;
 
       const result = await TrafficAnalyticsService.getLinkAnalytics(userId, linkId, {
         timeRange: (timeRange as any) || 'today',
@@ -493,6 +493,11 @@ export class TrafficDirectorController {
         endDate: endDate ? String(endDate) : undefined,
         country: country ? String(country) : undefined,
         routingAction: (routingAction as any) || 'all',
+        trafficChannel: trafficChannel ? String(trafficChannel) : undefined,
+        clickIdType: clickIdType ? String(clickIdType) : undefined,
+        asn: asn ? String(asn) : undefined,
+        integrationMethod: integrationMethod ? String(integrationMethod) : undefined,
+        uniqueOnly: uniqueOnly === 'true',
         isBot: isBot !== undefined ? isBot === 'true' : undefined,
         deviceType: deviceType ? String(deviceType) : undefined
       });
@@ -527,7 +532,7 @@ export class TrafficDirectorController {
   static async getLogs(req: Request, res: Response) {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
-      const { linkId, isBot, timeRange, startDate, endDate, action, country, deviceType, search, page, limit } = req.query;
+      const { linkId, isBot, timeRange, startDate, endDate, action, country, deviceType, trafficChannel, clickIdType, asn, integrationMethod, uniqueOnly, minFraudScore, search, page, limit } = req.query;
 
       const result = await TrafficAnalyticsService.getLogs(userId, {
         linkId: linkId ? String(linkId) : undefined,
@@ -538,6 +543,12 @@ export class TrafficDirectorController {
         action: (action as any) || undefined,
         country: country ? String(country) : undefined,
         deviceType: deviceType ? String(deviceType) : undefined,
+        trafficChannel: trafficChannel ? String(trafficChannel) : undefined,
+        clickIdType: clickIdType ? String(clickIdType) : undefined,
+        asn: asn ? String(asn) : undefined,
+        integrationMethod: integrationMethod ? String(integrationMethod) : undefined,
+        uniqueOnly: uniqueOnly === 'true',
+        minFraudScore: minFraudScore ? parseInt(String(minFraudScore), 10) : undefined,
         search: search ? String(search) : undefined,
         page: page ? parseInt(page as string, 10) : 1,
         limit: limit ? parseInt(limit as string, 10) : 50

@@ -186,33 +186,79 @@ model TrafficRule {
 }
 
 model TrafficLog {
-  id             String      @id @default(uuid())
-  linkId         String
-  userId         String?
-  ruleId         String?
-  ipAddress      String?
-  country        String?
-  city           String?
-  deviceType     String?
-  os             String?
-  browser        String?
-  userAgent      String?
-  referrer       String?
-  isBot          Boolean     @default(false)
-  botName        String?
-  networkType    String?     // residential, datacenter, cellular, vpn
-  gpuRenderer    String?
-  touchPoints    Int?
-  batteryLevel   Float?
-  isEmulated     Boolean     @default(false)
-  destinationUrl String
-  responseStatus Int         @default(302)
-  latencyMs      Int         @default(0)
-  timestamp      DateTime    @default(now())
+  id                String      @id @default(uuid())
+  linkId            String
+  userId            String?
+  ruleId            String?
+  ipAddress         String?
+  country           String?
+  region            String?
+  city              String?
+  postalCode        String?
+  timezone          String?
+  clientTimezone    String?
+  hasTimezoneDelta  Boolean     @default(false)
+  deviceType        String?
+  os                String?
+  browser           String?
+  userAgent         String?
+  language          String?
+  referrer          String?
+  referrerDomain    String?
+  trafficChannel    String?
+  clickId           String?
+  clickIdType       String?
+  utmSource         String?
+  utmMedium         String?
+  utmCampaign       String?
+  utmContent        String?
+  utmTerm           String?
+  adId              String?
+  adsetId           String?
+  campaignId        String?
+  queryParamsJson   Json?
+  isBot             Boolean     @default(false)
+  botName           String?
+  isSpyService      Boolean     @default(false)
+  spyServiceName    String?
+  isVpn             Boolean     @default(false)
+  vpnReason         String?
+  isTor             Boolean     @default(false)
+  isWebdriver       Boolean     @default(false)
+  networkType       String?     // residential, datacenter, cellular, vpn
+  asn               String?
+  asnOrg            String?
+  isp               String?
+  gpuRenderer       String?
+  touchPoints       Int?
+  screenWidth       Int?
+  screenHeight      Int?
+  secFetchSite      String?
+  batteryLevel      Float?
+  isEmulated        Boolean     @default(false)
+  isFallback        Boolean     @default(true)
+  decision          String      @default("safe") // target | safe
+  actionType        String?
+  matchedRuleName   String?
+  threatReason      String?
+  threatFeedMatched String?
+  integrationMethod String?
+  entryDomain       String?
+  requestPath       String?
+  visitorHash       String?
+  isUnique          Boolean     @default(true)
+  fraudScore        Int         @default(0)
+  destinationUrl    String
+  responseStatus    Int         @default(302)
+  latencyMs         Int         @default(0)
+  timestamp         DateTime    @default(now())
 
-  link           TrafficLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  link              TrafficLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
 
   @@index([linkId, timestamp])
+  @@index([linkId, visitorHash, timestamp])
+  @@index([linkId, trafficChannel])
+  @@index([linkId, decision])
   @@index([timestamp])
   @@index([userId])
 }

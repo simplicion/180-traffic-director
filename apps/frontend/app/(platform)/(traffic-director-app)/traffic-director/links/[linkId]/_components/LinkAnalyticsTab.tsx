@@ -19,6 +19,8 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import InfoTooltip from '@/components/ui/InfoTooltip';
 import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
+import AnalyticsForensicPanels, { fraudBadgeClass } from './analytics/AnalyticsForensicPanels';
+import ForensicLogDrawer from './analytics/ForensicLogDrawer';
 
 function getCountryFlag(code?: string | null): string {
   if (!code || typeof code !== 'string' || code.length !== 2) return '🌐';
@@ -45,6 +47,11 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<string>('');
   const [routingAction, setRoutingAction] = useState<'all' | 'target_offer' | 'safe_page' | 'bot' | 'datacenter'>('all');
+  const [selectedChannel, setSelectedChannel] = useState<string>('');
+  const [selectedAsn, setSelectedAsn] = useState<string>('');
+  const [selectedGateway, setSelectedGateway] = useState<string>('');
+  const [uniqueOnly, setUniqueOnly] = useState<boolean>(false);
+  const [logSearch, setLogSearch] = useState<string>('');
   
   // Data state
   const [analyticsData, setAnalyticsData] = useState<any>(null);
@@ -57,7 +64,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   // SWR Cache for sub-second reactive switching
   const cacheRef = useRef<Map<string, { data: any; ts: number }>>(new Map());
 
-  const cacheKey = `${linkId}:${timeRange}:${customStartDate}:${customEndDate}:${selectedCountry}:${routingAction}`;
+  const cacheKey = `${linkId}:${timeRange}:${customStartDate}:${customEndDate}:${selectedCountry}:${routingAction}:${selectedChannel}:${selectedAsn}:${selectedGateway}:${uniqueOnly}:${logSearch}`;
 
   const fetchAnalytics = async (isBackground = false) => {
     if (!isBackground && !cacheRef.current.has(cacheKey)) {
@@ -72,6 +79,10 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
       }
       if (selectedCountry) params.country = selectedCountry;
       if (routingAction !== 'all') params.routingAction = routingAction;
+      if (selectedChannel) params.trafficChannel = selectedChannel;
+      if (selectedAsn) params.asn = selectedAsn;
+      if (selectedGateway) params.integrationMethod = selectedGateway;
+      if (uniqueOnly) params.uniqueOnly = 'true';
 
       const [analyticsResult, logsResult] = await Promise.allSettled([
         api.get(`/api/v1/traffic-director/links/${linkId}/analytics`, { params }),
@@ -83,7 +94,12 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             endDate: timeRange === 'custom' ? customEndDate : undefined,
             country: selectedCountry || undefined,
             action: routingAction !== 'all' ? routingAction : undefined,
-            limit: 30
+            trafficChannel: selectedChannel || undefined,
+            asn: selectedAsn || undefined,
+            integrationMethod: selectedGateway || undefined,
+            uniqueOnly: uniqueOnly ? 'true' : undefined,
+            search: logSearch.trim() || undefined,
+            limit: 50
           }
         })
       ]);
@@ -138,21 +154,41 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
       return;
     }
 
-    const headers = ['Timestamp', 'IP Address', 'Country', 'City', 'Device', 'OS', 'Browser', 'Decision Status', 'Destination URL', 'Reason / Trigger', 'Network Type', 'Latency (ms)'];
+    const headers = [
+      'Timestamp', 'Channel', 'Referrer Domain', 'Click ID Type', 'Click ID',
+      'UTM Source', 'UTM Campaign', 'Unique', 'Fraud Score', 'IP Address',
+      'Country', 'Region', 'City', 'Postal Code', 'ISP', 'ASN', 'Network Type',
+      'Device', 'OS', 'Browser', 'Gateway Method', 'Decision Status',
+      'Matched Rule / Trigger', 'Destination URL', 'Latency (ms)'
+    ];
     const rows = logs.map(l => {
-      const isTarget = l.destinationUrl && l.destinationUrl !== linkData?.fallbackUrl && !l.isBot;
+      const isTarget = l.decision === 'target' || (!l.actionType && l.destinationUrl && l.destinationUrl !== linkData?.fallbackUrl && !l.isBot);
+      const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       return [
-        `"${new Date(l.timestamp).toISOString()}"`,
-        `"${l.ipAddress || '127.0.0.1'}"`,
-        `"${l.country || 'US'}"`,
-        `"${l.city || 'Unknown'}"`,
-        `"${l.deviceType || 'Desktop'}"`,
-        `"${l.os || 'Unknown OS'}"`,
-        `"${l.browser || 'Unknown Browser'}"`,
-        `"${isTarget ? 'TARGET_OFFER' : 'SAFE_PAGE'}"`,
-        `"${l.destinationUrl || ''}"`,
-        `"${l.botName || (isTarget ? 'Rule Matched' : 'Fallback')}"`,
-        `"${l.networkType || 'residential'}"`,
+        esc(new Date(l.timestamp).toISOString()),
+        esc(l.trafficChannel || 'Direct / Dark Social'),
+        esc(l.referrerDomain || 'Direct'),
+        esc(l.clickIdType || ''),
+        esc(l.clickId || ''),
+        esc(l.utmSource || ''),
+        esc(l.utmCampaign || ''),
+        esc(l.isUnique !== false ? 'YES' : 'REPEAT'),
+        l.fraudScore ?? 0,
+        esc(l.ipAddress || '127.0.0.1'),
+        esc(l.country || 'US'),
+        esc(l.region || ''),
+        esc(l.city || 'Unknown'),
+        esc(l.postalCode || ''),
+        esc(l.isp || l.asnOrg || ''),
+        esc(l.asn || ''),
+        esc(l.networkType || 'residential'),
+        esc(l.deviceType || 'Desktop'),
+        esc(l.os || 'Unknown OS'),
+        esc(l.browser || 'Unknown Browser'),
+        esc(l.integrationMethod || 'direct_route'),
+        esc(isTarget ? 'TARGET_OFFER' : 'SAFE_PAGE'),
+        esc(l.matchedRuleName || l.botName || (isTarget ? 'Rule Matched' : 'Fallback')),
+        esc(l.destinationUrl || ''),
         l.latencyMs || 0
       ].join(',');
     });
@@ -187,6 +223,11 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   const osBreakdown = analyticsData?.osBreakdown || [];
   const browserBreakdown = analyticsData?.browserBreakdown || [];
   const referrerBreakdown = analyticsData?.referrerBreakdown || [];
+  const sourceAttribution = analyticsData?.sourceAttribution || [];
+  const ispBreakdown = analyticsData?.ispBreakdown || [];
+  const ruleDeliveryBreakdown = analyticsData?.ruleDeliveryBreakdown || [];
+  const hourlyHeatmap = analyticsData?.hourlyHeatmap || [];
+  const geoCityBreakdown = analyticsData?.geoCityBreakdown || [];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -258,6 +299,56 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                 ]}
               />
             )}
+
+            {/* Channel Filter */}
+            <CustomSelect
+              size="sm"
+              searchable={false}
+              className="w-44"
+              value={selectedChannel}
+              onChange={(e: any) => setSelectedChannel(String(e?.target?.value ?? e ?? ''))}
+              options={[
+                { value: '', label: 'All Traffic Channels' },
+                { value: 'Meta Ads', label: 'Meta Ads' },
+                { value: 'Instagram', label: 'Instagram' },
+                { value: 'Google Ads', label: 'Google Ads' },
+                { value: 'TikTok Ads', label: 'TikTok Ads' },
+                { value: 'Organic Search', label: 'Organic Search' },
+                { value: 'Direct / Dark Social', label: 'Direct / Dark Social' },
+                { value: 'Referral', label: 'Referral' },
+                { value: 'Bot / Automated Probe', label: 'Bot / Automated Probe' },
+              ]}
+            />
+
+            {/* Gateway Method Filter */}
+            <CustomSelect
+              size="sm"
+              searchable={false}
+              className="w-40"
+              value={selectedGateway}
+              onChange={(e: any) => setSelectedGateway(String(e?.target?.value ?? e ?? ''))}
+              options={[
+                { value: '', label: 'All Gateways' },
+                { value: 'subdomain', label: 'Subdomain Edge' },
+                { value: 'php_gateway', label: 'index.php' },
+                { value: 'edge_middleware', label: 'Edge Middleware' },
+                { value: 'js_tag', label: 'JS Tag' },
+                { value: 'direct_route', label: 'Direct /r/ Link' },
+              ]}
+            />
+
+            {/* Unique Visitors Toggle */}
+            <button
+              type="button"
+              onClick={() => setUniqueOnly(!uniqueOnly)}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                uniqueOnly
+                  ? 'border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300'
+                  : 'border-gray-200 dark:border-zinc-800 text-gray-500 hover:bg-gray-50 dark:hover:bg-zinc-800'
+              }`}
+            >
+              {uniqueOnly ? 'Unique Only ✓' : 'Unique Only'}
+            </button>
 
             {/* Auto-Refresh Toggle */}
             <button
@@ -402,7 +493,9 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               </span>
             )}
           </div>
-          <p className="text-[10px] text-gray-400 truncate">Total inbound edge requests</p>
+          <p className="text-[10px] text-gray-400 truncate">
+            {kpis.uniqueViews !== undefined ? `${kpis.uniqueViews.toLocaleString()} unique · ${kpis.repeatViews || 0} repeat` : 'Total inbound edge requests'}
+          </p>
         </div>
 
         {/* 2. Target Offer Views */}
@@ -421,7 +514,9 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               {kpis.targetRate}%
             </span>
           </div>
-          <p className="text-[10px] text-emerald-600/70 dark:text-emerald-400/60 truncate">Qualified human traffic</p>
+          <p className="text-[10px] text-emerald-600/70 dark:text-emerald-400/60 truncate">
+            {kpis.attributedClickIdRate ? `${kpis.attributedClickIdRate}% w/ Ad ClickID` : 'Qualified human traffic'}
+          </p>
         </div>
 
         {/* 3. Compliant Safe Page Views */}
@@ -443,10 +538,10 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           <p className="text-[10px] text-purple-600/70 dark:text-purple-400/60 truncate">Cloaked, warmup & fallbacks</p>
         </div>
 
-        {/* 4. Automated Bot / Crawler */}
+        {/* 4. Automated Bot & Threat Shield */}
         <div className="p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-gray-500">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Bots & Spiders</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider">Threat Shield</span>
             <div className="p-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400">
               <Bot className="w-3.5 h-3.5" />
             </div>
@@ -459,32 +554,15 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               {kpis.botRate}%
             </span>
           </div>
-          <p className="text-[10px] text-gray-400 truncate">Google, Meta, TikTok bots</p>
+          <p className="text-[10px] text-gray-400 truncate">
+            {kpis.datacenterViews || 0} Cloud · {kpis.vpnTorViews || 0} VPN/Tor · {kpis.spyViews || 0} Spy
+          </p>
         </div>
 
-        {/* 5. Datacenter ASN Firewall */}
+        {/* 5. Edge Latency & Risk Score */}
         <div className="p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-gray-500">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Cloud ASN Proxy</span>
-            <div className="p-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
-              <Cpu className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-xl font-extrabold text-rose-600 dark:text-rose-400">
-              {(kpis.datacenterViews || 0).toLocaleString()}
-            </span>
-            <span className="text-xs font-semibold text-gray-400">
-              {kpis.datacenterRate}%
-            </span>
-          </div>
-          <p className="text-[10px] text-gray-400 truncate">AWS, GCP, Azure subnets</p>
-        </div>
-
-        {/* 6. Evaluation Latency */}
-        <div className="p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-gray-500">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Edge Latency</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider">Edge Health</span>
             <div className="p-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
               <Zap className="w-3.5 h-3.5" />
             </div>
@@ -494,10 +572,31 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               {kpis.avgLatencyMs || 1} <span className="text-xs font-normal text-gray-400">ms</span>
             </span>
             <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
-              Ultra Fast
+              P95 {kpis.p95LatencyMs || kpis.avgLatencyMs || 1}ms
             </span>
           </div>
-          <p className="text-[10px] text-gray-400 truncate">V8 edge evaluation time</p>
+          <p className="text-[10px] text-gray-400 truncate">
+            Avg Fraud Risk: {kpis.avgFraudScore ?? 0}/100
+          </p>
+        </div>
+
+        {/* 6. Attributed Conversions */}
+        <div className="p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-gray-500">
+            <span className="text-[10px] font-bold uppercase tracking-wider">Conversions</span>
+            <div className="p-1 rounded-lg bg-violet-500/10 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400">
+              <Flame className="w-3.5 h-3.5" />
+            </div>
+          </div>
+          <div className="flex items-baseline justify-between">
+            <span className="text-xl font-extrabold text-gray-900 dark:text-white">
+              {(kpis.totalConversions || 0).toLocaleString()}
+            </span>
+            <span className="text-[10px] font-bold text-violet-600 bg-violet-50 dark:bg-violet-950/50 px-1.5 py-0.5 rounded">
+              {kpis.capiConversions || 0} CAPI
+            </span>
+          </div>
+          <p className="text-[10px] text-gray-400 truncate">Pixel + Server-Side Events</p>
         </div>
       </div>
 
@@ -829,6 +928,21 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
         />
       )}
 
+      {/* ─── Deep Forensic Attribution, ISP, Rule & Heatmap Panels ────────── */}
+      {hasAdvancedAnalytics && (
+        <AnalyticsForensicPanels
+          sourceAttribution={sourceAttribution}
+          ispBreakdown={ispBreakdown}
+          ruleDeliveryBreakdown={ruleDeliveryBreakdown}
+          hourlyHeatmap={hourlyHeatmap}
+          geoCityBreakdown={geoCityBreakdown}
+          selectedChannel={selectedChannel}
+          onSelectChannel={setSelectedChannel}
+          selectedAsn={selectedAsn}
+          onSelectAsn={setSelectedAsn}
+        />
+      )}
+
       {/* ─── Real-Time Live Decision Log Feed ─────────────────────────────── */}
       {hasAdvancedAnalytics ? (
         <div className="p-6 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
@@ -841,12 +955,24 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                 </h3>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">
-                Click any event row to inspect full request headers, hardware probes, and rule match telemetry
+                Click any event row to inspect 30+ forensic signals, UTMs, Click IDs, ISP/ASN, and hardware probes
               </p>
             </div>
-            <span className="text-xs text-gray-400">
-              Showing latest {logs.length} evaluated requests
-            </span>
+            <div className="flex items-center gap-2.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                  placeholder="Search IP, ClickID, UTM, ISP..."
+                  className="pl-8 pr-3 py-1.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500 w-52"
+                />
+              </div>
+              <span className="text-xs text-gray-400 whitespace-nowrap">
+                {logs.length} rows
+              </span>
+            </div>
           </div>
 
           {logs.length > 0 ? (
@@ -854,55 +980,83 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-50 dark:bg-gray-800/60 text-gray-400 uppercase tracking-wider border-b border-gray-200/80 dark:border-white/10">
                   <tr>
-                    <th className="py-3 px-4">Time</th>
-                    <th className="py-3 px-4">Origin / Country</th>
-                    <th className="py-3 px-4">Client Telemetry</th>
-                    <th className="py-3 px-4">Decision Action</th>
-                    <th className="py-3 px-4">Trigger Reason</th>
-                    <th className="py-3 px-4 text-right">Latency</th>
+                    <th className="py-3 px-3.5">Time</th>
+                    <th className="py-3 px-3.5">Channel &amp; ClickID</th>
+                    <th className="py-3 px-3.5">Visitor &amp; Geo</th>
+                    <th className="py-3 px-3.5">ISP / ASN</th>
+                    <th className="py-3 px-3.5">Decision &amp; Rule</th>
+                    <th className="py-3 px-3.5 text-right">Risk</th>
+                    <th className="py-3 px-3.5 text-right">Latency</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                   {logs.map((log) => {
-                    const isTarget = log.destinationUrl && log.destinationUrl !== linkData?.fallbackUrl && !log.isBot;
+                    const isTarget = log.decision === 'target' || (!log.actionType && log.destinationUrl && log.destinationUrl !== linkData?.fallbackUrl && !log.isBot);
+                    const risk = log.fraudScore ?? 0;
                     return (
                       <tr
                         key={log.id}
                         onClick={() => setSelectedLog(log)}
-                        className="hover:bg-violet-500/50 dark:hover:bg-violet-500/20 cursor-pointer transition"
+                        className="hover:bg-violet-500/10 dark:hover:bg-violet-500/20 cursor-pointer transition"
                       >
-                        <td className="py-3 px-4 text-gray-500 font-mono">
+                        <td className="py-3 px-3.5 text-gray-500 font-mono whitespace-nowrap">
                           {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </td>
-                        <td className="py-3 px-4 text-gray-800 dark:text-gray-200">
-                          <div className="flex items-center gap-1.5 font-medium">
+                        <td className="py-3 px-3.5">
+                          <div className="font-bold text-gray-900 dark:text-white whitespace-nowrap">
+                            {log.trafficChannel || 'Direct / Dark Social'}
+                          </div>
+                          <div className="text-[10.5px] text-gray-400 font-mono flex items-center gap-1">
+                            {log.clickIdType && (
+                              <span className="px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                                {log.clickIdType}
+                              </span>
+                            )}
+                            {log.utmCampaign && <span className="truncate max-w-[110px]">{log.utmCampaign}</span>}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 text-gray-800 dark:text-gray-200">
+                          <div className="flex items-center gap-1.5 font-medium whitespace-nowrap">
                             <span>{getCountryFlag(log.country)}</span>
-                            <span className="font-semibold">{log.country || 'US'}</span>
-                            <span className="text-gray-400 font-mono text-[11px]">({log.ipAddress || '127.0.0.1'})</span>
+                            <span className="font-semibold">{log.city && log.city !== 'Unknown' ? `${log.city}, ` : ''}{log.country || 'US'}</span>
+                            <span className={`text-[9.5px] font-bold px-1.5 py-0.2 rounded ${log.isUnique !== false ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-500'}`}>
+                              {log.isUnique !== false ? 'NEW' : 'RPT'}
+                            </span>
+                          </div>
+                          <div className="text-gray-400 font-mono text-[10.5px]">
+                            {log.ipAddress || '127.0.0.1'} · {log.deviceType || 'desktop'}
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-gray-700 dark:text-gray-300">
+                        <td className="py-3 px-3.5 text-gray-600 dark:text-gray-300">
+                          <div className="font-medium truncate max-w-[140px]">
+                            {log.isp || log.asnOrg || 'Residential'}
+                          </div>
+                          <div className="text-[10.5px] font-mono text-gray-400">
+                            {log.asn ? `AS${log.asn}` : (log.networkType || 'residential')}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-medium">{log.deviceType || 'Desktop'}</span>
-                            <span className="text-gray-400">·</span>
-                            <span className="text-gray-500">{log.browser || 'Browser'}</span>
+                            {isTarget ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 font-bold text-[10.5px] border border-emerald-200 dark:border-emerald-800">
+                                TARGET
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 font-bold text-[10.5px] border border-purple-200 dark:border-purple-800">
+                                SAFE
+                              </span>
+                            )}
+                            <span className="font-mono text-[11px] text-gray-600 dark:text-gray-400 truncate max-w-[140px]">
+                              {log.matchedRuleName || log.botName || (isTarget ? 'Rule Matched' : 'Fallback')}
+                            </span>
                           </div>
                         </td>
-                        <td className="py-3 px-4">
-                          {isTarget ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 font-bold text-[11px] border border-emerald-200 dark:border-emerald-800">
-                              🎯 TARGET OFFER
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 font-bold text-[11px] border border-purple-200 dark:border-purple-800">
-                              🛡️ SAFE PAGE
-                            </span>
-                          )}
+                        <td className="py-3 px-3.5 text-right">
+                          <span className={`px-2 py-0.5 rounded-full border font-mono text-[10px] font-bold ${fraudBadgeClass(risk)}`}>
+                            {risk}
+                          </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-gray-600 dark:text-gray-400">
-                          {log.botName || (isTarget ? 'Rule Matched' : 'Fallback')}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                        <td className="py-3 px-3.5 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                           {log.latencyMs || 1}ms
                         </td>
                       </tr>
@@ -928,82 +1082,12 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
       )}
 
       {/* ─── Deep Inspection Drawer for Individual Request ──────────────── */}
-      <Drawer
-        isOpen={Boolean(selectedLog)}
+      <ForensicLogDrawer
+        selectedLog={selectedLog}
         onClose={() => setSelectedLog(null)}
-        title="Edge Routing Decision & Telemetry Details"
-      >
-        {selectedLog && (
-          <div className="space-y-5 text-xs">
-            {/* Header Badge */}
-            <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-white/10 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-gray-400">Routing Decision</span>
-                <h4 className="text-base font-bold text-gray-900 dark:text-white mt-0.5">
-                  {selectedLog.destinationUrl !== linkData?.fallbackUrl && !selectedLog.isBot ? 'TARGET OFFER ROUTED' : 'SAFE PAGE ORIGIN (CLOAKED)'}
-                </h4>
-              </div>
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
-                {selectedLog.latencyMs || 1}ms Latency
-              </span>
-            </div>
-
-            {/* Destination URL */}
-            <div className="space-y-1">
-              <span className="font-bold text-gray-400 uppercase text-[10px]">Delivered Destination URL</span>
-              <div className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 font-mono text-violet-600 dark:text-violet-400 break-all text-xs flex items-center justify-between">
-                <span>{selectedLog.destinationUrl}</span>
-                <a href={ensureExternalUrl(selectedLog.destinationUrl)} target="_blank" rel="noreferrer" className="text-gray-400 hover:text-violet-600 ml-2 shrink-0">
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            </div>
-
-            {/* Telemetry Matrix */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">IP Address</span>
-                <p className="font-mono font-bold text-gray-900 dark:text-white">{selectedLog.ipAddress || '127.0.0.1'}</p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Location</span>
-                <p className="font-bold text-gray-900 dark:text-white">{getCountryFlag(selectedLog.country)} {selectedLog.city ? `${selectedLog.city}, ` : ''}{selectedLog.country || 'US'}</p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Device & OS</span>
-                <p className="font-bold text-gray-900 dark:text-white">{selectedLog.deviceType || 'Desktop'} · {selectedLog.os || 'OS'}</p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Browser</span>
-                <p className="font-bold text-gray-900 dark:text-white">{selectedLog.browser || 'Browser'}</p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Network Classification</span>
-                <p className="font-bold capitalize text-gray-900 dark:text-white">{selectedLog.networkType || 'residential'}</p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Trigger / Shield Reason</span>
-                <p className="font-bold text-violet-600 dark:text-violet-500">{selectedLog.botName || 'Rule Evaluated'}</p>
-              </div>
-            </div>
-
-            {/* User-Agent String */}
-            {selectedLog.userAgent && (
-              <div className="space-y-1">
-                <span className="font-bold text-gray-400 uppercase text-[10px]">Raw User-Agent</span>
-                <p className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800 font-mono text-[11px] text-gray-600 dark:text-gray-300 break-all">
-                  {selectedLog.userAgent}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </Drawer>
+        fallbackUrl={linkData?.fallbackUrl}
+        getCountryFlag={getCountryFlag}
+      />
     </div>
   );
 }

@@ -349,6 +349,37 @@ export class SignalExtractor {
       vpnReason = 'WebRTC Interface Leak Detected';
     }
 
+    const isWebdriver = Boolean(body.isWebdriver || query.wd === '1' || /headlesschrome|phantomjs|puppeteer|playwright|selenium/i.test(userAgent));
+    const screenWidth = typeof body.screenWidth === 'number'
+      ? body.screenWidth
+      : (typeof query.sw === 'string' && /^\d+$/.test(query.sw) ? parseInt(query.sw, 10) : undefined);
+    const screenHeight = typeof body.screenHeight === 'number'
+      ? body.screenHeight
+      : (typeof query.sh === 'string' && /^\d+$/.test(query.sh) ? parseInt(query.sh, 10) : undefined);
+
+    let entryDomain: string | undefined;
+    let requestPath: string | undefined;
+    if (typeof body.url === 'string' && body.url.trim()) {
+      try {
+        const parsed = new URL(body.url);
+        entryDomain = parsed.hostname;
+        requestPath = parsed.pathname;
+      } catch {}
+    }
+    if (!entryDomain) {
+      const hostHeader = (headers['x-forwarded-host'] as string) || (headers.host as string) || '';
+      entryDomain = hostHeader ? hostHeader.split(',')[0].split(':')[0].trim() : undefined;
+    }
+    if (!requestPath) {
+      requestPath = req.path || (typeof req.originalUrl === 'string' ? req.originalUrl.split('?')[0] : undefined);
+    }
+
+    const integrationMethod =
+      (typeof body.integrationMethod === 'string' && body.integrationMethod.trim()) ||
+      (typeof headers['x-td-integration'] === 'string' && headers['x-td-integration'].trim()) ||
+      (typeof query._td_src === 'string' && query._td_src.trim()) ||
+      (entryDomain && entryDomain.endsWith('.180trafficdirector.pro') ? 'subdomain' : 'direct_route');
+
     return {
       ipAddress: rawIp,
       country: country.toUpperCase(),
@@ -379,9 +410,15 @@ export class SignalExtractor {
       gpuRenderer,
       batteryLevel,
       isEmulated,
+      isWebdriver,
+      screenWidth,
+      screenHeight,
       secFetchSite,
       secFetchMode,
       secFetchDest,
+      entryDomain,
+      requestPath,
+      integrationMethod,
       headers,
       queryParams: query,
       timestamp: new Date()

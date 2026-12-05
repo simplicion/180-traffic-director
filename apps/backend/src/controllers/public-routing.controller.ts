@@ -79,7 +79,7 @@ export class PublicRoutingController {
       // 4. Asynchronous Non-Blocking Log Ingestion
       setImmediate(async () => {
         try {
-          await TrafficAnalyticsService.recordTrafficLog(link.id, result, signals);
+          await TrafficAnalyticsService.recordTrafficLog(link.id, result, signals, link.userId || undefined);
         } catch (err) {
           console.error('[PublicRoutingController] Async log error:', err);
         }
@@ -587,6 +587,10 @@ export class PublicRoutingController {
         referrer: clientBody.referrer || serverSignals.referrer,
         touchPoints: effectiveTouchPoints,
         gpuRenderer: effectiveGpuRenderer,
+        isWebdriver: Boolean(serverSignals.isWebdriver || clientBody.isWebdriver),
+        screenWidth: typeof clientBody.screenWidth === 'number' ? clientBody.screenWidth : serverSignals.screenWidth,
+        screenHeight: typeof clientBody.screenHeight === 'number' ? clientBody.screenHeight : serverSignals.screenHeight,
+        integrationMethod: (typeof clientBody.integrationMethod === 'string' && clientBody.integrationMethod.trim()) || serverSignals.integrationMethod,
         clientTimezone: clientTz || serverSignals.clientTimezone,
         hasTimezoneDelta,
         isVpn,
@@ -646,7 +650,7 @@ export class PublicRoutingController {
       // Asynchronous traffic logging
       setImmediate(async () => {
         try {
-          await TrafficAnalyticsService.recordTrafficLog(link.id, result, mergedSignals);
+          await TrafficAnalyticsService.recordTrafficLog(link.id, result, mergedSignals, link.userId || undefined);
         } catch (err) {
           console.error('[PublicRoutingController.handleEdgeEvaluate] Log error:', err);
         }

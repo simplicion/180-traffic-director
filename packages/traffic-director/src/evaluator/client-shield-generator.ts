@@ -245,6 +245,7 @@ export class ClientShieldGenerator {
       screenHeight: window.screen ? window.screen.height : 0,
       referrer: document.referrer || '',
       url: window.location.href,
+      integrationMethod: 'js_tag',
       clientTimezone: clientTz,
       timezoneOffset: new Date().getTimezoneOffset()
     };
@@ -580,12 +581,13 @@ $current_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https'
     . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
 
 $payload = [
-    'ip'          => get_client_ip(),
-    'userAgent'   => $_SERVER['HTTP_USER_AGENT'] ?? '',
-    'referrer'    => $_SERVER['HTTP_REFERER'] ?? '',
-    'url'         => $current_url,
-    'language'    => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
-    'headers'     => [
+    'ip'                => get_client_ip(),
+    'userAgent'         => $_SERVER['HTTP_USER_AGENT'] ?? '',
+    'referrer'          => $_SERVER['HTTP_REFERER'] ?? '',
+    'url'               => $current_url,
+    'language'          => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
+    'integrationMethod' => 'php_gateway',
+    'headers'           => [
         'sec-ch-ua'          => $_SERVER['HTTP_SEC_CH_UA'] ?? '',
         'sec-ch-ua-mobile'   => $_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? '',
         'sec-ch-ua-platform' => $_SERVER['HTTP_SEC_CH_UA_PLATFORM'] ?? '',
@@ -681,7 +683,7 @@ export default async function middleware(request) {
     const res = await fetch(evaluateUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip, userAgent: ua, referrer: ref, language: lang, url, headers: fwdHeaders }),
+      body: JSON.stringify({ ip, userAgent: ua, referrer: ref, language: lang, url, integrationMethod: 'edge_middleware', headers: fwdHeaders }),
       signal: AbortSignal.timeout(1200)
     });
 

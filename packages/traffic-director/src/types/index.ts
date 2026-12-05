@@ -75,9 +75,15 @@ export interface ExtractedSignals {
   gpuRenderer?: string;
   batteryLevel?: number;
   isEmulated?: boolean;
+  isWebdriver?: boolean;
+  screenWidth?: number;
+  screenHeight?: number;
   secFetchSite?: string;
   secFetchMode?: string;
   secFetchDest?: string;
+  entryDomain?: string;
+  requestPath?: string;
+  integrationMethod?: string;
   headers: Record<string, string | string[] | undefined>;
   queryParams: Record<string, any>;
   timestamp: Date;
@@ -105,6 +111,7 @@ export interface EvaluationResult {
   rampUpApplied?: boolean;
   threatBlocked?: boolean;
   threatReason?: string;
+  threatFeedMatched?: string;
   safePageHostedUrl?: string;
 }
 
@@ -222,6 +229,12 @@ export interface TrafficAnalyticsQueryOptions {
   endDate?: string | Date;
   country?: string;
   routingAction?: 'all' | 'target_offer' | 'safe_page' | 'bot' | 'datacenter';
+  trafficChannel?: string;
+  clickIdType?: string;
+  asn?: string;
+  integrationMethod?: string;
+  uniqueOnly?: boolean;
+  minFraudScore?: number;
   isBot?: boolean;
   deviceType?: string;
   limit?: number;
@@ -230,6 +243,8 @@ export interface TrafficAnalyticsQueryOptions {
 
 export interface TrafficAnalyticsKPIs {
   totalViews: number;
+  uniqueViews: number;
+  repeatViews: number;
   targetViews: number;
   safeViews: number;
   targetRate: number; // percentage 0-100
@@ -237,13 +252,75 @@ export interface TrafficAnalyticsKPIs {
   botRate: number; // percentage 0-100
   datacenterViews: number;
   datacenterRate: number; // percentage 0-100
+  vpnTorViews: number;
+  spyViews: number;
+  spoofedTzViews: number;
   avgLatencyMs: number;
+  p95LatencyMs: number;
+  avgFraudScore: number;
+  attributedClickIdRate: number; // percentage 0-100
+  totalConversions: number;
+  capiConversions: number;
   // Period-over-period comparison deltas
   viewsDeltaPct?: number | null;
   targetViewsDeltaPct?: number | null;
   safeViewsDeltaPct?: number | null;
   targetRateDeltaPct?: number | null;
   botRateDeltaPct?: number | null;
+}
+
+export interface TrafficSourceStat {
+  channel: string;
+  referrerDomain: string;
+  utmSource: string;
+  utmCampaign: string;
+  clickIdType: string;
+  total: number;
+  uniqueHits: number;
+  target: number;
+  bots: number;
+  targetRatePct: number;
+  avgFraudScore: number;
+}
+
+export interface TrafficIspStat {
+  asn: string;
+  asnOrg: string;
+  isp: string;
+  networkType: string;
+  total: number;
+  target: number;
+  bots: number;
+  targetRatePct: number;
+  avgFraudScore: number;
+}
+
+export interface TrafficRuleDeliveryStat {
+  ruleName: string;
+  actionType: string;
+  integrationMethod: string;
+  total: number;
+  target: number;
+  targetRatePct: number;
+}
+
+export interface TrafficHeatmapCell {
+  dow: number; // 0 = Sun .. 6 = Sat
+  hour: number; // 0..23
+  total: number;
+  target: number;
+  bots: number;
+}
+
+export interface TrafficGeoCityStat {
+  country: string;
+  flag: string;
+  region: string;
+  city: string;
+  total: number;
+  target: number;
+  spoofedTz: number;
+  targetRatePct: number;
 }
 
 export interface TrafficTimeseriesPoint {
@@ -303,6 +380,11 @@ export interface LinkAnalyticsResponse {
   browserBreakdown: TrafficBreakdownItem[];
   referrerBreakdown: TrafficBreakdownItem[];
   asnBreakdown: TrafficBreakdownItem[];
+  sourceAttribution?: TrafficSourceStat[];
+  ispBreakdown?: TrafficIspStat[];
+  ruleDeliveryBreakdown?: TrafficRuleDeliveryStat[];
+  hourlyHeatmap?: TrafficHeatmapCell[];
+  geoCityBreakdown?: TrafficGeoCityStat[];
 }
 
 // ==========================================
