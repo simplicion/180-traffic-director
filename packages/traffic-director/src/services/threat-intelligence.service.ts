@@ -296,7 +296,12 @@ export class ThreatIntelligenceService {
     const rawIp = signals.ipAddress || '';
     const ip = rawIp.includes('::ffff:') ? rawIp.split('::ffff:')[1].trim() : rawIp.split(':')[0].trim();
     const ua = signals.userAgent || '';
-    const asn = signals.asnOrg ? parseInt(signals.asnOrg.replace(/\D/g, ''), 10) : (signals.asn ? parseInt(String(signals.asn).replace(/\D/g, ''), 10) : undefined);
+    const parsedNumericAsn = signals.asn ? parseInt(String(signals.asn).replace(/\D/g, ''), 10) : NaN;
+    const parsedOrgDigits = signals.asnOrg ? parseInt(String(signals.asnOrg).replace(/\D/g, ''), 10) : NaN;
+    const asn = !Number.isNaN(parsedNumericAsn)
+      ? parsedNumericAsn
+      : (!Number.isNaN(parsedOrgDigits) ? parsedOrgDigits : undefined);
+    const normSigAsn = String(signals.asn || '').toLowerCase().replace(/^as/i, '').trim();
 
     // 1. Check Custom Whitelists first (Whitelist bypasses all firewalls & cloaks)
     for (const item of customEntries) {
@@ -311,8 +316,11 @@ export class ThreatIntelligenceService {
         if (item.type === 'user_agent' && ua.toLowerCase().includes(item.value.toLowerCase())) {
           return { isThreat: false, isWhitelisted: true, matchedFeed: 'Custom Whitelist', reason: `User-Agent matched custom whitelist: ${item.name || item.value}` };
         }
-        if (item.type === 'asn' && (String(signals.asnOrg || '').toLowerCase().includes(item.value.toLowerCase()) || String(signals.asn || '') === item.value)) {
-          return { isThreat: false, isWhitelisted: true, matchedFeed: 'Custom Whitelist', reason: `ASN matched custom whitelist: ${item.name || item.value}` };
+        if (item.type === 'asn') {
+          const normItemAsn = item.value.toLowerCase().replace(/^as/i, '').trim();
+          if (String(signals.asnOrg || '').toLowerCase().includes(item.value.toLowerCase()) || (normSigAsn && normSigAsn === normItemAsn)) {
+            return { isThreat: false, isWhitelisted: true, matchedFeed: 'Custom Whitelist', reason: `ASN matched custom whitelist: ${item.name || item.value}` };
+          }
         }
       }
     }
@@ -330,8 +338,11 @@ export class ThreatIntelligenceService {
         if (item.type === 'user_agent' && ua.toLowerCase().includes(item.value.toLowerCase())) {
           return { isThreat: true, matchedFeed: 'Custom Blacklist', reason: `Blacklisted User-Agent signature: ${item.name || item.value}` };
         }
-        if (item.type === 'asn' && (String(signals.asnOrg || '').toLowerCase().includes(item.value.toLowerCase()) || String(signals.asn || '') === item.value)) {
-          return { isThreat: true, matchedFeed: 'Custom Blacklist', reason: `Blacklisted ASN: ${item.name || item.value}` };
+        if (item.type === 'asn') {
+          const normItemAsn = item.value.toLowerCase().replace(/^as/i, '').trim();
+          if (String(signals.asnOrg || '').toLowerCase().includes(item.value.toLowerCase()) || (normSigAsn && normSigAsn === normItemAsn)) {
+            return { isThreat: true, matchedFeed: 'Custom Blacklist', reason: `Blacklisted ASN: ${item.name || item.value}` };
+          }
         }
       }
     }

@@ -123,19 +123,27 @@ export class DecisionEngine {
       };
     }
 
-    // 2. 1-Click Datacenter ASN Firewall (Instantly drop AWS, GCP, Azure, DigitalOcean IPs)
+    // 2. 1-Click Datacenter ASN Firewall (Respects explicit Threat Feed exemptions e.g. Google Search Safe)
     if (link.datacenterBlocked && signals.networkType === 'datacenter') {
-      const elapsed = Math.round(performance.now() - startTime);
-      return {
-        matchedRuleId: null,
-        matchedRuleName: 'Datacenter ASN Firewall Drop',
-        destinationUrl: safeFallbackUrl,
-        actionType: fallbackAction,
-        isFallback: true,
-        datacenterBlocked: true,
-        evaluationLatencyMs: elapsed,
-        signals
-      };
+      const linkFeeds = (link as any).threatFeeds as Record<string, boolean> | undefined;
+      const exemptMeta = signals.asnOrg === 'META' && linkFeeds?.meta_reviewers === false;
+      const exemptGoogle = signals.asnOrg === 'GOOGLE_CLOUD' && linkFeeds?.google_compliance === false;
+      const exemptTiktok = signals.asnOrg === 'BYTEDANCE' && linkFeeds?.tiktok_qa === false;
+      const exemptGenericCloud = !['META', 'GOOGLE_CLOUD', 'BYTEDANCE'].includes(signals.asnOrg || '') && linkFeeds?.cloud_datacenters === false;
+
+      if (!exemptMeta && !exemptGoogle && !exemptTiktok && !exemptGenericCloud) {
+        const elapsed = Math.round(performance.now() - startTime);
+        return {
+          matchedRuleId: null,
+          matchedRuleName: 'Datacenter ASN Firewall Drop',
+          destinationUrl: safeFallbackUrl,
+          actionType: fallbackAction,
+          isFallback: true,
+          datacenterBlocked: true,
+          evaluationLatencyMs: elapsed,
+          signals
+        };
+      }
     }
 
     // 3. 1-Click Spy Service Firewall (Instantly drop AdPlexity, SpyOver, Anstrex, Dropispy, etc.)

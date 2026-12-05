@@ -204,6 +204,23 @@ export default function LinkThreatDrawer({
 
   const activeFeedsCount = Object.values(threatFeeds).filter(Boolean).length;
 
+  const activePreset: 'maximum' | 'meta' | 'google' | 'tiktok' | null = (() => {
+    const on = (k: string) => threatFeeds[k] !== false;
+    if (on('meta_reviewers') && on('google_compliance') && on('tiktok_qa') && on('spy_scrapers') && on('tor_network') && on('cloud_datacenters')) {
+      return 'maximum';
+    }
+    if (on('meta_reviewers') && !on('google_compliance') && !on('tiktok_qa') && on('spy_scrapers') && on('tor_network') && on('cloud_datacenters')) {
+      return 'meta';
+    }
+    if (!on('meta_reviewers') && !on('google_compliance') && !on('tiktok_qa') && on('spy_scrapers') && on('tor_network') && on('cloud_datacenters')) {
+      return 'google';
+    }
+    if (!on('meta_reviewers') && !on('google_compliance') && on('tiktok_qa') && on('spy_scrapers') && on('tor_network') && on('cloud_datacenters')) {
+      return 'tiktok';
+    }
+    return null;
+  })();
+
   const handleToggleFeed = (key: string) => {
     setThreatFeeds(prev => ({
       ...prev,
@@ -325,6 +342,8 @@ export default function LinkThreatDrawer({
       if (blockVpn) updatedTags.push('block_vpn');
 
       await api.put(`/api/v1/traffic-director/links/${linkId}`, {
+        threatFeeds,
+        customThreatList,
         reviewMode,
         datacenterBlocked,
         tags: updatedTags,
@@ -400,7 +419,7 @@ export default function LinkThreatDrawer({
           {/* Header */}
           <div className="px-6 py-5 border-b border-gray-200 dark:border-zinc-800/80 flex items-center justify-between shrink-0 bg-gray-50/70 dark:bg-zinc-900/50">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-violet-600 dark:bg-violet-500/60 border border-violet-200 dark:border-violet-800 dark:border-violet-500/50 text-violet-600 dark:text-violet-500">
+              <div className="p-2.5 rounded-xl bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 text-violet-600 dark:text-violet-400">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
@@ -408,7 +427,7 @@ export default function LinkThreatDrawer({
                   Threat Shield & Cloaking
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-zinc-400 font-mono">
-                  /r/{linkData?.slug || 'link'}
+                  {linkData?.customDomain || `${linkData?.slug || 'link'}.180trafficdirector.pro`}
                 </p>
               </div>
             </div>
@@ -450,11 +469,22 @@ export default function LinkThreatDrawer({
                 <button
                   type="button"
                   onClick={() => applyPreset('maximum')}
-                  className="p-2.5 rounded-xl border border-violet-200 dark:border-violet-800 dark:border-violet-500/50 bg-violet-500/50 dark:bg-violet-500/20 text-left hover:border-violet-200 dark:border-violet-800 transition cursor-pointer group"
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer group ${
+                    activePreset === 'maximum'
+                      ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/40 ring-2 ring-violet-500/25 shadow-xs'
+                      : 'border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 hover:border-violet-300 dark:hover:border-violet-700'
+                  }`}
                 >
-                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-violet-600 flex items-center justify-between">
-                    <span>Maximum Armor</span>
-                    <ShieldCheck className="w-3.5 h-3.5 text-violet-500" />
+                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-violet-600 flex items-center justify-between gap-1">
+                    <span className="flex items-center gap-1.5">
+                      <span>Maximum Armor</span>
+                      {activePreset === 'maximum' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-violet-600 text-white">Active</span>
+                      )}
+                    </span>
+                    {activePreset === 'maximum'
+                      ? <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                      : <ShieldCheck className="w-3.5 h-3.5 text-violet-500 shrink-0" />}
                   </div>
                   <div className="text-[11px] text-gray-500 dark:text-zinc-400 mt-0.5">All 6 Feeds Active (Default)</div>
                 </button>
@@ -462,11 +492,22 @@ export default function LinkThreatDrawer({
                 <button
                   type="button"
                   onClick={() => applyPreset('meta')}
-                  className="p-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 text-left hover:border-violet-200 dark:border-violet-800 transition cursor-pointer group"
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer group ${
+                    activePreset === 'meta'
+                      ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/40 ring-2 ring-violet-500/25 shadow-xs'
+                      : 'border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 hover:border-violet-300 dark:hover:border-violet-700'
+                  }`}
                 >
-                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-violet-600 flex items-center justify-between">
-                    <span>Meta Stealth</span>
-                    <Sparkles className="w-3.5 h-3.5 text-violet-500" />
+                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-violet-600 flex items-center justify-between gap-1">
+                    <span className="flex items-center gap-1.5">
+                      <span>Meta Stealth</span>
+                      {activePreset === 'meta' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-violet-600 text-white">Active</span>
+                      )}
+                    </span>
+                    {activePreset === 'meta'
+                      ? <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                      : <Sparkles className="w-3.5 h-3.5 text-violet-500 shrink-0" />}
                   </div>
                   <div className="text-[11px] text-gray-500 dark:text-zinc-400 mt-0.5">Cloak Meta review clusters</div>
                 </button>
@@ -474,11 +515,22 @@ export default function LinkThreatDrawer({
                 <button
                   type="button"
                   onClick={() => applyPreset('google')}
-                  className="p-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 text-left hover:border-emerald-500 transition cursor-pointer group"
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer group ${
+                    activePreset === 'google'
+                      ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 ring-2 ring-emerald-500/25 shadow-xs'
+                      : 'border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 hover:border-emerald-400 dark:hover:border-emerald-700'
+                  }`}
                 >
-                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-emerald-500 flex items-center justify-between">
-                    <span>Google Search Safe</span>
-                    <Globe className="w-3.5 h-3.5 text-emerald-500" />
+                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 flex items-center justify-between gap-1">
+                    <span className="flex items-center gap-1.5">
+                      <span>Google Search Safe</span>
+                      {activePreset === 'google' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-600 text-white">Active</span>
+                      )}
+                    </span>
+                    {activePreset === 'google'
+                      ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      : <Globe className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
                   </div>
                   <div className="text-[11px] text-gray-500 dark:text-zinc-400 mt-0.5">Allow AdsBot inspection</div>
                 </button>
@@ -486,11 +538,22 @@ export default function LinkThreatDrawer({
                 <button
                   type="button"
                   onClick={() => applyPreset('tiktok')}
-                  className="p-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 text-left hover:border-purple-500 transition cursor-pointer group"
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer group ${
+                    activePreset === 'tiktok'
+                      ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/40 ring-2 ring-purple-500/25 shadow-xs'
+                      : 'border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 hover:border-purple-400 dark:hover:border-purple-700'
+                  }`}
                 >
-                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-purple-500 flex items-center justify-between">
-                    <span>TikTok Native</span>
-                    <Radio className="w-3.5 h-3.5 text-purple-500" />
+                  <div className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-purple-600 flex items-center justify-between gap-1">
+                    <span className="flex items-center gap-1.5">
+                      <span>TikTok Native</span>
+                      {activePreset === 'tiktok' && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-purple-600 text-white">Active</span>
+                      )}
+                    </span>
+                    {activePreset === 'tiktok'
+                      ? <Check className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                      : <Radio className="w-3.5 h-3.5 text-purple-500 shrink-0" />}
                   </div>
                   <div className="text-[11px] text-gray-500 dark:text-zinc-400 mt-0.5">Filter ByteDance QA bots</div>
                 </button>

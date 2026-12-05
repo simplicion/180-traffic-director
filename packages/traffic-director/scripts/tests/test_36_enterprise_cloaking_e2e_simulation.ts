@@ -306,6 +306,51 @@ async function runSimulation() {
     (prisma.domainRegistry as any).findFirst = origRegFindFirst;
   }
 
+  // 11. Threat Shield Presets & Per-Feed Exemption Enforcement + ASN Normalization
+  console.log('11. Testing Threat Shield Presets, Google Safe exemption & Custom AS209242 normalization...');
+  const googleReviewerSignals = SignalExtractor.extractFromRequest({
+    headers: {},
+    body: {
+      ip: '8.8.8.8', // Google LLC ASN 15169
+      userAgent: 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile',
+      url: 'https://mybrand.com/promo?fbclid=test',
+    },
+    protocol: 'https',
+    get: () => 'mybrand.com',
+  });
+
+  // 11a. Maximum Armor (all 6 feeds ON) -> drops Google LLC ASN 15169
+  const maxArmorLink: EvaluatableLink = {
+    id: 'link-preset-1',
+    fallbackUrl,
+    isActive: true,
+    datacenterBlocked: true,
+    threatFeeds: { meta_reviewers: true, google_compliance: true, tiktok_qa: true, spy_scrapers: true, tor_network: true, cloud_datacenters: true },
+    rules: [
+      { id: 'r1', name: 'Open Target', priority: 0, isActive: true, destinationUrl: targetUrl, actionType: 'proxy_target_offer', conditions: [] },
+    ],
+  };
+  assert.strictEqual(DecisionEngine.evaluate(maxArmorLink, googleReviewerSignals).isFallback, true, 'Maximum Armor must drop Google LLC AS15169');
+
+  // 11b. Google Search Safe preset (google_compliance: false) -> allows Google AS15169 while still blocking AWS
+  const googleSafeLink: EvaluatableLink = {
+    ...maxArmorLink,
+    threatFeeds: { meta_reviewers: false, google_compliance: false, tiktok_qa: false, spy_scrapers: true, tor_network: true, cloud_datacenters: true },
+  };
+  assert.strictEqual(DecisionEngine.evaluate(googleSafeLink, googleReviewerSignals).isFallback, false, 'Google Search Safe preset must allow Google inspection when google_compliance=false');
+  assert.strictEqual(DecisionEngine.evaluate(googleSafeLink, awsBot).isFallback, true, 'Google Search Safe preset must still block AWS AS14618');
+
+  // 11c. Normalized Custom ASN Whitelist ('AS55836' matching numeric signals.asn='55836')
+  const customAsnLink: EvaluatableLink = {
+    ...liveLink,
+    reviewMode: true,
+    customThreatList: [
+      { id: 'asn-wl', type: 'asn', value: 'AS55836', action: 'allow', note: 'Jio Operator ASN', createdAt: new Date().toISOString() },
+    ],
+  };
+  assert.strictEqual(DecisionEngine.evaluate(customAsnLink, edgeSignals).isFallback, false, 'AS-prefixed custom ASN rule must match numeric MMDB ASN');
+  console.log('   -> Threat Shield presets, Google Safe exemption, and AS-prefixed ASN rules verified cleanly.');
+
   console.log('\n[PASS] ALL ENTERPRISE CLOAKING SIMULATION ASSERTIONS PASSED!');
 }
 
