@@ -26,7 +26,7 @@ function ipToLong(ip: string): number {
   );
 }
 
-function isIpInCidr(ip: string, cidr: string): boolean {
+export function isIpInCidr(ip: string, cidr: string): boolean {
   if (!ip) return false;
   if (!cidr.includes('/')) {
     return ip === cidr;

@@ -24,7 +24,14 @@ export type ConditionType =
   | 'timezone_delta'     // browser vs IP timezone mismatch
   | 'touch_support'      // boolean (mobile with touchpoints vs emulated)
   | 'gpu_renderer'       // checks against SwiftShader software renderer
-  | 'battery_valid';     // checks against static 100% cloud test runners
+  | 'battery_valid'      // checks against static 100% cloud test runners
+  | 'traffic_channel'    // Meta Ads, Instagram, Google Ads, TikTok Ads, Organic Search, Direct
+  | 'click_id'           // fbclid, gclid, ttclid, wbraid, gbraid, any
+  | 'fraud_score'        // weighted 0-100 risk score
+  | 'sec_fetch_site'     // cross-site, same-origin, same-site, none
+  | 'utm_source'
+  | 'utm_campaign'
+  | 'referrer_domain';
 
 export type ConditionOperator = 
   | 'equals' 
@@ -36,7 +43,10 @@ export type ConditionOperator =
   | 'regex' 
   | 'exists' 
   | 'not_exists'
-  | 'starts_with';
+  | 'starts_with'
+  | 'greater_than'
+  | 'less_than'
+  | 'between';
 
 export interface RuleCondition {
   type: ConditionType;

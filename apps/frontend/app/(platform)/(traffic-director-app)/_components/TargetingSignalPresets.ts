@@ -31,12 +31,19 @@ export const CONDITION_TYPE_OPTIONS = [
   { value: 'threat_list', label: 'Threat & Blacklist Intelligence', group: 'Security & Network' },
   { value: 'timezone_delta', label: 'Geo-Timezone Anomaly (IP vs Device Clock)', group: 'Security & Network' },
   { value: 'asn_provider', label: 'Cloud Hosting ASN (AWS/Meta/GCP/Azure)', group: 'Security & Network' },
+  { value: 'fraud_score', label: 'Fraud Risk Score (0-100)', group: 'Security & Network' },
+  { value: 'sec_fetch_site', label: 'Sec-Fetch-Site (Ad Click vs Direct)', group: 'Security & Network' },
   { value: 'ip_address', label: 'IP Address or CIDR Subnet', group: 'Security & Network' },
 
   // Traffic Source & Context
-  { value: 'referrer', label: 'HTTP Referrer (Ad Platform / Social)', group: 'Traffic Source' },
+  { value: 'traffic_channel', label: 'Traffic Channel (Meta/IG/Google/TikTok)', group: 'Traffic Source' },
+  { value: 'click_id', label: 'Ad Click ID (fbclid/gclid/ttclid)', group: 'Traffic Source' },
+  { value: 'referrer_domain', label: 'Referrer Domain (l.facebook.com/google.com)', group: 'Traffic Source' },
+  { value: 'referrer', label: 'HTTP Referrer (Full URL)', group: 'Traffic Source' },
+  { value: 'utm_source', label: 'UTM Source (utm_source)', group: 'Traffic Source' },
+  { value: 'utm_campaign', label: 'UTM Campaign (utm_campaign)', group: 'Traffic Source' },
   { value: 'language', label: 'Browser Language (Accept-Language)', group: 'Traffic Source' },
-  { value: 'query_param', label: 'URL Query Parameter (UTM/SubID)', group: 'Traffic Source' },
+  { value: 'query_param', label: 'URL Query Parameter (Custom Key)', group: 'Traffic Source' },
   { value: 'header', label: 'Custom HTTP Request Header', group: 'Traffic Source' },
   { value: 'time_range', label: 'Day / Time Schedule Targeting', group: 'Traffic Source' },
 ];
@@ -44,8 +51,11 @@ export const CONDITION_TYPE_OPTIONS = [
 export const OPERATOR_OPTIONS = [
   { value: 'equals', label: 'Equals (Exact Match)' },
   { value: 'not_equals', label: 'Does Not Equal' },
-  { value: 'in', label: 'In List (Comma-separated or Wildcard)' },
+  { value: 'in', label: 'In List (Comma-separated, Range, or Wildcard)' },
   { value: 'not_in', label: 'Not In List' },
+  { value: 'less_than', label: 'Less Than or Equal (<=)' },
+  { value: 'greater_than', label: 'Greater Than or Equal (>=)' },
+  { value: 'between', label: 'Between Range (e.g. 0-25 or 110001-110099)' },
   { value: 'starts_with', label: 'Starts With (Prefix)' },
   { value: 'contains', label: 'Contains Substring' },
   { value: 'not_contains', label: 'Does Not Contain' },
@@ -352,12 +362,54 @@ export const TARGET_VALUE_PRESETS: Record<string, PresetOption[]> = {
   ],
 
   time_range: [
-    { value: 'weekend', label: 'Weekend (Saturday & Sunday)' },
-    { value: 'weekday', label: 'Weekday (Monday to Friday)' },
-    { value: 'morning', label: 'Morning Hours (06:00 - 12:00)' },
-    { value: 'afternoon', label: 'Afternoon Hours (12:00 - 18:00)' },
-    { value: 'evening', label: 'Evening Peak (18:00 - 24:00)' },
-    { value: 'night', label: 'Late Night (00:00 - 06:00)' },
+    { value: 'Mon-Sun 09:00-22:00 Asia/Kolkata', label: 'India Ad Peak (09:00-22:00 IST)', badge: 'IST' },
+    { value: 'Mon-Fri 09:00-18:00 America/New_York', label: 'US Business Hours (09:00-18:00 EST)', badge: 'EST' },
+    { value: 'weekend', label: 'Weekend (Saturday & Sunday UTC)' },
+    { value: 'weekday', label: 'Weekday (Monday to Friday UTC)' },
+    { value: 'morning', label: 'Morning Hours (06:00 - 12:00 UTC)' },
+    { value: 'afternoon', label: 'Afternoon Hours (12:00 - 18:00 UTC)' },
+    { value: 'evening', label: 'Evening Peak (18:00 - 23:59 UTC)' },
+    { value: 'night', label: 'Late Night (00:00 - 06:00 UTC)' },
+  ],
+
+  traffic_channel: [
+    { value: 'Meta Ads', label: 'Meta Ads (Facebook Paid / fbclid)', badge: 'Paid Social' },
+    { value: 'Instagram', label: 'Instagram (IG In-App / l.instagram.com)', badge: 'Paid Social' },
+    { value: 'Google Ads', label: 'Google Ads (gclid / wbraid / gbraid)', badge: 'Paid Search' },
+    { value: 'TikTok Ads', label: 'TikTok Ads (ttclid / TikTok In-App)', badge: 'Paid Social' },
+    { value: 'Organic Search', label: 'Organic Search (Google / Bing / DDG)', badge: 'Organic' },
+    { value: 'Direct / Dark Social', label: 'Direct / Dark Social (No Referrer)', badge: 'Direct' },
+    { value: 'Referral', label: 'External Referral Website' },
+  ],
+
+  click_id: [
+    { value: 'any', label: 'Any Verified Ad Click ID (fbclid / gclid / ttclid)', badge: 'Recommended' },
+    { value: 'fbclid', label: 'Meta Click ID (fbclid)', badge: 'Meta' },
+    { value: 'gclid', label: 'Google Click ID (gclid)', badge: 'Google' },
+    { value: 'wbraid', label: 'Google iOS Web-to-App (wbraid)', badge: 'Google iOS' },
+    { value: 'gbraid', label: 'Google iOS App-to-Web (gbraid)', badge: 'Google iOS' },
+    { value: 'ttclid', label: 'TikTok Click ID (ttclid)', badge: 'TikTok' },
+  ],
+
+  fraud_score: [
+    { value: '25', label: '25 (Low Risk Threshold - Use with <=)', badge: 'Clean Humans' },
+    { value: '50', label: '50 (Moderate Risk Threshold)', badge: 'Balanced' },
+    { value: '70', label: '70 (High Risk Threshold - Use with >=)', badge: 'Bots & Proxies' },
+  ],
+
+  sec_fetch_site: [
+    { value: 'cross-site', label: 'cross-site (External Ad Click / Redirect)', badge: 'Real Click' },
+    { value: 'same-origin', label: 'same-origin (Internal Navigation)' },
+    { value: 'same-site', label: 'same-site (Subdomain Navigation)' },
+    { value: 'none', label: 'none (Direct Address Bar / Scraper)' },
+  ],
+
+  referrer_domain: [
+    { value: 'l.facebook.com', label: 'l.facebook.com (Meta Link Shim)', badge: 'Meta' },
+    { value: 'l.instagram.com', label: 'l.instagram.com (Instagram Link Shim)', badge: 'Instagram' },
+    { value: 'google.com', label: 'google.com (Google Search / Ads)', badge: 'Google' },
+    { value: 'tiktok.com', label: 'tiktok.com (TikTok)', badge: 'TikTok' },
+    { value: 'Direct', label: 'Direct (Empty Referrer)' },
   ],
 };
 

@@ -642,10 +642,48 @@ export default function ConditionRow({
           </div>
         )}
 
-        {/* Helpful Tips for Postal/PIN Code */}
+        {condition.type === 'traffic_channel' && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[10px] text-gray-400">Channels:</span>
+            {[
+              { label: 'Meta Ads', val: 'Meta Ads' },
+              { label: 'Instagram', val: 'Instagram' },
+              { label: 'Google Ads', val: 'Google Ads' },
+              { label: 'TikTok Ads', val: 'TikTok Ads' },
+            ].map(item => {
+              const isSelected = selectedValues.includes(item.val);
+              return (
+                <button
+                  key={item.val}
+                  type="button"
+                  onClick={() => handleChipClick(item.val)}
+                  className={`px-2 py-0.5 text-[10px] font-semibold rounded-md border transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-purple-600 text-white border-purple-600'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-zinc-800 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Helpful Tips */}
         {condition.type === 'geo_postal_code' && (
           <p className="text-[11px] text-gray-500 dark:text-gray-400">
-            Tip: Use <code className="text-purple-600 dark:text-purple-400 font-semibold">in</code> operator with comma-separated PINs (<code className="font-mono">110001, 560001, 400001</code>) or <code className="text-purple-600 dark:text-purple-400 font-semibold">starts_with</code> (<code className="font-mono">1100*</code> for Delhi NCR, <code className="font-mono">5600*</code> for Bangalore).
+            Tip: Use <code className="text-purple-600 dark:text-purple-400 font-semibold">in</code> with comma-separated PINs (<code className="font-mono">110001, 560001</code>), numeric ranges (<code className="font-mono">110001-110099</code>), or prefixes (<code className="font-mono">1100*</code>).
+          </p>
+        )}
+        {condition.type === 'ip_address' && (
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+            Tip: Supports single IPs (<code className="font-mono">49.36.120.45</code>) or CIDR subnets (<code className="font-mono">103.21.244.0/22</code>) with <code className="font-semibold">in</code> / <code className="font-semibold">not_in</code>.
+          </p>
+        )}
+        {condition.type === 'time_range' && (
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+            Tip: Supports <code className="font-mono">Mon-Fri 09:00-22:00 Asia/Kolkata</code>, overnight windows (<code className="font-mono">22:00-06:00</code>), or <code className="font-mono">weekday</code> / <code className="font-mono">weekend</code>.
           </p>
         )}
       </div>

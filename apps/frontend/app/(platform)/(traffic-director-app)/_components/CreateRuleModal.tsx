@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from 'react';
-import { Plus, Layers, ArrowRight } from 'lucide-react';
+import { Plus, Layers, ArrowRight, Sparkles } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { Drawer } from '@/components/ui/Drawer';
@@ -126,6 +126,73 @@ export default function CreateRuleModal({ isOpen, onClose, linkId, onSuccess }: 
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5 p-1">
+        {/* 1-Click Enterprise Rule Templates */}
+        <div className="p-3 rounded-xl bg-violet-50/70 dark:bg-violet-950/20 border border-violet-200/70 dark:border-violet-800/40 space-y-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+            <Sparkles className="w-3.5 h-3.5" />
+            1-Click Enterprise Rule Templates
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              {
+                label: 'Meta / IG Paid Clicks',
+                name: 'Meta & IG Paid Buyers',
+                action: 'proxy_target_offer',
+                conds: [
+                  { type: 'traffic_channel', operator: 'in', value: 'Meta Ads,Instagram' },
+                  { type: 'click_id', operator: 'equals', value: 'any' },
+                  { type: 'bot_status', operator: 'equals', value: 'human' },
+                  { type: 'vpn_status', operator: 'equals', value: 'clean' },
+                ],
+              },
+              {
+                label: 'Google Ads Verified',
+                name: 'Google Ads Verified Buyers',
+                action: 'proxy_target_offer',
+                conds: [
+                  { type: 'traffic_channel', operator: 'equals', value: 'Google Ads' },
+                  { type: 'click_id', operator: 'equals', value: 'any' },
+                  { type: 'bot_status', operator: 'equals', value: 'human' },
+                ],
+              },
+              {
+                label: 'Zero-Fraud Residential',
+                name: 'Clean Residential Humans',
+                action: 'proxy_target_offer',
+                conds: [
+                  { type: 'network_type', operator: 'in', value: 'residential,cellular' },
+                  { type: 'bot_status', operator: 'equals', value: 'human' },
+                  { type: 'vpn_status', operator: 'equals', value: 'clean' },
+                  { type: 'fraud_score', operator: 'less_than', value: '25' },
+                ],
+              },
+              {
+                label: 'India Ad Hours (IST)',
+                name: 'India Daytime Ad Traffic',
+                action: 'proxy_target_offer',
+                conds: [
+                  { type: 'geo_country', operator: 'equals', value: 'IN' },
+                  { type: 'time_range', operator: 'equals', value: 'Mon-Sun 09:00-22:00 Asia/Kolkata' },
+                  { type: 'bot_status', operator: 'equals', value: 'human' },
+                ],
+              },
+            ].map((tpl) => (
+              <button
+                key={tpl.label}
+                type="button"
+                onClick={() => {
+                  if (!name.trim()) setName(tpl.name);
+                  setActionType(tpl.action);
+                  setConditions(tpl.conds);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-800/60 text-[11px] font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-600 hover:text-white transition cursor-pointer"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">

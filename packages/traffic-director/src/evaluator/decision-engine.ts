@@ -1,5 +1,6 @@
 import { EvaluationResult, ExtractedSignals, RuleCondition, TrafficActionType } from '../types';
-import { ThreatIntelligenceService } from '../services/threat-intelligence.service';
+import { ThreatIntelligenceService, isIpInCidr } from '../services/threat-intelligence.service';
+import { AttributionClassifier } from './attribution-classifier';
 
 export interface EvaluatableRule {
   id: string;
@@ -310,9 +311,20 @@ export class DecisionEngine {
       case 'network_type':
         actualValue = signals.networkType;
         break;
-      case 'asn_provider':
-        actualValue = signals.asnOrg || signals.asn;
-        break;
+      case 'asn_provider': {
+        const candidates = [
+          signals.asnOrg,
+          signals.asn,
+          signals.asn ? `AS${signals.asn}` : undefined
+        ].filter((v): v is string => Boolean(v && v.trim()));
+        if (candidates.length === 0) return this.compare('', cond.operator, cond.value);
+        const isNeg = cond.operator === 'not_equals' || cond.operator === 'not_in' || cond.operator === 'not_contains';
+        if (isNeg) {
+          const posOp = cond.operator === 'not_equals' ? 'equals' : (cond.operator === 'not_in' ? 'in' : 'contains');
+          return !candidates.some(c => this.compare(c, posOp, cond.value));
+        }
+        return candidates.some(c => this.compare(c, cond.operator, cond.value));
+      }
       case 'isp_provider':
         actualValue = signals.isp || signals.asnOrg || '';
         break;
@@ -390,22 +402,160 @@ export class DecisionEngine {
       case 'sec_ch_ua':
         actualValue = signals.headers['sec-ch-ua'] || signals.headers['sec-ch-ua-mobile'] || '';
         break;
-      case 'ip_address':
-        actualValue = signals.ipAddress;
+      case 'ip_address': {
+        const ip = (signals.ipAddress || '').trim();
+        const exp = String(cond.value || '').trim();
+        if (exp.includes('/') && (cond.operator === 'equals' || cond.operator === 'not_equals' || cond.operator === 'in' || cond.operator === 'not_in')) {
+          const items = exp.split(',').map(x => x.trim()).filter(Boolean);
+          const matched = items.some(cidr => isIpInCidr(ip, cidr));
+          return (cond.operator === 'not_equals' || cond.operator === 'not_in') ? !matched : matched;
+        }
+        actualValue = ip;
         break;
-      case 'header':
+      }
+      case 'header': {
         if (!cond.key) return false;
-        actualValue = signals.headers[cond.key.toLowerCase()];
+        const rawHdr = signals.headers[cond.key.toLowerCase()];
+        actualValue = Array.isArray(rawHdr) ? rawHdr.join(',') : rawHdr;
         break;
-      case 'query_param':
+      }
+      case 'query_param': {
         if (!cond.key) return false;
-        actualValue = signals.queryParams[cond.key];
+        const targetKey = cond.key.toLowerCase();
+        const qEntry = Object.entries(signals.queryParams || {}).find(([k]) => k.toLowerCase() === targetKey);
+        actualValue = qEntry ? qEntry[1] : undefined;
+        break;
+      }
+      case 'time_range': {
+        const matched = this.evaluateTimeRange(String(cond.value || ''), signals.timestamp || new Date());
+        if (cond.operator === 'not_equals' || cond.operator === 'not_in') return !matched;
+        return matched;
+      }
+      case 'traffic_channel':
+        actualValue = AttributionClassifier.classifySource(signals).trafficChannel;
+        break;
+      case 'referrer_domain':
+        actualValue = AttributionClassifier.classifySource(signals).referrerDomain;
+        break;
+      case 'utm_source':
+        actualValue = AttributionClassifier.classifySource(signals).utmSource || '';
+        break;
+      case 'utm_campaign':
+        actualValue = AttributionClassifier.classifySource(signals).utmCampaign || '';
+        break;
+      case 'click_id': {
+        const attr = AttributionClassifier.classifySource(signals);
+        const exp = String(cond.value || '').toLowerCase().trim();
+        if (exp === 'any' || exp === 'present' || exp === 'true') {
+          const hasClickId = Boolean(attr.clickId);
+          return (cond.operator === 'not_equals' || cond.operator === 'not_in' || cond.operator === 'not_exists') ? !hasClickId : hasClickId;
+        }
+        actualValue = attr.clickIdType || '';
+        break;
+      }
+      case 'fraud_score':
+        actualValue = AttributionClassifier.computeFraudScore(signals, false);
+        break;
+      case 'sec_fetch_site':
+        actualValue = signals.secFetchSite || (signals.headers['sec-fetch-site'] as string) || '';
         break;
       default:
         return false;
     }
 
     return this.compare(actualValue, cond.operator, cond.value);
+  }
+
+  private static evaluateTimeRange(spec: string, nowDate: Date): boolean {
+    const rawInput = (spec || '').trim();
+    if (!rawInput) return true;
+
+    const namedAliases: Record<string, string> = {
+      weekend: 'Sat-Sun',
+      weekday: 'Mon-Fri',
+      morning: '06:00-12:00',
+      afternoon: '12:00-18:00',
+      evening: '18:00-23:59',
+      night: '00:00-06:00',
+    };
+    const raw = namedAliases[rawInput.toLowerCase()] || rawInput;
+
+    const parts = raw.split(/\s+/).filter(Boolean);
+    let dayPart = '';
+    let timePart = '';
+    let tzPart = 'UTC';
+
+    for (const part of parts) {
+      if (/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(part)) {
+        timePart = part;
+      } else if (part.includes('/')) {
+        tzPart = part;
+      } else if (/^(sun|mon|tue|wed|thu|fri|sat)/i.test(part)) {
+        dayPart = part;
+      }
+    }
+
+    let dow = nowDate.getUTCDay();
+    let minutesOfDay = nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes();
+
+    try {
+      const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: tzPart,
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+      const formatted = formatter.formatToParts(nowDate);
+      const wk = formatted.find(p => p.type === 'weekday')?.value?.toLowerCase() || '';
+      const hr = parseInt(formatted.find(p => p.type === 'hour')?.value || '0', 10) % 24;
+      const mn = parseInt(formatted.find(p => p.type === 'minute')?.value || '0', 10);
+      const dayIdxMap: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+      if (dayIdxMap[wk] !== undefined) dow = dayIdxMap[wk];
+      minutesOfDay = hr * 60 + mn;
+    } catch {
+      // Fallback to UTC if invalid timezone
+    }
+
+    if (dayPart) {
+      const dayIdxMap: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+      const allowedDays = new Set<number>();
+      for (const token of dayPart.toLowerCase().split(',')) {
+        if (token.includes('-')) {
+          const [d1, d2] = token.split('-').map(x => dayIdxMap[x.slice(0, 3)]);
+          if (d1 !== undefined && d2 !== undefined) {
+            let cur = d1;
+            for (let guard = 0; guard < 7; guard++) {
+              allowedDays.add(cur);
+              if (cur === d2) break;
+              cur = (cur + 1) % 7;
+            }
+          }
+        } else {
+          const idx = dayIdxMap[token.slice(0, 3)];
+          if (idx !== undefined) allowedDays.add(idx);
+        }
+      }
+      if (allowedDays.size > 0 && !allowedDays.has(dow)) {
+        return false;
+      }
+    }
+
+    if (timePart) {
+      const [startStr, endStr] = timePart.split('-');
+      const [sh, sm] = startStr.split(':').map(Number);
+      const [eh, em] = endStr.split(':').map(Number);
+      const startMin = sh * 60 + sm;
+      const endMin = eh * 60 + em;
+      if (startMin <= endMin) {
+        if (minutesOfDay < startMin || minutesOfDay > endMin) return false;
+      } else {
+        // Overnight window e.g. 22:00-06:00
+        if (minutesOfDay < startMin && minutesOfDay > endMin) return false;
+      }
+    }
+
+    return true;
   }
 
   private static compare(actual: any, operator: string, expected: any): boolean {
@@ -446,9 +596,14 @@ export class DecisionEngine {
         const list = Array.isArray(expected) 
           ? expected.map(x => normalize(x))
           : expStr.split(',').map(x => normalize(x));
+        const actNum = parseFloat(actStr);
         return list.some(item => {
           if (item.endsWith('*')) {
             return actStr.startsWith(item.replace(/\*$/, ''));
+          }
+          if (/^\d+-\d+$/.test(item) && !Number.isNaN(actNum)) {
+            const [lo, hi] = item.split('-').map(Number);
+            return actNum >= lo && actNum <= hi;
           }
           return item === actStr;
         });
@@ -457,12 +612,35 @@ export class DecisionEngine {
         const list = Array.isArray(expected) 
           ? expected.map(x => normalize(x))
           : expStr.split(',').map(x => normalize(x));
+        const actNum = parseFloat(actStr);
         return !list.some(item => {
           if (item.endsWith('*')) {
             return actStr.startsWith(item.replace(/\*$/, ''));
           }
+          if (/^\d+-\d+$/.test(item) && !Number.isNaN(actNum)) {
+            const [lo, hi] = item.split('-').map(Number);
+            return actNum >= lo && actNum <= hi;
+          }
           return item === actStr;
         });
+      }
+      case 'greater_than': {
+        const a = typeof actual === 'number' ? actual : parseFloat(String(actual ?? '').trim());
+        const b = typeof expected === 'number' ? expected : parseFloat(String(expected ?? '').trim());
+        return !Number.isNaN(a) && !Number.isNaN(b) && a >= b;
+      }
+      case 'less_than': {
+        const a = typeof actual === 'number' ? actual : parseFloat(String(actual ?? '').trim());
+        const b = typeof expected === 'number' ? expected : parseFloat(String(expected ?? '').trim());
+        return !Number.isNaN(a) && !Number.isNaN(b) && a <= b;
+      }
+      case 'between': {
+        const a = typeof actual === 'number' ? actual : parseFloat(String(actual ?? '').trim());
+        const parts = String(expected ?? '').trim().split(/[-,]/).map(s => parseFloat(s.trim()));
+        if (Number.isNaN(a) || parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) {
+          return false;
+        }
+        return a >= Math.min(parts[0], parts[1]) && a <= Math.max(parts[0], parts[1]);
       }
       case 'regex':
         try {
