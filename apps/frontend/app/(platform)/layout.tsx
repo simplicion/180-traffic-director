@@ -17,12 +17,14 @@ function PlatformLayoutInner({ children }: { children: React.ReactNode }) {
   const { isLinkDetail } = useLinkDetailNav();
 
   useEffect(() => {
-    // Sync initial theme (Obsidian Dark is the canonical default)
+    // Sync initial theme (adapts to system preference unless manually overridden)
     try {
       const storedTheme = localStorage.getItem('180_theme');
-      if (storedTheme === 'dark' || !storedTheme) {
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDarkMode = storedTheme ? storedTheme === 'dark' : prefersDark;
+      if (isDarkMode) {
         document.documentElement.classList.add('dark');
-      } else if (storedTheme === 'light') {
+      } else {
         document.documentElement.classList.remove('dark');
       }
     } catch (_) {}
@@ -59,12 +61,18 @@ function PlatformLayoutInner({ children }: { children: React.ReactNode }) {
     (pathname.startsWith('/forms/') && pathname !== '/forms');
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 selection:bg-violet-500/20 selection:text-violet-500 transition-colors duration-200">
+    <div className="flex flex-col lg:flex-row min-h-screen bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 selection:bg-primary-500/20 selection:text-primary-500 transition-colors duration-200">
       {/* 180 Traffic Director Collapsible Side Menu Navigation */}
       {!isFullBleedEditor && <TrafficDirectorSidebar />}
 
       {/* Main Full-Width Content View */}
-      <main className="flex-1 w-full flex flex-col min-w-0 transition-all duration-300 ease-in-out">
+      <main className="relative flex-1 w-full flex flex-col min-w-0 overflow-x-hidden transition-all duration-300 ease-in-out">
+        {!isFullBleedEditor && (
+          <>
+            <div className="pointer-events-none absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_90%_55%_at_50%_0%,#000_55%,transparent_100%)] z-0" />
+            <div className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 h-64 w-[85%] max-w-4xl rounded-full bg-primary-600/10 dark:bg-primary-500/12 blur-[110px] z-0" />
+          </>
+        )}
         {!isFullBleedEditor && <TrialBanner />}
         {/* Page Body - Organic spring-eased page entry on route transitions */}
         <motion.div
@@ -75,7 +83,7 @@ function PlatformLayoutInner({ children }: { children: React.ReactNode }) {
           className={
             isFullBleedEditor
               ? 'w-full flex-1'
-              : `p-4 sm:p-6 md:p-8 w-full ${isLinkDetail ? 'max-w-[1680px]' : 'max-w-7xl'} mx-auto`
+              : `relative z-10 p-4 sm:p-6 md:p-8 w-full ${isLinkDetail ? 'max-w-[1680px]' : 'max-w-7xl'} mx-auto`
           }
         >
           {children}
