@@ -257,19 +257,21 @@ export default function SmartLinksDirectoryPage() {
 
       {/* Anomaly Alert Banner (if surge detected) */}
       {overviewStats?.anomalyDetected && (
-        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 flex items-start gap-3.5 text-rose-900 dark:text-rose-200">
-          <div className="p-2 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 shrink-0">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div className="space-y-0.5 text-xs flex-1">
-            <span className="font-bold text-sm">Ad Traffic Anomaly Alert</span>
-            <p className="text-rose-700 dark:text-rose-300">
-              {overviewStats.anomalyMessage || 'Unusual surge in automated crawler and cloud datacenter ASN traffic detected.'}
-            </p>
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-rose-900 dark:text-rose-200">
+          <div className="flex items-start gap-3 flex-1 min-w-0">
+            <div className="p-2 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5 text-xs min-w-0">
+              <span className="font-bold text-sm block">Ad Traffic Anomaly Alert</span>
+              <p className="text-rose-700 dark:text-rose-300 leading-relaxed">
+                {overviewStats.anomalyMessage || 'Unusual surge in automated crawler and cloud datacenter ASN traffic detected.'}
+              </p>
+            </div>
           </div>
           <Link
             href="/traffic-director/threats"
-            className="text-xs font-bold underline hover:opacity-80 shrink-0"
+            className="text-xs font-bold underline hover:opacity-80 shrink-0 self-start sm:self-center whitespace-nowrap"
           >
             Review Threats →
           </Link>
@@ -325,14 +327,14 @@ export default function SmartLinksDirectoryPage() {
         {/* Active Links Capacity Readout */}
         <div className="p-4 rounded-xl bg-gray-50/70 dark:bg-zinc-950/60 border border-gray-200/60 dark:border-white/5 space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Active Links Capacity:
               </span>
               <span className="text-2xl font-black text-gray-900 dark:text-white font-mono">
                 {activeLinksCount}
               </span>
-              <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">
+              <span className="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap">
                 / {isUnlimited ? '∞ Unlimited' : `${quotaLimit} Allocated Space`}
               </span>
             </div>
@@ -352,13 +354,13 @@ export default function SmartLinksDirectoryPage() {
           {!isUnlimited && (
             <>
               <AliveProgressBar percent={capacityUsedPercent} />
-              <div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 pt-0.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 pt-0.5">
                 <span>{Math.max(0, quotaLimit - activeLinksCount)} active link slots available</span>
                 <Link
                   href="/traffic-director/subscription"
-                  className="text-violet-600 dark:text-violet-400 hover:underline font-semibold flex items-center gap-1 group"
+                  className="text-primary-600 dark:text-primary-400 hover:underline font-semibold inline-flex items-center gap-1 group whitespace-nowrap self-start sm:self-auto"
                 >
-                  <span>Manage Plan & Quotas</span>
+                  <span>Manage Plan &amp; Quotas</span>
                   <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
               </div>

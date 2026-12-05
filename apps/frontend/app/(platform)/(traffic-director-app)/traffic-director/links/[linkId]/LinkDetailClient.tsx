@@ -475,7 +475,7 @@ export default function SmartLinkRuleCanvasPage() {
       </div>
 
       {/* Canvas Navigation Tabs with Organic Gliding Pill */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none border-b border-gray-200 dark:border-zinc-800 pb-3">
+      <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 border-b border-gray-200 dark:border-zinc-800 pb-3">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -484,7 +484,7 @@ export default function SmartLinkRuleCanvasPage() {
               type="button"
               whileTap={{ scale: 0.97 }}
               onClick={() => setActiveTab(item.id)}
-              className={`relative flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+              className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer min-w-0 ${
                 isActive
                   ? 'text-white'
                   : 'bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800'
@@ -494,12 +494,12 @@ export default function SmartLinkRuleCanvasPage() {
                 <motion.span
                   layoutId="link-detail-canvas-tab"
                   transition={SPRING_SNAPPY}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 shadow-md shadow-violet-500/25"
+                  className="absolute inset-0 rounded-xl bg-primary-600 shadow-md shadow-primary-500/25"
                 />
               )}
-              <item.icon className="relative z-10 w-3.5 h-3.5" />
-              <span className="relative z-10">{item.name}</span>
-              <span className={`relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+              <item.icon className="relative z-10 w-3.5 h-3.5 shrink-0 hidden sm:block" />
+              <span className="relative z-10 truncate">{item.name}</span>
+              <span className={`relative z-10 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold shrink-0 ${
                 isActive ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400'
               }`}>
                 {item.badge}

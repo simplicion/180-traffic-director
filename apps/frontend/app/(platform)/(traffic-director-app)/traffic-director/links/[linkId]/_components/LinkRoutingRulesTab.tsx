@@ -251,16 +251,16 @@ export default function LinkRoutingRulesTab({
                     </div>
 
                     {/* Destination URL */}
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="font-semibold text-gray-400 uppercase">THEN ROUTE TO:</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 text-xs min-w-0">
+                      <span className="font-semibold text-gray-400 uppercase shrink-0">THEN ROUTE TO:</span>
                       <a
                         href={ensureExternalUrl(rule.destinationUrl)}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-mono text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 truncate max-w-md"
+                        className="font-mono text-primary-600 dark:text-primary-400 hover:underline inline-flex items-center gap-1 break-all sm:truncate sm:max-w-md min-w-0"
                       >
-                        {rule.destinationUrl}
-                        <ExternalLink className="w-3 h-3" />
+                        <span>{rule.destinationUrl}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
                     </div>
                   </div>
