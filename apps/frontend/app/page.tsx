@@ -194,7 +194,7 @@ export default function TrafficDirectorLandingPage() {
   ];
 
   return (
-    <div className="relative min-h-screen bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased selection:bg-violet-600 selection:text-white transition-colors duration-200">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased selection:bg-violet-600 selection:text-white transition-colors duration-200">
       
       {/* Background Architectural Grid Pattern (Keitaro Standard) */}
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
@@ -213,11 +213,11 @@ export default function TrafficDirectorLandingPage() {
       />
 
       {/* Hero Section (Inspired by Keitaro Benchmark) */}
-      <section className="relative pt-20 pb-20 md:pt-28 md:pb-24 overflow-hidden">
+      <section className="relative pt-10 pb-14 sm:pt-16 sm:pb-20 md:pt-28 md:pb-24 overflow-hidden">
         <div className="relative z-10 container mx-auto px-4 sm:px-6 max-w-5xl text-center">
           
           {/* Segmented Pill Switcher (Track / Analyze / Optimize / Scale) */}
-          <div className="inline-block mb-8">
+          <div className="inline-flex max-w-full mb-6 sm:mb-8">
             <div className="pill-switcher-container">
               <button
                 type="button"
@@ -251,49 +251,61 @@ export default function TrafficDirectorLandingPage() {
           </div>
 
           {/* Dynamic Gradient Title */}
-          <h1 className="display-h1 max-w-4xl mx-auto mb-6">
+          <h1 className="text-[32px] leading-[1.12] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-slate-950 dark:text-white max-w-4xl mx-auto mb-4 sm:mb-6">
             <span className="bg-gradient-to-r from-violet-600 via-purple-600 to-emerald-500 bg-clip-text text-transparent">
               {heroTabContent[activeHeroTab].headline}
             </span>
-            <span className="block mt-2 text-zinc-950 dark:text-white text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
-              Attribution & Ad Performance Tracker
+            <span className="block mt-2 text-zinc-950 dark:text-white text-xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
+              Attribution &amp; Ad Performance Tracker
             </span>
           </h1>
 
           {/* Subtitle Description */}
-          <p className="body-lead max-w-3xl mx-auto mb-10 text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm sm:text-lg md:text-xl text-slate-600 dark:text-zinc-400 font-medium leading-relaxed max-w-2xl sm:max-w-3xl mx-auto mb-8 sm:mb-10 px-1">
             {heroTabContent[activeHeroTab].description}
           </p>
 
           {/* Dual Pill Action CTAs (Keitaro Standard) */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-8 sm:mb-12 w-full max-w-xs sm:max-w-none mx-auto">
             {isAuthenticated ? (
               <Link
                 href="/traffic-director/links"
-                className="btn-primary"
+                className="btn-primary w-full sm:w-auto"
               >
                 <span>Launch Platform Dashboard</span>
                 <ArrowRight className="ml-2 w-4 h-4" />
               </Link>
             ) : (
-              <div className="flex flex-col sm:flex-row items-center gap-3">
+              <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
                 <button
                   onClick={handleLogin}
                   disabled={isOpeningIdentity}
-                  className="btn-primary"
+                  className="btn-primary w-full sm:w-auto"
                 >
                   <span>Start Tracking Free</span>
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </button>
                 <a
                   href="#simulator"
-                  className="btn-secondary"
+                  className="btn-secondary w-full sm:w-auto"
                 >
                   <Play className="mr-2 w-4 h-4 text-violet-600 dark:text-violet-400" />
-                  <span>Live Demo & Telemetry</span>
+                  <span>Live Demo &amp; Telemetry</span>
                 </a>
               </div>
             )}
+          </div>
+
+          {/* Mobile Supported Ad Platforms Strip (Desktop uses OrbitingPlatformBadges) */}
+          <div className="lg:hidden flex flex-wrap items-center justify-center gap-2 pt-2">
+            {['Meta Ads', 'Google Ads', 'TikTok Ads', 'Instagram', 'Shopify'].map((channel) => (
+              <span
+                key={channel}
+                className="px-3 py-1 rounded-full text-[11px] font-bold bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-white/10 text-zinc-700 dark:text-zinc-300 shadow-xs"
+              >
+                {channel}
+              </span>
+            ))}
           </div>
 
           {/* Orbiting Omni-Channel Integration Badges (Google, Meta, TikTok, Shopify, etc.) */}
