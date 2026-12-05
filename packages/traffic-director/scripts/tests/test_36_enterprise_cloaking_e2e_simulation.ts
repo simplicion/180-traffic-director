@@ -264,6 +264,26 @@ async function runSimulation() {
   assert(phpUrl.includes("'safe_mode'    => 'url'"), 'PHP generator must embed safe_mode url');
   console.log('   -> Standalone index.php respects Live Safe URL and Local Folder File modes with traversal protection.');
 
+  // 9. Zero-Flash Anti-Flicker Tag Script Verification
+  console.log('9. Testing Dynamic Tag Anti-Flicker Curtain & Proxy Load Reveal...');
+  const rawTagJs = ClientShieldGenerator.generateSelfHostedPixelJs({
+    slug: 'ecommerce',
+    apiBaseUrl: 'https://180trafficdirector.pro',
+    obfuscate: false,
+  });
+  assert(rawTagJs.includes('__td_cloak_hide__'), 'Tag JS must inject anti-flicker hide stylesheet');
+  assert(rawTagJs.includes('revealHost'), 'Tag JS must lift curtain safely on onload / fallback');
+  assert(rawTagJs.includes('f.onload'), 'Tag JS must reveal host only after proxy iframe onload fires');
+  assert(rawTagJs.includes('safePageHostedUrl'), 'Tag JS must support built-in hosted safePageHtml');
+
+  const obfTagJs = ClientShieldGenerator.generateSelfHostedPixelJs({
+    slug: 'ecommerce',
+    apiBaseUrl: 'https://180trafficdirector.pro',
+    obfuscate: true,
+  });
+  assert(obfTagJs.length > 5000, 'Obfuscated anti-flicker tag JS should build cleanly');
+  console.log('   -> Anti-Flicker Curtain & obfuscated bundle generated and verified cleanly.');
+
   console.log('\n[PASS] ALL ENTERPRISE CLOAKING SIMULATION ASSERTIONS PASSED!');
 }
 

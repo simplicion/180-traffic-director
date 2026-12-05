@@ -3,7 +3,7 @@ import {
   Copy, Check, Shield, Globe, 
   Sparkles, CheckCircle2, AlertCircle, AlertTriangle,
   Terminal, MonitorSmartphone, Settings2,
-  Code, Code2, ChevronDown, Zap, Server, Download
+  Code, Code2, ChevronDown, Zap, Server, Download, Lock, Plus
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getApiBase } from '@/lib/api';
@@ -31,6 +31,8 @@ interface EmbedTagModalProps {
   fallbackUrl?: string;
   safePageSourceMode?: 'url' | 'local_file' | 'hosted_html' | string;
   safePageLocalPath?: string | null;
+  rulesCount?: number;
+  onAddRuleClick?: () => void;
   shieldMode?: 'server' | 'client_shield' | 'hybrid' | string;
   initialTab?: 'smart_link' | 'script_injection';
   onDomainUpdated?: () => void;
@@ -46,6 +48,8 @@ export default function EmbedTagModal({
   fallbackUrl = '',
   safePageSourceMode = 'url',
   safePageLocalPath = 'safe.html',
+  rulesCount,
+  onAddRuleClick,
   shieldMode = 'server',
   initialTab,
   onDomainUpdated
@@ -53,6 +57,9 @@ export default function EmbedTagModal({
   type SnippetFormat = 'vercel_edge' | 'node_express' | 'standalone_php' | 'wordpress_php' | 'html_script' | 'inline_shield';
   const [snippetType, setSnippetType] = useState<SnippetFormat>('vercel_edge');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [allowSafeOnlyDeploy, setAllowSafeOnlyDeploy] = useState(false);
+  const hasRules = typeof rulesCount !== 'number' || rulesCount > 0;
+  const isDeploymentLocked = !hasRules && !allowSafeOnlyDeploy;
   const [activeTab, setActiveTab] = useState<'smart_link' | 'script_injection'>(() => {
     if (initialTab) return initialTab;
     return shieldMode === 'client_shield' ? 'script_injection' : 'smart_link';
@@ -620,37 +627,51 @@ serve_safe_page($config);
 ?>`;
 
   // 5. Dynamic HTML Script Tag Snippet
+  // 5. Dynamic HTML Script Tag Snippet (Zero-Flash Anti-Flicker + Sync Tag)
   const scriptTagCode = `<!-- 
   ============================================================================
-  180workspace Traffic Director - Dynamic Script Tag
+  180workspace Traffic Director - Fallback Quick Tag (Zero-Flash Anti-Flicker)
   ============================================================================
   📍 WHERE TO PLACE:
-  Paste inside the <head> tag of your landing page's HTML (e.g. index.html)
+  Paste at the very TOP of your landing page's <head> tag (before CSS/body).
   
   ⚡ HOW IT WORKS:
-  Loads asynchronously and evaluates client hardware telemetry & bot heuristics.
-  • In-Place Reverse Proxy: If your rule action is set to Reverse Proxy (200 OK - Cloaked),
-    the target offer is seamlessly mounted on the EXACT SAME URL with zero address bar change.
-  • 302 Redirection: If your rule action is set to 302 Redirect, qualified visitors
-    are instantly forwarded to the destination offer.
-  • Ad Review Bots: Google AdsBot, Meta Crawlers, and VPNs stay on the clean safe page.
+  • Keeps host content hidden via Anti-Flicker Curtain until decision completes (max 2.0s fail-open).
+  • Reverse Proxy (200 OK) / 302 mounts cleanly with ZERO visual flash.
+  • ⚠️ NOTE: For strict ad review crawlers (curl / View Source), prefer Server-Side
+    Standalone index.php or Vercel/Next.js Edge Middleware instead.
 -->
-<script src="${activeTagScriptUrl}" async></script>`;
+<style id="__td_cloak_hide__">html,body{opacity:0!important;pointer-events:none!important;}</style>
+<script>setTimeout(function(){var s=document.getElementById('__td_cloak_hide__');if(s&&s.parentNode)s.parentNode.removeChild(s);},2000);</script>
+<script src="${activeTagScriptUrl}"></script>`;
 
-  // 6. Standalone Inline Ad Shield Snippet (Stealth Disguised Telemetry Tag)
+  // 6. Standalone Inline Ad Shield Snippet (Anti-Flicker Client-Side Tag)
   const inlineShieldCode = `<!-- 
   ============================================================================
-  Site Performance & Telemetry Optimization Tag
+  Site Performance & Telemetry Optimization Tag (Anti-Flicker Fallback Tag)
   ============================================================================
   📍 WHERE TO PLACE:
-  Paste inside the <head> section of your landing page HTML / Page Builder
-  (Ideal for Vite/React, Shopify, Webflow, Wix, ClickFunnels, Static HTML)
+  Paste inside the TOP of the <head> section of your landing page HTML / Page Builder.
+  ⚠️ NOTE: Use Server-Side index.php or Edge Middleware whenever your host allows it.
 -->
+<style id="__td_cloak_hide__">html,body{opacity:0!important;pointer-events:none!important;}</style>
 <script>
 (function(w, d, n){
   'use strict';
   var _ep = "${activeBase}";
   var _sid = "${slug}";
+  var _revealed = false;
+  function revealHost(){
+    if (_revealed) return;
+    _revealed = true;
+    try {
+      var st = d.getElementById('__td_cloak_hide__');
+      if (st && st.parentNode) st.parentNode.removeChild(st);
+      if (d.documentElement) { d.documentElement.style.opacity = ''; d.documentElement.style.pointerEvents = ''; }
+      if (d.body) { d.body.style.opacity = ''; d.body.style.pointerEvents = ''; }
+    } catch(e){}
+  }
+  var _safetyTimer = setTimeout(revealHost, 2000);
 
   // 1. Client-Side Telemetry & Automated Browser Filter
   var ua = (n.userAgent || '').toLowerCase();
@@ -660,7 +681,11 @@ serve_safe_page($config);
   var isAuto = n.webdriver === true || !!w.__nightmare || !!w._phantom;
 
   // Automated reviewer sandboxes / emulators stay on safe page
-  if (isAuto || (isMob && !hasT && tp === 0) || (w.self !== w.top)) return;
+  if (isAuto || (isMob && !hasT && tp === 0) || (w.self !== w.top)) {
+    clearTimeout(_safetyTimer);
+    revealHost();
+    return;
+  }
 
   // 2. Telemetry Evaluation Ping
   fetch(_ep + '/api/v1/traffic-director/evaluate/' + _sid, {
@@ -675,43 +700,51 @@ serve_safe_page($config);
   })
   .then(function(res){ return res.json(); })
   .then(function(payload){
-    // 3. Routing with Loop-Guard Protection
     if (payload && payload.success && payload.destinationUrl) {
-      var currentPath = w.location.href.split('#')[0].replace(/\/+$/, '');
-      var targetPath = payload.destinationUrl.split('#')[0].replace(/\/+$/, '');
-      if (currentPath === targetPath || w.location.pathname === targetPath || currentPath.indexOf(targetPath) === 0) return;
+      var currentPath = w.location.href.split('#')[0].replace(/\\/+$/, '');
+      var targetPath = payload.destinationUrl.split('#')[0].replace(/\\/+$/, '');
+      if (currentPath === targetPath || w.location.pathname === targetPath || currentPath.indexOf(targetPath) === 0) {
+        clearTimeout(_safetyTimer);
+        revealHost();
+        return;
+      }
 
       var action = (payload.actionType || '').toLowerCase().trim();
-      // In-Place Reverse Proxy Delivery: Keep address bar intact on safe page domain without CORS/framing blocks
-      if (action === 'proxy_target_offer' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
+      if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
         try {
           var f = d.createElement('iframe');
-          f.src = _ep + '/r/_proxy/stream?url=' + encodeURIComponent(payload.destinationUrl);
+          f.src = (payload.route === 'fallback' && payload.safePageHostedUrl)
+            ? payload.safePageHostedUrl
+            : (_ep + '/r/_proxy/stream?url=' + encodeURIComponent(payload.destinationUrl) + '&_pv=2');
           f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;border:none;margin:0;padding:0;overflow:hidden;z-index:2147483647;background:#fff;';
           f.setAttribute('allow', 'fullscreen; payment; camera; microphone; geolocation; clipboard-read; clipboard-write');
           f.setAttribute('sandbox', 'allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts allow-top-navigation-by-user-activation');
-          
-          if (d.body) {
-            d.body.style.overflow = 'hidden';
-            d.body.appendChild(f);
-          } else {
-            d.addEventListener('DOMContentLoaded', function() {
-              if (d.body) {
-                d.body.style.overflow = 'hidden';
-                d.body.appendChild(f);
-              }
-            });
+          f.onload = function(){ clearTimeout(_safetyTimer); revealHost(); };
+
+          function mountSafeFrame() {
+            if (d.body) {
+              d.body.style.overflow = 'hidden';
+              d.body.appendChild(f);
+              setTimeout(revealHost, 1200);
+            } else {
+              d.addEventListener('DOMContentLoaded', mountSafeFrame);
+            }
           }
+          mountSafeFrame();
           return;
         } catch(frameErr) {}
       }
 
-      // Standard 302 Redirection
       w.location.replace(payload.destinationUrl);
+      setTimeout(revealHost, 1500);
+      return;
     }
+    clearTimeout(_safetyTimer);
+    revealHost();
   })
   .catch(function(){
-    // Silently continue on network error
+    clearTimeout(_safetyTimer);
+    revealHost();
   });
 })(window, document, navigator);
 </script>`;
@@ -730,14 +763,14 @@ serve_safe_page($config);
     }>;
   }> = [
     {
-      group: '🌐 Server-Side Integration (100% Invisible to Bots — Recommended)',
+      group: '🛡️ Server-Side Gateways (Stealth 100% — Clean View-Source, Recommended)',
       items: [
         {
           id: 'vercel_edge',
           label: 'Vercel / Next.js Edge Middleware',
           targetFile: 'middleware.js (Project Root)',
           frameworks: 'Vercel, Next.js, Nuxt, Edge',
-          badge: 'Stealth 100%',
+          badge: 'Stealth 100% (Server-Side)',
           badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
           icon: <Zap className="w-4 h-4 text-emerald-500 shrink-0" />,
           code: vercelEdgeCode
@@ -747,9 +780,9 @@ serve_safe_page($config);
           label: 'Standalone index.php (Apache / Nginx / cPanel)',
           targetFile: 'index.php (Public Root / public_html)',
           frameworks: 'Apache, Nginx, LiteSpeed, cPanel, Plesk',
-          badge: '1-Click Drop-in',
-          badgeColor: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-          icon: <Terminal className="w-4 h-4 text-purple-500 shrink-0" />,
+          badge: 'Stealth 100% (PHP)',
+          badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+          icon: <Terminal className="w-4 h-4 text-emerald-500 shrink-0" />,
           code: standalonePhpCode
         },
         {
@@ -757,7 +790,7 @@ serve_safe_page($config);
           label: 'Node.js / Express Backend Middleware',
           targetFile: 'server.js / app.js (Before routes)',
           frameworks: 'Express, Fastify, NestJS',
-          badge: 'Stealth 100%',
+          badge: 'Stealth 100% (Server-Side)',
           badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
           icon: <Server className="w-4 h-4 text-emerald-500 shrink-0" />,
           code: nodeExpressCode
@@ -767,7 +800,7 @@ serve_safe_page($config);
           label: 'WordPress / PHP Theme Hook',
           targetFile: 'functions.php (Active Theme)',
           frameworks: 'WordPress, WooCommerce, PHP',
-          badge: 'WordPress Native',
+          badge: 'Stealth 100% (WordPress)',
           badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
           icon: <Globe className="w-4 h-4 text-emerald-500 shrink-0" />,
           code: wordPressPhpCode
@@ -775,26 +808,26 @@ serve_safe_page($config);
       ]
     },
     {
-      group: '⚡ Client-Side Integration (Quick Setup)',
+      group: '⚠️ Fallback Quick Tags (Client-Side JS — Static HTML Hosts Only)',
       items: [
         {
           id: 'html_script',
-          label: 'Dynamic HTML <script> Tag',
-          targetFile: 'index.html (<head>)',
+          label: 'Dynamic HTML <script> Tag (Anti-Flicker)',
+          targetFile: 'index.html (<head> top)',
           frameworks: 'Static HTML, Custom CMS',
-          badge: 'Quick Tag',
-          badgeColor: 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20',
-          icon: <Code2 className="w-4 h-4 text-violet-500 shrink-0" />,
+          badge: 'Fallback JS Tag',
+          badgeColor: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+          icon: <Code2 className="w-4 h-4 text-amber-500 shrink-0" />,
           code: scriptTagCode
         },
         {
           id: 'inline_shield',
-          label: 'Inline Standalone Ad Shield Tag',
-          targetFile: 'Page Settings -> Custom Code',
+          label: 'Inline Standalone Ad Shield Tag (Anti-Flicker)',
+          targetFile: 'Page Settings -> <head> Custom Code',
           frameworks: 'Shopify, Webflow, Wix, ClickFunnels',
-          badge: 'Standalone',
-          badgeColor: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-          icon: <Shield className="w-4 h-4 text-purple-500 shrink-0" />,
+          badge: 'Fallback JS Tag',
+          badgeColor: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+          icon: <Shield className="w-4 h-4 text-amber-500 shrink-0" />,
           code: inlineShieldCode
         }
       ]
@@ -987,6 +1020,40 @@ serve_safe_page($config);
         </div>
 
         <div className="p-5 space-y-4">
+          {!hasRules && (
+            <div className="p-3.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-amber-950 dark:text-amber-100 leading-relaxed">
+                  <div className="font-bold">Action Required: Add at least 1 Target Rule before deploying</div>
+                  <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
+                    This Smart Link has <strong>0 targeting rules</strong>. Until you configure a Target Page rule (e.g. Country + <code className="font-mono">fbclid exists</code>), 100% of traffic will show your Safe Page.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pl-6">
+                {onAddRuleClick && (
+                  <button
+                    type="button"
+                    onClick={onAddRuleClick}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add First Target Rule
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAllowSafeOnlyDeploy(!allowSafeOnlyDeploy)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/80 dark:bg-zinc-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold hover:bg-white transition cursor-pointer"
+                >
+                  <Lock className="w-3 h-3" />
+                  {allowSafeOnlyDeploy ? 'Lock Again' : 'Unlock Safe-Only Mode'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* VIEW 1: CODE INJECTION */}
           {activeTab === 'script_injection' && (
             <div className="space-y-3.5 animate-in fade-in duration-200">
@@ -1070,8 +1137,17 @@ serve_safe_page($config);
                 </div>
               </div>
 
+              {(snippetType === 'html_script' || snippetType === 'inline_shield') && (
+                <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <strong>Client-Side Fallback Only:</strong> Our Anti-Flicker Curtain prevents visual page flashes inside Chrome/mobile browsers, but raw non-JS bots (<code className="font-mono">curl</code> / View Source) can still inspect the host page HTML. For strict Meta/Google ad approval, use <strong>Standalone <code className="font-mono">index.php</code></strong> or <strong>Vercel / Next.js Edge Middleware</strong> whenever possible.
+                  </div>
+                </div>
+              )}
+
               {/* Code Display Card with Fixed Size and Completely Hidden Scrollbars */}
-              <div className="rounded-xl bg-gray-950 border border-gray-800 text-gray-100 overflow-hidden shadow-md">
+              <div className="rounded-xl bg-gray-950 border border-gray-800 text-gray-100 overflow-hidden shadow-md relative">
                 <div className="flex items-center justify-between px-3.5 py-2 bg-gray-900/95 border-b border-gray-800 text-[11px]">
                   <div className="flex items-center gap-2">
                     <Terminal className="w-3.5 h-3.5 text-violet-400" />
@@ -1080,16 +1156,20 @@ serve_safe_page($config);
                   <div className="flex items-center gap-2">
                     {snippetType === 'standalone_php' && (
                       <button
+                        type="button"
+                        disabled={isDeploymentLocked}
                         onClick={downloadPhp}
-                        className="px-2.5 py-1 rounded-md bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
                       >
                         <Download className="w-3 h-3" />
                         Download index.php
                       </button>
                     )}
                     <button
+                      type="button"
+                      disabled={isDeploymentLocked}
                       onClick={() => copyToClipboard(selectedItem.code, 'snippet')}
-                      className="px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs"
+                      className="px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
                     >
                       {copiedType === 'snippet' ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
                       {copiedType === 'snippet' ? 'Copied' : 'Copy Code'}
@@ -1097,12 +1177,21 @@ serve_safe_page($config);
                   </div>
                 </div>
 
-                <pre 
-                  style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-                  className="p-4 overflow-y-auto overflow-x-auto h-[250px] text-gray-300 text-[11.5px] leading-relaxed select-all [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden font-mono"
-                >
-                  <code>{selectedItem.code}</code>
-                </pre>
+                {isDeploymentLocked ? (
+                  <div className="p-8 h-[250px] flex flex-col items-center justify-center text-center space-y-2 bg-gray-950/95">
+                    <Lock className="w-7 h-7 text-amber-400" />
+                    <div className="text-sm font-semibold text-white">Code Locked Until Target Rule Exists</div>
+                    <p className="text-xs text-gray-400 max-w-sm">
+                      Configure at least 1 Target Rule first, or click &quot;Unlock Safe-Only Mode&quot; above if you only want to verify your Safe Page.
+                    </p>
+                  </div>
+                ) : (
+                  <pre 
+                    className="p-4 overflow-y-auto overflow-x-auto h-[250px] text-gray-300 text-[11.5px] leading-relaxed select-all [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden font-mono"
+                  >
+                    <code>{selectedItem.code}</code>
+                  </pre>
+                )}
               </div>
 
               {/* Live Tag Diagnostic Tool */}

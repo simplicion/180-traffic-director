@@ -316,6 +316,11 @@ export default function SmartLinkRuleCanvasPage() {
         fallbackUrl={linkData.fallbackUrl}
         safePageSourceMode={linkData.safePageSourceMode}
         safePageLocalPath={linkData.safePageLocalPath}
+        rulesCount={Array.isArray(linkData.rules) ? linkData.rules.length : 0}
+        onAddRuleClick={() => {
+          setIsEmbedModalOpen(false);
+          setIsRuleModalOpen(true);
+        }}
         shieldMode={shieldMode}
         initialTab={embedModalTab}
         onDomainUpdated={() => fetchLinkDetails()}

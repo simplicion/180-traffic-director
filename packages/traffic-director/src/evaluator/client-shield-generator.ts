@@ -187,6 +187,35 @@ export class ClientShieldGenerator {
       return;
     }
 
+    // Zero-Flash Anti-Flicker Curtain: keep host HTML hidden until decision + target/safe frame paint
+    var cloakHideId = '__td_cloak_hide__';
+    if (!document.getElementById(cloakHideId)) {
+      try {
+        var hs = document.createElement('style');
+        hs.id = cloakHideId;
+        hs.textContent = 'html,body{opacity:0!important;pointer-events:none!important;}';
+        (document.head || document.documentElement).appendChild(hs);
+      } catch(e) {}
+    }
+    var revealed = false;
+    function revealHost() {
+      if (revealed) return;
+      revealed = true;
+      try {
+        var st = document.getElementById(cloakHideId);
+        if (st && st.parentNode) st.parentNode.removeChild(st);
+        if (document.documentElement) {
+          document.documentElement.style.opacity = '';
+          document.documentElement.style.pointerEvents = '';
+        }
+        if (document.body) {
+          document.body.style.opacity = '';
+          document.body.style.pointerEvents = '';
+        }
+      } catch(e) {}
+    }
+    var safetyRevealTimer = setTimeout(revealHost, 2000);
+
     // WebGL software renderer check (passed to edge evaluator)
     var gpu = '';
     try {
@@ -238,6 +267,8 @@ export class ClientShieldGenerator {
     .then(function(data) {
       if (data && data.success && (data.route === 'target' || data.route === 'fallback') && data.destinationUrl) {
         if (normEndpoint(window.location.href) === normEndpoint(data.destinationUrl)) {
+          clearTimeout(safetyRevealTimer);
+          revealHost();
           return;
         }
 
@@ -246,15 +277,23 @@ export class ClientShieldGenerator {
         if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
           try {
             var f = document.createElement('iframe');
-            f.src = bUrl + '/r/_proxy/stream?url=' + encodeURIComponent(data.destinationUrl) + '&_pv=2';
+            var proxyTarget = (data.route === 'fallback' && data.safePageHostedUrl)
+              ? data.safePageHostedUrl
+              : (bUrl + '/r/_proxy/stream?url=' + encodeURIComponent(data.destinationUrl) + '&_pv=2');
+            f.src = proxyTarget;
             f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;border:none;margin:0;padding:0;overflow:hidden;z-index:2147483647;background:#fff;';
             f.setAttribute('allow', 'fullscreen; payment; camera; microphone; geolocation; clipboard-read; clipboard-write');
             f.setAttribute('sandbox', 'allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts allow-top-navigation-by-user-activation');
+            f.onload = function() {
+              clearTimeout(safetyRevealTimer);
+              revealHost();
+            };
 
             function mountFrame() {
               if (document.body) {
                 document.body.style.overflow = 'hidden';
                 document.body.appendChild(f);
+                setTimeout(revealHost, 1200);
               } else {
                 document.addEventListener('DOMContentLoaded', mountFrame);
               }
@@ -267,13 +306,19 @@ export class ClientShieldGenerator {
         // Standard 302 / Location replace
         try {
           window.location.replace(data.destinationUrl);
+          setTimeout(revealHost, 1500);
         } catch(err) {
           window.location.href = data.destinationUrl;
         }
+        return;
       }
+      clearTimeout(safetyRevealTimer);
+      revealHost();
     })
     .catch(function() {
-      // On network failure or adblocker interception, gracefully remain on safe page
+      // On network failure or adblocker interception, gracefully reveal safe page
+      clearTimeout(safetyRevealTimer);
+      revealHost();
     });
   } catch(fatal) {}
 })();`;
