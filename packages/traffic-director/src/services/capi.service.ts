@@ -45,7 +45,7 @@ export interface CapiDispatchResult {
  * deduplication with browser events via shared `event_id`, and threat-shielded bot suppression.
  */
 export class CapiDispatcherService {
-  private static readonly GRAPH_API_VERSION = 'v19.0';
+  private static readonly GRAPH_API_VERSION = process.env.META_API_VERSION || 'v22.0';
   private static readonly GRAPH_API_HOST = 'https://graph.facebook.com';
 
   /**

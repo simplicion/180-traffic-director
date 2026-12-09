@@ -20,6 +20,7 @@ import {
   uploadDir,
 } from './src/advertising';
 import { TorExitSyncService, CapiTokenHealthService } from '@workspace/traffic-director';
+import { FormCapiService } from '@workspace/advertising';
 
 // Load environment configuration
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -570,6 +571,11 @@ app.listen(PORT, () => {
   // Start background Tor exit node synchronization
   TorExitSyncService.syncTorExitNodes().catch((e: any) => {
     console.warn('[TorExitSync] Initial sync warning:', e.message);
+  });
+
+  // Ensure FormSubmission Meta CAPI columns exist cleanly in Postgres
+  FormCapiService.ensureSubmissionCapiColumns().catch((e: any) => {
+    console.warn('[FormCapiService] Column sync warning:', e?.message || e);
   });
 
   // Start daily CAPI access-token health sweep (expiry alerting)

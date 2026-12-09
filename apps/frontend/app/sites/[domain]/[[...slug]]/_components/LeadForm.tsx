@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { User, Mail, Phone, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { LogoLoader } from "@workspace/ui";
+import { getMetaTrackingContext, fireMetaPixelWithEventId } from '@/lib/meta-context';
 
 interface LeadFormProps {
     domain: string;
@@ -38,11 +39,17 @@ export function LeadFormWrapper({ domain, slug, primaryColor, buttonText, succes
             }
 
             const targetUrl = `${apiBase}/api/public/websites/resolve/lead?${params.toString()}`;
+            const metaCtx = getMetaTrackingContext();
 
-            await axios.post(targetUrl, formData);
+            const resp = await axios.post(targetUrl, {
+                ...formData,
+                meta: metaCtx,
+                eventId: metaCtx.eventId,
+            });
             setSubmitted(true);
-            
-            if (typeof window !== 'undefined' && (window as any).fbq) (window as any).fbq('track', 'Lead');
+
+            const resData = resp?.data?.data || {};
+            fireMetaPixelWithEventId(resData.pixelEventName || 'Lead', resData.eventId || metaCtx.eventId, resData.customData);
         } catch (err) {
             alert('Failed to submit. Please try again.');
         } finally {

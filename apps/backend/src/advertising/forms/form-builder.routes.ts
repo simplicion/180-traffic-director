@@ -31,4 +31,7 @@ router.route('/submissions/:submissionId/status')
 router.route('/:id/export/csv')
   .get(formBuilderController.exportSubmissionsCsv);
 
+router.route('/:id/capi/test')
+  .post(formBuilderController.testFormCapi);
+
 export default router;

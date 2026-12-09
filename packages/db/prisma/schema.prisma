@@ -402,23 +402,32 @@ model FormField {
 }
 
 model FormSubmission {
-  id          String   @id @default(uuid())
-  formId      String
-  userId      String?
-  companyId   String?
-  status      String   @default("new")
-  submittedAt DateTime @default(now())
-  ipAddress   String?
-  userAgent   String?
-  referrer    String?
-  leadId      String?
-  clientId    String?
+  id                 String   @id @default(uuid())
+  formId             String
+  userId             String?
+  companyId          String?
+  status             String   @default("new")
+  submittedAt        DateTime @default(now())
+  ipAddress          String?
+  userAgent          String?
+  referrer           String?
+  leadId             String?
+  clientId           String?
+  eventId            String?
+  fbp                String?
+  fbc                String?
+  eventSourceUrl     String?
+  capiStatus         String?
+  capiEventsReceived Int?
+  capiError          String?
+  capiLatencyMs      Int?
 
   form   Form                  @relation(fields: [formId], references: [id], onDelete: Cascade)
   values FormSubmissionValue[]
 
   @@index([formId])
   @@index([userId])
+  @@index([eventId])
 }
 
 model FormSubmissionValue {

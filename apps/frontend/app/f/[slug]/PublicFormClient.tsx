@@ -11,6 +11,7 @@ import { LogoLoader } from "@workspace/ui";
 import clsx from 'clsx';
 import { useTheme } from '@/lib/theme-context';
 import { getApiBase } from '@/lib/api';
+import { getMetaTrackingContext, fireMetaPixelWithEventId } from '@/lib/meta-context';
 
 export default function PublicFormClient() {
   const params = useParams();
@@ -359,22 +360,23 @@ export default function PublicFormClient() {
     
     try {
       const processedData = { ...formData };
-      
+      const metaCtx = getMetaTrackingContext();
+
       const apiBase = getApiBaseUrl();
       const primaryUrl = apiBase ? `${apiBase}/api/public/forms/${slug}/submit` : `/api/public/forms/${slug}/submit`;
-      
+      const submitPayload = {
+        values: processedData,
+        referrer: metaCtx.referrer || (typeof document !== 'undefined' ? document.referrer : ''),
+        meta: metaCtx,
+        eventId: metaCtx.eventId,
+      };
+
       let response;
       try {
-        response = await axios.post(primaryUrl, {
-          values: processedData,
-          referrer: typeof document !== 'undefined' ? document.referrer : ''
-        });
+        response = await axios.post(primaryUrl, submitPayload);
       } catch (firstErr: any) {
         if (apiBase && (firstErr?.code === 'ERR_NETWORK' || firstErr?.response?.status === 404)) {
-          response = await axios.post(`/api/public/forms/${slug}/submit`, {
-            values: processedData,
-            referrer: typeof document !== 'undefined' ? document.referrer : ''
-          });
+          response = await axios.post(`/api/public/forms/${slug}/submit`, submitPayload);
         } else {
           throw firstErr;
         }
@@ -405,18 +407,13 @@ export default function PublicFormClient() {
         redirectUrl: targetRedirectUrl
       });
 
-      // 1. Meta Pixel Lead Tracking
+      // 1. Meta Pixel Tracking (deduplicated with server CAPI via identical eventID)
       const pixelEvent = resData.pixelEventName || settings.pixelEventName || 'Lead';
-      if (typeof window !== 'undefined' && (window as any).fbq) {
-        try {
-          (window as any).fbq('track', pixelEvent, {
-            form_slug: slug,
-            form_title: form.title
-          });
-        } catch (e) {
-          console.log('Pixel track event skipped:', e);
-        }
-      }
+      const dedupEventId = resData.eventId || metaCtx.eventId;
+      fireMetaPixelWithEventId(pixelEvent, dedupEventId, {
+        ...(resData.customData || {}),
+        contentName: resData.customData?.contentName || form.title,
+      });
 
       // 2. Google Analytics / GTag Event Tracking
       if (typeof window !== 'undefined' && (window as any).gtag) {

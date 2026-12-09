@@ -88,6 +88,22 @@ interface FormSettings {
   isHeadless?: boolean;
   pages?: FormPage[];
   disallowDuplicateSubmissions?: boolean;
+  metaCapi?: {
+    enabled?: boolean;
+    pixelId?: string;
+    accessToken?: string;
+    clearAccessToken?: boolean;
+    accessTokenMasked?: string;
+    hasAccessToken?: boolean;
+    eventName?: string;
+    currency?: string;
+    defaultValue?: number;
+    valueField?: string;
+    orderIdField?: string;
+    testEventCode?: string;
+    defaultCountry?: string;
+    defaultPhoneCountryCode?: string;
+  };
 }
 
 const PRESET_COLORS = [
@@ -203,8 +219,37 @@ export default function FormEditorClient() {
       targetStage: 'Lead',
       defaultDealValue: 0,
       autoCreateActivity: true
+    },
+    metaCapi: {
+      enabled: false,
+      pixelId: '',
+      accessToken: '',
+      eventName: 'Purchase',
+      currency: 'INR',
+      defaultValue: undefined,
+      valueField: '',
+      orderIdField: '',
+      testEventCode: '',
+      defaultCountry: 'IN',
+      defaultPhoneCountryCode: '91',
+      hasAccessToken: false,
+      accessTokenMasked: '',
     }
   });
+
+  // Meta CAPI Diagnostic State
+  const [isTestingCapi, setIsTestingCapi] = useState(false);
+  const [capiTestResult, setCapiTestResult] = useState<{
+    success: boolean;
+    httpStatus?: number;
+    eventsReceived?: number;
+    fbtraceId?: string;
+    eventId?: string;
+    latencyMs?: number;
+    error?: string;
+    usedTestEventCode?: boolean;
+    hashedKeysSent?: string[];
+  } | null>(null);
 
   // Headless Endpoint State
   const [headlessSnippetTab, setHeadlessSnippetTab] = useState<'html' | 'react' | 'webflow' | 'curl' | 'python'>('html');
@@ -533,6 +578,21 @@ export default function FormEditorClient() {
           defaultDealValue: form.settings?.salesSettings?.defaultDealValue || 0,
           assignedSalesRepId: form.settings?.salesSettings?.assignedSalesRepId || '',
           autoCreateActivity: form.settings?.salesSettings?.autoCreateActivity !== false
+        },
+        metaCapi: {
+          enabled: Boolean(form.settings?.metaCapi?.enabled),
+          pixelId: form.settings?.metaCapi?.pixelId || '',
+          accessToken: '',
+          hasAccessToken: Boolean(form.settings?.metaCapi?.hasAccessToken),
+          accessTokenMasked: form.settings?.metaCapi?.accessTokenMasked || '',
+          eventName: form.settings?.metaCapi?.eventName || 'Purchase',
+          currency: form.settings?.metaCapi?.currency || 'INR',
+          defaultValue: form.settings?.metaCapi?.defaultValue,
+          valueField: form.settings?.metaCapi?.valueField || '',
+          orderIdField: form.settings?.metaCapi?.orderIdField || '',
+          testEventCode: form.settings?.metaCapi?.testEventCode || '',
+          defaultCountry: form.settings?.metaCapi?.defaultCountry || 'IN',
+          defaultPhoneCountryCode: form.settings?.metaCapi?.defaultPhoneCountryCode || '91',
         }
       };
 
@@ -758,6 +818,40 @@ export default function FormEditorClient() {
     }
   };
 
+  const handleTestMetaCapi = async () => {
+    const capi = settings.metaCapi || {};
+    if (!capi.pixelId?.trim()) {
+      toast.error('Enter a Meta Pixel / Dataset ID first');
+      return;
+    }
+    if (!capi.accessToken?.trim() && !capi.hasAccessToken) {
+      toast.error('Paste your Meta CAPI Access Token first');
+      return;
+    }
+    setIsTestingCapi(true);
+    setCapiTestResult(null);
+    try {
+      const response = await api.post(`/api/forms/${formId}/capi/test`, {
+        pixelId: capi.pixelId.trim(),
+        accessToken: capi.accessToken?.trim() || undefined,
+        testEventCode: capi.testEventCode?.trim() || undefined,
+        eventName: capi.eventName || 'Purchase',
+        currency: capi.currency || 'INR',
+        value: capi.defaultValue !== undefined ? Number(capi.defaultValue) : undefined,
+      });
+      const resData = response.data?.data || response.data;
+      setCapiTestResult(resData);
+      toast.success(`Meta CAPI test event received (${resData.eventsReceived ?? 1} event)`);
+    } catch (err: any) {
+      const resData = err.response?.data?.data;
+      const errMsg = err.response?.data?.error || err.message || 'Meta CAPI test request failed';
+      setCapiTestResult(resData || { success: false, error: errMsg });
+      toast.error(errMsg);
+    } finally {
+      setIsTestingCapi(false);
+    }
+  };
+
   const handlePublish = async () => {
     if (autoSaveTimeoutRef.current) clearTimeout(autoSaveTimeoutRef.current);
     if (maxWaitTimeoutRef.current) clearTimeout(maxWaitTimeoutRef.current);
@@ -812,7 +906,13 @@ export default function FormEditorClient() {
           ...prev,
           ...(updatedForm.settings || {}),
           disallowDuplicateSubmissions: Boolean(updatedForm.settings.disallowDuplicateSubmissions),
-          redirectUrl: updatedForm.settings.redirectUrl || prev.redirectUrl || ''
+          redirectUrl: updatedForm.settings.redirectUrl || prev.redirectUrl || '',
+          metaCapi: {
+            ...(prev.metaCapi || {}),
+            ...(updatedForm.settings.metaCapi || {}),
+            accessToken: '',
+            clearAccessToken: false,
+          }
         }));
       }
       lastSavedStateRef.current = serializeFormState(title, description, true, formType, formCode, payload.settings, fields, pages);
@@ -2722,6 +2822,351 @@ print(response.json())`}
               </div>
             ) : (
               <p className="text-xs text-zinc-500 italic py-2">Lead Pipeline engine is disabled. Submissions are stored as survey responses.</p>
+            )}
+          </div>
+
+          {/* Meta Conversions API (Direct Server Push for High EMQ) */}
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-5">
+            <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 bg-primary-500/10 text-primary-600 dark:text-primary-400 rounded-xl border border-primary-500/20">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Meta Conversions API (Server Push)</h3>
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full border ${
+                        settings.metaCapi?.enabled
+                          ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 border-primary-500/25'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border-zinc-200 dark:border-zinc-700'
+                      }`}
+                    >
+                      {settings.metaCapi?.enabled ? 'Active · Graph v22.0' : 'Disabled'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                    Automatically hashes customer PII (Email, Phone, Name, City, State, ZIP, External ID) with SHA-256 and pushes server-side POST events to Meta alongside matching <code className="text-[11px] font-mono text-zinc-700 dark:text-zinc-300">event_id</code> Pixel deduplication.
+                  </p>
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700">
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings.metaCapi?.enabled)}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: { ...(prev.metaCapi || {}), enabled: e.target.checked }
+                    }))
+                  }
+                  className="w-4 h-4 rounded border-zinc-300 text-primary-600 focus:ring-primary-500"
+                />
+                <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  {settings.metaCapi?.enabled ? 'CAPI Push Enabled' : 'Enable Server Push'}
+                </span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Meta Pixel / Dataset ID
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={settings.metaCapi?.pixelId || ''}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: { ...(prev.metaCapi || {}), pixelId: e.target.value.replace(/[^0-9]/g, '') }
+                    }))
+                  }
+                  placeholder="e.g. 123456789012345"
+                  className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Conversions API Access Token
+                  </label>
+                  {settings.metaCapi?.hasAccessToken && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-600 dark:text-primary-400">
+                      <Lock className="w-3 h-3" /> Encrypted ({settings.metaCapi.accessTokenMasked || 'Stored'})
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={settings.metaCapi?.accessToken || ''}
+                    onChange={(e) =>
+                      setSettings(prev => ({
+                        ...prev,
+                        metaCapi: {
+                          ...(prev.metaCapi || {}),
+                          accessToken: e.target.value,
+                          clearAccessToken: false,
+                        }
+                      }))
+                    }
+                    placeholder={
+                      settings.metaCapi?.hasAccessToken
+                        ? `Stored (${settings.metaCapi.accessTokenMasked}) · paste to replace`
+                        : 'EAAG... (encrypted AES-256-GCM at rest)'
+                    }
+                    className="flex-1 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
+                  />
+                  {settings.metaCapi?.hasAccessToken && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettings(prev => ({
+                          ...prev,
+                          metaCapi: {
+                            ...(prev.metaCapi || {}),
+                            accessToken: '',
+                            clearAccessToken: true,
+                            hasAccessToken: false,
+                            accessTokenMasked: '',
+                          }
+                        }))
+                      }
+                      className="px-2.5 py-2.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-xl transition-colors"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Server Event Name
+                </label>
+                <select
+                  value={settings.metaCapi?.eventName || 'Purchase'}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: { ...(prev.metaCapi || {}), eventName: e.target.value }
+                    }))
+                  }
+                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+                >
+                  <option value="Purchase">Purchase</option>
+                  <option value="Lead">Lead</option>
+                  <option value="CompleteRegistration">CompleteRegistration</option>
+                  <option value="Subscribe">Subscribe</option>
+                  <option value="InitiateCheckout">InitiateCheckout</option>
+                  <option value="Contact">Contact</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Currency (ISO)
+                </label>
+                <input
+                  type="text"
+                  maxLength={3}
+                  value={settings.metaCapi?.currency || 'INR'}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: { ...(prev.metaCapi || {}), currency: e.target.value.toUpperCase() }
+                    }))
+                  }
+                  placeholder="INR"
+                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono uppercase text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Default Order Value
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={settings.metaCapi?.defaultValue ?? ''}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: {
+                        ...(prev.metaCapi || {}),
+                        defaultValue: e.target.value === '' ? undefined : Number(e.target.value),
+                      }
+                    }))
+                  }
+                  placeholder="e.g. 999"
+                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Default Country / Phone Prefix
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={2}
+                    value={settings.metaCapi?.defaultCountry || 'IN'}
+                    onChange={(e) =>
+                      setSettings(prev => ({
+                        ...prev,
+                        metaCapi: { ...(prev.metaCapi || {}), defaultCountry: e.target.value.toUpperCase() }
+                      }))
+                    }
+                    placeholder="IN"
+                    className="w-16 px-2.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono uppercase text-center text-zinc-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    maxLength={4}
+                    value={settings.metaCapi?.defaultPhoneCountryCode || '91'}
+                    onChange={(e) =>
+                      setSettings(prev => ({
+                        ...prev,
+                        metaCapi: { ...(prev.metaCapi || {}), defaultPhoneCountryCode: e.target.value.replace(/[^0-9]/g, '') }
+                      }))
+                    }
+                    placeholder="91"
+                    className="flex-1 px-2.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Custom Value Field Key (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={settings.metaCapi?.valueField || ''}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: { ...(prev.metaCapi || {}), valueField: e.target.value }
+                    }))
+                  }
+                  placeholder="amount / total / budget"
+                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Order ID Field Key (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={settings.metaCapi?.orderIdField || ''}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: { ...(prev.metaCapi || {}), orderIdField: e.target.value }
+                    }))
+                  }
+                  placeholder="order_id / transaction_id"
+                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                  Meta Test Event Code (Verification Only)
+                </label>
+                <input
+                  type="text"
+                  value={settings.metaCapi?.testEventCode || ''}
+                  onChange={(e) =>
+                    setSettings(prev => ({
+                      ...prev,
+                      metaCapi: { ...(prev.metaCapi || {}), testEventCode: e.target.value.trim() }
+                    }))
+                  }
+                  placeholder="e.g. TEST12345 (clear for live ads)"
+                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between flex-wrap gap-3 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <p className="text-[11px] text-zinc-500">
+                For highest Event Match Quality (9.0+), capture Email, Phone, Name, City/State/ZIP, and pass <code className="font-mono">fbclid</code> URL parameters.
+              </p>
+              <button
+                type="button"
+                onClick={handleTestMetaCapi}
+                disabled={isTestingCapi}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-xl transition-all shadow-sm disabled:opacity-60 cursor-pointer"
+              >
+                {isTestingCapi ? (
+                  <LogoLoader size={14} className="w-3.5 h-3.5 animate-spin text-white" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>{isTestingCapi ? 'Sending to Meta...' : 'Send Test Event to Meta'}</span>
+              </button>
+            </div>
+
+            {capiTestResult && (
+              <div
+                className={`p-4 rounded-xl border text-xs space-y-2 ${
+                  capiTestResult.success
+                    ? 'bg-primary-500/5 border-primary-500/25 text-zinc-800 dark:text-zinc-200'
+                    : 'bg-zinc-100 dark:bg-zinc-800/70 border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-bold flex items-center gap-1.5">
+                    <CheckCircle className={`w-4 h-4 ${capiTestResult.success ? 'text-primary-600 dark:text-primary-400' : 'text-zinc-500'}`} />
+                    {capiTestResult.success ? 'Meta Graph API Accepted Event' : 'Meta Graph API Rejected Event'}
+                  </span>
+                  <span className="font-mono text-[11px] text-zinc-500">
+                    HTTP {capiTestResult.httpStatus || 'ERR'} · {capiTestResult.latencyMs ?? 0}ms
+                  </span>
+                </div>
+                {capiTestResult.error && (
+                  <p className="text-[11px] text-zinc-700 dark:text-zinc-300 font-mono bg-white/80 dark:bg-zinc-900/80 p-2 rounded-lg border border-zinc-200 dark:border-zinc-700">
+                    {capiTestResult.error}
+                  </p>
+                )}
+                {capiTestResult.success && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono pt-1">
+                    <div>
+                      <span className="text-zinc-500 block font-sans">Events Received</span>
+                      <strong>{capiTestResult.eventsReceived ?? 1}</strong>
+                    </div>
+                    <div>
+                      <span className="text-zinc-500 block font-sans">Event ID (Dedup)</span>
+                      <strong className="truncate block">{capiTestResult.eventId}</strong>
+                    </div>
+                    <div>
+                      <span className="text-zinc-500 block font-sans">Meta Trace ID</span>
+                      <strong className="truncate block">{capiTestResult.fbtraceId || 'Verified'}</strong>
+                    </div>
+                  </div>
+                )}
+                {capiTestResult.hashedKeysSent && capiTestResult.hashedKeysSent.length > 0 && (
+                  <div className="pt-1 text-[11px] text-zinc-500">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">Match Signals Dispatched: </span>
+                    <span className="font-mono">{capiTestResult.hashedKeysSent.join(', ')}</span>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 

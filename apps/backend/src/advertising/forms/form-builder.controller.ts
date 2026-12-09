@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { FormsService } from '@workspace/advertising';
+import { FormsService, FormCapiService } from '@workspace/advertising';
 import { TrafficDirectorBillingService } from '@workspace/traffic-director';
 
 const userOf = (req: Request): string => {
@@ -213,6 +213,53 @@ export const updateSubmissionStatus = async (req: Request, res: Response, next: 
   } catch (error: any) {
     if (error.message === 'Submission not found') {
       return res.status(404).json({ error: error.message });
+    }
+    next(error);
+  }
+};
+
+export const testFormCapi = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = userOf(req);
+    if (!userId) {
+      return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+
+    const { pixelId, accessToken, testEventCode, eventName, currency, value, eventSourceUrl } = req.body || {};
+    const ipAddress =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      (req.headers['cf-connecting-ip'] as string) ||
+      req.socket.remoteAddress ||
+      undefined;
+    const userAgent = (req.headers['user-agent'] as string) || undefined;
+
+    const result = await FormCapiService.sendTestEvent(String(req.params.id), userId, {
+      pixelId,
+      accessToken,
+      testEventCode,
+      eventName,
+      currency,
+      value: value !== undefined ? Number(value) : undefined,
+      ipAddress,
+      userAgent,
+      eventSourceUrl,
+    });
+
+    res.status(result.success ? 200 : 400).json({
+      status: result.success ? 'success' : 'error',
+      success: result.success,
+      data: result,
+      error: result.error,
+    });
+  } catch (error: any) {
+    if (error.message === 'Authentication required') {
+      return res.status(401).json({ success: false, error: error.message });
+    }
+    if (error.message === 'Form not found or access denied') {
+      return res.status(404).json({ success: false, error: error.message });
+    }
+    if (String(error.message || '').includes('required')) {
+      return res.status(400).json({ success: false, error: error.message });
     }
     next(error);
   }

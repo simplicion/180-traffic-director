@@ -40,6 +40,11 @@ export interface LeadSubmission {
   leadId?: string;
   clientId?: string;
   status?: string; // 'new' | 'Contacted' | 'Qualified' | 'Demo' | 'Proposal' | 'ClosedWon' | 'ClosedLost' | etc.
+  eventId?: string;
+  capiStatus?: string | null;
+  capiEventsReceived?: number | null;
+  capiError?: string | null;
+  capiLatencyMs?: number | null;
   values: {
     fieldId?: string;
     label?: string;
@@ -1052,6 +1057,7 @@ export function LeadSubmissionsManager({
                   <th className="px-5 py-3">Lead Status (Adjustable)</th>
                   <th className="px-5 py-3">Lead Summary</th>
                   <th className="px-5 py-3">CRM Sync</th>
+                  <th className="px-5 py-3">Meta CAPI</th>
                   <th className="px-5 py-3">IP</th>
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
@@ -1175,6 +1181,27 @@ export function LeadSubmissionsManager({
                         {sub.leadId ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-500/20">
                             <Zap className="w-3 h-3 text-emerald-500" /> Pipeline Lead
+                          </span>
+                        ) : (
+                          <span className="text-zinc-400 text-[11px]">—</span>
+                        )}
+                      </td>
+
+                      {/* Meta CAPI Delivery Status */}
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        {sub.capiStatus === 'sent' ? (
+                          <span
+                            title={`Events received: ${sub.capiEventsReceived ?? 1}${sub.capiLatencyMs ? ` · ${sub.capiLatencyMs}ms` : ''}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20"
+                          >
+                            Sent{sub.capiLatencyMs ? ` (${sub.capiLatencyMs}ms)` : ''}
+                          </span>
+                        ) : sub.capiStatus === 'failed' ? (
+                          <span
+                            title={sub.capiError || 'Meta CAPI delivery failed'}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700"
+                          >
+                            Failed
                           </span>
                         ) : (
                           <span className="text-zinc-400 text-[11px]">—</span>
@@ -1313,7 +1340,7 @@ export function LeadSubmissionsManager({
             </div>
 
             <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-2 text-xs bg-zinc-50 dark:bg-zinc-800/50 p-3 rounded-xl">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-zinc-50 dark:bg-zinc-800/50 p-3 rounded-xl">
                 <div>
                   <span className="text-zinc-400 block text-[10px] uppercase">Submitted At</span>
                   <strong className="text-zinc-700 dark:text-zinc-300">
@@ -1332,7 +1359,30 @@ export function LeadSubmissionsManager({
                     {activeDetailSubmission.ipAddress || 'N/A'}
                   </strong>
                 </div>
+                <div>
+                  <span className="text-zinc-400 block text-[10px] uppercase">Meta CAPI</span>
+                  <strong className="text-zinc-700 dark:text-zinc-300 font-mono uppercase">
+                    {activeDetailSubmission.capiStatus || 'Not Enabled'}
+                  </strong>
+                </div>
               </div>
+
+              {(activeDetailSubmission.eventId || activeDetailSubmission.capiError) && (
+                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 text-[11px] space-y-1 font-mono">
+                  {activeDetailSubmission.eventId && (
+                    <div className="text-zinc-600 dark:text-zinc-300 truncate">
+                      <span className="font-sans font-semibold text-zinc-500">Event ID: </span>
+                      {activeDetailSubmission.eventId}
+                    </div>
+                  )}
+                  {activeDetailSubmission.capiError && (
+                    <div className="text-zinc-700 dark:text-zinc-300">
+                      <span className="font-sans font-semibold text-zinc-500">CAPI Error: </span>
+                      {activeDetailSubmission.capiError}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Status Adjuster inside Modal */}
               <div className="p-3 bg-violet-50/50 dark:bg-violet-950/30 rounded-xl border border-violet-100 dark:border-violet-900/40 flex items-center justify-between">

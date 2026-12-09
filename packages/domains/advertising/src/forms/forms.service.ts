@@ -1,6 +1,7 @@
 import { prisma, requestContext } from '@workspace/db';
 import crypto from 'crypto';
 import axios from 'axios';
+import { FormCapiService, FormMetaCapiSettings } from './form-capi.service';
 
 const db = prisma as any;
 
@@ -42,6 +43,22 @@ export interface FormSettings {
   pages?: FormPage[]; // Multi-step / Multi-page form sections
   disallowDuplicateSubmissions?: boolean;
   defaultCountryCode?: string;
+  metaCapi?: FormMetaCapiSettings;
+}
+
+export interface SubmissionMeta {
+  ipAddress?: string;
+  userAgent?: string;
+  referrer?: string;
+  origin?: string;
+  fbp?: string;
+  fbc?: string;
+  fbclid?: string;
+  eventId?: string;
+  eventSourceUrl?: string;
+  currency?: string;
+  value?: number | string;
+  orderId?: string;
 }
 
 export class FormsService {
@@ -185,6 +202,265 @@ export class FormsService {
     return '';
   }
 
+  private static sanitizePublicFormSettings(settings: any) {
+    const clean = FormCapiService.sanitizeSettingsForClient(settings || {});
+    if (!clean || typeof clean !== 'object') return {};
+    const { webhookUrl: _w, notificationEmails: _n, ...safeRest } = clean;
+    if (safeRest.metaCapi) {
+      safeRest.metaCapi = {
+        enabled: Boolean(safeRest.metaCapi.enabled),
+        pixelId: safeRest.metaCapi.pixelId || '',
+        eventName: safeRest.metaCapi.eventName || safeRest.pixelEventName || 'Lead',
+        currency: safeRest.metaCapi.currency || 'INR',
+      };
+    }
+    return safeRest;
+  }
+
+  private static parseNumericValue(raw: any): number | undefined {
+    if (raw === undefined || raw === null || raw === '') return undefined;
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined;
+    const cleaned = parseFloat(String(raw).replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(cleaned) ? cleaned : undefined;
+  }
+
+  private static extractCapiUserAndCommerceData(
+    fields: any[],
+    valuesObj: Record<string, any>,
+    meta: SubmissionMeta | undefined,
+    settings: FormSettings
+  ) {
+    let email = '';
+    let phone = '';
+    let fullName = '';
+    let firstName = '';
+    let lastName = '';
+    let company = '';
+    let city = '';
+    let state = '';
+    let postalCode = '';
+    let country = '';
+    let currency = '';
+    let value: number | undefined = undefined;
+    let orderId = '';
+
+    const capiValueFieldNorm = settings.metaCapi?.valueField
+      ? FormsService.normalizeKey(settings.metaCapi.valueField)
+      : '';
+    const capiOrderFieldNorm = settings.metaCapi?.orderIdField
+      ? FormsService.normalizeKey(settings.metaCapi.orderIdField)
+      : '';
+
+    const assignByKey = (rawKey: string, rawVal: any, fieldType = '') => {
+      if (rawVal === undefined || rawVal === null || rawVal === '') return;
+      const strVal =
+        typeof rawVal === 'object'
+          ? rawVal.name
+            ? `${rawVal.name}`
+            : JSON.stringify(rawVal)
+          : String(rawVal).trim();
+      if (!strVal) return;
+
+      const norm = FormsService.normalizeKey(rawKey);
+      const lower = rawKey.toLowerCase();
+
+      if (capiValueFieldNorm && norm === capiValueFieldNorm) {
+        const parsed = FormsService.parseNumericValue(strVal);
+        if (parsed !== undefined) value = parsed;
+      }
+      if (capiOrderFieldNorm && norm === capiOrderFieldNorm && !orderId) {
+        orderId = strVal;
+      }
+
+      if (fieldType === 'EMAIL' || norm === 'email' || norm === 'emailaddress' || lower.includes('email')) {
+        if (!email) email = strVal;
+      } else if (
+        fieldType === 'PHONE' ||
+        norm === 'phone' ||
+        norm === 'phonenumber' ||
+        norm === 'mobile' ||
+        lower.includes('phone') ||
+        lower.includes('mobile') ||
+        lower.includes('whatsapp')
+      ) {
+        if (!phone) phone = strVal;
+      } else if (norm === 'firstname' || norm === 'fname' || norm === 'givenname' || lower.includes('first name')) {
+        if (!firstName) firstName = strVal;
+      } else if (
+        norm === 'lastname' ||
+        norm === 'lname' ||
+        norm === 'surname' ||
+        norm === 'familyname' ||
+        lower.includes('last name')
+      ) {
+        if (!lastName) lastName = strVal;
+      } else if (norm === 'city' || norm === 'town' || lower.includes('city')) {
+        if (!city) city = strVal;
+      } else if (norm === 'state' || norm === 'province' || norm === 'region' || lower.includes('state')) {
+        if (!state) state = strVal;
+      } else if (
+        norm === 'zip' ||
+        norm === 'zipcode' ||
+        norm === 'postalcode' ||
+        norm === 'postcode' ||
+        norm === 'pincode' ||
+        norm === 'pin' ||
+        lower.includes('postal') ||
+        lower.includes('pincode') ||
+        lower.includes('zip')
+      ) {
+        if (!postalCode) postalCode = strVal;
+      } else if (norm === 'country' || norm === 'countrycode' || lower.includes('country')) {
+        if (!country) country = strVal;
+      } else if (
+        norm === 'orderid' ||
+        norm === 'transactionid' ||
+        norm === 'invoiceid' ||
+        lower.includes('order_id') ||
+        lower.includes('order id') ||
+        lower.includes('transaction id')
+      ) {
+        if (!orderId) orderId = strVal;
+      } else if (norm === 'currency' || norm === 'curr') {
+        if (!currency) currency = strVal.toUpperCase().slice(0, 3);
+      } else if (
+        norm === 'amount' ||
+        norm === 'total' ||
+        norm === 'ordertotal' ||
+        norm === 'subtotal' ||
+        norm === 'price' ||
+        norm === 'value' ||
+        norm === 'revenue' ||
+        norm === 'budget' ||
+        lower.includes('budget') ||
+        lower.includes('amount') ||
+        lower.includes('price')
+      ) {
+        if (value === undefined) {
+          const parsed = FormsService.parseNumericValue(strVal);
+          if (parsed !== undefined) value = parsed;
+        }
+      } else if (lower.includes('company') || lower.includes('organization')) {
+        if (!company) company = strVal;
+      } else if (norm === 'name' || norm === 'fullname' || norm === 'customername' || lower.includes('name')) {
+        fullName = fullName ? `${fullName} ${strVal}` : strVal;
+      }
+    };
+
+    for (const field of fields || []) {
+      const val = FormsService.resolveFieldValueFromObject(field, valuesObj);
+      assignByKey(`${field.mapping || ''} ${field.label || ''} ${field.name || ''}`, val, field.type);
+    }
+
+    for (const [rawKey, rawVal] of Object.entries(valuesObj || {})) {
+      if (rawKey.startsWith('_')) continue;
+      assignByKey(rawKey, rawVal);
+    }
+
+    if ((!firstName || !lastName) && fullName) {
+      const split = FormCapiService.splitFullName(fullName);
+      if (!firstName) firstName = split.firstName;
+      if (!lastName) lastName = split.lastName;
+    }
+
+    const metaValue = FormsService.parseNumericValue(meta?.value);
+    if (value === undefined && metaValue !== undefined) {
+      value = metaValue;
+    }
+    if (!orderId && meta?.orderId) {
+      orderId = String(meta.orderId).trim();
+    }
+    if (!currency) {
+      currency = (meta?.currency || settings.metaCapi?.currency || 'INR').trim().toUpperCase().slice(0, 3);
+    }
+
+    return {
+      email,
+      phone,
+      fullName: fullName || [firstName, lastName].filter(Boolean).join(' '),
+      firstName,
+      lastName,
+      company,
+      city,
+      state,
+      postalCode,
+      country,
+      currency,
+      value,
+      orderId,
+    };
+  }
+
+  private static queueCapiDispatch(params: {
+    form: any;
+    submission: any;
+    settings: FormSettings;
+    meta?: SubmissionMeta;
+    capiSignals: ReturnType<typeof FormsService.extractCapiUserAndCommerceData>;
+    eventId: string;
+    fbclid?: string;
+    resolvedFbp?: string;
+    resolvedFbc?: string;
+    resolvedEventSourceUrl?: string;
+    effectiveEventName: string;
+  }) {
+    const {
+      form,
+      submission,
+      settings,
+      meta,
+      capiSignals,
+      eventId,
+      fbclid,
+      resolvedFbp,
+      resolvedFbc,
+      resolvedEventSourceUrl,
+      effectiveEventName,
+    } = params;
+
+    setImmediate(async () => {
+      await FormCapiService.persistSubmissionContext(submission.id, {
+        eventId,
+        fbp: resolvedFbp,
+        fbc: resolvedFbc,
+        eventSourceUrl: resolvedEventSourceUrl,
+      });
+      await FormCapiService.dispatchSubmissionEvent({
+        formId: form.id,
+        submissionId: submission.id,
+        formName: form.title,
+        metaCapi: settings.metaCapi,
+        fallbackEventName: effectiveEventName,
+        eventId,
+        eventTimeUnix: Math.floor(new Date(submission.submittedAt || Date.now()).getTime() / 1000),
+        eventSourceUrl: resolvedEventSourceUrl,
+        ipAddress: meta?.ipAddress,
+        userAgent: meta?.userAgent,
+        fbp: resolvedFbp,
+        fbc: resolvedFbc,
+        fbclid,
+        userData: {
+          email: capiSignals.email,
+          phone: capiSignals.phone,
+          firstName: capiSignals.firstName,
+          lastName: capiSignals.lastName,
+          fullName: capiSignals.fullName,
+          city: capiSignals.city,
+          state: capiSignals.state,
+          postalCode: capiSignals.postalCode,
+          country: capiSignals.country,
+          externalId: submission.id,
+        },
+        customData: {
+          currency: capiSignals.currency,
+          value: capiSignals.value,
+          contentName: form.title,
+          orderId: capiSignals.orderId,
+        },
+      });
+    });
+  }
+
   static async createForm(data: {
     title: string;
     description?: string;
@@ -234,7 +510,7 @@ export class FormsService {
         apiKey,
         formType: resolvedFormType,
         formCode: resolvedFormCode,
-        settings: (settings || {}) as any,
+        settings: FormCapiService.prepareSettingsForStorage(settings || {}) as any,
         fields: {
           create: (fields || []).map((field, index) => ({
             label: field.label || 'Untitled Field',
@@ -259,7 +535,10 @@ export class FormsService {
       }
     });
 
-    return form;
+    return {
+      ...form,
+      settings: FormCapiService.sanitizeSettingsForClient(form.settings)
+    };
   }
 
   static async getForms(userId?: string) {
@@ -282,6 +561,7 @@ export class FormsService {
       const conversionRate = views > 0 ? Number(((submissions / views) * 100).toFixed(1)) : 0;
       return {
         ...f,
+        settings: FormCapiService.sanitizeSettingsForClient(f.settings),
         conversionRate,
         apiKey: f.apiKey || null
       };
@@ -344,6 +624,7 @@ export class FormsService {
 
     return {
       ...form,
+      settings: FormCapiService.sanitizeSettingsForClient(form.settings),
       fields: mappedFields,
       conversionRate
     };
@@ -435,7 +716,10 @@ export class FormsService {
           isActive: isActive !== undefined ? isActive : undefined,
           formType: formType !== undefined ? formType : undefined,
           formCode: formCode !== undefined ? formCode : undefined,
-          settings: settings !== undefined ? (settings as any) : undefined
+          settings:
+            settings !== undefined
+              ? (FormCapiService.prepareSettingsForStorage(settings, existingForm.settings) as any)
+              : undefined
         },
         include: {
           fields: {
@@ -451,6 +735,7 @@ export class FormsService {
 
     return {
       ...updatedForm,
+      settings: FormCapiService.sanitizeSettingsForClient(updatedForm.settings),
       fields: updatedForm.fields.map((f: any) => ({
         ...f,
         pageId: (f.validation as any)?.pageId || (f.options as any)?.pageId || 'page_1'
@@ -807,6 +1092,7 @@ export class FormsService {
 
     return {
       ...form,
+      settings: this.sanitizePublicFormSettings(form.settings),
       fields: mappedFields
     };
   }
@@ -814,7 +1100,7 @@ export class FormsService {
   static async submitForm(
     slug: string,
     values: Record<string, any>,
-    meta?: { ipAddress?: string; userAgent?: string; referrer?: string }
+    meta?: SubmissionMeta
   ) {
     if (!values || typeof values !== 'object') {
       throw new Error('Invalid submission format');
@@ -846,35 +1132,17 @@ export class FormsService {
       throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
     }
 
+    const settings = (form.settings as FormSettings) || {};
+    const capiSignals = FormsService.extractCapiUserAndCommerceData(form.fields, values, meta, settings);
+
     const leadData: Record<string, any> = {
-      email: '',
-      name: '',
-      phone: '',
-      company: '',
-      budget: 0,
+      email: capiSignals.email,
+      name: capiSignals.fullName,
+      phone: capiSignals.phone,
+      company: capiSignals.company,
+      budget: capiSignals.value ?? 0,
       source: `Web Form: ${form.title} (${form.formCode || form.id})`
     };
-
-    form.fields.forEach((field: any) => {
-      const val = resolveFieldValue(field);
-      if (val === undefined || val === null || val === '') return;
-
-      const strVal = typeof val === 'object' ? (val.name ? `${val.name} (${val.url})` : JSON.stringify(val)) : String(val);
-
-      if (field.type === 'EMAIL' || field.mapping?.toLowerCase().includes('email') || field.label.toLowerCase().includes('email')) {
-        leadData.email = leadData.email || strVal;
-      } else if (field.type === 'PHONE' || field.mapping?.toLowerCase().includes('phone') || field.label.toLowerCase().includes('phone')) {
-        leadData.phone = leadData.phone || strVal;
-      } else if (field.mapping?.toLowerCase().includes('company') || field.label.toLowerCase().includes('company')) {
-        leadData.company = leadData.company || strVal;
-      } else if (field.type === 'NUMBER' && (field.label.toLowerCase().includes('budget') || field.mapping?.toLowerCase().includes('budget') || field.label.toLowerCase().includes('amount'))) {
-        leadData.budget = Number(strVal) || 0;
-      } else if (field.mapping?.toLowerCase().includes('name') || field.label.toLowerCase().includes('name')) {
-        leadData.name = leadData.name ? `${leadData.name} ${strVal}` : strVal;
-      }
-    });
-
-    const settings = (form.settings as FormSettings) || {};
 
     if (leadData.email) {
       const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -1006,12 +1274,42 @@ export class FormsService {
       });
     }
 
+    const eventId = (meta?.eventId && meta.eventId.trim()) || crypto.randomUUID();
+    const fbclid = meta?.fbclid || (typeof values._fbclid === 'string' ? values._fbclid : typeof values.fbclid === 'string' ? values.fbclid : undefined);
+    const resolvedFbc = meta?.fbc || FormCapiService.synthesizeFbc(fbclid);
+    const resolvedEventSourceUrl = meta?.eventSourceUrl || meta?.referrer || undefined;
+    const effectiveEventName =
+      settings.metaCapi?.enabled && settings.metaCapi?.eventName
+        ? settings.metaCapi.eventName
+        : settings.pixelEventName || 'Lead';
+
+    this.queueCapiDispatch({
+      form,
+      submission,
+      settings,
+      meta,
+      capiSignals,
+      eventId,
+      fbclid,
+      resolvedFbp: meta?.fbp,
+      resolvedFbc,
+      resolvedEventSourceUrl,
+      effectiveEventName,
+    });
+
     return {
       success: true,
       submissionId: submission.id,
+      eventId,
       successMessage: settings.successMessage || 'Thank you! Your submission has been received.',
       redirectUrl: settings.redirectUrl || null,
-      pixelEventName: settings.pixelEventName || 'Lead'
+      pixelEventName: effectiveEventName,
+      customData: {
+        currency: capiSignals.currency,
+        value: capiSignals.value ?? settings.metaCapi?.defaultValue,
+        orderId: capiSignals.orderId,
+        contentName: form.title,
+      }
     };
   }
 
@@ -1085,12 +1383,7 @@ export class FormsService {
   static async ingestHeadlessSubmission(
     identifier: string,
     rawPayload: any,
-    meta?: {
-      ipAddress?: string;
-      userAgent?: string;
-      referrer?: string;
-      origin?: string;
-    }
+    meta?: SubmissionMeta
   ) {
     if (!rawPayload || typeof rawPayload !== 'object') {
       throw new Error('Invalid submission payload format');
@@ -1207,35 +1500,18 @@ export class FormsService {
       this.formCache.set(identifier, { form, cachedAt: Date.now() });
     }
 
+    const capiSignals = FormsService.extractCapiUserAndCommerceData(currentFields, flattened, meta, settings);
+
     const leadData: Record<string, any> = {
-      email: '',
-      name: '',
-      phone: '',
-      company: '',
-      budget: 0,
+      email: capiSignals.email,
+      name: capiSignals.fullName,
+      phone: capiSignals.phone,
+      company: capiSignals.company,
+      budget: capiSignals.value ?? 0,
       source: `Website Capture: ${form.title} (#${form.formCode || form.id})`
     };
 
-    currentFields.forEach((field) => {
-      const val = FormsService.resolveFieldValueFromObject(field, flattened);
-      if (val === undefined || val === null || val === '') return;
-      const strVal = String(val).trim();
-      const mappingLower = (field.mapping || '').toLowerCase();
-      const labelLower = field.label.toLowerCase();
-
-      if (field.type === 'EMAIL' || mappingLower.includes('email') || labelLower.includes('email')) {
-        leadData.email = leadData.email || strVal;
-      } else if (field.type === 'PHONE' || mappingLower.includes('phone') || mappingLower.includes('mobile') || labelLower.includes('phone') || labelLower.includes('mobile')) {
-        leadData.phone = leadData.phone || strVal;
-      } else if (mappingLower.includes('company') || mappingLower.includes('organization') || labelLower.includes('company')) {
-        leadData.company = leadData.company || strVal;
-      } else if (field.type === 'NUMBER' || mappingLower.includes('budget') || mappingLower.includes('price') || mappingLower.includes('amount') || labelLower.includes('budget')) {
-        const num = parseFloat(strVal.replace(/[^0-9.-]/g, ''));
-        if (!isNaN(num)) leadData.budget = num;
-      } else if (mappingLower.includes('name') || labelLower.includes('name') || mappingLower.includes('contact')) {
-        leadData.name = leadData.name ? `${leadData.name} ${strVal}` : strVal;
-      }
-    });
+    /* Lead summary fields are populated above from capiSignals */
 
     if (settings.disallowDuplicateSubmissions && (leadData.email || leadData.phone)) {
       const duplicateConditions: any[] = [];
@@ -1321,17 +1597,64 @@ export class FormsService {
         });
     }
 
+    const eventId =
+      (meta?.eventId && meta.eventId.trim()) ||
+      (typeof rawPayload._event_id === 'string' && rawPayload._event_id.trim()) ||
+      (typeof rawPayload.eventId === 'string' && rawPayload.eventId.trim()) ||
+      (typeof rawPayload.event_id === 'string' && rawPayload.event_id.trim()) ||
+      crypto.randomUUID();
+    const fbclid =
+      meta?.fbclid ||
+      (typeof rawPayload.fbclid === 'string' ? rawPayload.fbclid : undefined) ||
+      (typeof rawPayload._fbclid === 'string' ? rawPayload._fbclid : undefined);
+    const resolvedFbp = meta?.fbp || (typeof rawPayload._fbp === 'string' ? rawPayload._fbp : typeof rawPayload.fbp === 'string' ? rawPayload.fbp : undefined);
+    const resolvedFbc =
+      meta?.fbc ||
+      (typeof rawPayload._fbc === 'string' ? rawPayload._fbc : typeof rawPayload.fbc === 'string' ? rawPayload.fbc : undefined) ||
+      FormCapiService.synthesizeFbc(fbclid);
+    const resolvedEventSourceUrl =
+      meta?.eventSourceUrl ||
+      (typeof rawPayload._event_source_url === 'string' ? rawPayload._event_source_url : undefined) ||
+      meta?.referrer ||
+      meta?.origin ||
+      undefined;
+    const effectiveEventName =
+      settings.metaCapi?.enabled && settings.metaCapi?.eventName
+        ? settings.metaCapi.eventName
+        : settings.pixelEventName || 'Lead';
+
+    this.queueCapiDispatch({
+      form,
+      submission,
+      settings,
+      meta,
+      capiSignals,
+      eventId,
+      fbclid,
+      resolvedFbp,
+      resolvedFbc,
+      resolvedEventSourceUrl,
+      effectiveEventName,
+    });
+
     const redirectUrl = rawPayload._next || rawPayload._redirect || settings.redirectUrl || null;
 
     return {
       success: true,
       submissionId: submission.id,
+      eventId,
       formCode: form.formCode || form.id,
       dealId: null,
       leadId: null,
       clientId: null,
       redirectUrl,
-      pixelEventName: settings.pixelEventName || 'Lead',
+      pixelEventName: effectiveEventName,
+      customData: {
+        currency: capiSignals.currency,
+        value: capiSignals.value ?? settings.metaCapi?.defaultValue,
+        orderId: capiSignals.orderId,
+        contentName: form.title,
+      },
       successMessage: settings.successMessage || 'Thank you! Your submission has been captured.',
       data: flattened
     };
