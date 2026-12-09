@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter, usePathname } from 'next/navigation';
 import { 
   ArrowLeft, Save, Plus, Trash2, Send,
@@ -10,7 +11,7 @@ import {
   Sparkles, ShieldCheck, HelpCircle, ArrowUpRight,
   Zap, UserCheck, DollarSign, Layers, Tag, ChevronDown,
   Image as ImageIcon, Type, AlignLeft, ToggleLeft,
-  ChevronLeft, ChevronRight, Lock, Star
+  ChevronLeft, ChevronRight, Lock, Star, Info
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getApiBase, getAuthToken } from '@/lib/api';
@@ -2882,6 +2883,16 @@ print(response.json())`}
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Meta Conversions API (Server Push)</h3>
+                    <Link
+                      href="/docs/meta-ads"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open Full Meta Ads & CAPI Integration Guide"
+                      aria-label="Open Full Meta Ads & CAPI Integration Guide"
+                      className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                    >
+                      <Info className="w-3 h-3" />
+                    </Link>
                     <span
                       className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full border ${
                         settings.metaCapi?.enabled
@@ -3239,7 +3250,22 @@ print(response.json())`}
           {/* Code Snippets */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <div><h3 className="text-sm font-bold text-zinc-900 dark:text-white">Developer REST API Docs</h3><p className="text-xs text-zinc-500">Query form leads programmatically.</p></div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Developer REST API Docs</h3>
+                  <Link
+                    href="/docs/meta-ads"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open Meta Ads & CAPI Integration Guide"
+                    aria-label="Open Meta Ads & CAPI Integration Guide"
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                  >
+                    <Info className="w-3 h-3" />
+                  </Link>
+                </div>
+                <p className="text-xs text-zinc-500">Query form leads programmatically.</p>
+              </div>
               <div className="flex gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg">{(['curl', 'javascript', 'python'] as const).map(lang => (<button key={lang} onClick={() => setCodeLang(lang)} className={`px-3 py-1 text-xs font-medium rounded-md uppercase transition-all ${codeLang === lang ? 'bg-white dark:bg-zinc-900 text-violet-600 shadow-xs font-bold' : 'text-zinc-500'}`}>{lang}</button>))}</div>
             </div>
             <div className="relative bg-zinc-950 rounded-xl p-4 border border-zinc-800 text-xs font-mono text-zinc-200 overflow-x-auto">

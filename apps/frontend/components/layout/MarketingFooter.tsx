@@ -29,7 +29,8 @@ export function MarketingFooter() {
     {
       title: 'Architecture',
       links: [
-        { label: 'Traffic Precision', href: '/capabilities' },
+        { label: 'Documentation', href: '/docs' },
+        { label: 'Meta Ads & CAPI Guide', href: '/docs/meta-ads' },
         { label: 'Security & Encryption', href: '/security' },
         { label: 'API Status', href: 'https://api.180trafficdirector.pro/health', external: true },
       ],

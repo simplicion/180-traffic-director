@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { 
   Sparkles, Shield, ShieldCheck, CheckCircle2, AlertCircle, Check, Copy,
   Plus, Trash2, Eye, EyeOff, Terminal, Zap, ArrowRight, Play, RefreshCw,
   Globe, Code2, Layers, Key, CheckCheck, HelpCircle, Activity, Sliders,
-  Share2, Database, ShieldAlert
+  Share2, Database, ShieldAlert, Info
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -606,8 +607,18 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                 <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/5 pb-3">
                   <div>
                     <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                      <Key className="w-4 h-4 text-purple-500" />
-                      Meta Conversions API (Server-Side CAPI v19.0+)
+                      <Key className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                      <span>Meta Conversions API (Server-Side CAPI v22.0+)</span>
+                      <Link
+                        href="/docs/meta-ads"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open Full Meta Ads & CAPI Integration Guide"
+                        aria-label="Open Full Meta Ads & CAPI Integration Guide"
+                        className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                      >
+                        <Info className="w-3 h-3" />
+                      </Link>
                     </h4>
                     <p className="text-[11px] text-gray-500">AES-256 encrypted token vault for deduplicated server-to-server tracking</p>
                   </div>

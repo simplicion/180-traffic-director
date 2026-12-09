@@ -16,6 +16,7 @@ import {
   PinOff,
   Menu,
   X,
+  BookOpen,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { getAuthToken } from '@/lib/api';
@@ -197,6 +198,12 @@ export function TrafficDirectorSidebar() {
       href: '/traffic-director/profile',
       icon: User,
       isActive: (p) => p.startsWith('/traffic-director/profile'),
+    },
+    {
+      label: 'Meta Ads Docs',
+      href: '/docs/meta-ads',
+      icon: BookOpen,
+      isActive: (p) => p.startsWith('/docs'),
     },
   ];
 
