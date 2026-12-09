@@ -153,7 +153,7 @@ export default function GlobalScriptsModal({ isOpen, setIsOpen, brand, updateBra
                                 onClick={() => handleApplyTemplate('head', 'tikTok')}
                                 className="p-2.5 text-left border border-gray-300 hover:border-gray-800 hover:bg-gray-100 rounded-xl text-xs font-bold text-gray-900 flex flex-col gap-1 transition-all"
                             >
-                                <span className="flex items-center gap-1">⬛ TikTok Pixel</span>
+                                <span className="flex items-center gap-1">TikTok Pixel</span>
                                 <span className="text-[10px] text-gray-600 font-normal">Base + PageView</span>
                             </button>
                         </div>

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { WebsitesService } from '@workspace/advertising';
 import { TrafficDirectorBillingService } from '@workspace/traffic-director';
+import { extractMetaTrackingFromRequest } from '../utils/request-meta';
 
 const userOf = (req: Request): string => {
   const reqAny = req as any;
@@ -153,13 +154,9 @@ export const publicResolveDomain = async (req: Request, res: Response, next: Nex
 export const publicSubmitWebsiteLead = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const domain = String(req.query.domain || req.query.slug || req.body.domain || '');
-    const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || '';
-    const userAgent = req.headers['user-agent'] || '';
+    const meta = extractMetaTrackingFromRequest(req);
 
-    const result = await WebsitesService.submitWebsiteLead(domain, req.body, {
-      ipAddress,
-      userAgent
-    });
+    const result = await WebsitesService.submitWebsiteLead(domain, req.body, meta);
     res.status(201).json({ success: true, data: result });
   } catch (err: any) {
     if (err.message === 'Website not found' || err.message === 'Domain is required') {

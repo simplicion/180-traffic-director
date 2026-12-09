@@ -1,7 +1,28 @@
+import crypto from 'crypto';
 import { prisma, requestContext } from '@workspace/db';
 import { buildDefaultWebsiteConfig } from './default-config';
+import { FormCapiService } from '../forms/form-capi.service';
+import { SubmissionMeta } from '../forms/forms.service';
 
 export { buildDefaultWebsiteConfig } from './default-config';
+
+function sanitizeWebsiteForClient(site: any, publicMode = false) {
+  if (!site || typeof site !== 'object') return site;
+  const out = { ...site };
+  if (out.config && typeof out.config === 'object') {
+    const clean = FormCapiService.sanitizeSettingsForClient(out.config);
+    if (publicMode && clean?.metaCapi) {
+      clean.metaCapi = {
+        enabled: Boolean(clean.metaCapi.enabled),
+        pixelId: clean.metaCapi.pixelId || '',
+        eventName: clean.metaCapi.eventName || 'Lead',
+        currency: clean.metaCapi.currency || 'INR',
+      };
+    }
+    out.config = clean;
+  }
+  return out;
+}
 
 const db = prisma as any;
 
@@ -41,7 +62,7 @@ export class WebsitesService {
       orderBy: { createdAt: 'desc' }
     });
 
-    return { websites, company: null };
+    return { websites: websites.map((w: any) => sanitizeWebsiteForClient(w)), company: null };
   }
 
   static async checkAvailability(slug?: string, customDomain?: string) {
@@ -104,7 +125,7 @@ export class WebsitesService {
         slug: cleanSlug,
         customDomain: cleanCustomDomain,
         template: template || 'default',
-        config: config || buildDefaultWebsiteConfig(name),
+        config: FormCapiService.prepareSettingsForStorage(config || buildDefaultWebsiteConfig(name)),
         owner: uId,
         status: 'active'
       }
@@ -130,7 +151,7 @@ export class WebsitesService {
       }).catch(() => {});
     }
 
-    return website;
+    return sanitizeWebsiteForClient(website);
   }
 
   /** Loads a website owned by the user, or throws WEBSITE_NOT_FOUND (404). */
@@ -143,7 +164,8 @@ export class WebsitesService {
   }
 
   static async getWebsite(userId: string, id: string) {
-    return WebsitesService.findOwnedWebsite(userId, id);
+    const website = await WebsitesService.findOwnedWebsite(userId, id);
+    return sanitizeWebsiteForClient(website);
   }
 
   static async updateWebsite(userId: string, id: string, data: any) {
@@ -155,8 +177,15 @@ export class WebsitesService {
     const updateData: any = {};
     if (name !== undefined) updateData.name = name;
     if (template !== undefined) updateData.template = template;
-    if (config !== undefined) updateData.config = config;
-    if (publishedConfig !== undefined) updateData.publishedConfig = publishedConfig;
+    if (config !== undefined) {
+      updateData.config = FormCapiService.prepareSettingsForStorage(config, currentWebsite.config);
+    }
+    if (publishedConfig !== undefined) {
+      updateData.publishedConfig = FormCapiService.prepareSettingsForStorage(
+        publishedConfig,
+        currentWebsite.publishedConfig || currentWebsite.config
+      );
+    }
     if (isPublished !== undefined) updateData.isPublished = isPublished;
     if (status !== undefined) updateData.status = status;
 
@@ -219,7 +248,7 @@ export class WebsitesService {
       }
     }
 
-    return website;
+    return sanitizeWebsiteForClient(website);
   }
 
   static async deleteWebsite(userId: string, id: string) {
@@ -335,15 +364,33 @@ export class WebsitesService {
       website.config = website.publishedConfig;
     }
 
-    return { website, pixels };
+    return { website: sanitizeWebsiteForClient(website, true), pixels };
   }
 
   static async submitWebsiteLead(
     domain: string,
     payload: { name?: string; email?: string; phone?: string; message?: string; [key: string]: any },
-    meta?: { ipAddress?: string; userAgent?: string }
+    meta?: SubmissionMeta
   ) {
-    const { website } = await WebsitesService.publicGetWebsite(domain);
+    const rawSiteResult = await (async () => {
+      const cleanDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').split(':')[0];
+      const rootDomain = (process.env.ROOT_DOMAIN || process.env.DEFAULT_EDGE_DOMAIN || process.env.NEXT_PUBLIC_ROOT_DOMAIN || '').trim().toLowerCase();
+      const isSubdomain = (rootDomain && cleanDomain.endsWith(`.${rootDomain}`)) || cleanDomain.includes('localhost');
+      const subdomainSlug = isSubdomain ? cleanDomain.split('.')[0] : (!cleanDomain.includes('.') ? cleanDomain : null);
+      let site = await db.website.findFirst({
+        where: {
+          OR: [{ customDomain: cleanDomain }, { slug: cleanDomain }, ...(subdomainSlug ? [{ slug: subdomainSlug }] : [])],
+          status: 'active',
+        },
+      });
+      if (!site) {
+        return WebsitesService.publicGetWebsite(domain);
+      }
+      const sitePixels = await db.pixel.findMany({ where: { websiteId: site.id, status: 'active' } });
+      if (site.isPublished && site.publishedConfig) site.config = site.publishedConfig;
+      return { website: site, pixels: sitePixels };
+    })();
+    const { website, pixels } = rawSiteResult;
 
     // ─── Input validation (public, unauthenticated endpoint) ───────────────
     const clip = (v: any, max: number): string | null => {
@@ -404,7 +451,31 @@ export class WebsitesService {
       }
     });
 
-    // Update lead counter asynchronously
+    // Update lead counter asynchronously + dispatch Meta CAPI if configured
+    const eventId =
+      (meta?.eventId && meta.eventId.trim()) ||
+      (typeof payload.eventId === 'string' && payload.eventId.trim()) ||
+      crypto.randomUUID();
+    const siteConfig = (website.config || {}) as Record<string, any>;
+    const siteCapi = { ...(siteConfig.metaCapi || {}) };
+    const activeFbPixel = (pixels || []).find((p: any) => String(p.provider || '').toLowerCase() === 'facebook' && p.pixelId);
+    const resolvedPixelId = (siteCapi.pixelId || activeFbPixel?.pixelId || process.env.META_PIXEL_ID || '').trim();
+    const shouldDispatchCapi = Boolean(
+      (siteCapi.enabled || activeFbPixel) &&
+        resolvedPixelId &&
+        (siteCapi.accessTokenEnc || process.env.META_CAPI_ACCESS_TOKEN)
+    );
+    const effectiveEventName = (siteCapi.eventName || 'Lead').trim() || 'Lead';
+    const currency = (meta?.currency || payload.currency || siteCapi.currency || 'INR').toString().trim().toUpperCase().slice(0, 3);
+    const numericVal =
+      meta?.value !== undefined
+        ? Number(meta.value)
+        : payload.amount !== undefined || payload.value !== undefined || payload.budget !== undefined
+        ? Number(String(payload.amount ?? payload.value ?? payload.budget).replace(/[^0-9.-]/g, ''))
+        : siteCapi.defaultValue;
+    const resolvedValue = Number.isFinite(numericVal) ? numericVal : undefined;
+    const orderId = (meta?.orderId || payload.order_id || payload.orderId || undefined) as string | undefined;
+
     Promise.resolve().then(async () => {
       try {
         const stats: any = website.stats || { views: 0, leads: 0 };
@@ -413,6 +484,63 @@ export class WebsitesService {
       } catch (_) {}
     });
 
-    return { submission };
+    if (shouldDispatchCapi) {
+      const fbclid = meta?.fbclid || (typeof payload.fbclid === 'string' ? payload.fbclid : undefined);
+      const resolvedFbc = meta?.fbc || FormCapiService.synthesizeFbc(fbclid);
+      setImmediate(() => {
+        FormCapiService.dispatchSubmissionEvent({
+          formId: website.id,
+          submissionId: submission.id,
+          persistTelemetryTable: null,
+          formName: website.name,
+          metaCapi: {
+            ...siteCapi,
+            enabled: true,
+            pixelId: resolvedPixelId,
+            eventName: effectiveEventName,
+            currency,
+          },
+          fallbackEventName: effectiveEventName,
+          eventId,
+          eventTimeUnix: Math.floor(Date.now() / 1000),
+          eventSourceUrl: meta?.eventSourceUrl || meta?.referrer || undefined,
+          ipAddress: meta?.ipAddress,
+          userAgent: meta?.userAgent,
+          fbp: meta?.fbp,
+          fbc: resolvedFbc,
+          fbclid,
+          userData: {
+            email: email || undefined,
+            phone: phone || undefined,
+            firstName: payload.first_name || payload.firstName,
+            lastName: payload.last_name || payload.lastName,
+            fullName: name || undefined,
+            city: payload.city,
+            state: payload.state,
+            postalCode: payload.postal_code || payload.zip || payload.pincode,
+            country: payload.country || siteCapi.defaultCountry,
+            externalId: submission.id,
+          },
+          customData: {
+            currency,
+            value: resolvedValue,
+            contentName: website.name,
+            orderId,
+          },
+        }).catch(() => {});
+      });
+    }
+
+    return {
+      submission,
+      eventId,
+      pixelEventName: effectiveEventName,
+      customData: {
+        currency,
+        value: resolvedValue,
+        orderId,
+        contentName: website.name,
+      },
+    };
   }
 }

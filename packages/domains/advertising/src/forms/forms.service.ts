@@ -932,7 +932,7 @@ export class FormsService {
     });
 
     const fieldHeaders = form.fields.map((f: any) => f.label.replace(/"/g, '""'));
-    const headers = ['Submission ID', 'Date & Time', 'Status', ...fieldHeaders, 'IP Address', 'Referrer'];
+    const headers = ['Submission ID', 'Date & Time', 'Status', ...fieldHeaders, 'IP Address', 'Referrer', 'Event ID', 'Meta CAPI Status'];
 
     const escapeCsv = (val: any) => {
       let str = String(val ?? '');
@@ -959,7 +959,9 @@ export class FormsService {
         escapeCsv(sub.status || 'new'),
         ...fieldValues.map(escapeCsv),
         escapeCsv(sub.ipAddress || ''),
-        escapeCsv(sub.referrer || '')
+        escapeCsv(sub.referrer || ''),
+        escapeCsv(sub.eventId || ''),
+        escapeCsv(sub.capiStatus || '')
       ].join(',');
     });
 
@@ -1032,6 +1034,9 @@ export class FormsService {
         submittedAt: sub.submittedAt,
         ipAddress: sub.ipAddress,
         referrer: sub.referrer,
+        eventId: sub.eventId || null,
+        capiStatus: sub.capiStatus || null,
+        capiEventsReceived: sub.capiEventsReceived ?? null,
         data
       };
     });

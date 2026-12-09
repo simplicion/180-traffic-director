@@ -30,6 +30,7 @@ export interface FormMetaCapiSettings {
 export interface DispatchFormCapiInput {
   formId: string;
   submissionId: string;
+  persistTelemetryTable?: 'FormSubmission' | null;
   formName?: string;
   metaCapi?: FormMetaCapiSettings;
   fallbackEventName?: string;
@@ -585,9 +586,12 @@ export class FormCapiService {
   private static async updateSubmissionCapiTelemetry(
     submissionId: string,
     status: 'sent' | 'failed' | 'skipped',
-    details: { eventsReceived?: number; error?: string; latencyMs?: number }
+    details: { eventsReceived?: number; error?: string; latencyMs?: number },
+    persistTelemetryTable: 'FormSubmission' | null = 'FormSubmission'
   ): Promise<void> {
+    if (persistTelemetryTable === null) return;
     try {
+      await this.ensureSubmissionCapiColumns();
       await db.$executeRawUnsafe(
         `UPDATE "FormSubmission"
          SET "capiStatus" = $2,
@@ -618,7 +622,7 @@ export class FormCapiService {
 
     if (!pixelId || !accessToken) {
       const msg = !pixelId ? 'Missing Meta Pixel ID' : 'Missing Meta CAPI Access Token';
-      await this.updateSubmissionCapiTelemetry(input.submissionId, 'failed', { error: msg });
+      await this.updateSubmissionCapiTelemetry(input.submissionId, 'failed', { error: msg }, input.persistTelemetryTable);
       return { success: false, error: msg };
     }
 
@@ -631,7 +635,7 @@ export class FormCapiService {
       eventsReceived: res.eventsReceived,
       error: res.error,
       latencyMs: res.latencyMs,
-    });
+    }, input.persistTelemetryTable);
 
     if (res.ok) {
       console.log(

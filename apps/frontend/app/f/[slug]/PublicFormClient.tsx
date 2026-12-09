@@ -90,6 +90,39 @@ export default function PublicFormClient() {
     fetchForm();
   }, [slug]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const capi = form?.settings?.metaCapi;
+    if (!capi?.enabled || !capi?.pixelId) return;
+    const pixelId = String(capi.pixelId).replace(/[^0-9]/g, '');
+    if (!pixelId) return;
+
+    const w = window as any;
+    if (!w.fbq) {
+      const n: any = function (...args: any[]) {
+        if (n.callMethod) n.callMethod.apply(n, args);
+        else n.queue.push(args);
+      };
+      if (!w._fbq) w._fbq = n;
+      n.push = n;
+      n.loaded = true;
+      n.version = '2.0';
+      n.queue = [];
+      w.fbq = n;
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      document.head.appendChild(script);
+    }
+
+    w.__tdInitPixels = w.__tdInitPixels || {};
+    if (!w.__tdInitPixels[pixelId]) {
+      w.__tdInitPixels[pixelId] = true;
+      w.fbq('init', pixelId);
+      w.fbq('track', 'PageView');
+    }
+  }, [form?.settings?.metaCapi?.enabled, form?.settings?.metaCapi?.pixelId]);
+
   const sendResizeMessage = () => {
     if (typeof window === 'undefined' || !window.parent || window.parent === window) return;
     
@@ -440,19 +473,18 @@ export default function PublicFormClient() {
         } catch (_) {}
       }
 
-      // 4. Custom Redirect URL Navigation (Instant breakout)
-      if (targetRedirectUrl) {
-        if (typeof window !== 'undefined') {
-          try {
-            if (window.top && window.top !== window) {
-              window.top.location.href = targetRedirectUrl;
-              return;
-            }
-          } catch (frameErr) {
-            console.warn('Cross-origin iframe navigation restriction, falling back to direct navigation:', frameErr);
+      // 4. Custom Redirect URL Navigation (briefly flush Pixel/gtag beacons before unloading)
+      if (targetRedirectUrl && typeof window !== 'undefined') {
+        await new Promise((r) => setTimeout(r, 150));
+        try {
+          if (window.top && window.top !== window) {
+            window.top.location.href = targetRedirectUrl;
+            return;
           }
-          window.location.href = targetRedirectUrl;
+        } catch (frameErr) {
+          console.warn('Cross-origin iframe navigation restriction, falling back to direct navigation:', frameErr);
         }
+        window.location.href = targetRedirectUrl;
       }
 
     } catch (err: any) {

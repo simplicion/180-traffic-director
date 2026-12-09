@@ -10,7 +10,7 @@ import {
   Sparkles, ShieldCheck, HelpCircle, ArrowUpRight,
   Zap, UserCheck, DollarSign, Layers, Tag, ChevronDown,
   Image as ImageIcon, Type, AlignLeft, ToggleLeft,
-  ChevronLeft, ChevronRight, Lock
+  ChevronLeft, ChevronRight, Lock, Star
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getApiBase, getAuthToken } from '@/lib/api';
@@ -675,8 +675,43 @@ export default function FormEditorClient() {
         })
       };
 
-      await api.patch(`/api/forms/${formId}`, payload);
-      lastSavedStateRef.current = currentSnapshot;
+      const saveRes = await api.patch(`/api/forms/${formId}`, payload);
+      const savedCapi = saveRes.data?.data?.form?.settings?.metaCapi;
+      if (savedCapi && settings.metaCapi) {
+        const submittedToken = payload.settings?.metaCapi?.accessToken || '';
+        const nextSettings: FormSettings = {
+          ...settings,
+          metaCapi: {
+            ...settings.metaCapi,
+            hasAccessToken: Boolean(savedCapi.hasAccessToken),
+            accessTokenMasked: savedCapi.accessTokenMasked || '',
+            clearAccessToken: false,
+            accessToken: settings.metaCapi.accessToken === submittedToken ? '' : settings.metaCapi.accessToken,
+          },
+        };
+        lastSavedStateRef.current = serializeFormState(
+          title,
+          description,
+          isActive,
+          formType,
+          formCode,
+          nextSettings,
+          fields,
+          pages
+        );
+        setSettings(prev => ({
+          ...prev,
+          metaCapi: {
+            ...(prev.metaCapi || {}),
+            hasAccessToken: Boolean(savedCapi.hasAccessToken),
+            accessTokenMasked: savedCapi.accessTokenMasked || '',
+            clearAccessToken: false,
+            accessToken: prev.metaCapi?.accessToken === submittedToken ? '' : prev.metaCapi?.accessToken,
+          },
+        }));
+      } else {
+        lastSavedStateRef.current = currentSnapshot;
+      }
       setSaveStatus('saved');
     } catch (err) {
       console.error('Auto-save error:', err);
@@ -1307,7 +1342,7 @@ export default function FormEditorClient() {
         return (
           <div className="flex gap-1.5">
             {[1,2,3,4,5].map(s => (
-              <span key={s} className="text-xl text-amber-400 cursor-default">★</span>
+              <Star key={s} className="w-4 h-4 fill-amber-400 text-amber-400 cursor-default" />
             ))}
           </div>
         );
@@ -1570,7 +1605,7 @@ export default function FormEditorClient() {
                     ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-500/30'
                     : 'bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30'
                 }`}>
-                  {(settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) ? '⚡ Sales Pipeline Sync' : '📋 General Data Collection'}
+                  {(settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) ? 'Sales Pipeline Sync' : 'General Data Collection'}
                 </span>
               </div>
             </div>
@@ -1709,7 +1744,13 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
       'Content-Type': 'application/json',
       'Accept': 'application/json'
     },
-    body: JSON.stringify(data)
+    body: JSON.stringify({
+      ...data,
+      // Optional Meta CAPI EMQ boost fields (auto-extracted when present)
+      _fbp: document.cookie.match(/(?:^|; )_fbp=([^;]*)/)?.[1],
+      _fbc: document.cookie.match(/(?:^|; )_fbc=([^;]*)/)?.[1],
+      _event_id: crypto.randomUUID(),
+    })
   });
 
   const result = await response.json();
@@ -1741,9 +1782,15 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     "name": "Sarah Connor",
     "email": "sarah@cyberdyne.io",
     "phone": "+1 (555) 321-9988",
-    "company": "Cyberdyne Systems",
-    "budget": 10000,
-    "message": "Interested in enterprise CRM and automated lead capture."
+    "city": "Mumbai",
+    "state": "MH",
+    "postal_code": "400001",
+    "country": "IN",
+    "amount": 1999,
+    "currency": "INR",
+    "order_id": "ORD-1001",
+    "fbclid": "IwAR_OPTIONAL_CLICK_ID",
+    "_event_id": "dedup_evt_1001"
   }'`}
                 </pre>
               )}

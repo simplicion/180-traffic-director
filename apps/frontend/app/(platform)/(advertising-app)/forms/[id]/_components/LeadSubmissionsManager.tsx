@@ -1167,7 +1167,7 @@ export function LeadSubmissionsManager({
                             if (validValues.length > 0) {
                               return validValues.slice(0, 3).map((v: any, i: number) => (
                                 <span key={i} className="text-xs text-zinc-800 dark:text-zinc-200 font-medium truncate">
-                                  <strong className="text-zinc-500 dark:text-zinc-400 text-[11px]">{v.label || v.field?.label || `Field ${i + 1}`}:</strong> {v.value || (v.fileUrl ? '📎 Attachment' : '—')}
+                                  <strong className="text-zinc-500 dark:text-zinc-400 text-[11px]">{v.label || v.field?.label || `Field ${i + 1}`}:</strong> {v.value || (v.fileUrl ? 'Attachment' : '—')}
                                 </span>
                               ));
                             }
