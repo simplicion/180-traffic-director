@@ -99,6 +99,24 @@ export const regenerateApiKey = async (req: Request, res: Response, next: NextFu
   }
 };
 
+export const rotatePaymentWebhookSecret = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const secret = await FormsService.rotatePaymentWebhookSecret(String(req.params.id), userOf(req));
+    res.status(200).json({
+      success: true,
+      data: { secret }
+    });
+  } catch (error: any) {
+    if (error.message === 'Authentication required') {
+      return res.status(401).json({ success: false, error: error.message });
+    }
+    if (error.message === 'No form found with that ID') {
+      return res.status(404).json({ success: false, error: error.message });
+    }
+    next(error);
+  }
+};
+
 export const deleteForm = async (req: Request, res: Response, next: NextFunction) => {
   try {
     await FormsService.deleteForm(String(req.params.id), userOf(req));

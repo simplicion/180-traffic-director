@@ -111,6 +111,11 @@ export class FormCapiService {
     return (process.env.META_API_VERSION || this.DEFAULT_API_VERSION).trim();
   }
 
+  public static getFormSubmissionEventName(eventName?: string): string {
+    const normalized = (eventName || 'Lead').trim() || 'Lead';
+    return normalized.toLowerCase() === 'purchase' ? 'Lead' : normalized;
+  }
+
   private static getMasterKey(): Buffer {
     const rawKey = process.env.TRAFFIC_DIRECTOR_SECRET_KEY || process.env.JWT_SECRET;
     if (!rawKey) {
@@ -193,7 +198,7 @@ export class FormCapiService {
       pixelId: cleanPixelId,
       accessTokenEnc: accessTokenEnc || undefined,
       tokenLast4: tokenLast4 || undefined,
-      eventName: (incomingCapi.eventName || 'Purchase').trim() || 'Purchase',
+      eventName: this.getFormSubmissionEventName(incomingCapi.eventName),
       currency: (incomingCapi.currency || 'INR').trim().toUpperCase().slice(0, 3) || 'INR',
       defaultValue:
         incomingCapi.defaultValue !== undefined && incomingCapi.defaultValue !== null && incomingCapi.defaultValue !== ('' as any)
@@ -226,6 +231,7 @@ export class FormCapiService {
       const masked = capi.tokenLast4 ? this.maskToken(capi.tokenLast4) : '';
       delete capi.accessTokenEnc;
       delete capi.accessToken;
+      capi.eventName = this.getFormSubmissionEventName(capi.eventName || cloned.pixelEventName || 'Lead');
       capi.hasAccessToken = hasToken;
       capi.accessTokenMasked = masked;
       cloned.metaCapi = capi;

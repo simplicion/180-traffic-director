@@ -67,11 +67,14 @@ app.use(cors({
     'x-company-id',
     'x-180-signature',
     'x-180-timestamp',
+    'x-td-payment-signature',
+    'x-td-payment-timestamp',
     'Range'
   ]
 }));
 
 // Request body parsers
+app.use(express.text({ type: 'text/plain', limit: '1mb' }));
 app.use(express.json({
   limit: '10mb',
   verify: (req: any, _res, buf) => {
@@ -452,7 +455,16 @@ const publicApiLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, error: 'Too many requests, please try again shortly.' },
 });
-app.use('/api/public', publicApiLimiter, advertisingPublicRoutes);
+app.use(
+  '/api/public',
+  (req, res, next) => {
+    if (req.method === 'POST' && /^\/forms\/[^/]+\/payment-confirmation$/.test(req.path)) {
+      return next();
+    }
+    return publicApiLimiter(req, res, next);
+  },
+  advertisingPublicRoutes
+);
 
 // ─── Authenticated Management API ───────────────────────────────────────────
 app.use('/api/v1/traffic-director', protect, trafficDirectorRoutes);

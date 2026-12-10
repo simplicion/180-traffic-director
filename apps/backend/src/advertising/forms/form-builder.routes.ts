@@ -15,6 +15,9 @@ router.route('/:id')
 router.route('/:id/api-key/regenerate')
   .post(formBuilderController.regenerateApiKey);
 
+router.route('/:id/payment-webhook-secret')
+  .post(formBuilderController.rotatePaymentWebhookSecret);
+
 router.route('/:id/submissions')
   .get(formBuilderController.getFormSubmissions)
   .delete(formBuilderController.deleteAllSubmissions);

@@ -1,7 +1,15 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { TrafficDirectorController } from '../controllers/traffic-director.controller';
 
 const router = Router();
+const pixelWebhookLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many webhook requests. Retry shortly.' }
+});
 
 // Overview & Analytics
 router.get('/overview', TrafficDirectorController.getOverviewStats);
@@ -28,6 +36,9 @@ router.get('/links/:linkId/pixel', TrafficDirectorController.getPixelConfig);
 router.post('/links/:linkId/pixel', TrafficDirectorController.upsertPixelConfig);
 router.delete('/links/:linkId/pixel', TrafficDirectorController.deletePixelConfig);
 router.get('/links/:linkId/pixel/logs', TrafficDirectorController.getPixelLogs);
+router.get('/links/:linkId/pixel/health', TrafficDirectorController.getPixelHealthMetrics);
+router.post('/links/:linkId/pixel/test', TrafficDirectorController.sendPixelTestEvent);
+router.post('/pixel/180pay/webhook', pixelWebhookLimiter, TrafficDirectorController.handlePixel180PayWebhook);
 
 // Rules CRUD
 router.get('/links/:linkId/rules', TrafficDirectorController.getRules);

@@ -167,6 +167,8 @@ export default function FormEditorClient() {
   const [isPublishing, setIsPublishing] = useState(false);
   const [isRegeneratingKey, setIsRegeneratingKey] = useState(false);
   const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
+  const [isRotatingPaymentSecret, setIsRotatingPaymentSecret] = useState(false);
+  const [showPaymentSecretConfirm, setShowPaymentSecretConfirm] = useState(false);
   const [activeTab, setActiveTab] = useState<'editor' | 'integrations' | 'submissions'>('editor');
   const [showDesignPanel, setShowDesignPanel] = useState<boolean>(true);
   const [hoveredFieldIndex, setHoveredFieldIndex] = useState<number | null>(null);
@@ -194,6 +196,8 @@ export default function FormEditorClient() {
   const [formType, setFormType] = useState<'GENERAL_SURVEY' | 'SALES_ACTIVITY' | 'HEADLESS_ENDPOINT'>('GENERAL_SURVEY');
   const [formCode, setFormCode] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [hasPaymentWebhookSecret, setHasPaymentWebhookSecret] = useState(false);
+  const [paymentWebhookSecret, setPaymentWebhookSecret] = useState('');
   const [viewsCount, setViewsCount] = useState(0);
   const [conversionRate, setConversionRate] = useState(0);
   const [fields, setFields] = useState<FormField[]>([]);
@@ -225,7 +229,7 @@ export default function FormEditorClient() {
       enabled: false,
       pixelId: '',
       accessToken: '',
-      eventName: 'Purchase',
+      eventName: 'Lead',
       currency: 'INR',
       defaultValue: undefined,
       valueField: '',
@@ -513,6 +517,8 @@ export default function FormEditorClient() {
       setFormType(resolvedFormType);
       setFormCode(form.formCode || '');
       setApiKey(form.apiKey || '');
+      setHasPaymentWebhookSecret(Boolean(form.hasPaymentWebhookSecret));
+      setPaymentWebhookSecret('');
       setViewsCount(form.viewsCount || 0);
       setConversionRate(form.conversionRate || 0);
 
@@ -586,7 +592,7 @@ export default function FormEditorClient() {
           accessToken: '',
           hasAccessToken: Boolean(form.settings?.metaCapi?.hasAccessToken),
           accessTokenMasked: form.settings?.metaCapi?.accessTokenMasked || '',
-          eventName: form.settings?.metaCapi?.eventName || 'Purchase',
+          eventName: form.settings?.metaCapi?.eventName || 'Lead',
           currency: form.settings?.metaCapi?.currency || 'INR',
           defaultValue: form.settings?.metaCapi?.defaultValue,
           valueField: form.settings?.metaCapi?.valueField || '',
@@ -871,7 +877,7 @@ export default function FormEditorClient() {
         pixelId: capi.pixelId.trim(),
         accessToken: capi.accessToken?.trim() || undefined,
         testEventCode: capi.testEventCode?.trim() || undefined,
-        eventName: capi.eventName || 'Purchase',
+        eventName: capi.eventName || 'Lead',
         currency: capi.currency || 'INR',
         value: capi.defaultValue !== undefined ? Number(capi.defaultValue) : undefined,
       });
@@ -998,6 +1004,21 @@ export default function FormEditorClient() {
       toast.error('Failed to regenerate API key');
     } finally {
       setIsRegeneratingKey(false);
+    }
+  };
+
+  const handleRotatePaymentSecret = async () => {
+    setIsRotatingPaymentSecret(true);
+    try {
+      const res = await api.post(`/api/forms/${formId}/payment-webhook-secret`);
+      setPaymentWebhookSecret(res.data.data.secret);
+      setHasPaymentWebhookSecret(true);
+      setShowPaymentSecretConfirm(false);
+      toast.success('Payment webhook secret generated. Copy it now; it will not be shown again.');
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to generate payment webhook secret');
+    } finally {
+      setIsRotatingPaymentSecret(false);
     }
   };
 
@@ -3010,7 +3031,7 @@ print(response.json())`}
                   Server Event Name
                 </label>
                 <select
-                  value={settings.metaCapi?.eventName || 'Purchase'}
+                  value={settings.metaCapi?.eventName || 'Lead'}
                   onChange={(e) =>
                     setSettings(prev => ({
                       ...prev,
@@ -3019,13 +3040,15 @@ print(response.json())`}
                   }
                   className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30"
                 >
-                  <option value="Purchase">Purchase</option>
                   <option value="Lead">Lead</option>
                   <option value="CompleteRegistration">CompleteRegistration</option>
                   <option value="Subscribe">Subscribe</option>
                   <option value="InitiateCheckout">InitiateCheckout</option>
                   <option value="Contact">Contact</option>
                 </select>
+                <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+                  Form submission events cannot confirm payment. Send Purchase only after a trusted payment confirmation.
+                </p>
               </div>
 
               <div>
@@ -3228,6 +3251,78 @@ print(response.json())`}
             )}
           </div>
 
+          {/* Gateway-neutral verified payment callback */}
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
+            <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Verified Payment Callback</h3>
+                <p className="text-xs text-zinc-500 mt-1 max-w-3xl">
+                  Works with any gateway. Your server must verify the provider payment first, then sign this callback. The thank-you page or browser must never call it directly.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => hasPaymentWebhookSecret ? setShowPaymentSecretConfirm(true) : handleRotatePaymentSecret()}
+                disabled={isRotatingPaymentSecret}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl hover:bg-amber-100 transition-colors disabled:opacity-60"
+              >
+                {isRotatingPaymentSecret
+                  ? <LogoLoader size={14} className="w-3.5 h-3.5 animate-spin" />
+                  : <RefreshCw className="w-3.5 h-3.5" />}
+                {hasPaymentWebhookSecret ? 'Rotate signing secret' : 'Generate signing secret'}
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Callback URL</label>
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  value={`${getApiBase()}/api/public/forms/${encodeURIComponent(slug || formCode || formId)}/payment-confirmation`}
+                  className="flex-1 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-800 dark:text-zinc-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(`${getApiBase()}/api/public/forms/${encodeURIComponent(slug || formCode || formId)}/payment-confirmation`, 'Callback URL')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Copy
+                </button>
+              </div>
+            </div>
+            {paymentWebhookSecret ? (
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">One-time signing secret</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    type="password"
+                    value={paymentWebhookSecret}
+                    className="flex-1 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-800 dark:text-zinc-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(paymentWebhookSecret, 'Signing secret')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Copy
+                  </button>
+                </div>
+                <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-300">
+                  Store this only on your server. It is encrypted at rest and shown here only until you leave or reload this page.
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-zinc-500">
+                {hasPaymentWebhookSecret
+                  ? 'A secret is configured. It is never retrievable; rotate it to issue a new one.'
+                  : 'Generate a secret to enable signed server-to-server payment confirmations.'}
+              </p>
+            )}
+            <p className="text-[11px] text-zinc-500">
+              Sign <code className="font-mono">timestamp + "." + exactRawJsonBody</code> with HMAC-SHA256 and send <code className="font-mono">X-TD-Payment-Timestamp</code> and <code className="font-mono">X-TD-Payment-Signature</code>. Signatures expire after five minutes.
+            </p>
+          </div>
+
           {/* API Key */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -3341,6 +3436,17 @@ print(response.json())`}
         onCancel={() => setShowRegenerateConfirm(false)}
       />
 
+      <ConfirmModal
+        isOpen={showPaymentSecretConfirm}
+        title="Rotate Payment Signing Secret"
+        message="The current secret will stop working immediately. Update your server configuration before sending another payment confirmation."
+        confirmText="Rotate Secret"
+        cancelText="Keep Current Secret"
+        loading={isRotatingPaymentSecret}
+        variant="warning"
+        onConfirm={handleRotatePaymentSecret}
+        onCancel={() => setShowPaymentSecretConfirm(false)}
+      />
 
     </div>
   );

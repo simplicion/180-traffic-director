@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { FormsService } from '@workspace/advertising';
+import { FormPaymentWebhookService, FormsService } from '@workspace/advertising';
 import { extractMetaTrackingFromRequest } from '../utils/request-meta';
+import { PixelPaymentWebhookError, PixelPaymentWebhookService } from '@workspace/traffic-director';
 
 export const getFormBySlug = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -126,5 +127,66 @@ export const captureHeadlessSubmission = async (req: Request, res: Response, nex
       return res.status(400).json({ error: error.message });
     }
     next(error);
+  }
+};
+
+export const confirmFormPayment = async (req: Request, res: Response) => {
+  const rawBody = Buffer.isBuffer((req as any).rawBody)
+    ? (req as any).rawBody.toString('utf8')
+    : '';
+  const timestampHeader = req.headers['x-td-payment-timestamp'];
+  const signatureHeader = req.headers['x-td-payment-signature'];
+  const timestamp = typeof timestampHeader === 'string' ? timestampHeader : '';
+  const signature = typeof signatureHeader === 'string' ? signatureHeader : '';
+
+  if (!rawBody || !timestamp || !signature) {
+    return res.status(401).json({ success: false, error: 'Raw JSON body, timestamp, and signature are required.' });
+  }
+
+  try {
+    const formWebhook = await FormsService.getPaymentWebhookSecretForPublicSlug(String(req.params.slug));
+    if (!FormPaymentWebhookService.verifySignature(formWebhook.secret, rawBody, timestamp, signature)) {
+      return res.status(401).json({ success: false, error: 'Invalid or expired payment signature.' });
+    }
+
+    const payload = req.body;
+    const event = typeof payload?.event === 'string' ? payload.event : '';
+    const data = payload?.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+      ? payload.data
+      : null;
+    const metadata = data?.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
+      ? data.metadata
+      : null;
+    if (!data || !metadata?.trafficDirectorSubmissionId || !metadata?.trafficDirectorSlug) {
+      return res.status(400).json({
+        success: false,
+        error: 'data.metadata must include trafficDirectorSubmissionId and trafficDirectorSlug.'
+      });
+    }
+    if (!['payment.succeeded', 'payment.captured', 'payment.pending', 'payment.failed'].includes(event)) {
+      return res.status(400).json({ success: false, error: 'Unsupported payment event.' });
+    }
+
+    const result = await PixelPaymentWebhookService.processVerifiedPayload(payload, formWebhook.formId);
+    const dispatch = result.dispatch as { success?: boolean } | undefined;
+    const success = dispatch?.success !== false;
+    return res.status(success ? 200 : 502).json({
+      success,
+      result,
+      ...(success ? {} : { error: 'Payment verified, but Meta Purchase delivery failed.' })
+    });
+  } catch (error: unknown) {
+    if (error instanceof PixelPaymentWebhookError) {
+      return res.status(error.statusCode).json({ success: false, error: error.message });
+    }
+    if (error instanceof Error && error.message === 'Form not found') {
+      return res.status(404).json({ success: false, error: error.message });
+    }
+    if (error instanceof Error && error.message === 'Payment webhook is not configured for this form') {
+      return res.status(409).json({ success: false, error: error.message });
+    }
+    const message = error instanceof Error ? error.message : 'Payment confirmation failed.';
+    console.error('[PublicFormsController.confirmFormPayment]', message);
+    return res.status(500).json({ success: false, error: 'Payment confirmation failed.' });
   }
 };

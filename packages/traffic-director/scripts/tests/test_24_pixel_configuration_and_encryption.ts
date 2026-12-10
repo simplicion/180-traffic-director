@@ -110,6 +110,28 @@ runTest('Normalizes comprehensive CapiUserData payload', () => {
   assert.strictEqual(normalized.fbc, 'fb.1.1689234567.IwAR3xYz');
 });
 
+runTest('Normalizes extended customer parameters, accents, US state/ZIP, and country codes', () => {
+  const normalized = PixelManagerService.normalizeUserData({
+    firstName: 'Élodie',
+    city: 'São Paulo',
+    state: 'California',
+    postalCode: '90210-1234',
+    country: 'United States',
+    gender: 'female',
+    dob: '1987-04-23',
+    subscriptionId: 'sub_123'
+  });
+
+  assert.strictEqual(normalized.fn?.[0], PixelManagerService.hashSha256('élodie'));
+  assert.strictEqual(normalized.ct?.[0], PixelManagerService.hashSha256('são paulo'.replace(/ /g, '')));
+  assert.strictEqual(normalized.st?.[0], PixelManagerService.hashSha256('ca'));
+  assert.strictEqual(normalized.zp?.[0], PixelManagerService.hashSha256('90210'));
+  assert.strictEqual(normalized.country?.[0], PixelManagerService.hashSha256('us'));
+  assert.strictEqual(normalized.ge?.[0], PixelManagerService.hashSha256('f'));
+  assert.strictEqual(normalized.db?.[0], PixelManagerService.hashSha256('19870423'));
+  assert.strictEqual(normalized.subscription_id, 'sub_123');
+});
+
 // 🧪 3. Pixel Format Validation
 console.log('\n🧪 3. Testing Pixel ID Validation Rules...');
 

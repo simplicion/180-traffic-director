@@ -61,8 +61,8 @@ async function runSuite37() {
     !scriptJs.includes("w.fbq('track', eventName") && scriptJs.includes("w.fbq('trackSingle', _pixels[pi], eventName")
   );
   check(
-    'Beacon posts application/json Blob to /pixel/event',
-    scriptJs.includes("new Blob([bodyStr], { type: 'application/json' })") && scriptJs.includes("_bUrl + '/pixel/event'")
+    'Beacon posts text/plain JSON to /pixel/event without a JSON preflight',
+    scriptJs.includes("new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' })") && scriptJs.includes("_bUrl + '/pixel/event'")
   );
   check(
     'Includes idempotency guard & _td_uid external_id persistence',
@@ -195,6 +195,10 @@ async function runSuite37() {
           { name: 'email', type: 'email', value: 'donor@example.com', getAttribute: () => '' },
           { name: 'phone', type: 'tel', value: '+91 9876543210', getAttribute: () => '' },
           { name: 'name', type: 'text', value: 'Aarav Sharma', getAttribute: () => '' },
+          { name: 'state', type: 'text', value: 'California', getAttribute: () => '' },
+          { name: 'gender', type: 'text', value: 'female', getAttribute: () => '' },
+          { name: 'dob', type: 'date', value: '1987-04-23', getAttribute: () => '' },
+          { name: 'subscription_id', type: 'text', value: 'sub_501', getAttribute: () => '' },
         ],
       },
     });
@@ -207,11 +211,19 @@ async function runSuite37() {
   sandbox.history.pushState({}, '', '/thankyou.html?amount=501&txnid=TXN_501&currency=INR');
 
   const purchaseBeacon = beaconCalls.find((b) => b.payload.eventName === 'Purchase');
-  check('Beacon delivered JSON Blob with application/json Content-Type', beaconCalls.every((b) => b.type === 'application/json'));
+  check('Beacon delivered JSON Blob with text/plain Content-Type', beaconCalls.every((b) => b.type === 'text/plain;charset=UTF-8'));
   check('Thank-You Purchase event captured amount=501 & txnid=TXN_501', Boolean(purchaseBeacon && purchaseBeacon.payload.customData?.value === 501 && purchaseBeacon.payload.customData?.order_id === 'TXN_501'));
+  check(
+    'Purchase browser and server events can share a stable order-based event ID',
+    purchaseBeacon?.payload.eventId === 'td_ecommerce_purchase_TXN_501'
+  );
   check('Purchase event retained cached checkout PII (email & phone) + externalId', Boolean(
     purchaseBeacon?.payload.userData?.email === 'donor@example.com' &&
     purchaseBeacon?.payload.userData?.phone === '+91 9876543210' &&
+    purchaseBeacon?.payload.userData?.state === 'California' &&
+    purchaseBeacon?.payload.userData?.gender === 'female' &&
+    purchaseBeacon?.payload.userData?.dob === '1987-04-23' &&
+    purchaseBeacon?.payload.userData?.subscriptionId === 'sub_501' &&
     String(purchaseBeacon?.payload.userData?.externalId || '').startsWith('td_')
   ));
 

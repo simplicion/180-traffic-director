@@ -628,11 +628,19 @@ export class PublicRoutingController {
       const userAgent = req.headers['user-agent'] || '';
       let body: any = req.body;
       if (typeof body === 'string') {
-        try { body = JSON.parse(body); } catch { body = {}; }
+        try {
+          body = JSON.parse(body);
+        } catch {
+          return res.status(400).json({ success: false, error: 'Pixel event body must contain valid JSON' });
+        }
       }
-      body = body || {};
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return res.status(400).json({ success: false, error: 'Pixel event body must be a JSON object' });
+      }
 
-      const rawUserData = { ...(body.userData || {}) };
+      const rawUserData = body.userData && typeof body.userData === 'object' && !Array.isArray(body.userData)
+        ? { ...body.userData }
+        : {};
       if (!rawUserData.country && req.headers['cf-ipcountry']) {
         rawUserData.country = String(req.headers['cf-ipcountry']);
       }
@@ -655,7 +663,11 @@ export class PublicRoutingController {
         userData: rawUserData,
         clientIp,
         userAgent,
-        isBot: Boolean(body.isBot)
+        isBot: Boolean(body.isBot),
+        optOut: typeof body.optOut === 'boolean' ? body.optOut : undefined,
+        originalEventData: body.originalEventData && typeof body.originalEventData === 'object'
+          ? body.originalEventData
+          : undefined
       });
 
       res.setHeader('Access-Control-Allow-Origin', '*');

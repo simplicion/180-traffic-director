@@ -1,13 +1,24 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import * as publicFormsController from './public-forms.controller';
 
 const router = Router();
+const paymentConfirmationLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many payment confirmations. Retry shortly.' }
+});
 
 router.route('/:slug')
   .get(publicFormsController.getFormBySlug);
 
 router.route('/:slug/submit')
   .post(publicFormsController.submitForm);
+
+router.route('/:slug/payment-confirmation')
+  .post(paymentConfirmationLimiter, publicFormsController.confirmFormPayment);
 
 router.route('/capture/:slug')
   .post(publicFormsController.captureHeadlessSubmission);

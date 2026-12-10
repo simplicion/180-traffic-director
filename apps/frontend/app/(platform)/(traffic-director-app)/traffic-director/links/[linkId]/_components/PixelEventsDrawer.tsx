@@ -58,7 +58,7 @@ export const META_STANDARD_EVENTS: MetaStandardEventSpec[] = [
     name: 'AddPaymentInfo',
     category: 'commerce',
     description: 'Tracks when visitor reaches billing/payment details step.',
-    defaultTrigger: 'url_match',
+    defaultTrigger: 'auto_intent',
     defaultPattern: 'payment',
   },
   {
@@ -71,7 +71,7 @@ export const META_STANDARD_EVENTS: MetaStandardEventSpec[] = [
     name: 'AddToWishlist',
     category: 'commerce',
     description: 'Captures Wishlist / Save button interactions via CSS selector or auto intent.',
-    defaultTrigger: 'click',
+    defaultTrigger: 'auto_intent',
   },
   {
     name: 'ViewContent',
@@ -135,13 +135,13 @@ export const META_STANDARD_EVENTS: MetaStandardEventSpec[] = [
     name: 'CustomizeProduct',
     category: 'discovery',
     description: 'Tracks product configurator selections via URL or CSS click selector.',
-    defaultTrigger: 'click',
+    defaultTrigger: 'auto_intent',
   },
   {
     name: 'FindLocation',
     category: 'discovery',
     description: 'Tracks store/center locator lookups via URL or CSS click selector.',
-    defaultTrigger: 'click',
+    defaultTrigger: 'auto_intent',
   },
 ];
 
@@ -154,19 +154,59 @@ export const DEFAULT_EXPERT_EVENTS: PixelEventRule[] = [
 
 const FUNNEL_PRESETS: Array<{ id: string; label: string; eventNames: string[]; currency?: string }> = [
   {
-    id: 'ecom',
-    label: 'E-Commerce Funnel',
-    eventNames: ['ViewContent', 'AddToCart', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase'],
+    id: 'ecommerce',
+    label: 'E-Commerce & Retail',
+    eventNames: ['ViewContent', 'AddToCart', 'AddToWishlist', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase'],
     currency: 'INR',
   },
   {
-    id: 'lead',
-    label: 'Lead Generation',
-    eventNames: ['ViewContent', 'Lead', 'CompleteRegistration', 'Contact', 'Schedule'],
+    id: 'other',
+    label: 'Other Business Category',
+    eventNames: ['ViewContent', 'Lead', 'Contact', 'CompleteRegistration', 'Purchase'],
   },
   {
-    id: 'ngo',
-    label: 'Donation / NGO',
+    id: 'entertainment',
+    label: 'Entertainment & Media',
+    eventNames: ['ViewContent', 'Subscribe', 'StartTrial', 'Search', 'Purchase'],
+  },
+  {
+    id: 'education',
+    label: 'Education',
+    eventNames: ['ViewContent', 'Lead', 'CompleteRegistration', 'Schedule', 'Purchase'],
+  },
+  {
+    id: 'property',
+    label: 'Property',
+    eventNames: ['ViewContent', 'Lead', 'Contact', 'Schedule', 'SubmitApplication'],
+  },
+  {
+    id: 'technology',
+    label: 'Technology',
+    eventNames: ['ViewContent', 'Lead', 'CompleteRegistration', 'StartTrial', 'Subscribe', 'Purchase'],
+  },
+  {
+    id: 'financial',
+    label: 'Financial Services',
+    eventNames: ['ViewContent', 'Lead', 'SubmitApplication', 'CompleteRegistration', 'Schedule'],
+  },
+  {
+    id: 'professional',
+    label: 'Professional Services',
+    eventNames: ['ViewContent', 'Lead', 'Contact', 'Schedule', 'CompleteRegistration'],
+  },
+  {
+    id: 'automotive',
+    label: 'Automotive',
+    eventNames: ['ViewContent', 'Lead', 'Contact', 'Schedule', 'SubmitApplication'],
+  },
+  {
+    id: 'travel',
+    label: 'Travel',
+    eventNames: ['ViewContent', 'Search', 'InitiateCheckout', 'AddPaymentInfo', 'Purchase', 'Schedule'],
+  },
+  {
+    id: 'donation',
+    label: 'NGO / Donation',
     eventNames: ['ViewContent', 'InitiateCheckout', 'Donate', 'Contact'],
     currency: 'INR',
   },

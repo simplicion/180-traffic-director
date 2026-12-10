@@ -32,8 +32,7 @@ let passed = 0;
 
 function check(cond: unknown, label: string, detail?: string) {
   if (!cond) {
-    console.error(`❌ FAIL: ${label}${detail ? ` — ${detail}` : ''}`);
-    process.exit(1);
+    throw new Error(`FAIL: ${label}${detail ? ` — ${detail}` : ''}`);
   }
   passed++;
   console.log(`✅ PASS [${passed}]: ${label}${detail ? ` (${detail})` : ''}`);
@@ -43,6 +42,7 @@ async function run() {
   console.log('\n🧪 Running Test 42: Forms Meta CAPI High-EMQ Integration & Simulation Suite\n');
 
   const createdFormIds: string[] = [];
+  const createdUserIds: string[] = [];
   const originalFetch = globalThis.fetch;
   const capturedRequests: Array<{ url: string; body: any }> = [];
   let shouldFailFirstAttempt = true;
@@ -124,6 +124,10 @@ async function run() {
 
     const ev = builtPayload.data[0];
     check(eventName === 'Purchase' && eventId === 'dedup_evt_unit_1', 'Payload uses configured Purchase event and synchronized event_id');
+    check(
+      FormCapiService.getFormSubmissionEventName('Purchase') === 'Lead',
+      'Pre-payment form submission cannot be treated as a confirmed Purchase'
+    );
     check(builtPayload.test_event_code === 'TEST42', 'Payload includes test_event_code when configured');
     check(ev.user_data.em[0] === crypto.createHash('sha256').update('aarav.mehta@example.com').digest('hex'), 'Hashes normalized email (em)');
     check(ev.user_data.ph[0] === crypto.createHash('sha256').update('919876543210').digest('hex'), 'Hashes normalized phone (ph)');
@@ -192,6 +196,7 @@ async function run() {
         email: `${testUserId}@test42.internal`,
       },
     });
+    createdUserIds.push(testUserId);
     const slug = `test42-capi-${Date.now()}`;
 
     const form = await FormsService.createForm({
@@ -225,16 +230,23 @@ async function run() {
     });
     createdFormIds.push(form.id);
 
+    const paymentWebhookSecret = await FormsService.rotatePaymentWebhookSecret(form.id, testUserId);
+    check(paymentWebhookSecret.startsWith('tdpay_'), 'payment signing secret is generated for the form owner');
     const authForm = await FormsService.getFormById(form.id, testUserId);
     check(authForm.settings?.metaCapi?.accessTokenMasked === '••••7788' && !authForm.settings?.metaCapi?.accessTokenEnc, 'getFormById masks CAPI token cleanly');
+    check(
+      authForm.hasPaymentWebhookSecret === true && !('paymentWebhookSecretEnc' in authForm),
+      'authenticated form reads expose only whether a payment secret exists'
+    );
 
     const publicForm = await FormsService.getFormBySlug(form.slug, false);
     check(
       !publicForm.settings?.metaCapi?.accessTokenEnc &&
         !publicForm.settings?.metaCapi?.testEventCode &&
         !publicForm.settings?.webhookUrl &&
+        !('paymentWebhookSecretEnc' in publicForm) &&
         publicForm.settings?.metaCapi?.pixelId === '554433221100998',
-      'getFormBySlug strips secrets/webhooks while exposing safe Pixel metadata'
+      'getFormBySlug strips CAPI and payment secrets while exposing safe Pixel metadata'
     );
 
     // 6. Standard Form Submission -> async CAPI retry & DB telemetry check
@@ -260,8 +272,8 @@ async function run() {
       }
     );
 
-    check(submitRes.eventId === 'dedup_form_42001' && submitRes.pixelEventName === 'Purchase', 'submitForm returns deduplication eventId and effective eventName');
-    check(submitRes.customData?.value === 2499 && submitRes.customData?.orderId === 'ORD-42001', 'submitForm returns purchase customData for browser Pixel parity');
+    check(submitRes.eventId === 'dedup_form_42001' && submitRes.pixelEventName === 'Lead', 'submitForm returns its deduplication eventId and safe pre-payment Lead event');
+    check(submitRes.customData?.value === 2499 && submitRes.customData?.orderId === 'ORD-42001', 'submitForm returns value and order reference without asserting payment');
 
     // Wait for non-blocking setImmediate async CAPI dispatch + retry
     let updatedSub: any = null;
@@ -308,7 +320,7 @@ async function run() {
         break;
       }
     }
-    check(headlessSub?.capiStatus === 'sent' && headlessSub?.eventId === 'dedup_headless_88', 'Headless ingestion pushed CAPI Purchase & recorded sent status');
+    check(headlessSub?.capiStatus === 'sent' && headlessSub?.eventId === 'dedup_headless_88', 'Headless form submission recorded successful Lead CAPI delivery');
 
     // 8. Tenant isolation & 1-click Test Event endpoint helper
     let denied = false;
@@ -330,9 +342,11 @@ async function run() {
   } finally {
     globalThis.fetch = originalFetch;
     for (const fid of createdFormIds) {
-      await db.form.delete({ where: { id: fid } }).catch(() => null);
+      await db.form.delete({ where: { id: fid } });
     }
-    await db.user.deleteMany({ where: { email: { endsWith: '@test42.internal' } } }).catch(() => null);
+    if (createdUserIds.length > 0) {
+      await db.user.deleteMany({ where: { id: { in: createdUserIds } } });
+    }
     await prisma.$disconnect();
   }
 }

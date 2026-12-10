@@ -130,6 +130,7 @@ model TrafficLink {
   logs                TrafficLog[]
   pixelConfig         TrafficPixelConfig?
   pixelLogs           TrafficPixelLog[]
+  pixelEventReceipts  TrafficPixelEventReceipt[]
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
 
@@ -280,6 +281,8 @@ model TrafficPixelConfig {
   masterPixelId                   String?
   backupPixelIds                  String[]            @default([])
   capiTokenEnc                    String?
+  capiDestinations                Json?
+  masterCapiEventNames            String[]            @default([])
   testEventCode                   String?
   enableCapi                      Boolean             @default(true)
   enableLdu                       Boolean             @default(false)     // Limited Data Use for CCPA/CPRA
@@ -352,6 +355,22 @@ model TrafficPixelLog {
   @@index([platform])
 }
 
+model TrafficPixelEventReceipt {
+  id        String      @id @default(uuid())
+  linkId    String
+  eventId   String
+  status    String      @default("processing")
+  capiStatus String?
+  claimedAt DateTime    @default(now())
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  link      TrafficLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([linkId, eventId])
+  @@index([status, updatedAt])
+}
+
 // ==========================================
 // 180 FORMS & WEBSITE BUILDER SCHEMA (USER-SCOPED)
 // ==========================================
@@ -367,6 +386,7 @@ model Form {
   formType    String   @default("GENERAL_SURVEY") // "GENERAL_SURVEY" | "SALES_ACTIVITY" | "HEADLESS_ENDPOINT"
   formCode    String?
   apiKey      String?  @unique
+  paymentWebhookSecretEnc String?
   settings    Json?    @default("{}")
   viewsCount  Int      @default(0)
   createdAt   DateTime @default(now())
@@ -421,6 +441,13 @@ model FormSubmission {
   capiEventsReceived Int?
   capiError          String?
   capiLatencyMs      Int?
+  paymentStatus      String   @default("not_started")
+  paymentOrderId     String?
+  paymentProvider    String?
+  paymentEventId     String?
+  paymentAmount      Decimal? @db.Decimal(12, 2)
+  paymentCurrency    String?
+  paidAt             DateTime?
 
   form   Form                  @relation(fields: [formId], references: [id], onDelete: Cascade)
   values FormSubmissionValue[]
@@ -428,6 +455,8 @@ model FormSubmission {
   @@index([formId])
   @@index([userId])
   @@index([eventId])
+  @@index([formId, paymentOrderId])
+  @@index([paymentStatus])
 }
 
 model FormSubmissionValue {

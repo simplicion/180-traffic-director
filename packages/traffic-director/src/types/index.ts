@@ -428,6 +428,24 @@ export interface PixelEventDto {
   isEnabled?: boolean;
 }
 
+export interface CapiDestinationInput {
+  pixelId: string;
+  accessToken?: string;
+  testEventCode?: string;
+  eventNames: string[];
+  enabled: boolean;
+}
+
+export interface CapiDestinationResponse {
+  pixelId: string;
+  hasAccessToken?: boolean;
+  accessTokenMasked?: string;
+  testEventCode?: string;
+  hasTestEventCode?: boolean;
+  eventNames: string[];
+  enabled: boolean;
+}
+
 export interface UpsertPixelConfigDto {
   linkId: string;
   activePlatform?: AdvertisingPlatformMode;
@@ -436,6 +454,8 @@ export interface UpsertPixelConfigDto {
   masterPixelId?: string | null;
   backupPixelIds?: string[];
   capiToken?: string;
+  capiDestinations?: CapiDestinationInput[];
+  masterCapiEventNames?: string[];
   testEventCode?: string;
   enableCapi?: boolean;
   enableLdu?: boolean;
@@ -464,6 +484,8 @@ export interface PixelConfigResponse {
   masterPixelId: string | null;
   backupPixelIds: string[];
   hasCapiToken: boolean;
+  capiDestinations: CapiDestinationResponse[];
+  masterCapiEventNames: string[];
   testEventCode?: string | null;
   enableCapi: boolean;
   enableLdu: boolean;
@@ -498,6 +520,9 @@ export interface CapiUserData {
   st?: string[]; // State / Province
   zp?: string[]; // Postal Code
   external_id?: string[];
+  ge?: string[]; // SHA-256 hashed gender
+  db?: string[]; // SHA-256 hashed YYYYMMDD date of birth
+  subscription_id?: string;
 }
 
 export interface GoogleEnhancedUserData {
@@ -533,4 +558,5 @@ export interface CapiEventPayload {
   user_data: CapiUserData;
   custom_data?: CapiCustomData;
   opt_out?: boolean;
+  original_event_data?: Record<string, unknown>;
 }

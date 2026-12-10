@@ -16,5 +16,8 @@ export * from './services/billing.service';
 export * from './services/pixel.service';
 export * from './services/capi.service';
 export * from './services/capi-token-health.service';
+export * from './services/meta-dataset-quality.service';
+export * from './services/pixel-event-receipt.service';
+export * from './services/pixel-payment-webhook.service';
 
 

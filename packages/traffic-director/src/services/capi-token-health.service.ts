@@ -30,9 +30,8 @@ export interface CapiTokenHealthResult {
   isValid: boolean;
   /**
    * True when the token could NOT be verified against Meta (network error,
-   * timeout, or no token configured). Such results are informational only and
-   * are intentionally skipped by the alerting pass to avoid spurious alerts
-   * on transient Graph API outages.
+   * timeout, missing token, or missing app credentials). Such results are
+   * informational only and are intentionally skipped by the alerting pass.
    */
   unverified: boolean;
   /** OAuth token hard-expiry (unix seconds). null / 0 means "never expires". */
@@ -60,7 +59,6 @@ export interface CapiUserHealthReport {
 }
 
 export class CapiTokenHealthService {
-  private static readonly GRAPH_API_VERSION = 'v19.0';
   private static readonly GRAPH_API_HOST = 'https://graph.facebook.com';
 
   /** Tokens expiring within this window are flagged `expiring_soon`. */
@@ -76,12 +74,13 @@ export class CapiTokenHealthService {
   // ==========================================================================
 
   /**
-   * Calls Meta's token-debug endpoint using the token to introspect itself.
+   * Calls Meta's token-debug endpoint using the configured app access token to
+   * introspect the per-pixel CAPI token.
    * Returns a discriminated result; never throws. A network/timeout failure is
    * reported as `{ ok: false, networkError: true }` so callers can distinguish
    * "Meta says the token is bad" from "we could not reach Meta".
    */
-  private static async debugToken(token: string): Promise<{
+  private static async debugToken(token: string, appAccessToken: string): Promise<{
     ok: boolean;
     networkError?: boolean;
     data?: {
@@ -97,10 +96,12 @@ export class CapiTokenHealthService {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.DEBUG_TIMEOUT_MS);
 
+    const apiVersion =
+      process.env.META_TOKEN_DEBUG_API_VERSION || process.env.META_API_VERSION || 'v27.0';
     const url =
-      `${this.GRAPH_API_HOST}/${this.GRAPH_API_VERSION}/debug_token` +
+      `${this.GRAPH_API_HOST}/${apiVersion}/debug_token` +
       `?input_token=${encodeURIComponent(token)}` +
-      `&access_token=${encodeURIComponent(token)}`;
+      `&access_token=${encodeURIComponent(appAccessToken)}`;
 
     try {
       const response = await fetch(url, {
@@ -184,7 +185,18 @@ export class CapiTokenHealthService {
       };
     }
 
-    const probe = await this.debugToken(plainToken);
+    const appId = process.env.META_APP_ID?.trim();
+    const appSecret = process.env.META_APP_SECRET?.trim();
+    if (!appId || !appSecret) {
+      return {
+        ...base,
+        status: 'invalid',
+        unverified: true,
+        message: 'Token health could not be verified: configure META_APP_ID and META_APP_SECRET for Meta debug_token access.'
+      };
+    }
+
+    const probe = await this.debugToken(plainToken, `${appId}|${appSecret}`);
 
     // Could not reach Meta — do not treat as token failure.
     if (!probe.ok || !probe.data) {
@@ -198,6 +210,15 @@ export class CapiTokenHealthService {
     }
 
     const data = probe.data;
+    if (data.app_id && data.app_id !== appId) {
+      return {
+        ...base,
+        status: 'invalid',
+        unverified: true,
+        message: 'Token health could not be verified because the configured Meta app does not match the token app.'
+      };
+    }
+
     const nowSec = Math.floor(Date.now() / 1000);
     const expiresAt = typeof data.expires_at === 'number' ? data.expires_at : null;
     const dataAccessExpiresAt =

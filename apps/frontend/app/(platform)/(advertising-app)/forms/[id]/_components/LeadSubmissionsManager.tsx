@@ -45,6 +45,12 @@ export interface LeadSubmission {
   capiEventsReceived?: number | null;
   capiError?: string | null;
   capiLatencyMs?: number | null;
+  paymentStatus?: string | null;
+  paymentOrderId?: string | null;
+  paymentProvider?: string | null;
+  paymentAmount?: number | string | null;
+  paymentCurrency?: string | null;
+  paidAt?: string | null;
   values: {
     fieldId?: string;
     label?: string;
@@ -450,6 +456,14 @@ export function LeadSubmissionsManager({
           return stage?.label || val || 'New';
         }
       },
+      { header: 'Payment Status', key: 'paymentStatus', render: (val) => val || 'Not tracked' },
+      { header: 'Payment Order ID', key: 'paymentOrderId' },
+      {
+        header: 'Verified Payment Amount',
+        key: 'paymentAmount',
+        render: (val, row) => val == null ? '' : `${row.paymentCurrency || ''} ${val}`.trim()
+      },
+      { header: 'Paid At', key: 'paidAt', render: (val) => val ? new Date(val).toLocaleString() : '' },
       { 
         header: 'Lead Name', 
         key: 'name',
@@ -1055,6 +1069,7 @@ export function LeadSubmissionsManager({
                   </th>
                   <th className="px-5 py-3">Date & Time</th>
                   <th className="px-5 py-3">Lead Status (Adjustable)</th>
+                  <th className="px-5 py-3">Payment</th>
                   <th className="px-5 py-3">Lead Summary</th>
                   <th className="px-5 py-3">CRM Sync</th>
                   <th className="px-5 py-3">Meta CAPI</th>
@@ -1072,6 +1087,21 @@ export function LeadSubmissionsManager({
                     color: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200',
                     dot: 'bg-zinc-500'
                   };
+                  const paymentStatus = (sub.paymentStatus || 'not_started').toLowerCase();
+                  const paymentStatusLabel = paymentStatus === 'paid'
+                    ? 'Paid'
+                    : paymentStatus === 'pending'
+                      ? 'Pending'
+                      : paymentStatus === 'failed'
+                        ? 'Failed'
+                        : 'Not tracked';
+                  const paymentStatusClass = paymentStatus === 'paid'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-500/20 dark:bg-emerald-950/50 dark:text-emerald-400'
+                    : paymentStatus === 'pending'
+                      ? 'bg-amber-50 text-amber-700 border-amber-500/20 dark:bg-amber-950/50 dark:text-amber-400'
+                      : paymentStatus === 'failed'
+                        ? 'bg-rose-50 text-rose-700 border-rose-500/20 dark:bg-rose-950/50 dark:text-rose-400'
+                        : 'bg-zinc-100 text-zinc-500 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700';
                   const isDropdownOpen = activeStatusDropdownId === sub.id;
 
                   return (
@@ -1157,6 +1187,20 @@ export function LeadSubmissionsManager({
                             </div>
                           )}
                         </div>
+                      </td>
+
+                      {/* Verified Payment Status */}
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <span
+                          title={[
+                            sub.paymentOrderId ? `Order: ${sub.paymentOrderId}` : '',
+                            sub.paymentAmount != null ? `Amount: ${sub.paymentCurrency || ''} ${sub.paymentAmount}` : '',
+                            sub.paidAt ? `Paid at: ${new Date(sub.paidAt).toLocaleString()}` : ''
+                          ].filter(Boolean).join(' · ') || 'Payment has not been reported by a verified provider webhook'}
+                          className={clsx('inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border', paymentStatusClass)}
+                        >
+                          {paymentStatusLabel}
+                        </span>
                       </td>
 
                       {/* Lead Summary */}
@@ -1340,7 +1384,7 @@ export function LeadSubmissionsManager({
             </div>
 
             <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-zinc-50 dark:bg-zinc-800/50 p-3 rounded-xl">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs bg-zinc-50 dark:bg-zinc-800/50 p-3 rounded-xl">
                 <div>
                   <span className="text-zinc-400 block text-[10px] uppercase">Submitted At</span>
                   <strong className="text-zinc-700 dark:text-zinc-300">
@@ -1365,7 +1409,46 @@ export function LeadSubmissionsManager({
                     {activeDetailSubmission.capiStatus || 'Not Enabled'}
                   </strong>
                 </div>
+                <div>
+                  <span className="text-zinc-400 block text-[10px] uppercase">Payment</span>
+                  <strong className="text-zinc-700 dark:text-zinc-300 capitalize">
+                    {activeDetailSubmission.paymentStatus || 'Not tracked'}
+                  </strong>
+                </div>
               </div>
+
+              {(activeDetailSubmission.paymentOrderId || activeDetailSubmission.paidAt || activeDetailSubmission.paymentAmount != null) && (
+                <div className="grid grid-cols-2 gap-2 p-3 rounded-xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 text-xs">
+                  {activeDetailSubmission.paymentOrderId && (
+                    <div className="col-span-2">
+                      <span className="text-zinc-400 block text-[10px] uppercase">Payment Order</span>
+                      <strong className="text-zinc-700 dark:text-zinc-300 font-mono break-all">{activeDetailSubmission.paymentOrderId}</strong>
+                    </div>
+                  )}
+                  {activeDetailSubmission.paymentAmount != null && (
+                    <div>
+                      <span className="text-zinc-400 block text-[10px] uppercase">Verified Amount</span>
+                      <strong className="text-zinc-700 dark:text-zinc-300">
+                        {activeDetailSubmission.paymentCurrency || ''} {activeDetailSubmission.paymentAmount}
+                      </strong>
+                    </div>
+                  )}
+                  {activeDetailSubmission.paidAt && (
+                    <div>
+                      <span className="text-zinc-400 block text-[10px] uppercase">Paid At</span>
+                      <strong className="text-zinc-700 dark:text-zinc-300">
+                        {new Date(activeDetailSubmission.paidAt).toLocaleString()}
+                      </strong>
+                    </div>
+                  )}
+                  {activeDetailSubmission.paymentProvider && (
+                    <div className="col-span-2">
+                      <span className="text-zinc-400 block text-[10px] uppercase">Provider</span>
+                      <strong className="text-zinc-700 dark:text-zinc-300 uppercase">{activeDetailSubmission.paymentProvider}</strong>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {(activeDetailSubmission.eventId || activeDetailSubmission.capiError) && (
                 <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 text-[11px] space-y-1 font-mono">

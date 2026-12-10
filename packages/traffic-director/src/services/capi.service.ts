@@ -1,6 +1,8 @@
+import crypto from 'crypto';
 import { prisma } from '@workspace/db';
 import { PixelManagerService } from './pixel.service';
 import { IpIntelligenceService } from './ip-intelligence.service';
+import { PixelEventReceiptService } from './pixel-event-receipt.service';
 import { CapiUserData, CapiCustomData } from '../types';
 
 export interface IngestPixelEventParams {
@@ -19,11 +21,19 @@ export interface IngestPixelEventParams {
     postalCode?: string;
     country?: string;
     externalId?: string;
+    gender?: string;
+    dob?: string;
+    subscriptionId?: string;
     fbp?: string;
     fbc?: string;
   };
+  optOut?: boolean;
+  originalEventData?: Record<string, unknown>;
+  testEventCode?: string;
+  isTestEvent?: boolean;
   clientIp?: string;
   userAgent?: string;
+  browserFired?: boolean;
   isBot?: boolean;
 }
 
@@ -36,12 +46,104 @@ export interface CapiDispatchResult {
   eventsReceived?: number;
   error?: string;
   latencyMs?: number;
+  destinationResults?: Array<{
+    pixelId: string;
+    success: boolean;
+    capiFired?: boolean;
+    skipped?: boolean;
+    eventsReceived?: number;
+    error?: string;
+    latencyMs?: number;
+  }>;
+}
+
+interface CapiDestination {
+  pixelId: string;
+  tokenEnc: string;
+  eventNames: string[];
+  testEventCode?: string;
+}
+
+export function selectCapiDestinations(
+  masterPixelId: string,
+  masterTokenEnc: string | null | undefined,
+  masterEventNames: unknown,
+  additionalDestinations: unknown,
+  eventName: string,
+  masterTestEventCode?: string
+): CapiDestination[] {
+  const allowsEvent = (eventNames: unknown) =>
+    !Array.isArray(eventNames) ||
+    eventNames.length === 0 ||
+    eventNames.includes('*') ||
+    eventNames.includes(eventName);
+  const destinations: CapiDestination[] = [];
+  const seen = new Set<string>();
+
+  if (masterPixelId && masterTokenEnc && allowsEvent(masterEventNames)) {
+    destinations.push({
+      pixelId: masterPixelId,
+      tokenEnc: masterTokenEnc,
+      eventNames: Array.isArray(masterEventNames) ? masterEventNames.filter((name): name is string => typeof name === 'string') : [],
+      testEventCode: masterTestEventCode
+    });
+    seen.add(masterPixelId);
+  }
+
+  if (!Array.isArray(additionalDestinations)) return destinations;
+  for (const raw of additionalDestinations) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const destination = raw as Record<string, unknown>;
+    const pixelId = typeof destination.pixelId === 'string' ? destination.pixelId : '';
+    const tokenEnc = typeof destination.tokenEnc === 'string' ? destination.tokenEnc : '';
+    const eventNames = Array.isArray(destination.eventNames) ? destination.eventNames : [];
+    if (
+      !destination.enabled ||
+      !/^\d{12,18}$/.test(pixelId) ||
+      !tokenEnc ||
+      seen.has(pixelId) ||
+      !allowsEvent(eventNames)
+    ) continue;
+
+    destinations.push({
+      pixelId,
+      tokenEnc,
+      eventNames: eventNames.filter((name): name is string => typeof name === 'string'),
+      testEventCode: typeof destination.testEventCode === 'string' ? destination.testEventCode : undefined
+    });
+    seen.add(pixelId);
+  }
+  return destinations;
+}
+
+export function buildCapiReceiptEventId(pixelId: string, eventId: string): string {
+  return `capi_${crypto.createHash('sha256').update(`${pixelId}\0${eventId}`).digest('hex')}`;
+}
+
+export function createCapiRequestBody(
+  event: Record<string, unknown>,
+  testEventCode?: string
+): Record<string, unknown> {
+  return {
+    data: [event],
+    ...(testEventCode ? { test_event_code: testEventCode } : {})
+  };
+}
+
+export function buildPixelOrderEventId(slug: string, eventName: string, orderId: string): string {
+  const cleanSlug = slug.replace(/\.js$/, '').trim();
+  const cleanEventName = eventName.trim().toLowerCase();
+  const cleanOrderId = orderId.trim();
+  if (!cleanSlug || !cleanEventName || !cleanOrderId) {
+    throw new Error('Slug, event name, and order ID are required for a stable order event ID');
+  }
+  return `td_${encodeURIComponent(cleanSlug)}_${cleanEventName}_${encodeURIComponent(cleanOrderId)}`;
 }
 
 /**
  * Meta Conversions API (CAPI) Dispatcher & Queue Engine
  * 
- * Handles server-to-server conversion dispatch to Meta Graph API v19.0+,
+ * Handles server-to-server conversion dispatch to Meta Graph API v22.0+,
  * deduplication with browser events via shared `event_id`, and threat-shielded bot suppression.
  */
 export class CapiDispatcherService {
@@ -117,7 +219,10 @@ export class CapiDispatcherService {
       userData = {},
       clientIp,
       userAgent,
-      isBot = false
+      browserFired = true,
+      isBot = false,
+      optOut,
+      originalEventData
     } = params;
 
     const cleanSlug = slug.replace(/\.js$/, '');
@@ -198,7 +303,7 @@ export class CapiDispatcherService {
               eventId,
               eventName,
               deliverySource: 'gtag_enhanced',
-              browserFired: true,
+              browserFired,
               capiFired: false,
               capiStatus: 'gtag_dispatched',
               capiLatencyMs: Date.now() - startTime,
@@ -213,14 +318,14 @@ export class CapiDispatcherService {
       return {
         success: true,
         eventId,
-        browserFired: true,
+        browserFired,
         capiFired: false,
         isBotFiltered: false
       };
     }
 
     // 3. Verify CAPI is enabled and has token
-    if (!cfg.enableCapi || !cfg.capiTokenEnc) {
+    if (!cfg.enableCapi) {
       return {
         success: true,
         eventId,
@@ -229,44 +334,29 @@ export class CapiDispatcherService {
       };
     }
 
-    // 4. Decrypt Meta CAPI Access Token
-    const plainToken = PixelManagerService.decryptToken(cfg.capiTokenEnc);
-    if (!plainToken) {
+    const destinations = selectCapiDestinations(
+      cfg.masterPixelId,
+      cfg.capiTokenEnc,
+      cfg.masterCapiEventNames,
+      cfg.capiDestinations,
+      eventName,
+      cfg.testEventCode
+    );
+    if (destinations.length === 0) {
       return {
-        success: false,
+        success: true,
         eventId,
         capiFired: false,
-        isBotFiltered: false,
-        error: 'Failed to decrypt Meta CAPI token'
+        isBotFiltered: false
       };
     }
 
-    // 4b. Server-side deduplication guard.
-    // If a CAPI dispatch for this (link, eventId) already succeeded, do not
-    // fire a second server event — client retries or double-fires would
-    // otherwise double-count the conversion in Meta.
-    try {
-      const alreadyFired = await prisma.trafficPixelLog.findFirst({
-        where: { linkId: link.id, eventId, capiFired: true },
-        select: { id: true }
-      });
-      if (alreadyFired) {
-        return {
-          success: true,
-          eventId,
-          browserFired: true,
-          capiFired: true,
-          isBotFiltered: false,
-          eventsReceived: 0,
-          latencyMs: Date.now() - startTime
-        };
-      }
-    } catch (dedupErr) {
-      // A dedup-lookup failure must not block the dispatch; log and proceed.
-      console.error('[CapiDispatcherService.dedupLookupError]', dedupErr);
-    }
+    const readyDestinations = destinations.map((destination) => ({
+      ...destination,
+      accessToken: PixelManagerService.decryptToken(destination.tokenEnc)
+    }));
 
-    // 5. Assemble Normalized Meta CAPI Payload (Advanced Matching + Offline MMDB Geo Enrichment)
+    // Assemble the shared normalized event payload once for all selected datasets.
     const geoCountry = !userData.country && clientIp
       ? IpIntelligenceService.lookup(clientIp).country
       : undefined;
@@ -281,6 +371,9 @@ export class CapiDispatcherService {
       postalCode: userData.postalCode,
       country: userData.country || geoCountry,
       externalId: userData.externalId,
+      gender: userData.gender,
+      dob: userData.dob,
+      subscriptionId: userData.subscriptionId,
       ipAddress: clientIp,
       userAgent,
       fbp: userData.fbp,
@@ -297,43 +390,23 @@ export class CapiDispatcherService {
       event_source_url: eventSourceUrl || link.fallbackUrl || undefined,
       action_source: 'website',
       user_data: normalizedUserData,
-      custom_data: customData
+      custom_data: customData,
+      ...(optOut !== undefined ? { opt_out: optOut } : {}),
+      ...(originalEventData ? { original_event_data: originalEventData } : {})
     };
 
-    const requestBody: any = {
-      data: [eventPayload]
-    };
-
-    if (cfg.testEventCode) {
-      requestBody.test_event_code = cfg.testEventCode;
-    }
-
+    const requestBody = createCapiRequestBody(eventPayload);
     if (cfg.enableLdu) {
       requestBody.data_processing_options = ['LDU'];
-      requestBody.data_processing_options_country = 1;
-      requestBody.data_processing_options_state = 1000;
+      const country = (userData.country || geoCountry || '').trim().toLowerCase();
+      const isUnitedStates = ['us', 'usa', 'united states', 'united states of america'].includes(country);
+      const state = (userData.state || '').trim().toLowerCase();
+      requestBody.data_processing_options_country = isUnitedStates ? 1 : 0;
+      requestBody.data_processing_options_state =
+        isUnitedStates && (state === 'ca' || state === 'california') ? 1000 : 0;
     }
 
-    // 6. Execute Dispatch to Meta Graph API
-    let capiStatus = 'success';
-    let eventsReceived = 1;
-    let dispatchError: string | undefined;
-
-    const targetUrl = `${this.GRAPH_API_HOST}/${this.GRAPH_API_VERSION}/${cfg.masterPixelId}/events?access_token=${encodeURIComponent(plainToken)}`;
-
-    const dispatch = await this.postToMetaWithRetry(targetUrl, requestBody);
-    if (dispatch.ok) {
-      eventsReceived = dispatch.eventsReceived || 1;
-    } else {
-      // A transient failure surviving all retries is distinguished from an
-      // HTTP-level rejection so the log reflects the true failure mode.
-      capiStatus = dispatch.status ? 'failed' : 'network_error';
-      dispatchError = dispatch.error || 'Meta API dispatch failed';
-    }
-
-    const latencyMs = Date.now() - startTime;
-
-    // 7. Non-blocking Asynchronous Log Persistence
+    // Persist Google telemetry separately; Meta CAPI receipts are destination-scoped.
     if (cfg.activePlatform === 'both' && cfg.googleConversionId) {
       setImmediate(async () => {
         try {
@@ -346,7 +419,7 @@ export class CapiDispatcherService {
               eventId,
               eventName,
               deliverySource: 'gtag_enhanced',
-              browserFired: true,
+              browserFired,
               capiFired: false,
               capiStatus: 'gtag_dispatched',
               capiLatencyMs: 0,
@@ -359,42 +432,166 @@ export class CapiDispatcherService {
       });
     }
 
-    setImmediate(async () => {
-      try {
-        await prisma.trafficPixelLog.create({
-          data: {
-            linkId: link.id,
-            userId: link.userId,
-            platform: 'meta',
-            pixelId: cfg.masterPixelId || 'meta_pixel',
-            eventId,
-            eventName,
-            deliverySource: 'hybrid_dedup',
-            browserFired: true,
-            capiFired: capiStatus === 'success',
-            capiStatus,
-            capiLatencyMs: latencyMs,
-            isBotFiltered: false,
-            ipAddress: clientIp || null,
-            userAgent: userAgent || null,
-            fbp: userData.fbp || null,
-            fbc: userData.fbc || null
+    const destinationResults: NonNullable<CapiDispatchResult['destinationResults']> = [];
+    const isTestEvent = params.isTestEvent === true || Boolean(params.testEventCode);
+    for (const destination of readyDestinations) {
+      const latencyStart = Date.now();
+      const targetTestEventCode = isTestEvent
+        ? destination.pixelId === cfg.masterPixelId
+          ? params.testEventCode || cfg.testEventCode
+          : destination.testEventCode
+        : undefined;
+      if (isTestEvent && !targetTestEventCode) {
+        destinationResults.push({
+          pixelId: destination.pixelId,
+          success: true,
+          capiFired: false,
+          skipped: true,
+          error: 'No Test Event Code is configured for this dataset'
+        });
+        continue;
+      }
+      if (!destination.accessToken) {
+        destinationResults.push({
+          pixelId: destination.pixelId,
+          success: false,
+          capiFired: false,
+          error: 'Meta CAPI access token could not be decrypted'
+        });
+        continue;
+      }
+      const receiptEventId = buildCapiReceiptEventId(destination.pixelId, eventId);
+      let receiptClaim = await PixelEventReceiptService.claim(link.id, receiptEventId);
+
+      if (receiptClaim === 'claimed') {
+        const legacySuccess = await prisma.trafficPixelLog.findFirst({
+          where: { linkId: link.id, eventId, pixelId: destination.pixelId, capiFired: true },
+          select: { capiStatus: true }
+        });
+        if (legacySuccess) {
+          await PixelEventReceiptService.finish(
+            link.id,
+            receiptEventId,
+            'succeeded',
+            legacySuccess.capiStatus || 'success'
+          );
+          receiptClaim = 'duplicate';
+        }
+      }
+
+      if (receiptClaim !== 'claimed') {
+        const duplicateSucceeded = receiptClaim === 'duplicate';
+        destinationResults.push({
+          pixelId: destination.pixelId,
+          success: true,
+          capiFired: duplicateSucceeded,
+          skipped: true,
+          eventsReceived: 0,
+          latencyMs: Date.now() - latencyStart,
+          ...(duplicateSucceeded ? {} : { error: 'A dispatch for this destination is already in progress.' })
+        });
+        setImmediate(async () => {
+          try {
+            await prisma.trafficPixelLog.create({
+              data: {
+                linkId: link.id,
+                userId: link.userId,
+                platform: 'meta',
+                pixelId: destination.pixelId,
+                eventId,
+                eventName,
+                deliverySource: 'hybrid_dedup',
+                browserFired,
+                capiFired: false,
+                capiStatus: duplicateSucceeded ? 'deduplicated' : 'dedup_in_progress',
+                capiLatencyMs: Date.now() - latencyStart,
+                isBotFiltered: false,
+                ipAddress: clientIp || null,
+                userAgent: userAgent || null,
+                fbp: userData.fbp || null,
+                fbc: userData.fbc || null
+              }
+            });
+          } catch (logErr) {
+            console.error('[CapiDispatcherService.dedupLogError]', logErr);
           }
         });
-      } catch (logErr) {
-        console.error('[CapiDispatcherService.logError]', logErr);
+        continue;
       }
-    });
+
+      const targetUrl = `${this.GRAPH_API_HOST}/${this.GRAPH_API_VERSION}/${destination.pixelId}/events?access_token=${encodeURIComponent(destination.accessToken)}`;
+      const targetBody = createCapiRequestBody(eventPayload, targetTestEventCode);
+      if (cfg.enableLdu) {
+        targetBody.data_processing_options = requestBody.data_processing_options;
+        targetBody.data_processing_options_country = requestBody.data_processing_options_country;
+        targetBody.data_processing_options_state = requestBody.data_processing_options_state;
+      }
+      const dispatch = await this.postToMetaWithRetry(targetUrl, targetBody);
+      const capiStatus = dispatch.ok ? 'success' : dispatch.status ? 'failed' : 'network_error';
+      const latencyMs = Date.now() - latencyStart;
+
+      await PixelEventReceiptService.finish(
+        link.id,
+        receiptEventId,
+        dispatch.ok ? 'succeeded' : 'failed',
+        capiStatus
+      );
+
+      destinationResults.push({
+        pixelId: destination.pixelId,
+        success: dispatch.ok,
+        capiFired: dispatch.ok,
+        eventsReceived: dispatch.ok ? dispatch.eventsReceived || 1 : 0,
+        error: dispatch.ok ? undefined : dispatch.error || 'Meta API dispatch failed',
+        latencyMs
+      });
+
+      setImmediate(async () => {
+        try {
+          await prisma.trafficPixelLog.create({
+            data: {
+              linkId: link.id,
+              userId: link.userId,
+              platform: 'meta',
+              pixelId: destination.pixelId,
+              eventId,
+              eventName,
+              deliverySource: destination.pixelId === cfg.masterPixelId ? 'hybrid_dedup' : 'capi_fanout',
+              browserFired,
+              capiFired: dispatch.ok,
+              capiStatus,
+              capiLatencyMs: latencyMs,
+              isBotFiltered: false,
+              ipAddress: clientIp || null,
+              userAgent: userAgent || null,
+              fbp: userData.fbp || null,
+              fbc: userData.fbc || null
+            }
+          });
+        } catch (logErr) {
+          console.error('[CapiDispatcherService.logError]', logErr);
+        }
+      });
+    }
+
+    const latencyMs = Date.now() - startTime;
+    const capiFired = destinationResults.some((result) => result.capiFired);
+    const allSucceeded = destinationResults.every((result) => result.success);
+    const eventsReceived = destinationResults.reduce((total, result) => total + (result.eventsReceived || 0), 0);
+    const errors = destinationResults
+      .filter((result) => !result.success && result.error)
+      .map((result) => `${result.pixelId}: ${result.error}`);
 
     return {
-      success: capiStatus === 'success',
+      success: allSucceeded,
       eventId,
-      browserFired: true,
-      capiFired: capiStatus === 'success',
+      browserFired,
+      capiFired,
       isBotFiltered: false,
       eventsReceived,
       latencyMs,
-      error: dispatchError
+      error: errors.length ? errors.join('; ') : undefined,
+      destinationResults
     };
   }
 }

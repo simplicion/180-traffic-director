@@ -87,16 +87,16 @@ const res = await fetch('https://api.180trafficdirector.pro/api/public/capture/Y
 
 const json = await res.json();
 if (window.fbq && json?.success) {
-  window.fbq('track', json.data.pixelEventName || 'Purchase', {
+  window.fbq('track', json.data.pixelEventName || 'Lead', {
     currency: 'INR',
     value: 2499,
     order_id: 'ORD-42001',
   }, { eventID: json.data.eventId || eventId });
 }`,
-    html: `<!-- Hosted HTML Form connected to 180 Server CAPI -->
+    html: `    <!-- Pre-payment lead form connected to 180 Server CAPI -->
 <form action="https://api.180trafficdirector.pro/api/public/capture/YOUR_FORM_ID" method="POST">
   <input type="text" name="_gotcha" style="display:none !important" tabindex="-1" autocomplete="off" />
-  <input type="hidden" name="_next" value="https://yourdomain.com/thank-you" />
+      <input type="hidden" name="_next" value="https://yourdomain.com/checkout" />
   <input type="text" name="first_name" placeholder="First Name" required />
   <input type="text" name="last_name" placeholder="Last Name" required />
   <input type="email" name="email" placeholder="Email Address" required />
@@ -105,7 +105,7 @@ if (window.fbq && json?.success) {
   <input type="text" name="postal_code" placeholder="PIN / ZIP Code" />
   <input type="number" name="amount" value="2499" />
   <input type="hidden" name="currency" value="INR" />
-  <button type="submit">Complete Purchase</button>
+  <button type="submit">Continue to checkout</button>
 </form>`,
   };
 
@@ -128,18 +128,18 @@ if (window.fbq && json?.success) {
         'Connect your credentials once in zero code. Access tokens are encrypted with AES-256-GCM at rest and masked on every dashboard read.',
       bullets: [
         'In 180 Forms: open Form Studio → Settings & Integrations → Meta Conversions API (Server Push) → enable Server Push.',
-        'Paste your Meta Pixel ID and CAPI Access Token, select your conversion event (Purchase, Lead, CompleteRegistration), Currency (INR/USD), Default Value, Country (IN), and Calling Code Prefix (91).',
-        'In Smart Links: open your link → Pixel Manager → Meta Conversions API (CAPI v22.0+) to link edge conversion events alongside your offer routing.',
+        'In 180 Forms, use Lead or CompleteRegistration for a successful pre-payment form submission. Purchase is reserved for a verified payment confirmation.',
+        'In Smart Links: configure the primary Pixel ID and token. Add secondary Pixel IDs under the browser pixel list, then enable CAPI per destination with its own token, event rules, and Test Event Code.',
       ],
     },
     {
       step: '03',
-      title: 'Capture High-EMQ Customer & Attribution Signals (9.0+)',
+      title: 'Capture Customer & Attribution Signals',
       summary:
-        'To raise Event Match Quality from ~6.1 to 9.0–10.0, capture normalized PII alongside unhashed browser click identifiers.',
+        'Send the supported customer and attribution signals that are available for the event. Meta reports the resulting Event Match Quality in Events Manager.',
       bullets: [
-        'Hashed Automatically (SHA-256): Email (em), Phone with country prefix (ph), First Name (fn), Last Name (ln), City (ct), State (st), Postal Code (zp), ISO Country (country), and External Submission ID (external_id).',
-        'Forwarded Unhashed per Meta Spec: client_ip_address, client_user_agent, _fbp browser cookie, and _fbc click parameter.',
+        'Hashed Automatically (SHA-256): Email (em), Phone (ph), First Name (fn), Last Name (ln), City (ct), State (st), Postal Code (zp), ISO Country (country), External ID (external_id), Gender (ge), and Date of Birth (db).',
+        'Passed Unhashed per Meta specification: Subscription ID (subscription_id), client_ip_address, client_user_agent, _fbp, and _fbc.',
         'Automatic _fbc Synthesis: If Meta’s _fbc cookie is blocked or missing, our backend automatically synthesizes fb.1.<timestamp_ms>.<fbclid> from URL query parameters.',
       ],
     },
@@ -149,8 +149,8 @@ if (window.fbq && json?.success) {
       summary:
         'Hosted forms (/f/[slug]) and Websites automatically initialize Meta Pixel and reuse the exact same event_id across client fbq() and server CAPI POST.',
       bullets: [
-        'Every submission generates a unique event_id shared between browser Pixel fbq(..., { eventID }) and the backend CAPI payload data[0].event_id.',
-        'Meta automatically deduplicates matching event_name + event_id pairs within 48 hours so conversions are never double-counted while preserving server attribution recovery.',
+        'Every form submission generates a unique event_id shared between browser Pixel fbq(..., { eventID }) and the backend CAPI payload data[0].event_id. Smart Link CAPI routing can send the event to the primary dataset and only those additional datasets whose event rules match.',
+        'Meta deduplicates matching browser/server events within each dataset when event_name and event_id match; configure each dataset’s own test code and verify it in Test Events.',
         'Redirect Flush Protection: When a form redirects to a custom Thank-You URL, the client briefly flushes analytics beacons for 150ms before navigating.',
       ],
     },
@@ -158,11 +158,11 @@ if (window.fbq && json?.success) {
       step: '05',
       title: 'Launch Ads with Smart Link Cloaking & Shielding',
       summary:
-        'Protect ad accounts and warm up campaigns before scaling daily Meta budget.',
+        'Use Smart Links for reliable routing and security while keeping the ad and landing-page experience consistent.',
       bullets: [
         'Attach your Custom CNAME subdomain or Edge Gateway to your Meta Ad destination URL and preserve ?fbclid={{fbclid}} plus UTM tokens.',
-        'Enable Ad-Reviewer ASN Isolation (Meta AS32934 / AS63293), Cloud Datacenter Shielding, WebDriver/GPU spoofing checks, and cellular carrier targeting inside Smart Link Threat Shield.',
-        'During initial ad review, enable Ad Review Warmup mode so moderators receive your compliant Safe Page while whitelisted operators can still verify the live offer.',
+        'Use rate limits and bot controls to reduce abusive traffic, but do not serve reviewers a different page from the one real ad-clicking customers see.',
+        'Keep the landing-page content and destination aligned with the ad and applicable Meta policies; use Smart Links for legitimate routing such as language or device compatibility.',
       ],
     },
     {
@@ -182,7 +182,9 @@ if (window.fbq && json?.success) {
     { key: 'em', label: 'Customer Email', handling: 'SHA-256 Hashed', format: 'Trimmed, lowercase UTF-8 (user@example.com)' },
     { key: 'ph', label: 'Mobile / Phone', handling: 'SHA-256 Hashed', format: 'Digits only with calling prefix (e.g. 919820011223)' },
     { key: 'fn / ln', label: 'First & Last Name', handling: 'SHA-256 Hashed', format: 'Split from full name if separate fields omitted; lowercase alpha' },
-    { key: 'ct / st / zp / country', label: 'City, State, PIN/ZIP, Country', handling: 'SHA-256 Hashed', format: 'Normalized city, 2-char state/country ISO, 5-digit US or compact PIN' },
+    { key: 'ct / st / zp / country', label: 'City, State, PIN/ZIP, Country', handling: 'SHA-256 Hashed', format: 'Unicode letters normalized, US state abbreviations and ZIP+4 supported, country mapped to ISO alpha-2' },
+    { key: 'ge / db', label: 'Gender and Date of Birth', handling: 'SHA-256 Hashed', format: 'Gender normalized to f/m; date of birth normalized to YYYYMMDD' },
+    { key: 'subscription_id', label: 'Subscription ID', handling: 'Sent Unhashed', format: 'Passed as the integration-provided subscription identifier' },
     { key: 'external_id', label: 'Submission / Order Ref', handling: 'SHA-256 Hashed', format: 'Unique submission UUID bound to transaction' },
     { key: 'fbc / fbclid', label: 'Meta Click ID', handling: 'Sent Unhashed', format: '_fbc cookie or auto-synthesized fb.1.<ms>.<fbclid>' },
     { key: 'fbp', label: 'Meta Browser ID', handling: 'Sent Unhashed', format: '_fbp cookie dropped automatically on hosted forms & sites' },
@@ -215,7 +217,7 @@ if (window.fbq && json?.success) {
               How to Integrate Meta Ads with 180 Traffic Director
             </h1>
             <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-3xl">
-              Complete step-by-step setup for media buyers and engineers: push hashed customer purchases directly to Meta Conversions API, synchronize <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-white/10">event_id</code> deduplication, raise Event Match Quality above 9.0, and shield campaigns from reviewer bots.
+              Complete setup for media buyers and engineers: send configured customer and event data to Meta Conversions API, synchronize browser/server <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-white/10">event_id</code> values, and inspect Event Match Quality in Events Manager.
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-3">
               {isAuthenticated ? (
@@ -252,7 +254,7 @@ if (window.fbq && json?.success) {
           <div className="mx-auto max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { icon: ShieldCheck, title: 'AES-256-GCM Token Vault', desc: 'CAPI tokens are encrypted before database storage and masked in UI responses.' },
-              { icon: Activity, title: '9.0+ EMQ Match Signals', desc: 'Hashes 9 PII keys via SHA-256 and synthesizes _fbc automatically from fbclid.' },
+              { icon: Activity, title: 'Expanded Match Signals', desc: 'Normalizes available customer and attribution signals and hashes eligible identifiers server-side.' },
               { icon: Layers, title: 'Dual Event Deduplication', desc: 'Identical event_id sent on browser Pixel and non-blocking server POST.' },
               { icon: Sliders, title: 'Submission Delivery Audit', desc: 'Every form lead logs capiStatus, eventsReceived, and dispatch latency.' },
             ].map((card) => (
@@ -309,6 +311,111 @@ if (window.fbq && json?.success) {
                 </ul>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* Universal Async Tag Journey */}
+        <section className="py-12 px-4 sm:px-6 max-w-5xl mx-auto">
+          <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-5">
+            <div>
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400 mb-1">
+                Universal Async Tag
+              </p>
+              <h2 className="text-xl sm:text-2xl font-bold text-zinc-950 dark:text-white">
+                One Script Across the Full Customer Journey
+              </h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-2">
+                Add the generated <code className="font-mono text-xs">&lt;script src=&quot;.../pixel/{'{slug}'}.js&quot; async&gt;&lt;/script&gt;</code> to each page where the configured events should run. SPA route changes are monitored by the same tag.
+              </p>
+            </div>
+            <ol className="grid gap-3 sm:grid-cols-2">
+              {[
+                ['1. Arrival', 'Captures PageView, click IDs, first-party browser identifiers, and the configured client signals.'],
+                ['2. Product engagement', 'After the configured dwell/scroll threshold, ViewContent can include product metadata from JSON-LD, Open Graph, and URL parameters.'],
+                ['3. Funnel actions', 'Configured intent, click, form, and route triggers cover cart, wishlist, checkout, payment, contact, and industry-specific events.'],
+                ['4. Form and confirmation', 'Form values can be retained for later funnel events; thank-you and order routes can send revenue data, with order-ID refresh protection.'],
+                ['5. Hybrid dispatch', 'Browser and server events share an event ID. The beacon uses text/plain JSON so sendBeacon avoids a JSON preflight; the server normalizes and hashes supported identifiers.']
+              ].map(([title, detail]) => (
+                <li key={title} className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.02] p-4">
+                  <h3 className="text-sm font-bold text-zinc-950 dark:text-white">{title}</h3>
+                  <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400 mt-1">{detail}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+              Install the tag on every page you control where browser events should run (or once in the shared site template). A third-party hosted checkout is a different origin: this tag cannot execute there unless that provider allows installation. Configure the thank-you page to be shown only after successful payment, but treat the page event as browser tracking—not payment proof. A verified server confirmation must update the form’s payment state and dispatch the authoritative Purchase event. Do not trust query-string amounts or order IDs by themselves.
+            </p>
+            <div className="rounded-xl border border-primary-200/70 dark:border-primary-500/20 bg-primary-50/60 dark:bg-primary-500/5 p-4 space-y-2">
+              <h3 className="text-sm font-bold text-zinc-950 dark:text-white">Gateway-neutral signed payment confirmation</h3>
+              <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                In the Form Editor’s Integrations tab, generate a payment signing secret and store it only on your backend. After your backend verifies a provider event, POST the canonical JSON payload below to the displayed callback URL. <code className="font-mono">payment.pending</code> and <code className="font-mono">payment.failed</code> update payment status without sending Purchase; only <code className="font-mono">payment.succeeded</code> or <code className="font-mono">payment.captured</code> mark the record paid and send Purchase. The callback rejects stale signatures (over five minutes). Meta delivery status does not decide whether the form is paid.
+              </p>
+              <pre className="overflow-x-auto rounded-lg bg-zinc-950 p-3 text-[11px] leading-relaxed text-zinc-100"><code>{`{
+  "event": "payment.succeeded",
+  "data": {
+    "id": "provider-event-id",
+    "provider": "your-gateway",
+    "amount": 49.99,
+    "currency": "USD",
+    "customer": { "email": "buyer@example.com", "phone": "+15551234567" },
+    "metadata": {
+      "trafficDirectorSlug": "your-smart-link",
+      "trafficDirectorSubmissionId": "submission-id-from-form-response",
+      "orderId": "verified-provider-order-id",
+      "eventSourceUrl": "https://shop.example/thank-you"
+    }
+  }
+}`}</code></pre>
+              <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                Sign <code className="font-mono">timestamp + "." + exactRawJsonBody</code> with HMAC-SHA256 using the form’s secret. Send the Unix timestamp in <code className="font-mono">X-TD-Payment-Timestamp</code> and the lowercase hex digest in <code className="font-mono">X-TD-Payment-Signature</code>. On a retry, generate a fresh timestamp and signature. Always use your provider’s server-side webhook/API to confirm payment before calling this endpoint; never sign browser input.
+              </p>
+            </div>
+            <div className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.02] p-4 space-y-2">
+              <h3 className="text-sm font-bold text-zinc-950 dark:text-white">Multiple CAPI datasets</h3>
+              <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                The primary Pixel uses the primary CAPI token and event list. Each enabled secondary destination has its own encrypted token, event-name rules, and optional dataset-specific Test Event Code. Browser tracking and server CAPI routing are independent: a secondary Pixel can receive browser events without being enabled for CAPI. Delivery and quality results are tracked per dataset.
+              </p>
+            </div>
+            <div className="rounded-xl border border-primary-200/70 dark:border-primary-500/20 bg-primary-50/60 dark:bg-primary-500/5 p-4 space-y-2">
+              <h3 className="text-sm font-bold text-zinc-950 dark:text-white">180Pay server-confirmed Purchase events</h3>
+              <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                The handler expects JSON with a signed <code className="font-mono">payment.succeeded</code> or <code className="font-mono">payment.captured</code> event at <code className="font-mono">https://&lt;API_HOST&gt;/api/v1/traffic-director/pixel/180pay/webhook</code>, using <code className="font-mono">X-180-Signature</code> and optional <code className="font-mono">X-180-Timestamp</code> headers. Set the webhook secret as <code className="font-mono">TRAFFIC_DIRECTOR_PIXEL_WEBHOOK_SECRET</code> in server-side secret storage (keep it separate from the platform billing webhook secret). Include <code className="font-mono">metadata.trafficDirectorSlug</code>, <code className="font-mono">metadata.orderId</code> (the exact same order ID the confirmation page exposes as <code className="font-mono">order_id</code> or <code className="font-mono">txnid</code>), and <code className="font-mono">metadata.eventSourceUrl</code>; the signed event must also include a positive <code className="font-mono">data.amount</code> and three-letter <code className="font-mono">data.currency</code>.
+              </p>
+              <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                If the form response contains a <code className="font-mono">submissionId</code>, pass it to the signed webhook as <code className="font-mono">metadata.trafficDirectorSubmissionId</code> to mark that form record paid and show its verified amount, currency, order, and paid time in the dashboard. The ID is optional for pixel-only Purchase tracking. Payment status is recorded from the verified webhook independently of Meta delivery success. The tag and webhook derive the same order-based event ID, allowing Meta browser/server deduplication and the server receipt guard to work together. Customer fields in the saved form submission and signed <code className="font-mono">data.customer</code> or payment metadata can enrich CAPI. This handler is specific to 180Pay; Stripe, Razorpay, Cashfree, and PayU need their own signed webhook adapters.
+              </p>
+              <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                Confirm that your 180Pay webhook configuration supports this exact payload and signature-header contract before enabling it in production; adapt the mapping if the provider sends a different format.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="px-4 sm:px-6 max-w-5xl mx-auto">
+          <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-3">
+            <p className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400">
+              Meta Dataset Quality
+            </p>
+            <h2 className="text-xl font-bold text-zinc-950 dark:text-white">
+              Meta-reported health metrics
+            </h2>
+            <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              The Pixels tab can request per-event Event Match Quality, Event Coverage, event-ID deduplication coverage, and upload frequency from Meta’s Dataset Quality API. These values come from Meta; the separate 30-day local estimates are not substitutes for Meta’s metrics. Meta may omit metrics until it has enough event data.
+            </p>
+            <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Dataset Quality access requires permission to use the dataset and the Meta app permissions documented by Meta (including <code className="font-mono text-xs">ads_read</code> and either <code className="font-mono text-xs">ads_management</code> or <code className="font-mono text-xs">business_management</code>). The API version defaults to <code className="font-mono text-xs">v27.0</code> and can be set with <code className="font-mono text-xs">META_DATASET_QUALITY_API_VERSION</code>. Token-health checks use <code className="font-mono text-xs">META_APP_ID</code> and <code className="font-mono text-xs">META_APP_SECRET</code> from server-side secret storage; never place app credentials in browser code.
+            </p>
+            <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              A saved Meta Test Event Code is sent only by the authenticated diagnostic action. Normal production events do not include the test code.
+            </p>
+            <a
+              href="https://developers.facebook.com/documentation/ads-commerce/conversions-api/dataset-quality-api"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex text-sm font-semibold text-primary-600 dark:text-primary-400 hover:underline"
+            >
+              Read Meta’s Dataset Quality API documentation
+            </a>
           </div>
         </section>
 

@@ -210,7 +210,9 @@ export class FormsService {
       safeRest.metaCapi = {
         enabled: Boolean(safeRest.metaCapi.enabled),
         pixelId: safeRest.metaCapi.pixelId || '',
-        eventName: safeRest.metaCapi.eventName || safeRest.pixelEventName || 'Lead',
+        eventName: FormCapiService.getFormSubmissionEventName(
+          safeRest.metaCapi.eventName || safeRest.pixelEventName || 'Lead'
+        ),
         currency: safeRest.metaCapi.currency || 'INR',
       };
     }
@@ -429,7 +431,9 @@ export class FormsService {
         formId: form.id,
         submissionId: submission.id,
         formName: form.title,
-        metaCapi: settings.metaCapi,
+        metaCapi: settings.metaCapi
+          ? { ...settings.metaCapi, eventName: effectiveEventName }
+          : undefined,
         fallbackEventName: effectiveEventName,
         eventId,
         eventTimeUnix: Math.floor(new Date(submission.submittedAt || Date.now()).getTime() / 1000),
@@ -535,8 +539,9 @@ export class FormsService {
       }
     });
 
+    const { paymentWebhookSecretEnc: _paymentWebhookSecretEnc, ...safeForm } = form;
     return {
-      ...form,
+      ...safeForm,
       settings: FormCapiService.sanitizeSettingsForClient(form.settings)
     };
   }
@@ -559,8 +564,10 @@ export class FormsService {
       const submissions = f._count?.submissions || 0;
       const views = f.viewsCount || 0;
       const conversionRate = views > 0 ? Number(((submissions / views) * 100).toFixed(1)) : 0;
+      const { paymentWebhookSecretEnc, ...safeForm } = f;
       return {
-        ...f,
+        ...safeForm,
+        hasPaymentWebhookSecret: Boolean(paymentWebhookSecretEnc),
         settings: FormCapiService.sanitizeSettingsForClient(f.settings),
         conversionRate,
         apiKey: f.apiKey || null
@@ -622,8 +629,10 @@ export class FormsService {
       pageId: (f.validation as any)?.pageId || (f.options as any)?.pageId || 'page_1'
     }));
 
+    const { paymentWebhookSecretEnc, ...safeForm } = form;
     return {
-      ...form,
+      ...safeForm,
+      hasPaymentWebhookSecret: Boolean(paymentWebhookSecretEnc),
       settings: FormCapiService.sanitizeSettingsForClient(form.settings),
       fields: mappedFields,
       conversionRate
@@ -733,8 +742,10 @@ export class FormsService {
     if (updatedForm.slug) this.invalidateFormCache(updatedForm.slug);
     if (updatedForm.formCode) this.invalidateFormCache(updatedForm.formCode);
 
+    const { paymentWebhookSecretEnc, ...safeUpdatedForm } = updatedForm;
     return {
-      ...updatedForm,
+      ...safeUpdatedForm,
+      hasPaymentWebhookSecret: Boolean(paymentWebhookSecretEnc),
       settings: FormCapiService.sanitizeSettingsForClient(updatedForm.settings),
       fields: updatedForm.fields.map((f: any) => ({
         ...f,
@@ -763,6 +774,44 @@ export class FormsService {
     });
     this.invalidateFormCache(form.id);
     return updated.apiKey;
+  }
+
+  static async rotatePaymentWebhookSecret(id: string, userId?: string) {
+    const effectiveUserId = this.requireUserId(userId);
+    const form = await db.form.findFirst({
+      where: {
+        OR: [{ id }, { slug: id }, { formCode: id }],
+        userId: effectiveUserId
+      },
+      select: { id: true }
+    });
+    if (!form) {
+      throw new Error('No form found with that ID');
+    }
+
+    const secret = `tdpay_${crypto.randomBytes(32).toString('hex')}`;
+    await db.form.update({
+      where: { id: form.id },
+      data: { paymentWebhookSecretEnc: FormCapiService.encryptToken(secret) }
+    });
+    this.invalidateFormCache(form.id);
+    return secret;
+  }
+
+  static async getPaymentWebhookSecretForPublicSlug(slug: string) {
+    const form = await db.form.findFirst({
+      where: { OR: [{ slug }, { formCode: slug }, { id: slug }] },
+      select: { id: true, paymentWebhookSecretEnc: true }
+    });
+    if (!form) {
+      throw new Error('Form not found');
+    }
+
+    const secret = FormCapiService.decryptToken(form.paymentWebhookSecretEnc);
+    if (!secret) {
+      throw new Error('Payment webhook is not configured for this form');
+    }
+    return { formId: form.id, secret };
   }
 
   static async deleteForm(id: string, userId?: string) {
@@ -932,7 +981,11 @@ export class FormsService {
     });
 
     const fieldHeaders = form.fields.map((f: any) => f.label.replace(/"/g, '""'));
-    const headers = ['Submission ID', 'Date & Time', 'Status', ...fieldHeaders, 'IP Address', 'Referrer', 'Event ID', 'Meta CAPI Status'];
+    const headers = [
+      'Submission ID', 'Date & Time', 'Lead Status', ...fieldHeaders,
+      'IP Address', 'Referrer', 'Event ID', 'Meta CAPI Status',
+      'Payment Status', 'Payment Order ID', 'Payment Provider', 'Payment Amount', 'Payment Currency', 'Paid At'
+    ];
 
     const escapeCsv = (val: any) => {
       let str = String(val ?? '');
@@ -961,7 +1014,13 @@ export class FormsService {
         escapeCsv(sub.ipAddress || ''),
         escapeCsv(sub.referrer || ''),
         escapeCsv(sub.eventId || ''),
-        escapeCsv(sub.capiStatus || '')
+        escapeCsv(sub.capiStatus || ''),
+        escapeCsv(sub.paymentStatus || 'not_started'),
+        escapeCsv(sub.paymentOrderId || ''),
+        escapeCsv(sub.paymentProvider || ''),
+        escapeCsv(sub.paymentAmount?.toString() || ''),
+        escapeCsv(sub.paymentCurrency || ''),
+        escapeCsv(sub.paidAt ? new Date(sub.paidAt).toISOString() : '')
       ].join(',');
     });
 
@@ -1095,8 +1154,9 @@ export class FormsService {
       pageId: (f.validation as any)?.pageId || (f.options as any)?.pageId || 'page_1'
     }));
 
+    const { paymentWebhookSecretEnc: _paymentWebhookSecretEnc, ...safeForm } = form;
     return {
-      ...form,
+      ...safeForm,
       settings: this.sanitizePublicFormSettings(form.settings),
       fields: mappedFields
     };
@@ -1231,6 +1291,7 @@ export class FormsService {
         ipAddress: meta?.ipAddress || null,
         userAgent: meta?.userAgent || null,
         referrer: meta?.referrer || null,
+        paymentOrderId: capiSignals.orderId || null,
         values: {
           create: submissionValues
         }
@@ -1283,10 +1344,11 @@ export class FormsService {
     const fbclid = meta?.fbclid || (typeof values._fbclid === 'string' ? values._fbclid : typeof values.fbclid === 'string' ? values.fbclid : undefined);
     const resolvedFbc = meta?.fbc || FormCapiService.synthesizeFbc(fbclid);
     const resolvedEventSourceUrl = meta?.eventSourceUrl || meta?.referrer || undefined;
-    const effectiveEventName =
+    const effectiveEventName = FormCapiService.getFormSubmissionEventName(
       settings.metaCapi?.enabled && settings.metaCapi?.eventName
         ? settings.metaCapi.eventName
-        : settings.pixelEventName || 'Lead';
+        : settings.pixelEventName || 'Lead'
+    );
 
     this.queueCapiDispatch({
       form,
@@ -1623,10 +1685,11 @@ export class FormsService {
       meta?.referrer ||
       meta?.origin ||
       undefined;
-    const effectiveEventName =
+    const effectiveEventName = FormCapiService.getFormSubmissionEventName(
       settings.metaCapi?.enabled && settings.metaCapi?.eventName
         ? settings.metaCapi.eventName
-        : settings.pixelEventName || 'Lead';
+        : settings.pixelEventName || 'Lead'
+    );
 
     this.queueCapiDispatch({
       form,

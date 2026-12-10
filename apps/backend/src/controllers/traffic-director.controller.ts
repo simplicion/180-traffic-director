@@ -6,7 +6,10 @@ import {
   ThreatIntelligenceService,
   TorExitSyncService,
   TrafficDirectorBillingService,
-  PixelManagerService
+  PixelManagerService,
+  CapiDispatcherService,
+  PixelPaymentWebhookService,
+  PixelPaymentWebhookError
 } from '@workspace/traffic-director';
 import { PublicRoutingController } from './public-routing.controller';
 
@@ -804,6 +807,105 @@ export class TrafficDirectorController {
     } catch (error: any) {
       console.error('[TrafficDirectorController.getPixelLogs]', error);
       return res.status(500).json({ success: false, error: error.message || 'Failed to fetch pixel logs' });
+    }
+  }
+
+  static async getPixelHealthMetrics(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const metrics = await PixelManagerService.getPixelHealthMetrics(req.params.linkId, userId);
+      if (!metrics) {
+        return res.status(404).json({ success: false, error: 'Pixel configuration not found' });
+      }
+      return res.json({ success: true, data: metrics });
+    } catch (error: any) {
+      console.error('[TrafficDirectorController.getPixelHealthMetrics]', error);
+      return res.status(500).json({ success: false, error: error.message || 'Failed to fetch pixel health metrics' });
+    }
+  }
+
+  static async sendPixelTestEvent(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const { prisma } = require('@workspace/db');
+      const link = await prisma.trafficLink.findFirst({
+        where: { id: req.params.linkId, userId },
+        include: { pixelConfig: true }
+      });
+      if (!link || !link.pixelConfig) {
+        return res.status(404).json({ success: false, error: 'Pixel configuration not found' });
+      }
+
+      const config = link.pixelConfig;
+      const additionalTestTarget = Array.isArray(config.capiDestinations)
+        ? config.capiDestinations.some((target: any) =>
+          target?.enabled === true &&
+          typeof target.pixelId === 'string' &&
+          Boolean(target.tokenEnc) &&
+          Boolean(target.testEventCode)
+        )
+        : false;
+      if (
+        config.activePlatform === 'google' ||
+        !config.masterPixelId ||
+        !config.enableCapi ||
+        !(config.capiTokenEnc && config.testEventCode) &&
+        !additionalTestTarget
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: 'Enable CAPI and configure at least one destination with an access token and its dataset Test Event Code'
+        });
+      }
+
+      const eventName = typeof req.body?.eventName === 'string' ? req.body.eventName.trim() : 'Lead';
+      if (!/^[A-Za-z][A-Za-z0-9 _-]{0,49}$/.test(eventName)) {
+        return res.status(400).json({ success: false, error: 'Event name must be 1-50 characters and start with a letter' });
+      }
+
+      const result = await CapiDispatcherService.ingestAndDispatch({
+        slug: link.slug,
+        eventName,
+        eventId: `test_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+        eventSourceUrl: link.fallbackUrl,
+        customData: { content_name: 'Pixel Manager Test Event', currency: 'USD', value: 0 },
+        userData: {},
+        browserFired: false,
+        testEventCode: config.testEventCode || undefined,
+        isTestEvent: true
+      });
+      return res.status(result.success ? 200 : 502).json(result);
+    } catch (error: any) {
+      console.error('[TrafficDirectorController.sendPixelTestEvent]', error);
+      return res.status(500).json({ success: false, error: error.message || 'Failed to send pixel test event' });
+    }
+  }
+
+  static async handlePixel180PayWebhook(req: Request, res: Response) {
+    const rawBody = Buffer.isBuffer((req as any).rawBody)
+      ? (req as any).rawBody.toString('utf8')
+      : '';
+    const signatureHeader = req.headers['x-180-signature'];
+    const timestampHeader = req.headers['x-180-timestamp'];
+    const signature = typeof signatureHeader === 'string' ? signatureHeader : '';
+    const timestamp = typeof timestampHeader === 'string' ? timestampHeader : undefined;
+
+    try {
+      const result = await PixelPaymentWebhookService.handle(rawBody, signature, timestamp);
+      const dispatch = result.dispatch as { success?: boolean } | undefined;
+      const success = dispatch?.success !== false;
+      return res.status(success ? 200 : 502).json({
+        success,
+        result,
+        ...(success ? {} : { error: 'Payment verified, but Meta Purchase delivery failed.' })
+      });
+    } catch (error: unknown) {
+      const statusCode = error instanceof PixelPaymentWebhookError
+        ? error.statusCode
+        : 500;
+      const message = error instanceof Error ? error.message : 'Webhook processing failed';
+      console.error('[TrafficDirectorController.handlePixel180PayWebhook]', message);
+      return res.status(statusCode).json({ success: false, error: message });
     }
   }
 }

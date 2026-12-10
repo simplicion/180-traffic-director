@@ -22,6 +22,46 @@ interface LinkPixelTabProps {
   onUpdated?: () => void;
 }
 
+interface MetaDatasetQualityEvent {
+  eventName: string;
+  eventMatchQualityScore: number | null;
+  eventCoveragePct: number | null;
+  eventIdDedupCoveragePct: number | null;
+  dataFreshness: string | null;
+}
+
+interface PixelHealthMetrics {
+  eventMatchSignalCoveragePct: number;
+  deduplicationRatePct: number;
+  dataFreshnessMs: number | null;
+  eventCoveragePct: number;
+  eventsReceived: number;
+  metaDatasetQuality?: {
+    status: 'available' | 'unavailable';
+    apiVersion: string;
+    events: MetaDatasetQualityEvent[];
+    error?: string;
+  };
+  metaDatasetQualityDestinations?: Array<{
+    pixelId: string;
+    status: 'available' | 'unavailable';
+    apiVersion: string;
+    events: MetaDatasetQualityEvent[];
+    error?: string;
+  }>;
+}
+
+interface CapiDestinationState {
+  pixelId: string;
+  accessToken: string;
+  hasAccessToken: boolean;
+  accessTokenMasked: string;
+  testEventCode: string;
+  hasTestEventCode: boolean;
+  eventNames: string[];
+  enabled: boolean;
+}
+
 export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelTabProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,6 +86,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const [newBackupId, setNewBackupId] = useState('');
   const [capiToken, setCapiToken] = useState('');
   const [hasCapiToken, setHasCapiToken] = useState(false);
+  const [masterCapiEventNames, setMasterCapiEventNames] = useState<string[]>(['*']);
+  const [capiDestinations, setCapiDestinations] = useState<CapiDestinationState[]>([]);
   const [testEventCode, setTestEventCode] = useState('');
   const [enableCapi, setEnableCapi] = useState(true);
   const [enableLdu, setEnableLdu] = useState(false);
@@ -73,6 +115,9 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const [logs, setLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [simulating, setSimulating] = useState(false);
+  const [healthMetrics, setHealthMetrics] = useState<PixelHealthMetrics | null>(null);
+  const [loadingHealth, setLoadingHealth] = useState(false);
+  const [selectedTestEvent, setSelectedTestEvent] = useState('Lead');
 
   // New Event Modal / Input State
   const [newEventName, setNewEventName] = useState('Purchase');
@@ -90,10 +135,25 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
       const res = await api.get(`/api/v1/traffic-director/links/${linkId}/pixel`);
       const cfg = res.data?.data;
       if (cfg) {
-        setActivePlatform('both');
+        setActivePlatform(cfg.activePlatform || 'both');
         // Meta
         setMasterPixelId(cfg.masterPixelId || '');
         setBackupPixelIds(cfg.backupPixelIds || []);
+        const savedCapiDestinations = cfg.capiDestinations || [];
+        setCapiDestinations((cfg.backupPixelIds || []).map((pixelId: string) => {
+          const destination = savedCapiDestinations.find((item: any) => item.pixelId === pixelId);
+          return {
+          pixelId,
+          accessToken: '',
+          hasAccessToken: Boolean(destination?.hasAccessToken),
+          accessTokenMasked: destination?.accessTokenMasked || '',
+          testEventCode: destination?.testEventCode || '',
+          hasTestEventCode: Boolean(destination?.hasTestEventCode),
+          eventNames: destination?.eventNames?.length ? destination.eventNames : ['*'],
+          enabled: Boolean(destination?.enabled)
+          };
+        }));
+        setMasterCapiEventNames(cfg.masterCapiEventNames?.length ? cfg.masterCapiEventNames : ['*']);
         setHasCapiToken(Boolean(cfg.hasCapiToken));
         setTestEventCode(cfg.testEventCode || '');
         setEnableCapi(cfg.enableCapi !== false);
@@ -144,10 +204,23 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
     }
   };
 
+  const fetchHealthMetrics = async () => {
+    try {
+      setLoadingHealth(true);
+      const res = await api.get(`/api/v1/traffic-director/links/${linkId}/pixel/health`);
+      setHealthMetrics(res.data?.data || null);
+    } catch (err) {
+      toast.error('Failed to load CAPI health metrics');
+    } finally {
+      setLoadingHealth(false);
+    }
+  };
+
   useEffect(() => {
     if (linkId) {
       fetchPixelConfig();
       fetchLogs();
+      fetchHealthMetrics();
     }
   }, [linkId]);
 
@@ -163,11 +236,25 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
       return;
     }
     setBackupPixelIds([...backupPixelIds, clean]);
+    setCapiDestinations([
+      ...capiDestinations,
+      {
+        pixelId: clean,
+        accessToken: '',
+        hasAccessToken: false,
+        accessTokenMasked: '',
+        testEventCode: '',
+        hasTestEventCode: false,
+        eventNames: ['*'],
+        enabled: false
+      }
+    ]);
     setNewBackupId('');
   };
 
   const handleRemoveBackupPixel = (idToRemove: string) => {
     setBackupPixelIds(backupPixelIds.filter(id => id !== idToRemove));
+    setCapiDestinations(capiDestinations.filter(destination => destination.pixelId !== idToRemove));
   };
 
   const handleAddEvent = () => {
@@ -240,6 +327,14 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         masterPixelId: masterPixelId.trim() || undefined,
         backupPixelIds,
         capiToken: capiToken.trim() || undefined,
+        masterCapiEventNames,
+        capiDestinations: capiDestinations.map(({ pixelId, accessToken, testEventCode, eventNames, enabled }) => ({
+          pixelId,
+          accessToken: accessToken.trim() || undefined,
+          testEventCode: testEventCode.trim() || undefined,
+          eventNames,
+          enabled
+        })),
         testEventCode: testEventCode.trim() || null,
         enableCapi,
         enableLdu,
@@ -260,6 +355,22 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
       if (capiToken) {
         setHasCapiToken(true);
         setCapiToken('');
+      }
+      if (capiDestinations.some((destination) => destination.accessToken)) {
+        setCapiDestinations((current) => current.map((destination) => ({
+          ...destination,
+          hasAccessToken: destination.hasAccessToken || Boolean(destination.accessToken),
+          accessTokenMasked: destination.accessToken
+            ? `••••${destination.accessToken.slice(-4)}`
+            : destination.accessTokenMasked,
+          hasTestEventCode: destination.hasTestEventCode || Boolean(destination.testEventCode),
+          accessToken: ''
+        })));
+      } else if (capiDestinations.some((destination) => destination.testEventCode)) {
+        setCapiDestinations((current) => current.map((destination) => ({
+          ...destination,
+          hasTestEventCode: destination.hasTestEventCode || Boolean(destination.testEventCode)
+        })));
       }
       if (isManual) {
         toast.success('Universal Advertising Pixel configuration saved!');
@@ -302,6 +413,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
     masterPixelId,
     backupPixelIds,
     capiToken,
+    masterCapiEventNames,
+    capiDestinations,
     testEventCode,
     enableCapi,
     enableLdu,
@@ -319,45 +432,38 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   ]);
 
   const handleSendTestEvent = async () => {
-    if (!masterPixelId && !googleConversionId) {
-      toast.error('Configure and save a Meta Pixel ID or Google Conversion ID first');
+    const hasTestableDestination =
+      (hasCapiToken && Boolean(testEventCode.trim())) ||
+      capiDestinations.some((destination) =>
+        destination.enabled &&
+        (destination.hasAccessToken || Boolean(destination.accessToken.trim())) &&
+        (destination.hasTestEventCode || Boolean(destination.testEventCode.trim()))
+      );
+    if (
+      !masterPixelId ||
+      activePlatform === 'google' ||
+      !enableCapi ||
+      !hasTestableDestination
+    ) {
+      toast.error('Enable CAPI and configure a destination token plus its Meta Test Event Code first');
       return;
     }
 
     try {
       setSimulating(true);
-      const res = await api.post('/api/v1/traffic-director/pixel/event', {
-        slug: linkData.slug,
-        eventName: 'Lead',
-        eventId: 'test_evt_' + Date.now(),
-        eventSourceUrl: window.location.href,
-        customData: {
-          content_name: 'Test Verification Event',
-          currency: 'USD',
-          value: 49.99
-        },
-        userData: {
-          email: 'test.verification@example.com',
-          phone: '+15551234567',
-          firstName: 'Alex',
-          lastName: 'Morgan',
-          city: 'Austin',
-          state: 'TX',
-          postalCode: '78701',
-          country: 'US'
-        },
-        isBot: false
+      const res = await api.post(`/api/v1/traffic-director/links/${linkId}/pixel/test`, {
+        eventName: selectedTestEvent
       });
 
       if (res.data?.success) {
         if (res.data?.capiFired) {
-          toast.success('Test conversion dispatched via Meta CAPI! Check Meta Events Manager.');
-        } else if (!hasCapiToken) {
-          toast.success('Test event logged. To forward to Meta Events Manager via server-to-server CAPI, add your Meta API Token below.');
+          const targets = res.data?.destinationResults?.filter((item: any) => item.success && !item.skipped).length;
+          toast.success(`Test event dispatched to ${targets || 1} CAPI destination${targets === 1 ? '' : 's'}. Check each dataset in Meta Events Manager.`);
         } else {
-          toast.success('Test conversion processed.');
+          toast.error('No configured CAPI destination received this event. Check event routing and Test Event Codes.');
         }
         fetchLogs();
+        fetchHealthMetrics();
       } else {
         toast.error(res.data?.error || 'Test event failed');
       }
@@ -375,6 +481,19 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const pixelScriptSrc = buildPixelScriptUrl(linkData?.slug || '');
   const pixelScriptSnippet = `<script src="${pixelScriptSrc}" async></script>`;
   const enabledEventsCount = events.filter((e) => e.isEnabled !== false).length + (trackPageViews ? 1 : 0);
+  const testEventOptions = Array.from(new Set([
+    ...META_STANDARD_EVENTS.map((event) => event.name),
+    ...events.map((event) => event.eventName).filter(Boolean)
+  ])).map((eventName) => ({ value: eventName, label: eventName }));
+  const freshnessLabel = healthMetrics?.dataFreshnessMs == null
+    ? 'No events'
+    : healthMetrics.dataFreshnessMs < 1000
+      ? 'Just now'
+      : healthMetrics.dataFreshnessMs < 60000
+        ? `${Math.floor(healthMetrics.dataFreshnessMs / 1000)}s`
+        : healthMetrics.dataFreshnessMs < 3600000
+          ? `${Math.floor(healthMetrics.dataFreshnessMs / 60000)}m`
+          : `${Math.floor(healthMetrics.dataFreshnessMs / 3600000)}h`;
 
   const handleCopyPixelScript = async () => {
     try {
@@ -411,7 +530,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
               )}
             </div>
             <p className="text-[11.5px] text-gray-600 dark:text-gray-400 leading-relaxed">
-              Paste this single async tag inside <code className="font-mono text-violet-600 dark:text-violet-400">&lt;head&gt;</code> on every Offer, Checkout, and Thank-You page where you want Meta &amp; Google to track data. All Pixel IDs and checked events sync automatically.
+              Install this async tag once in the shared <code className="font-mono text-violet-600 dark:text-violet-400">&lt;head&gt;</code> for every controlled page you want to track. Browser events go to configured Pixel IDs; server CAPI events go only to enabled destinations whose event rules match.
             </p>
           </div>
 
@@ -537,7 +656,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                       <Code2 className="w-4 h-4 text-violet-500" />
                       Meta Pixel ID Configuration
                     </h4>
-                    <p className="text-[11px] text-gray-500">Configure master ad set pixel and backup audit pixels</p>
+                    <p className="text-[11px] text-gray-500">Browser events can reach each configured Pixel ID; CAPI targets are configured separately below.</p>
                   </div>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20">
                     fbevents.js v2.0
@@ -656,6 +775,88 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                         {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Primary Pixel CAPI events
+                    </label>
+                    <input
+                      type="text"
+                      value={masterCapiEventNames.join(', ')}
+                      onChange={(e) => {
+                        const value = e.target.value.trim();
+                        setMasterCapiEventNames(value === '*'
+                          ? ['*']
+                          : value.split(',').map((name) => name.trim()).filter(Boolean));
+                      }}
+                      placeholder="* for all events, or e.g. Lead, Purchase"
+                      aria-label="Primary Pixel CAPI event routing"
+                      className="w-full px-3 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-gray-200 dark:border-zinc-800 p-3">
+                    <div>
+                      <h5 className="text-xs font-semibold text-gray-800 dark:text-gray-200">Additional CAPI destinations</h5>
+                      <p className="text-[11px] text-gray-500">Each destination uses its own encrypted access token and can receive selected events.</p>
+                    </div>
+                    {capiDestinations.length === 0 ? (
+                      <p className="text-[11px] text-gray-500">Add a secondary Pixel ID above to configure another CAPI destination.</p>
+                    ) : capiDestinations.map((destination) => (
+                      <div key={destination.pixelId} className="space-y-2 rounded-lg bg-gray-50 dark:bg-zinc-800/60 p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs font-mono font-semibold text-gray-800 dark:text-gray-200">{destination.pixelId}</span>
+                          <label className="flex items-center gap-2 text-[11px] font-medium text-gray-700 dark:text-gray-300">
+                            <input
+                              type="checkbox"
+                              checked={destination.enabled}
+                              onChange={(e) => setCapiDestinations((current) => current.map((item) =>
+                                item.pixelId === destination.pixelId ? { ...item, enabled: e.target.checked } : item
+                              ))}
+                              className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
+                            />
+                            Send CAPI
+                          </label>
+                        </div>
+                        <input
+                          type="password"
+                          value={destination.accessToken}
+                          onChange={(e) => setCapiDestinations((current) => current.map((item) =>
+                            item.pixelId === destination.pixelId ? { ...item, accessToken: e.target.value } : item
+                          ))}
+                          placeholder={destination.hasAccessToken ? `Stored ${destination.accessTokenMasked} · paste to replace` : 'Meta CAPI access token'}
+                          autoComplete="new-password"
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                        <input
+                          type="text"
+                          value={destination.testEventCode}
+                          onChange={(e) => setCapiDestinations((current) => current.map((item) =>
+                            item.pixelId === destination.pixelId ? { ...item, testEventCode: e.target.value.trim() } : item
+                          ))}
+                          placeholder={destination.hasTestEventCode ? 'Saved Meta Test Event Code' : 'Meta Test Event Code for this dataset'}
+                          aria-label={`Meta Test Event Code for pixel ${destination.pixelId}`}
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                        <input
+                          type="text"
+                          value={destination.eventNames.join(', ')}
+                          onChange={(e) => {
+                            const value = e.target.value.trim();
+                            const eventNames = value === '*'
+                              ? ['*']
+                              : value.split(',').map((name) => name.trim()).filter(Boolean);
+                            setCapiDestinations((current) => current.map((item) =>
+                              item.pixelId === destination.pixelId ? { ...item, eventNames } : item
+                            ));
+                          }}
+                          placeholder="* for all events, or e.g. Lead, Purchase"
+                          aria-label={`CAPI event routing for pixel ${destination.pixelId}`}
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+                    ))}
                   </div>
 
                   <div>
@@ -1115,6 +1316,81 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
 
         {/* ─── Column 3: Live Verification & Conversion Telemetry Logs ─── */}
         <div className="space-y-6">
+          {/* Card: CAPI Health & Dataset Quality Estimates */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-3.5 shadow-xs">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/5 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                <h4 className="text-xs font-bold text-gray-900 dark:text-white">CAPI Health &amp; Dataset Quality</h4>
+              </div>
+              <button
+                type="button"
+                onClick={fetchHealthMetrics}
+                disabled={loadingHealth}
+                className="text-[11px] text-primary-600 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${loadingHealth ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: 'Local match-signal presence', value: `${healthMetrics?.eventMatchSignalCoveragePct ?? 0}%` },
+                { label: 'Local browser/server pairing', value: `${healthMetrics?.deduplicationRatePct ?? 0}%` },
+                { label: 'Local latest-event age', value: freshnessLabel },
+                { label: 'Local configured-event coverage', value: `${healthMetrics?.eventCoveragePct ?? 0}%` }
+              ].map((metric) => (
+                <div key={metric.label} className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-zinc-800 p-3">
+                  <p className="text-[10px] text-gray-500">{metric.label}</p>
+                  <p className="mt-1 text-sm font-bold text-gray-900 dark:text-white">{metric.value}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-[10px] leading-relaxed text-gray-500">
+              Local estimates from the last 30 days ({healthMetrics?.eventsReceived || 0} events); these are not Meta’s official quality scores.
+            </p>
+            <div className="border-t border-gray-100 dark:border-white/5 pt-3 space-y-2">
+              <p className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">Meta-reported metrics by dataset and event</p>
+              {(healthMetrics?.metaDatasetQualityDestinations || []).map((dataset) => (
+                <div key={dataset.pixelId} className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono text-gray-600 dark:text-gray-400">{dataset.pixelId}</span>
+                    <span className="text-[10px] text-gray-500">{dataset.apiVersion}</span>
+                  </div>
+                  {dataset.status === 'available' && dataset.events.length ? (
+                    <div className="max-h-56 overflow-auto rounded-lg border border-gray-200 dark:border-white/10">
+                      <div className="grid grid-cols-5 gap-2 bg-gray-50 dark:bg-gray-800/60 px-2 py-1.5 text-[9px] font-semibold text-gray-500">
+                        <span>Event</span>
+                        <span>EMQ / 10</span>
+                        <span>Coverage</span>
+                        <span>Event ID dedup</span>
+                        <span>Freshness</span>
+                      </div>
+                      {dataset.events.map((event) => (
+                        <div key={`${dataset.pixelId}:${event.eventName}`} className="grid grid-cols-5 gap-2 border-t border-gray-100 dark:border-white/5 px-2 py-1.5 text-[10px] text-gray-700 dark:text-gray-300">
+                          <span className="truncate" title={event.eventName}>{event.eventName}</span>
+                          <span>{event.eventMatchQualityScore == null ? '—' : event.eventMatchQualityScore}</span>
+                          <span>{event.eventCoveragePct == null ? '—' : `${event.eventCoveragePct}%`}</span>
+                          <span>{event.eventIdDedupCoveragePct == null ? '—' : `${event.eventIdDedupCoveragePct}%`}</span>
+                          <span>{event.dataFreshness || '—'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+                      {dataset.error || 'Meta has not returned per-event quality data for this dataset yet.'}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {(!healthMetrics?.metaDatasetQualityDestinations || healthMetrics.metaDatasetQualityDestinations.length === 0) && (
+                <p className="text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+                  {healthMetrics?.metaDatasetQuality?.error || 'Configure CAPI destinations to load Meta Dataset Quality metrics.'}
+                </p>
+              )}
+            </div>
+          </div>
+
           {/* Card: Live Test Event Verification */}
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-4 shadow-xs">
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/5 pb-3">
@@ -1132,8 +1408,16 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
               </button>
             </div>
 
+            <CustomSelect
+              size="sm"
+              searchable
+              value={selectedTestEvent}
+              onChange={(value: any) => setSelectedTestEvent(String(value?.target?.value ?? value))}
+              options={testEventOptions}
+              placeholder="Select event to test"
+            />
             <p className="text-[11px] text-gray-500 leading-relaxed">
-              Dispatches a simulated Lead conversion through the backend pipeline with SHA-256 hashed customer parameters. Open <strong>Meta Events Manager &gt; Test Events</strong> or Google Tag Assistant to verify delivery.
+              Sends a synthetic event using the configured Meta Test Event Code, without customer data. Open <strong>Meta Events Manager &gt; Test Events</strong> to verify delivery.
             </p>
           </div>
 

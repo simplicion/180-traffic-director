@@ -944,7 +944,7 @@ export default async function middleware(request) {
     if (gf && gf.parentNode) gf.parentNode.insertBefore(gt, gf);
 
     w.gtag('js', new Date());
-    w.gtag('config', _gId, { send_page_view: _trackPv });
+    w.gtag('config', _gId, { send_page_view: _trackPv && (!isBot || _fireOnBots) });
 ` : '';
 
     // Dynamic Meta Dispatch Block (Single per-pixel dispatch — avoids double-counting)
@@ -957,10 +957,17 @@ export default async function middleware(request) {
         if (extractedUser.firstName) amData.fn = String(extractedUser.firstName).trim().toLowerCase();
         if (extractedUser.lastName) amData.ln = String(extractedUser.lastName).trim().toLowerCase();
         if (extractedUser.city) amData.ct = String(extractedUser.city).trim().toLowerCase();
+        if (extractedUser.state) amData.st = String(extractedUser.state).trim().toLowerCase();
         if (extractedUser.postalCode) amData.zp = String(extractedUser.postalCode).trim().toLowerCase();
         if (extractedUser.country) amData.country = String(extractedUser.country).trim().toLowerCase();
+        if (extractedUser.gender) {
+          var gender = String(extractedUser.gender).trim().toLowerCase();
+          if (/^(f|female|woman|women)$/.test(gender)) amData.ge = 'f';
+          else if (/^(m|male|man|men)$/.test(gender)) amData.ge = 'm';
+        }
+        if (extractedUser.dob) amData.db = String(extractedUser.dob).replace(/[^0-9]/g, '');
 
-        var hasNewPii = Boolean(amData.em || amData.ph || amData.fn);
+        var hasNewPii = Boolean(amData.em || amData.ph || amData.fn || amData.ln || amData.ct || amData.st || amData.zp || amData.ge || amData.db);
         for (var pi = 0; pi < _pixels.length; pi++) {
           if (hasNewPii) {
             try { w.fbq('init', _pixels[pi], amData); } catch(amErr) {}
@@ -985,8 +992,12 @@ export default async function middleware(request) {
             firstName: extractedUser.firstName,
             lastName: extractedUser.lastName,
             city: extractedUser.city,
+            state: extractedUser.state,
             postalCode: extractedUser.postalCode,
             country: extractedUser.country,
+            gender: extractedUser.gender,
+            dob: extractedUser.dob,
+            subscriptionId: extractedUser.subscriptionId,
             externalId: _extId,
             fbp: _fbp,
             fbc: _fbc,
@@ -994,7 +1005,9 @@ export default async function middleware(request) {
             wbraid: _gcl_wb,
             gbraid: _gcl_gb
           },
-          isBot: isBot
+          isBot: isBot,
+          optOut: extractedUser.optOut,
+          originalEventData: extractedUser.originalEventData
         };
 
         var bodyStr = JSON.stringify(beaconPayload);
@@ -1002,7 +1015,7 @@ export default async function middleware(request) {
         if (nav.sendBeacon) {
           try {
             if (typeof Blob !== 'undefined') {
-              sent = nav.sendBeacon(_bUrl + '/pixel/event', new Blob([bodyStr], { type: 'application/json' }));
+              sent = nav.sendBeacon(_bUrl + '/pixel/event', new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' }));
             } else {
               sent = nav.sendBeacon(_bUrl + '/pixel/event', bodyStr);
             }
@@ -1011,7 +1024,7 @@ export default async function middleware(request) {
         if (!sent) {
           fetch(_bUrl + '/pixel/event', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
             body: bodyStr,
             keepalive: true
           }).catch(function() {});
@@ -1032,6 +1045,7 @@ export default async function middleware(request) {
                 first_name: extractedUser.firstName || undefined,
                 last_name: extractedUser.lastName || undefined,
                 city: extractedUser.city || undefined,
+                  region: extractedUser.state || undefined,
                 postal_code: extractedUser.postalCode || undefined,
                 country: extractedUser.country || undefined
               }
@@ -1092,6 +1106,7 @@ export default async function middleware(request) {
     var _trackPv = ${trackPageViews ? 'true' : 'false'};
     var _trackOut = ${trackOutbound ? 'true' : 'false'};
     var _firedKeys = {};
+    var _processedOrders = {};
 
     // 1. Hardware Telemetry & Bot Detection Shield
     var nav = navigator || {};
@@ -1156,7 +1171,7 @@ export default async function middleware(request) {
       var out = {};
       try {
         var saved = w.sessionStorage ? JSON.parse(w.sessionStorage.getItem('_td_u') || '{}') : {};
-        var keys = ['email', 'phone', 'firstName', 'lastName', 'postalCode', 'city', 'country'];
+        var keys = ['email', 'phone', 'firstName', 'lastName', 'postalCode', 'city', 'state', 'country', 'gender', 'dob', 'subscriptionId'];
         for (var ki = 0; ki < keys.length; ki++) {
           var k = keys[ki];
           var val = (u && u[k]) ? String(u[k]).trim() : (saved[k] || '');
@@ -1215,9 +1230,31 @@ export default async function middleware(request) {
     function dispatchEvent(eventName, customData, extractedUser) {
       if (isBot && !_fireOnBots) return;
 
-      var eventId = genEventId();
       customData = customData || {};
-      extractedUser = mergeStoredUser(extractedUser || {});
+      if ((eventName === 'Purchase' || eventName === 'Donate') && customData.order_id) {
+        var orderKey = '__td_order_' + _slug + '_' + encodeURIComponent(String(customData.order_id));
+        if (_processedOrders[orderKey]) return;
+        try {
+          if (w.sessionStorage && w.sessionStorage.getItem(orderKey)) {
+            _processedOrders[orderKey] = true;
+            return;
+          }
+          if (w.sessionStorage) w.sessionStorage.setItem(orderKey, '1');
+        } catch(orderStorageError) {}
+        _processedOrders[orderKey] = true;
+      }
+      var isOrderEvent = (eventName === 'Purchase' || eventName === 'Donate') && customData.order_id;
+      var eventId = isOrderEvent
+        ? 'td_' + encodeURIComponent(String(_slug).replace(/\\.js$/, '').trim()) +
+          '_' + String(eventName).toLowerCase() +
+          '_' + encodeURIComponent(String(customData.order_id).trim())
+        : genEventId();
+      var suppliedUserData = extractedUser || {};
+      extractedUser = mergeStoredUser(suppliedUserData);
+      if (typeof suppliedUserData.optOut === 'boolean') extractedUser.optOut = suppliedUserData.optOut;
+      if (suppliedUserData.originalEventData && typeof suppliedUserData.originalEventData === 'object') {
+        extractedUser.originalEventData = suppliedUserData.originalEventData;
+      }
 
       ${metaDispatchBlock}
 
@@ -1233,7 +1270,10 @@ export default async function middleware(request) {
 
     // Identity Extraction Helper (DOM Forms)
     function extractFormIdentity(form) {
-      var user = { email: '', phone: '', firstName: '', lastName: '', postalCode: '', city: '', country: '' };
+      var user = {
+        email: '', phone: '', firstName: '', lastName: '', postalCode: '',
+        city: '', state: '', country: '', gender: '', dob: '', subscriptionId: ''
+      };
       try {
         var inputs = form.querySelectorAll('input, select, textarea');
         for (var i = 0; i < inputs.length; i++) {
@@ -1278,10 +1318,37 @@ export default async function middleware(request) {
           if (!user.country && (name.indexOf('country') !== -1 || auto.indexOf('country') !== -1)) {
             user.country = val;
           }
+          if (!user.state && (name.indexOf('state') !== -1 || name.indexOf('province') !== -1 || name.indexOf('region') !== -1 || auto.indexOf('address-level1') !== -1)) {
+            user.state = val;
+          }
+          if (!user.gender && (name.indexOf('gender') !== -1 || name === 'sex')) {
+            user.gender = val;
+          }
+          if (!user.dob && (name.indexOf('dob') !== -1 || name.indexOf('birth') !== -1 || auto === 'bday')) {
+            user.dob = val;
+          }
+          if (!user.subscriptionId && (name.indexOf('subscription') !== -1 || name === 'sub_id')) {
+            user.subscriptionId = val;
+          }
         }
       } catch(ex) {}
       return user;
     }
+
+    function persistFormInput(input) {
+      if (!input || !input.value) return;
+      var identity = extractFormIdentity({ querySelectorAll: function() { return [input]; } });
+      mergeStoredUser(identity);
+    }
+
+    d.addEventListener('change', function(e) {
+      var input = e.target;
+      if (input && /^(INPUT|SELECT|TEXTAREA)$/.test(input.nodeName || '')) persistFormInput(input);
+    }, true);
+    d.addEventListener('blur', function(e) {
+      var input = e.target;
+      if (input && /^(INPUT|SELECT|TEXTAREA)$/.test(input.nodeName || '')) persistFormInput(input);
+    }, true);
 
     function safeMatches(el, sel) {
       if (!el || !sel || !el.matches) return false;
@@ -1303,6 +1370,77 @@ export default async function middleware(request) {
         }
       } catch(e) {}
       return qParams;
+    }
+
+    function extractCatalogData(qParams) {
+      var catalog = {};
+      var contentId = qParams['sku'] || qParams['product_id'] || qParams['productid'] || qParams['item_id'] || '';
+      var contentName = qParams['product'] || qParams['item'] || '';
+      var price = qParams['price'] || qParams['amount'] || '';
+      var currency = qParams['currency'] || qParams['curr'] || '';
+
+      function readMeta(key) {
+        try {
+          var node = d.querySelector('meta[property="' + key + '"],meta[name="' + key + '"]');
+          return node && node.content ? String(node.content).trim() : '';
+        } catch(e) { return ''; }
+      }
+
+      function findProduct(node) {
+        if (!node) return null;
+        if (Array.isArray(node)) {
+          for (var i = 0; i < node.length; i++) {
+            var found = findProduct(node[i]);
+            if (found) return found;
+          }
+          return null;
+        }
+        if (typeof node !== 'object') return null;
+        var type = node['@type'];
+        if (type === 'Product' || (Array.isArray(type) && type.indexOf('Product') !== -1)) return node;
+        if (node['@graph']) return findProduct(node['@graph']);
+        return null;
+      }
+
+      try {
+        var scripts = d.querySelectorAll('script[type="application/ld+json"]');
+        for (var si = 0; si < scripts.length; si++) {
+          var parsed;
+          try { parsed = JSON.parse(scripts[si].textContent || ''); } catch(invalidJsonLd) { continue; }
+          var product = findProduct(parsed);
+          if (!product) continue;
+          contentId = contentId || product.sku || product.productID || product.mpn || product['@id'] || '';
+          contentName = contentName || product.name || '';
+          var offer = Array.isArray(product.offers) ? product.offers[0] : product.offers;
+          if (offer && typeof offer === 'object') {
+            price = price || offer.price || offer.lowPrice || '';
+            currency = currency || offer.priceCurrency || '';
+          }
+          break;
+        }
+      } catch(jsonLdError) {}
+
+      contentId = contentId || readMeta('product:retailer_item_id') || readMeta('product:sku') || readMeta('og:product_id');
+      contentName = contentName || readMeta('og:title') || d.title || '';
+      price = price || readMeta('product:price:amount') || readMeta('og:price:amount');
+      currency = currency || readMeta('product:price:currency') || readMeta('og:price:currency') || 'USD';
+
+      if (contentId) {
+        catalog.content_ids = [String(contentId)];
+        catalog.contents = [{
+          id: String(contentId),
+          quantity: Math.max(1, parseInt(qParams['quantity'] || '1', 10) || 1)
+        }];
+        catalog.content_type = 'product';
+      }
+      if (contentName) catalog.content_name = String(contentName);
+      var priceNumber = parseFloat(String(price).replace(/[^0-9.]/g, ''));
+      if (isFinite(priceNumber) && priceNumber >= 0) {
+        catalog.value = priceNumber;
+        if (catalog.contents && catalog.contents.length) catalog.contents[0].item_price = priceNumber;
+      }
+      if (currency) catalog.currency = String(currency).toUpperCase();
+      return catalog;
     }
 
     function buildCommercePayload(rule, qParams, fallbackName) {
@@ -1338,6 +1476,21 @@ export default async function middleware(request) {
       if (orderId) {
         payloadData.order_id = orderId;
         payloadData.transaction_id = orderId;
+      }
+      var catalogData = extractCatalogData(qParams);
+      for (var catalogKey in catalogData) {
+        if (payloadData[catalogKey] === undefined || payloadData[catalogKey] === null || payloadData[catalogKey] === '') {
+          payloadData[catalogKey] = catalogData[catalogKey];
+        }
+      }
+      if (!qParams['item'] && !qParams['cause'] && !qParams['product'] && catalogData.content_name) {
+        payloadData.content_name = catalogData.content_name;
+      }
+      if (val <= 0 && typeof catalogData.value === 'number') {
+        payloadData.value = catalogData.value;
+      }
+      if (!(rule && rule.currency) && !qParams['currency'] && !qParams['curr'] && catalogData.currency) {
+        payloadData.currency = catalogData.currency;
       }
       return { payloadData: payloadData, customer: customer };
     }
@@ -1464,6 +1617,21 @@ export default async function middleware(request) {
         }
       }
 
+      var intentPatterns = [
+        { name: 'AddToWishlist', pattern: /wishlist|wish list|save for later|favorite/ },
+        { name: 'CustomizeProduct', pattern: /customi[sz]e|configure product|build your own/ },
+        { name: 'FindLocation', pattern: /find (a )?location|store locator|nearest (store|location)/ },
+        { name: 'Schedule', pattern: /book (a )?(demo|call|appointment)|schedule/ },
+        { name: 'StartTrial', pattern: /start (a )?free trial|try for free/ }
+      ];
+      for (var ip = 0; ip < intentPatterns.length; ip++) {
+        var intentRule = isRuleActive(intentPatterns[ip].name);
+        if (intentRule && intentRule.triggerType === 'auto_intent' && intentPatterns[ip].pattern.test(txt)) {
+          var intentData = buildCommercePayload(intentRule, qParams, txt || intentRule.eventName);
+          dispatchEvent(intentRule.eventName, intentData.payloadData, intentData.customer);
+        }
+      }
+
       if (_trackOut && href && href.indexOf('http') === 0 && href.indexOf(w.location.hostname) === -1) {
         if (!icRule || !/payu|razorpay|stripe|cashfree|phonepe|paypal|checkout/.test(href)) {
           // Non-payment external link click recorded silently via beacon without polluting conversion events
@@ -1524,6 +1692,30 @@ export default async function middleware(request) {
               _firedKeys[dedupKey] = true;
               var chkData = buildCommercePayload(rule, qParams, 'Checkout Page');
               dispatchEvent('InitiateCheckout', chkData.payloadData, chkData.customer);
+            } else if (rule.eventName === 'AddPaymentInfo' && /\\/(payment|billing|checkout)(?:\\/|$)/.test(currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var paymentData = buildCommercePayload(rule, qParams, 'Payment Information');
+              dispatchEvent('AddPaymentInfo', paymentData.payloadData, paymentData.customer);
+            } else if (rule.eventName === 'AddToWishlist' && /wishlist|wish-list|favorites?/.test(currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var wishlistData = buildCommercePayload(rule, qParams, 'Wishlist');
+              dispatchEvent('AddToWishlist', wishlistData.payloadData, wishlistData.customer);
+            } else if (rule.eventName === 'CustomizeProduct' && /customi[sz]e|configurator|product-builder/.test(currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var customizeData = buildCommercePayload(rule, qParams, 'Product Customization');
+              dispatchEvent('CustomizeProduct', customizeData.payloadData, customizeData.customer);
+            } else if (rule.eventName === 'FindLocation' && /locator|find-location|store-location/.test(currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var locationData = buildCommercePayload(rule, qParams, 'Location Search');
+              dispatchEvent('FindLocation', locationData.payloadData, locationData.customer);
+            } else if (rule.eventName === 'Schedule' && /appointment|booking|schedule|demo/.test(currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var scheduleData = buildCommercePayload(rule, qParams, 'Schedule');
+              dispatchEvent('Schedule', scheduleData.payloadData, scheduleData.customer);
+            } else if (rule.eventName === 'StartTrial' && /free[-_]?trial|start[-_]?trial/.test(currentPath)) {
+              _firedKeys[dedupKey] = true;
+              var trialData = buildCommercePayload(rule, qParams, 'Start Trial');
+              dispatchEvent('StartTrial', trialData.payloadData, trialData.customer);
             } else if (rule.eventName === 'Search' && (qParams['q'] || qParams['s'] || qParams['search'] || qParams['query'])) {
               _firedKeys[dedupKey] = true;
               dispatchEvent('Search', { search_string: qParams['q'] || qParams['s'] || qParams['search'] || qParams['query'] });
@@ -1533,23 +1725,33 @@ export default async function middleware(request) {
       } catch(urlEx) {}
     }
 
-    // ViewContent Engagement Trigger (Dwell 3s or 35% Scroll — Only if ViewContent rule active)
+    // ViewContent is tracked once per pathname, with a fresh dwell timer after SPA navigation.
     var vcRule = isRuleActive('ViewContent');
+    var vcFiredPaths = {};
+    var vcTimerVersion = 0;
+    var fireVcForPath = function(path) {
+      if (!vcRule || vcRule.triggerType !== 'auto_intent' || vcFiredPaths[path]) return;
+      vcFiredPaths[path] = true;
+      var vcData = buildCommercePayload(vcRule, parseQueryMap(), d.title || 'Page ViewContent');
+      dispatchEvent('ViewContent', vcData.payloadData, vcData.customer);
+    };
+    var armViewContentForCurrentPath = function() {
+      if (!vcRule || vcRule.triggerType !== 'auto_intent') return;
+      var path = w.location.pathname || '/';
+      var version = ++vcTimerVersion;
+      if (vcFiredPaths[path]) return;
+      setTimeout(function() {
+        if (version === vcTimerVersion) fireVcForPath(path);
+      }, 3000);
+    };
     if (vcRule && vcRule.triggerType === 'auto_intent') {
-      var vcFired = false;
-      var fireVc = function() {
-        if (vcFired) return;
-        vcFired = true;
-        var vcData = buildCommercePayload(vcRule, parseQueryMap(), d.title || 'Page ViewContent');
-        dispatchEvent('ViewContent', vcData.payloadData, vcData.customer);
-      };
-      setTimeout(fireVc, 3000);
+      armViewContentForCurrentPath();
       w.addEventListener('scroll', function() {
         try {
           var docH = Math.max(d.body ? d.body.scrollHeight : 0, d.documentElement ? d.documentElement.scrollHeight : 0);
           var winH = w.innerHeight || 0;
           if (docH > winH && ((w.scrollY || 0) + winH) / docH >= 0.35) {
-            fireVc();
+            fireVcForPath(w.location.pathname || '/');
           }
         } catch(scEx) {}
       }, { passive: true });
@@ -1567,12 +1769,14 @@ export default async function middleware(request) {
           ${hasMeta || Boolean(googleConversionLabels?.PageView) ? "dispatchEvent('PageView');" : ''}
         }
         evaluateUrlTriggers();
+        armViewContentForCurrentPath();
       };
       w.addEventListener('popstate', function() {
         if (_trackPv) {
           ${hasMeta || Boolean(googleConversionLabels?.PageView) ? "dispatchEvent('PageView');" : ''}
         }
         evaluateUrlTriggers();
+        armViewContentForCurrentPath();
       });
     }
 
