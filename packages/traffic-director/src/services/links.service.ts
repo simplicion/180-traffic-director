@@ -25,18 +25,27 @@ export class TrafficLinksService {
             : Promise.resolve([]),
         ]);
         for (const l of links || []) {
-          if (l.slug) this.slugBloom.add(l.slug);
+          if (l.slug) {
+            this.slugBloom.add(l.slug);
+            this.slugBloom.add(String(l.slug).replace(/[-_]/g, ''));
+          }
           if (l.customDomain) {
             this.domainBloom.add(l.customDomain);
             const prefix = String(l.customDomain).split('.')[0];
-            if (prefix) this.domainBloom.add(prefix);
+            if (prefix) {
+              this.domainBloom.add(prefix);
+              this.domainBloom.add(prefix.replace(/[-_]/g, ''));
+            }
           }
         }
         for (const r of registries || []) {
           if (r.domain) {
             this.domainBloom.add(r.domain);
             const prefix = String(r.domain).split('.')[0];
-            if (prefix) this.domainBloom.add(prefix);
+            if (prefix) {
+              this.domainBloom.add(prefix);
+              this.domainBloom.add(prefix.replace(/[-_]/g, ''));
+            }
           }
         }
         this.bloomWarmed = true;
@@ -255,10 +264,56 @@ export class TrafficLinksService {
       if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
       if (!link.customThreatList) link.customThreatList = [];
       this.slugBloom.add(cleanSlug);
+      this.slugBloom.add(cleanSlug.replace(/[-_]/g, ''));
       this.linkLookupCache.set(`slug:${cleanSlug}`, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
     }
 
     return link;
+  }
+
+  private static readonly ROUTING_LINK_INCLUDE = {
+    rules: {
+      where: { isActive: true },
+      orderBy: { priority: 'asc' },
+    },
+    pixelConfig: {
+      include: {
+        events: {
+          where: { isEnabled: true },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    },
+  };
+
+  /**
+   * Returns the single-label subdomain if the host belongs to a managed platform root domain
+   * (e.g. "video-bundles.180trafficdirector.pro" -> "video-bundles"), or null otherwise.
+   */
+  private static getPlatformSubdomainLabel(cleanWithoutWww: string): string | null {
+    const platformRoots = [
+      process.env.EDGE_ROOT_DOMAIN,
+      process.env.DEFAULT_EDGE_DOMAIN,
+      process.env.ROOT_DOMAIN,
+      process.env.NEXT_PUBLIC_ROOT_DOMAIN,
+      process.env.NEXT_PUBLIC_MAIN_DOMAIN,
+      process.env.NEXT_PUBLIC_DEFAULT_EDGE_DOMAIN,
+      '180trafficdirector.pro',
+      'lokaya.shop',
+    ]
+      .filter(Boolean)
+      .map((r) => String(r).trim().toLowerCase().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, ''));
+
+    const matchedRoot = platformRoots.find(
+      (root) => cleanWithoutWww !== root && cleanWithoutWww.endsWith(`.${root}`)
+    );
+    if (!matchedRoot) return null;
+
+    const label = cleanWithoutWww.slice(0, -(matchedRoot.length + 1));
+    if (!label || label.includes('.') || this.RESERVED_SUBDOMAINS.has(label)) {
+      return null;
+    }
+    return label;
   }
 
   static async getLinkByCustomDomain(domain: string) {
@@ -271,7 +326,9 @@ export class TrafficLinksService {
     const cleanWithoutWww = cleanDomain.replace(/\.www\./i, '.').replace(/^www\./i, '');
     const cleanWithWww = cleanDomain.includes('.www.') ? cleanDomain : cleanDomain.replace(/([^.]+)\.(180trafficdirector\.pro)/i, '$1.www.$2');
     const subdomainPrefix = cleanWithoutWww.includes('.') ? cleanWithoutWww.split('.')[0] : cleanWithoutWww;
-    
+    const compactPrefix = subdomainPrefix.replace(/[-_]/g, '');
+    const platformSubLabel = this.getPlatformSubdomainLabel(cleanWithoutWww);
+
     const candidateDomains = Array.from(new Set([
       cleanDomain,
       cleanWithoutWww,
@@ -284,7 +341,14 @@ export class TrafficLinksService {
     ])).filter(Boolean);
 
     await this.ensureBloomWarmed();
-    if (this.bloomWarmed && !candidateDomains.some((d) => this.domainBloom.mightContain(d))) {
+    const inDomainBloom =
+      candidateDomains.some((d) => this.domainBloom.mightContain(d)) ||
+      (compactPrefix ? this.domainBloom.mightContain(compactPrefix) : false);
+    const inSlugBloom = Boolean(
+      platformSubLabel &&
+      (this.slugBloom.mightContain(platformSubLabel) || (compactPrefix ? this.slugBloom.mightContain(compactPrefix) : false))
+    );
+    if (this.bloomWarmed && !inDomainBloom && !inSlugBloom) {
       return null;
     }
 
@@ -300,20 +364,7 @@ export class TrafficLinksService {
     if (registry?.targetId) {
       link = await db.trafficLink.findUnique({
         where: { id: registry.targetId },
-        include: {
-          rules: {
-            where: { isActive: true },
-            orderBy: { priority: 'asc' }
-          },
-          pixelConfig: {
-            include: {
-              events: {
-                where: { isEnabled: true },
-                orderBy: { createdAt: 'asc' }
-              }
-            }
-          }
-        }
+        include: this.ROUTING_LINK_INCLUDE,
       });
     }
 
@@ -323,21 +374,44 @@ export class TrafficLinksService {
         where: {
           OR: candidateDomains.map(d => ({ customDomain: d }))
         },
-        include: {
-          rules: {
-            where: { isActive: true },
-            orderBy: { priority: 'asc' }
-          },
-          pixelConfig: {
-            include: {
-              events: {
-                where: { isEnabled: true },
-                orderBy: { createdAt: 'asc' }
-              }
-            }
-          }
-        }
+        include: this.ROUTING_LINK_INCLUDE,
       });
+    }
+
+    // 3. Fallback for managed platform subdomains (e.g. *.180trafficdirector.pro or *.lokaya.shop):
+    // resolve by slug, cross-platform customDomain prefix, or hyphen/underscore-normalized match.
+    if (!link && platformSubLabel) {
+      link = await db.trafficLink.findUnique({
+        where: { slug: platformSubLabel },
+        include: this.ROUTING_LINK_INCLUDE,
+      });
+
+      if (!link) {
+        link = await db.trafficLink.findFirst({
+          where: {
+            customDomain: { startsWith: `${platformSubLabel}.` },
+          },
+          include: this.ROUTING_LINK_INCLUDE,
+        });
+      }
+
+      if (!link && compactPrefix) {
+        try {
+          const matchedRows: Array<{ id: string }> = await db.$queryRawUnsafe(
+            `SELECT "id" FROM "TrafficLink"
+             WHERE LOWER(REPLACE(REPLACE("slug", '-', ''), '_', '')) = $1
+                OR LOWER(REPLACE(REPLACE(SPLIT_PART(COALESCE("customDomain", ''), '.', 1), '-', ''), '_', '')) = $1
+             LIMIT 1`,
+            compactPrefix
+          );
+          if (matchedRows?.[0]?.id) {
+            link = await db.trafficLink.findUnique({
+              where: { id: matchedRows[0].id },
+              include: this.ROUTING_LINK_INCLUDE,
+            });
+          }
+        } catch (e) {}
+      }
     }
 
     if (link) {
@@ -363,7 +437,10 @@ export class TrafficLinksService {
       if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
       if (!link.customThreatList) link.customThreatList = [];
       this.domainBloom.add(cleanDomain);
-      if (subdomainPrefix) this.domainBloom.add(subdomainPrefix);
+      if (subdomainPrefix) {
+        this.domainBloom.add(subdomainPrefix);
+        this.domainBloom.add(subdomainPrefix.replace(/[-_]/g, ''));
+      }
       this.linkLookupCache.set(`domain:${cleanDomain}`, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
     }
 
@@ -512,10 +589,14 @@ export class TrafficLinksService {
     }
 
     this.slugBloom.add(cleanedSlug);
+    this.slugBloom.add(cleanedSlug.replace(/[-_]/g, ''));
     if (resolvedCustomDomain) {
       this.domainBloom.add(resolvedCustomDomain);
       const prefix = resolvedCustomDomain.split('.')[0];
-      if (prefix) this.domainBloom.add(prefix);
+      if (prefix) {
+        this.domainBloom.add(prefix);
+        this.domainBloom.add(prefix.replace(/[-_]/g, ''));
+      }
     }
     this.invalidateLinkCache();
 
@@ -624,7 +705,15 @@ export class TrafficLinksService {
 
     await this.persistSafePageExtensions(updated, data);
     this.slugBloom.add(updated.slug);
-    if (updated.customDomain) this.domainBloom.add(updated.customDomain);
+    this.slugBloom.add(String(updated.slug).replace(/[-_]/g, ''));
+    if (updated.customDomain) {
+      this.domainBloom.add(updated.customDomain);
+      const prefix = String(updated.customDomain).split('.')[0];
+      if (prefix) {
+        this.domainBloom.add(prefix);
+        this.domainBloom.add(prefix.replace(/[-_]/g, ''));
+      }
+    }
     this.invalidateLinkCache();
 
     return { link: updated };

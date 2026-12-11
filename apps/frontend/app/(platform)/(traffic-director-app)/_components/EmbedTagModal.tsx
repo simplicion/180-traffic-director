@@ -837,10 +837,10 @@ serve_safe_page($config);
   const allItems = OPTION_GROUPS.flatMap(g => g.items);
   const selectedItem = allItems.find(i => i.id === snippetType) || allItems[0];
 
-  const copyToClipboard = (text: string, type: string) => {
+  const copyToClipboard = (text: string, type: string, message = 'Snippet copied to clipboard') => {
     navigator.clipboard.writeText(text);
     setCopiedType(type);
-    toast.success('Snippet copied to clipboard');
+    toast.success(message);
     setTimeout(() => setCopiedType(null), 2000);
   };
 
@@ -892,6 +892,8 @@ serve_safe_page($config);
     }
   };
 
+  const mainEdgeDomain = getDefaultEdgeDomain() || '180trafficdirector.pro';
+  const mainDomainUrl = buildSmartLinkUrl(slug, mainEdgeDomain);
   const directUrl = activeSmartLinkUrl;
   const protocol = typeof window !== 'undefined' ? `${window.location.protocol}//` : 'https://';
   const portSuffix = (typeof window !== 'undefined' && window.location.port && !customDomain?.includes(':')) ? `:${window.location.port}` : '';
@@ -900,7 +902,8 @@ serve_safe_page($config);
     ? `${protocol}${customDomain.includes(':') ? customDomain : `${customDomain}${portSuffix}`}`
     : directUrl;
 
-  const brandedUrl = customDomain ? buildCustomDomainUrl(customDomain) : directUrl;
+  const brandedUrl = customDomain ? buildCustomDomainUrl(customDomain) : '';
+  const connectedHost = customDomain ? cleanDomainHost(customDomain) : '';
 
   const portalHost = getPortalOrigin().replace(/^https?:\/\//, '');
 
@@ -1046,37 +1049,79 @@ serve_safe_page($config);
                     )}
                   </h4>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {customDomain
-                      ? `Routing via ${cleanDomainHost(customDomain)}`
-                      : 'Assign a branded domain or auto-generated platform subdomain.'}
+                    {connectedHost
+                      ? `Routing via ${mainEdgeDomain} & ${connectedHost}`
+                      : `Routing via ${mainEdgeDomain} — optionally connect a branded domain.`}
                   </p>
                 </div>
               </div>
             </div>
 
-            {customDomain ? (
-              <div className="space-y-2.5 pt-1">
+            <div className="space-y-2.5 pt-1">
+              {/* Option 1: Main Platform Domain (180trafficdirector.pro) */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-gray-700 dark:text-gray-300">
+                    Main Domain Link
+                  </span>
+                  <span className="font-mono text-[10px] text-violet-600 dark:text-violet-400 font-semibold">
+                    {mainEdgeDomain}
+                  </span>
+                </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     readOnly
-                    value={brandedUrl || ''}
+                    value={mainDomainUrl}
                     className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-800 dark:text-gray-200 select-all font-medium"
                   />
                   <button
                     type="button"
                     disabled={isDeploymentLocked}
-                    onClick={() => copyToClipboard(brandedUrl || '', 'branded')}
+                    onClick={() => copyToClipboard(mainDomainUrl, 'main_domain', 'Main domain link copied!')}
                     className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
                   >
-                    {copiedType === 'branded' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    Copy
+                    {copiedType === 'main_domain' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedType === 'main_domain' ? 'Copied' : 'Copy'}
                   </button>
                 </div>
+              </div>
 
+              {/* Option 2: Connected Custom Domain / Subdomain (e.g., lokaya.shop) */}
+              {customDomain && brandedUrl && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">
+                      Connected Domain Link
+                    </span>
+                    <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                      {connectedHost}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={brandedUrl}
+                      className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-800 dark:text-gray-200 select-all font-medium"
+                    />
+                    <button
+                      type="button"
+                      disabled={isDeploymentLocked}
+                      onClick={() => copyToClipboard(brandedUrl, 'branded', 'Connected domain link copied!')}
+                      className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+                    >
+                      {copiedType === 'branded' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedType === 'branded' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {customDomain ? (
                 <div className="flex items-center justify-between text-xs pt-0.5">
                   <span className="text-[11px] text-gray-500 font-mono">
-                    Host: <strong>{cleanDomainHost(customDomain)}</strong>
+                    Host: <strong>{connectedHost}</strong>
                   </span>
                   <button
                     type="button"
@@ -1087,19 +1132,19 @@ serve_safe_page($config);
                     Manage Settings
                   </button>
                 </div>
-              </div>
-            ) : (
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => setIsDomainManagerOpen(true)}
-                  className="w-full py-2.5 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold transition border border-gray-200 dark:border-zinc-800 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Globe className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                  Configure Custom Domain or Subdomain
-                </button>
-              </div>
-            )}
+              ) : (
+                <div className="pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsDomainManagerOpen(true)}
+                    className="w-full py-2.5 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold transition border border-gray-200 dark:border-zinc-800 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                    Configure Custom Domain or Subdomain
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Script & Gateway Integration Section */}
