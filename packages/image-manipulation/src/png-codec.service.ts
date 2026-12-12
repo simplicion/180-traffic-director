@@ -381,7 +381,104 @@ function escapeXmlAttr(val: string): string {
 }
 
 /**
- * Builds the passive MIRRORFRAME SVG document (zero scripts, escaped attributes, fallback PNG).
+ * Fits an image inside targetW x targetH (contain mode) centered on #090a0f so aspect changes never reveal layers underneath.
+ */
+export function fitContainPng(pngBytes: Buffer, targetW: number, targetH: number): Buffer {
+  const tw = Math.max(16, Math.min(2048, Math.round(targetW)));
+  const th = Math.max(16, Math.min(2048, Math.round(targetH)));
+  const dec = decodePng(pngBytes);
+  if (dec.width === tw && dec.height === th) return pngBytes;
+
+  const scale = Math.min(tw / dec.width, th / dec.height);
+  const fw = Math.max(1, Math.round(dec.width * scale));
+  const fh = Math.max(1, Math.round(dec.height * scale));
+  const fitted = resizeRgba(dec, fw, fh);
+
+  const canvas = new Uint8Array(tw * th * 4);
+  for (let i = 0; i < tw * th; i++) {
+    const o = i * 4;
+    canvas[o] = 9;
+    canvas[o + 1] = 10;
+    canvas[o + 2] = 15;
+    canvas[o + 3] = 255;
+  }
+
+  const offX = Math.floor((tw - fw) / 2);
+  const offY = Math.floor((th - fh) / 2);
+  for (let y = 0; y < fh; y++) {
+    const dy = y + offY;
+    if (dy < 0 || dy >= th) continue;
+    for (let x = 0; x < fw; x++) {
+      const dx = x + offX;
+      if (dx < 0 || dx >= tw) continue;
+      const src = (y * fw + x) * 4;
+      const dst = (dy * tw + dx) * 4;
+      const a = fitted.rgba[src + 3] / 255;
+      const inv = 1 - a;
+      canvas[dst] = Math.round(fitted.rgba[src] * a + canvas[dst] * inv);
+      canvas[dst + 1] = Math.round(fitted.rgba[src + 1] * a + canvas[dst + 1] * inv);
+      canvas[dst + 2] = Math.round(fitted.rgba[src + 2] * a + canvas[dst + 2] * inv);
+      canvas[dst + 3] = 255;
+    }
+  }
+  return encodePng(tw, th, canvas);
+}
+
+/**
+ * Generates an opaque dark-slate lock status PNG when a live SVG image is revoked, expired, or blocked.
+ */
+export function renderBlockedStatusPng(width = 480, height = 320): Buffer {
+  const w = Math.max(64, Math.min(1280, Math.round(width)));
+  const h = Math.max(64, Math.min(1280, Math.round(height)));
+  const rgba = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      const border = x < 4 || x >= w - 4 || y < 4 || y >= h - 4;
+      rgba[o] = border ? 225 : 15;
+      rgba[o + 1] = border ? 29 : 17;
+      rgba[o + 2] = border ? 72 : 24;
+      rgba[o + 3] = 255;
+    }
+  }
+
+  // Draw crisp centered lock icon + crimson slash badge
+  const cx = Math.floor(w / 2);
+  const cy = Math.floor(h / 2);
+  const bw = Math.max(24, Math.floor(Math.min(w, h) * 0.18));
+  const bh = Math.max(20, Math.floor(bw * 0.8));
+  const x0 = cx - Math.floor(bw / 2);
+  const y0 = cy - Math.floor(bh / 3);
+  for (let y = y0; y < y0 + bh; y++) {
+    if (y < 0 || y >= h) continue;
+    for (let x = x0; x < x0 + bw; x++) {
+      if (x < 0 || x >= w) continue;
+      const o = (y * w + x) * 4;
+      rgba[o] = 225;
+      rgba[o + 1] = 29;
+      rgba[o + 2] = 72;
+    }
+  }
+  const sr = Math.max(8, Math.floor(bw * 0.34));
+  const sy0 = y0 - sr - 2;
+  for (let y = sy0; y < y0; y++) {
+    if (y < 0 || y >= h) continue;
+    for (let x = cx - sr - 3; x <= cx + sr + 3; x++) {
+      if (x < 0 || x >= w) continue;
+      const d = Math.hypot(x - cx, y - y0);
+      if (d >= sr - 3 && d <= sr + 2) {
+        const o = (y * w + x) * 4;
+        rgba[o] = 244;
+        rgba[o + 1] = 63;
+        rgba[o + 2] = 94;
+      }
+    }
+  }
+  return encodePng(w, h, rgba);
+}
+
+/**
+ * Builds the passive MIRRORFRAME SVG document (zero scripts, escaped attributes, fallback PNG + optional HTTPS live layer).
  */
 export function buildFrameSvg(params: {
   frameId: string;
@@ -391,19 +488,28 @@ export function buildFrameSvg(params: {
   pngBytes: Buffer;
   width: number;
   height: number;
+  liveImageUrl?: string;
 }): string {
   const b64 = params.pngBytes.toString('base64');
   const dataUri = `data:image/png;base64,${b64}`;
-  return [
+  const w = Math.round(params.width);
+  const h = Math.round(params.height);
+  const lines = [
     `<?xml version="1.0" encoding="utf-8"?>`,
-    `<svg xmlns="${SVG_NAMESPACE}" xmlns:mf="${MF_NAMESPACE}" viewBox="0 0 ${Math.round(params.width)} ${Math.round(params.height)}" width="${Math.round(params.width)}" height="${Math.round(params.height)}">`,
+    `<svg xmlns="${SVG_NAMESPACE}" xmlns:mf="${MF_NAMESPACE}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet">`,
     `  <title>MIRRORFRAME ${escapeXmlAttr(params.frameId)}</title>`,
     `  <metadata>`,
     `    <mf:frame id="${escapeXmlAttr(params.frameId)}" version="${Math.round(params.version)}" viewer="${escapeXmlAttr(params.viewerUrl)}" access="${escapeXmlAttr(params.accessToken)}" />`,
     `  </metadata>`,
-    `  <image id="fallback-image" x="0" y="0" width="${Math.round(params.width)}" height="${Math.round(params.height)}" href="${dataUri}" />`,
-    `</svg>`,
-  ].join('\n');
+    `  <image id="fallback-image" x="0" y="0" width="${w}" height="${h}" href="${dataUri}" />`,
+  ];
+  if (params.liveImageUrl) {
+    lines.push(
+      `  <image id="live-image" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${escapeXmlAttr(params.liveImageUrl)}" />`
+    );
+  }
+  lines.push(`</svg>`);
+  return lines.join('\n');
 }
 
 /**
@@ -427,9 +533,8 @@ export function parseAndValidateFrameSvg(svgText: string): ParsedMirrorFrameSvg 
 
   let match: RegExpExecArray | null;
   let frameAttrText = '';
-  let imageAttrText = '';
+  const imageAttrsList: string[] = [];
   let frameCount = 0;
-  let imageCount = 0;
   let sawSvgRoot = false;
 
   while ((match = tagRegex.exec(stripped)) !== null) {
@@ -472,14 +577,15 @@ export function parseAndValidateFrameSvg(svgText: string): ParsedMirrorFrameSvg 
       frameCount++;
       frameAttrText = attrs;
     } else if (tagName === 'image') {
-      imageCount++;
-      imageAttrText = attrs;
+      imageAttrsList.push(attrs);
     }
   }
 
   if (!sawSvgRoot) throw new ImageRejectedError('Not an SVG document');
   if (frameCount !== 1) throw new ImageRejectedError('Expected exactly one <mf:frame> metadata element');
-  if (imageCount !== 1) throw new ImageRejectedError('Expected exactly one embedded <image> fallback element');
+  if (imageAttrsList.length < 1 || imageAttrsList.length > 2) {
+    throw new ImageRejectedError('Expected 1 embedded <image id="fallback-image"> (plus optional live-image layer)');
+  }
 
   const getAttr = (src: string, key: string) => {
     const m = new RegExp(`(?:^|\\s)${key}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(src);
@@ -491,7 +597,7 @@ export function parseAndValidateFrameSvg(svgText: string): ParsedMirrorFrameSvg 
   const versionStr = getAttr(frameAttrText, 'version');
   const viewerUrl = getAttr(frameAttrText, 'viewer');
 
-  if (!/^MF-\d{6,12}$/.test(frameId)) throw new ImageRejectedError('Invalid Frame ID');
+  if (!/^MF-\d{6,20}$/.test(frameId)) throw new ImageRejectedError('Invalid Frame ID');
   if (!/^[A-Za-z0-9_-]{20,128}$/.test(accessToken)) throw new ImageRejectedError('Invalid access token');
   const version = Number.parseInt(versionStr, 10);
   if (!Number.isInteger(version) || version < 1) throw new ImageRejectedError('Invalid version');
@@ -509,11 +615,35 @@ export function parseAndValidateFrameSvg(svgText: string): ParsedMirrorFrameSvg 
     throw new ImageRejectedError('Invalid viewer server URL in SVG');
   }
 
-  const imageId = getAttr(imageAttrText, 'id');
-  if (imageId !== 'fallback-image') {
+  let fallbackAttrText = '';
+  for (const attrTxt of imageAttrsList) {
+    const imgId = getAttr(attrTxt, 'id');
+    if (imgId === 'fallback-image') {
+      if (fallbackAttrText) throw new ImageRejectedError('Duplicate fallback-image elements are disallowed');
+      fallbackAttrText = attrTxt;
+    } else if (imgId === 'live-image') {
+      const liveHref = getAttr(attrTxt, 'href') || getAttr(attrTxt, 'xlink:href');
+      try {
+        const u = new URL(liveHref);
+        const isLoop = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+        if (!(u.protocol === 'https:' || (u.protocol === 'http:' && isLoop))) {
+          throw new Error('Insecure protocol');
+        }
+        if (u.username || u.password || u.pathname !== `/i/${frameId}`) {
+          throw new Error('Invalid live-image target');
+        }
+      } catch {
+        throw new ImageRejectedError('Invalid live-image URL inside SVG');
+      }
+    } else {
+      throw new ImageRejectedError('Fallback <image> must have id="fallback-image"');
+    }
+  }
+
+  if (!fallbackAttrText) {
     throw new ImageRejectedError('Fallback <image> must have id="fallback-image"');
   }
-  const href = getAttr(imageAttrText, 'href') || getAttr(imageAttrText, 'xlink:href');
+  const href = getAttr(fallbackAttrText, 'href') || getAttr(fallbackAttrText, 'xlink:href');
   const prefix = 'data:image/png;base64,';
   if (!href.startsWith(prefix)) {
     throw new ImageRejectedError('Fallback image must be an embedded PNG');

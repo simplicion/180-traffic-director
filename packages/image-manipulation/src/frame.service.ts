@@ -15,8 +15,10 @@ import {
   buildFrameSvg,
   decodePng,
   encodePng,
+  fitContainPng,
   ImageRejectedError,
   normaliseToPng,
+  renderBlockedStatusPng,
   sha256Hex,
 } from './png-codec.service';
 import {
@@ -179,20 +181,43 @@ export class ImageFrameService {
   }
 
   private static async nextFrameCode(): Promise<string> {
-    const existing = await db.imageFrame.findMany({
-      select: { frameCode: true },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
-    let maxNum = 0;
-    for (const row of existing || []) {
-      const m = /^MF-(\d+)$/.exec(String(row.frameCode || ''));
-      if (m) {
-        const num = parseInt(m[1], 10);
-        if (num > maxNum) maxNum = num;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      let digits = String(crypto.randomInt(1, 10));
+      for (let i = 0; i < 15; i++) {
+        digits += String(crypto.randomInt(0, 10));
       }
+      const code = `MF-${digits}`;
+      const exists = await db.imageFrame.findUnique({
+        where: { frameCode: code },
+        select: { id: true },
+      });
+      if (!exists) return code;
     }
-    return `MF-${String(maxNum + 1).padStart(6, '0')}`;
+    throw new FrameServiceError(500, 'Could not allocate unique 16-digit frame ID');
+  }
+
+  private static extractSvgAccessToken(svgCache?: string | null): string | null {
+    if (!svgCache) return null;
+    const m = /\baccess="([A-Za-z0-9_-]{20,128})"/.exec(svgCache);
+    return m ? m[1] : null;
+  }
+
+  private static resolvePublicApiBase(explicitOrigin?: string): string {
+    return (
+      explicitOrigin ||
+      process.env.TRAFFIC_DIRECTOR_API_URL ||
+      process.env.PUBLIC_API_URL ||
+      'https://api.180trafficdirector.pro'
+    ).replace(/\/+$/, '');
+  }
+
+  private static resolvePublicViewerBase(explicitOrigin?: string): string {
+    return (
+      explicitOrigin ||
+      process.env.TRAFFIC_DIRECTOR_WEB_URL ||
+      process.env.PUBLIC_EDGE_URL ||
+      'https://180trafficdirector.pro'
+    ).replace(/\/+$/, '');
   }
 
   private static async findOwnedFrame(userId: string, frameIdOrCode: string) {
@@ -249,6 +274,7 @@ export class ImageFrameService {
       name?: string;
       description?: string;
       viewerOrigin?: string;
+      apiOrigin?: string;
       accessMode?: 'token' | 'public' | 'geo_fenced';
     } = {}
   ) {
@@ -267,12 +293,9 @@ export class ImageFrameService {
     const rawViewerToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = this.hashToken(rawViewerToken);
     const watermarkTag = `WM-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-    const viewerBase = (
-      options.viewerOrigin ||
-      process.env.TRAFFIC_DIRECTOR_WEB_URL ||
-      process.env.PUBLIC_EDGE_URL ||
-      'https://180trafficdirector.pro'
-    ).replace(/\/+$/, '');
+    const viewerBase = this.resolvePublicViewerBase(options.viewerOrigin);
+    const apiBase = this.resolvePublicApiBase(options.apiOrigin);
+    const liveImageUrl = `${apiBase}/i/${frameCode}?token=${rawViewerToken}&live_svg=1&w=${norm.width}&h=${norm.height}`;
 
     const svgText = buildFrameSvg({
       frameId: frameCode,
@@ -282,6 +305,7 @@ export class ImageFrameService {
       pngBytes: norm.png,
       width: norm.width,
       height: norm.height,
+      liveImageUrl,
     });
 
     const pngBase64 = norm.png.toString('base64');
@@ -342,7 +366,20 @@ export class ImageFrameService {
       details: { width: norm.width, height: norm.height, byteSize: norm.png.length },
     });
 
+    const cachedToken = this.extractSvgAccessToken(frame.svgCache);
+    let activeViewerToken: string | null = null;
+    if (cachedToken) {
+      const cHash = this.hashToken(cachedToken);
+      const tokRow = await db.imageFrameToken.findFirst({
+        where: { frameId: frame.id, userId, tokenHash: cHash },
+      });
+      if (tokRow && !tokRow.isRevoked && (!tokRow.expiresAt || new Date(tokRow.expiresAt).getTime() > Date.now())) {
+        activeViewerToken = cachedToken;
+      }
+    }
+
     return {
+      viewerToken: activeViewerToken,
       frame: {
         id: frame.id,
         frameCode: frame.frameCode,
@@ -443,7 +480,20 @@ export class ImageFrameService {
       }),
     ]);
 
+    const cachedToken = this.extractSvgAccessToken(frame.svgCache);
+    let activeViewerToken: string | null = null;
+    if (cachedToken) {
+      const cHash = this.hashToken(cachedToken);
+      const tokRow = await db.imageFrameToken.findFirst({
+        where: { frameId: frame.id, userId, tokenHash: cHash },
+      });
+      if (tokRow && !tokRow.isRevoked && (!tokRow.expiresAt || new Date(tokRow.expiresAt).getTime() > Date.now())) {
+        activeViewerToken = cachedToken;
+      }
+    }
+
     return {
+      viewerToken: activeViewerToken,
       frame: {
         id: frame.id,
         frameCode: frame.frameCode,
@@ -469,8 +519,88 @@ export class ImageFrameService {
     };
   }
 
-  static async getFrameSvg(userId: string, frameIdOrCode: string): Promise<{ frameCode: string; svg: string }> {
+  static async getOrCreateViewerSession(userId: string, frameIdOrCode: string) {
     const frame = await this.findOwnedFrame(userId, frameIdOrCode);
+    const cachedToken = this.extractSvgAccessToken(frame.svgCache);
+    if (cachedToken) {
+      const tokRow = await db.imageFrameToken.findFirst({
+        where: { frameId: frame.id, userId, tokenHash: this.hashToken(cachedToken) },
+      });
+      if (tokRow && !tokRow.isRevoked && (!tokRow.expiresAt || new Date(tokRow.expiresAt).getTime() > Date.now())) {
+        return {
+          frameId: frame.id,
+          frameCode: frame.frameCode,
+          accessMode: frame.accessMode,
+          status: frame.status,
+          token: cachedToken,
+        };
+      }
+    }
+
+    if (frame.accessMode === 'public') {
+      return {
+        frameId: frame.id,
+        frameCode: frame.frameCode,
+        accessMode: frame.accessMode,
+        status: frame.status,
+        token: null,
+      };
+    }
+
+    const issued = await this.createViewerToken(userId, frame.id, { label: 'Owner Live Viewer' });
+    return {
+      frameId: frame.id,
+      frameCode: frame.frameCode,
+      accessMode: frame.accessMode,
+      status: frame.status,
+      token: issued.rawToken,
+    };
+  }
+
+  static async getFrameSvg(
+    userId: string,
+    frameIdOrCode: string,
+    opts: { apiOrigin?: string; viewerOrigin?: string } = {}
+  ): Promise<{ frameCode: string; svg: string }> {
+    const frame = await this.findOwnedFrame(userId, frameIdOrCode);
+    const ver = await db.imageFrameVersion.findUnique({
+      where: { frameId_version: { frameId: frame.id, version: frame.currentVersion } },
+    });
+
+    const cachedToken = this.extractSvgAccessToken(frame.svgCache);
+    let rawToken: string | null = null;
+    if (cachedToken) {
+      const tokRow = await db.imageFrameToken.findFirst({
+        where: { frameId: frame.id, userId, tokenHash: this.hashToken(cachedToken) },
+      });
+      if (tokRow && !tokRow.isRevoked && (!tokRow.expiresAt || new Date(tokRow.expiresAt).getTime() > Date.now())) {
+        rawToken = cachedToken;
+      }
+    }
+    if (!rawToken) {
+      const issued = await this.createViewerToken(userId, frame.id, { label: 'SVG Live Viewer' });
+      rawToken = issued.rawToken;
+    }
+
+    if (ver) {
+      const apiBase = this.resolvePublicApiBase(opts.apiOrigin);
+      const viewerBase = this.resolvePublicViewerBase(opts.viewerOrigin);
+      const pngBytes = Buffer.from(ver.pngBase64, 'base64');
+      const liveImageUrl = `${apiBase}/i/${frame.frameCode}?token=${rawToken}&live_svg=1&w=${ver.width}&h=${ver.height}`;
+      const freshSvg = buildFrameSvg({
+        frameId: frame.frameCode,
+        version: ver.version,
+        viewerUrl: `${viewerBase}/viewer`,
+        accessToken: rawToken,
+        pngBytes,
+        width: ver.width,
+        height: ver.height,
+        liveImageUrl,
+      });
+      await db.imageFrame.update({ where: { id: frame.id }, data: { svgCache: freshSvg } }).catch(() => {});
+      return { frameCode: frame.frameCode, svg: freshSvg };
+    }
+
     if (!frame.svgCache) {
       throw new FrameServiceError(404, 'SVG artifact not available for this frame');
     }
@@ -499,7 +629,25 @@ export class ImageFrameService {
   static async deleteFrame(userId: string, frameIdOrCode: string) {
     const frame = await this.findOwnedFrame(userId, frameIdOrCode);
     frameRealtimeManager.closeFrame(frame.frameCode, 'Frame deleted');
-    await db.imageFrame.delete({ where: { id: frame.id } });
+
+    const runDeleteTx = async (tx: any) => {
+      if (typeof tx.imageFrameAuditLog?.deleteMany === 'function') {
+        await tx.imageFrameAuditLog.deleteMany({ where: { frameId: frame.id } });
+      }
+      if (typeof tx.imageFrameToken?.deleteMany === 'function') {
+        await tx.imageFrameToken.deleteMany({ where: { frameId: frame.id } });
+      }
+      if (typeof tx.imageFrameVersion?.deleteMany === 'function') {
+        await tx.imageFrameVersion.deleteMany({ where: { frameId: frame.id } });
+      }
+      await tx.imageFrame.delete({ where: { id: frame.id } });
+    };
+
+    if (typeof db.$transaction === 'function') {
+      await db.$transaction(runDeleteTx, { timeout: 15000 });
+    } else {
+      await runDeleteTx(db);
+    }
     return { deleted: true, frameCode: frame.frameCode };
   }
 
@@ -970,9 +1118,32 @@ export class ImageFrameService {
       userAgent?: string | null;
       ip?: string | null;
       forensicWatermark?: boolean;
+      liveSvg?: boolean;
+      targetWidth?: number;
+      targetHeight?: number;
     } = {}
-  ): Promise<{ png: Buffer; sha256: string; version: number; watermarkTag: string | null; isCrawlerFallback: boolean }> {
-    const { frame, tokenRecord } = await this.verifyPublicViewerAccess(frameCode, opts.token, opts.country);
+  ): Promise<{ png: Buffer; sha256: string; version: number; watermarkTag: string | null; isCrawlerFallback: boolean; isBlocked?: boolean }> {
+    let frame: any;
+    let tokenRecord: any;
+    try {
+      const access = await this.verifyPublicViewerAccess(frameCode, opts.token, opts.country);
+      frame = access.frame;
+      tokenRecord = access.tokenRecord;
+    } catch (err) {
+      if (opts.liveSvg) {
+        const blockedPng = renderBlockedStatusPng(opts.targetWidth || 480, opts.targetHeight || 320);
+        return {
+          png: blockedPng,
+          sha256: sha256Hex(blockedPng),
+          version: 0,
+          watermarkTag: null,
+          isCrawlerFallback: false,
+          isBlocked: true,
+        };
+      }
+      throw err;
+    }
+
     const ua = (opts.userAgent || '').toLowerCase();
     const isCrawler = /bot|crawler|spider|facebookexternalhit|googlebot|adsbot|bingpreview|slurp|curl|wget|headless/.test(ua);
 
@@ -980,9 +1151,25 @@ export class ImageFrameService {
     const ver = await db.imageFrameVersion.findUnique({
       where: { frameId_version: { frameId: frame.id, version: targetVersion } },
     });
-    if (!ver) throw new FrameServiceError(404, 'Image version not found');
+    if (!ver) {
+      if (opts.liveSvg) {
+        const blockedPng = renderBlockedStatusPng(opts.targetWidth || 480, opts.targetHeight || 320);
+        return {
+          png: blockedPng,
+          sha256: sha256Hex(blockedPng),
+          version: 0,
+          watermarkTag: null,
+          isCrawlerFallback: false,
+          isBlocked: true,
+        };
+      }
+      throw new FrameServiceError(404, 'Image version not found');
+    }
 
     let png: Buffer = Buffer.from(ver.pngBase64, 'base64');
+    if (opts.liveSvg && opts.targetWidth && opts.targetHeight) {
+      png = fitContainPng(png, opts.targetWidth, opts.targetHeight);
+    }
     let sha256 = ver.sha256;
     let watermarkTag: string | null = null;
 
@@ -993,6 +1180,8 @@ export class ImageFrameService {
       png = encodePng(dec.width, dec.height, wmRgba);
       sha256 = sha256Hex(png);
       watermarkTag = tokenRecord.watermarkTag;
+    } else if (opts.liveSvg) {
+      sha256 = sha256Hex(png);
     }
 
     if (tokenRecord) {

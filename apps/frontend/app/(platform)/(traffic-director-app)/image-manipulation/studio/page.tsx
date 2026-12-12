@@ -147,8 +147,9 @@ function StudioInner() {
       } else {
         setPendingBlobUrl('');
       }
-      if (d?.frame?.frameCode && d?.frame?.accessMode === 'public') {
-        setLivePreviewUrl(`${getImageApiBase()}/i/${d.frame.frameCode}?v=${d.frame.currentVersion}`);
+      if (d?.frame?.frameCode && (d?.viewerToken || d?.frame?.accessMode === 'public')) {
+        const tokParam = d?.viewerToken ? `token=${encodeURIComponent(d.viewerToken)}&` : '';
+        setLivePreviewUrl(`${getImageApiBase()}/i/${d.frame.frameCode}?${tokParam}v=${d.frame.currentVersion}`);
       } else {
         setLivePreviewUrl('');
       }
@@ -384,6 +385,31 @@ function StudioInner() {
 
   const frame = detail?.frame;
 
+  const viewerHref = frame?.frameCode
+    ? detail?.viewerToken
+      ? `/viewer?frame=${encodeURIComponent(frame.frameCode)}&token=${encodeURIComponent(detail.viewerToken)}`
+      : `/viewer?frame=${encodeURIComponent(frame.frameCode)}`
+    : '/viewer';
+
+  const handleOpenViewer = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!frame?.id || !frame?.frameCode) return;
+    if (detail?.viewerToken || frame.accessMode === 'public') {
+      return; // direct <a href={viewerHref} target="_blank"> opens automatically
+    }
+    e.preventDefault();
+    try {
+      const res = await api.post(`/api/v1/image-manipulation/frames/${frame.id}/viewer-session`);
+      const tok = res.data?.data?.token;
+      const url = tok
+        ? `/viewer?frame=${encodeURIComponent(frame.frameCode)}&token=${encodeURIComponent(tok)}`
+        : `/viewer?frame=${encodeURIComponent(frame.frameCode)}`;
+      await loadDetail(frame.id);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Could not open live viewer');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Bar */}
@@ -422,13 +448,16 @@ function StudioInner() {
           >
             Frames Hub
           </Link>
-          <Link
-            href="/viewer"
+          <a
+            href={viewerHref}
+            target={frame ? '_blank' : undefined}
+            rel={frame ? 'noopener noreferrer' : undefined}
+            onClick={handleOpenViewer}
             className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Eye className="w-3.5 h-3.5" />
             Viewer
-          </Link>
+          </a>
         </div>
       </div>
 

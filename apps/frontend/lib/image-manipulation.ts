@@ -2,7 +2,7 @@ import { getApiBase, getAuthToken } from './api';
 
 export const MF_NAMESPACE = 'https://mirrorframe.example/schema';
 export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
-const FRAME_ID_RE = /^MF-\d{6,12}$/;
+const FRAME_ID_RE = /^MF-\d{6,20}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const PNG_B64_PREFIX = 'data:image/png;base64,';
@@ -132,8 +132,8 @@ export function parseMirrorFrameSvgClient(svgText: string): ClientParsedSvg {
   }
 
   if (frames.length !== 1) throw new Error('Expected exactly one <mf:frame> metadata element');
-  if (images.length !== 1 || images[0].getAttribute('id') !== 'fallback-image') {
-    throw new Error('Expected exactly one embedded <image id="fallback-image">');
+  if (images.length < 1 || images.length > 2) {
+    throw new Error('Expected <image id="fallback-image"> (plus optional live-image layer)');
   }
 
   const f = frames[0];
@@ -144,6 +144,30 @@ export function parseMirrorFrameSvgClient(svgText: string): ClientParsedSvg {
   if (!TOKEN_RE.test(token)) throw new Error('Invalid access token');
   if (!Number.isInteger(version) || version < 1) throw new Error('Invalid version');
 
+  let fallbackEl: Element | null = null;
+  for (const imgEl of images) {
+    const idAttr = imgEl.getAttribute('id');
+    if (idAttr === 'fallback-image') {
+      if (fallbackEl) throw new Error('Duplicate fallback-image elements are disallowed');
+      fallbackEl = imgEl;
+    } else if (idAttr === 'live-image') {
+      const liveHref = imgEl.getAttribute('href') || imgEl.getAttribute('xlink:href') || '';
+      const liveUrl = new URL(liveHref);
+      const liveLoop = ['localhost', '127.0.0.1', '[::1]'].includes(liveUrl.hostname);
+      if (!(liveUrl.protocol === 'https:' || (liveUrl.protocol === 'http:' && liveLoop))) {
+        throw new Error('Live image URL must use HTTPS');
+      }
+      if (liveUrl.username || liveUrl.password || liveUrl.pathname !== `/i/${frameId}`) {
+        throw new Error('Invalid live image target URL');
+      }
+    } else {
+      throw new Error('Fallback <image> must have id="fallback-image"');
+    }
+  }
+  if (!fallbackEl) {
+    throw new Error('Expected embedded <image id="fallback-image">');
+  }
+
   const rawViewer = f.getAttribute('viewer') || '';
   const u = new URL(rawViewer);
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
@@ -152,7 +176,7 @@ export function parseMirrorFrameSvgClient(svgText: string): ClientParsedSvg {
   }
   if (u.username || u.password) throw new Error('Credentials in viewer URL disallowed');
 
-  const href = images[0].getAttribute('href') || images[0].getAttribute('xlink:href') || '';
+  const href = fallbackEl.getAttribute('href') || fallbackEl.getAttribute('xlink:href') || '';
   if (!href.startsWith(PNG_B64_PREFIX)) throw new Error('Fallback image must be an embedded PNG');
   const b64 = href.slice(PNG_B64_PREFIX.length);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) throw new Error('Corrupt fallback base64 data');

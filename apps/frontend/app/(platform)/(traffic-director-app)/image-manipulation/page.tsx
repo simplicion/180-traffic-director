@@ -125,7 +125,9 @@ export default function ImageManipulationHubPage() {
 
   const handleDownloadSvg = async (frame: FrameItem) => {
     try {
-      const res = await fetchAuthedRaw(`/api/v1/image-manipulation/frames/${frame.id}/svg`);
+      const originParam =
+        typeof window !== 'undefined' ? `?viewerOrigin=${encodeURIComponent(window.location.origin)}` : '';
+      const res = await fetchAuthedRaw(`/api/v1/image-manipulation/frames/${frame.id}/svg${originParam}`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -138,6 +140,19 @@ export default function ImageManipulationHubPage() {
       toast.success(`Downloaded ${frame.frameCode}.svg`);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to download SVG');
+    }
+  };
+
+  const handleOpenFrameViewer = async (frame: FrameItem) => {
+    try {
+      const res = await api.post(`/api/v1/image-manipulation/frames/${frame.id}/viewer-session`);
+      const d = res.data?.data;
+      const url = d?.token
+        ? `/viewer?frame=${encodeURIComponent(d.frameCode)}&token=${encodeURIComponent(d.token)}`
+        : `/viewer?frame=${encodeURIComponent(d?.frameCode || frame.frameCode)}`;
+      router.push(url);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to open live viewer');
     }
   };
 
@@ -196,13 +211,24 @@ export default function ImageManipulationHubPage() {
           >
             Studio &amp; BitMorph Lab
           </Link>
-          <Link
-            href="/viewer"
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            Zero-Trust Viewer
-          </Link>
+          {frames.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => handleOpenFrameViewer(frames[0])}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              Zero-Trust Viewer
+            </button>
+          ) : (
+            <Link
+              href="/viewer"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              Zero-Trust Viewer
+            </Link>
+          )}
         </div>
       </div>
 
@@ -411,6 +437,15 @@ export default function ImageManipulationHubPage() {
                     <Sliders className="w-3.5 h-3.5" />
                     Open Studio
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenFrameViewer(frame)}
+                    title="Open active frame in Viewer"
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    View
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleDownloadSvg(frame)}

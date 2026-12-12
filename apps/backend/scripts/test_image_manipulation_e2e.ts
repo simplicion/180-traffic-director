@@ -103,6 +103,12 @@ function installInMemoryImageDb() {
     findMany: async ({ where }: any) => {
       return versions.filter((v) => v.frameId === where.frameId).sort((a, b) => b.version - a.version);
     },
+    deleteMany: async ({ where }: any) => {
+      for (let i = versions.length - 1; i >= 0; i--) {
+        if (versions[i].frameId === where.frameId) versions.splice(i, 1);
+      }
+      return { count: 1 };
+    },
   };
 
   db.imageFrameToken = {
@@ -148,6 +154,12 @@ function installInMemoryImageDb() {
       tokens.filter((t) => t.frameId === where.frameId).forEach((t) => Object.assign(t, data));
       return { count: 1 };
     },
+    deleteMany: async ({ where }: any) => {
+      for (let i = tokens.length - 1; i >= 0; i--) {
+        if (tokens[i].frameId === where.frameId) tokens.splice(i, 1);
+      }
+      return { count: 1 };
+    },
   };
 
   db.imageFrameAuditLog = {
@@ -158,6 +170,12 @@ function installInMemoryImageDb() {
     },
     findMany: async ({ where }: any) => {
       return auditLogs.filter((a) => a.frameId === where.frameId);
+    },
+    deleteMany: async ({ where }: any) => {
+      for (let i = auditLogs.length - 1; i >= 0; i--) {
+        if (auditLogs[i].frameId === where.frameId) auditLogs.splice(i, 1);
+      }
+      return { count: 1 };
     },
   };
 }
@@ -325,8 +343,8 @@ async function run() {
     const created = (await createRes.json()).data;
     const frameId = created.frame.id;
     const frameCode = created.frame.frameCode;
-    assert(/^MF-\d{6}$/.test(frameCode));
-    console.log(`  [PASS] 1. Auth guard + Created ${frameCode}`);
+    assert(/^MF-\d{16}$/.test(frameCode), `Expected 16-digit frameCode, got ${frameCode}`);
+    console.log(`  [PASS] 1. Auth guard + Created 16-digit ${frameCode}`);
 
     // 2. Strict User Isolation (userId B cannot access userId A's frame)
     const crossUser = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}`, {
@@ -343,7 +361,17 @@ async function run() {
     const svgText = await svgRes.text();
     const parsedSvg = parseAndValidateFrameSvg(svgText);
     assert.strictEqual(parsedSvg.frameId, frameCode);
-    console.log('  [PASS] 3. Passive SVG generated and validated with zero scripts');
+    assert(svgText.includes('id="live-image"') && svgText.includes(`live_svg=1`), 'SVG should embed HTTPS live-image layer');
+
+    const vsRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/viewer-session`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerJwtA}` },
+    });
+    assert.strictEqual(vsRes.status, 200);
+    const vsJson = (await vsRes.json()).data;
+    assert.strictEqual(vsJson.frameCode, frameCode);
+    assert(vsJson.token && vsJson.token.length >= 20, 'Viewer session should provide active token');
+    console.log('  [PASS] 3. Live SVG generated/validated & owner viewer-session resolved');
 
     // 4. Issue Scoped Recipient Tokens (Viewer A + Viewer B + Geo-Fenced Viewer C)
     const tokARes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/tokens`, {
@@ -522,7 +550,36 @@ async function run() {
     const codeB = await wsB.waitForClose();
     assert.strictEqual(codeB, 4403, 'Global frame revoke must close all remaining sockets with 4403');
 
-    console.log('  [PASS] 9. Per-recipient revoke (4403), immutable rollback v3, & global kill switch verified');
+    const revokedSvgPng = await fetch(`${baseUrl}/i/${frameCode}?token=${encodeURIComponent(tokB.rawToken)}&live_svg=1&w=96&h=72`);
+    assert.strictEqual(revokedSvgPng.status, 200);
+    assert.strictEqual(revokedSvgPng.headers.get('x-frame-status'), 'blocked');
+
+    // Verify full delete + new 16-digit frame ID never collides/reuses deleted ID
+    const delRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${ownerJwtA}` },
+    });
+    assert.strictEqual(delRes.status, 200);
+    const afterDelDetail = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}`, {
+      headers: { Authorization: `Bearer ${ownerJwtA}` },
+    });
+    assert.strictEqual(afterDelDetail.status, 404);
+
+    const create2Res = await fetch(`${baseUrl}/api/v1/image-manipulation/frames`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerJwtA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Second Frame After Delete',
+        imageBase64: `data:image/png;base64,${v1Png.toString('base64')}`,
+        viewerOrigin: 'https://180trafficdirector.pro',
+      }),
+    });
+    assert.strictEqual(create2Res.status, 201);
+    const frameCode2 = (await create2Res.json()).data.frame.frameCode;
+    assert(/^MF-\d{16}$/.test(frameCode2), `Expected 16-digit ID, got ${frameCode2}`);
+    assert.notStrictEqual(frameCode2, frameCode, 'Deleted frame ID must never be reused');
+
+    console.log(`  [PASS] 9. Per-recipient revoke (4403), rollback v3, blocked live_svg, delete + unique 16-digit ${frameCode2} verified`);
     console.log('\nALL LIVE HTTP + WEBSOCKET E2E SIMULATION TESTS PASSED!\n');
   } finally {
     server.close();

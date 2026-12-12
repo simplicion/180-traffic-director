@@ -63,6 +63,14 @@ function handleError(res: Response, err: any) {
   return res.status(500).json({ success: false, error: err?.message || 'Internal Server Error' });
 }
 
+function resolveRequestOrigin(req: Request): string | undefined {
+  const host = (req.headers['x-forwarded-host'] as string) || req.get('host');
+  if (!host) return undefined;
+  const protoHeader = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
+  const proto = protoHeader.split(',')[0].trim();
+  return `${proto}://${host.split(',')[0].trim()}`;
+}
+
 export class ImageManipulationController {
   // ── Owner Endpoints (/api/v1/image-manipulation/*) ───────────────────────────
 
@@ -88,6 +96,7 @@ export class ImageManipulationController {
         name: req.body?.name,
         description: req.body?.description,
         viewerOrigin: req.body?.viewerOrigin,
+        apiOrigin: req.body?.apiOrigin || resolveRequestOrigin(req),
         accessMode: req.body?.accessMode,
       });
       return res.status(201).json({ success: true, data: result });
@@ -109,11 +118,26 @@ export class ImageManipulationController {
   static async getFrameSvg(req: Request, res: Response) {
     try {
       const userId = extractUserId(req);
-      const { frameCode, svg } = await ImageFrameService.getFrameSvg(userId, String(req.params.frameId));
+      const viewerOrigin = typeof req.query.viewerOrigin === 'string' ? req.query.viewerOrigin : undefined;
+      const { frameCode, svg } = await ImageFrameService.getFrameSvg(userId, String(req.params.frameId), {
+        apiOrigin: resolveRequestOrigin(req),
+        viewerOrigin,
+      });
       res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${frameCode}.svg"`);
+      res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.send(svg);
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+
+  static async getViewerSession(req: Request, res: Response) {
+    try {
+      const userId = extractUserId(req);
+      const session = await ImageFrameService.getOrCreateViewerSession(userId, String(req.params.frameId));
+      return res.json({ success: true, data: session });
     } catch (err) {
       return handleError(res, err);
     }
@@ -423,6 +447,9 @@ export class ImageManipulationController {
       const signals = SignalExtractor.extractFromRequest(req);
       const strictCountry = resolveStrictGeoCountry(req, signals);
       const forensicWatermark = req.query.wm === '1' || req.query.wm === 'true';
+      const liveSvg = req.query.live_svg === '1' || req.query.live_svg === 'true';
+      const targetWidth = req.query.w ? parseInt(String(req.query.w), 10) : undefined;
+      const targetHeight = req.query.h ? parseInt(String(req.query.h), 10) : undefined;
 
       const result = await ImageFrameService.serveEdgeImage(String(req.params.frameCode), {
         token,
@@ -430,10 +457,13 @@ export class ImageManipulationController {
         userAgent: signals.userAgent,
         ip: signals.ipAddress,
         forensicWatermark,
+        liveSvg,
+        targetWidth: targetWidth && Number.isFinite(targetWidth) ? targetWidth : undefined,
+        targetHeight: targetHeight && Number.isFinite(targetHeight) ? targetHeight : undefined,
       });
 
       const etag = `"${result.sha256}"`;
-      if (req.headers['if-none-match'] === etag) {
+      if (!result.isBlocked && req.headers['if-none-match'] === etag) {
         return res.status(304).end();
       }
       res.setHeader('Content-Type', 'image/png');
@@ -442,6 +472,7 @@ export class ImageManipulationController {
       res.setHeader('ETag', etag);
       res.setHeader('X-Frame-Version', String(result.version));
       res.setHeader('X-Image-SHA256', result.sha256);
+      if (result.isBlocked) res.setHeader('X-Frame-Status', 'blocked');
       if (result.watermarkTag) res.setHeader('X-Forensic-Watermark', result.watermarkTag);
       if (result.isCrawlerFallback) res.setHeader('X-Edge-Safe-Fallback', 'true');
       return res.send(result.png);

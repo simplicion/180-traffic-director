@@ -17,6 +17,7 @@ imageProtectedRoutes.get('/frames/:frameId', ImageManipulationController.getFram
 imageProtectedRoutes.patch('/frames/:frameId', ImageManipulationController.updateSettings);
 imageProtectedRoutes.delete('/frames/:frameId', ImageManipulationController.deleteFrame);
 imageProtectedRoutes.get('/frames/:frameId/svg', ImageManipulationController.getFrameSvg);
+imageProtectedRoutes.post('/frames/:frameId/viewer-session', ImageManipulationController.getViewerSession);
 
 // Staged Upload, Non-Destructive Recipe & Approval Workflow
 imageProtectedRoutes.post('/frames/:frameId/stage-upload', upload.single('file'), ImageManipulationController.stageUpload);

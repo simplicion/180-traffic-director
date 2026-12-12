@@ -98,18 +98,20 @@ async function run() {
   assert.strictEqual(cleanRes.found, false, 'Clean image must not falsely detect watermark');
   console.log('  [PASS] Forensic LSB Watermark embed/extract (1-bit & 2-bit CRC32 verified)');
 
-  // 5. Passive SVG Generator + Strict XML Whitelist (rejecting 10 malicious payloads)
+  // 5. Passive SVG Generator + Strict XML Whitelist (16-digit ID + live-image + malicious payload rejection)
+  const testFrameId = 'MF-4829105839204716';
   const validSvg = buildFrameSvg({
-    frameId: 'MF-000001',
+    frameId: testFrameId,
     version: 1,
     viewerUrl: 'https://180trafficdirector.pro/viewer',
     accessToken: 'AbCdEfGhIjKlMnOpQrStUvWxYz012345',
     pngBytes: norm.png,
     width: norm.width,
     height: norm.height,
+    liveImageUrl: `https://api.180trafficdirector.pro/i/${testFrameId}?token=AbCdEfGhIjKlMnOpQrStUvWxYz012345&live_svg=1`,
   });
   const parsed = parseAndValidateFrameSvg(validSvg);
-  assert.strictEqual(parsed.frameId, 'MF-000001');
+  assert.strictEqual(parsed.frameId, testFrameId);
   assert.strictEqual(parsed.version, 1);
   assert.strictEqual(parsed.viewerOrigin, 'https://180trafficdirector.pro');
 
@@ -122,12 +124,13 @@ async function run() {
     validSvg.replace('https://180trafficdirector.pro/viewer', 'http://evil.example.com/viewer'),
     validSvg.replace('https://180trafficdirector.pro/viewer', 'javascript:alert(1)'),
     validSvg.replace('data:image/png;base64,', 'https://evil.com/x.png?'),
-    validSvg.replaceAll('MF-000001', 'BAD-ID'),
+    validSvg.replaceAll(testFrameId, 'BAD-ID'),
     validSvg.replace('AbCdEfGhIjKlMnOpQrStUvWxYz012345', 'short'),
     `<svg xmlns="http://www.w3.org/2000/svg" onload='alert(1)'></svg>`,
     validSvg.replace('width="96"', "width='96' style='background:red'"),
     `<!-- hidden --><svg xmlns="http://www.w3.org/2000/svg"></svg>`,
     `<svg xmlns="http://www.w3.org/2000/svg"><title><![CDATA[x]]></title></svg>`,
+    validSvg.replace(`https://api.180trafficdirector.pro/i/${testFrameId}`, 'https://evil.example.com/steal'),
   ];
   for (let i = 0; i < maliciousSvgs.length; i++) {
     let threw = false;
