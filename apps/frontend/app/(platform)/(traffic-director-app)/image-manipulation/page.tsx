@@ -5,15 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Plus,
-  Download,
   Sparkles,
   Trash2,
-  Ban,
-  RotateCcw,
   Sliders,
   Eye,
   Upload,
-  Share2,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -183,19 +179,6 @@ export default function ImageManipulationHubPage() {
     }
   };
 
-  const handleCopyShareLink = async (frame: FrameItem) => {
-    try {
-      const sesRes = await api.post(`/api/v1/image-manipulation/frames/${frame.id}/viewer-session`);
-      const d = sesRes.data?.data;
-      const tokQuery = d?.token ? `?token=${encodeURIComponent(d.token)}` : '';
-      const shareUrl = `${getImageApiBase()}/api/public/frames/${encodeURIComponent(frame.frameCode)}/share${tokQuery}`;
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success('Live share link copied for WhatsApp & chat!');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Could not create share link');
-    }
-  };
-
   const handleOpenFrameViewer = async (frame: FrameItem) => {
     try {
       const res = await api.post(`/api/v1/image-manipulation/frames/${frame.id}/viewer-session`);
@@ -206,21 +189,6 @@ export default function ImageManipulationHubPage() {
       router.push(url);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to open live viewer');
-    }
-  };
-
-  const handleToggleRevoke = async (frame: FrameItem) => {
-    try {
-      if (frame.status === 'active') {
-        await api.post(`/api/v1/image-manipulation/frames/${frame.id}/revoke`);
-        toast.success(`Revoked ${frame.frameCode} and disconnected live viewers`);
-      } else {
-        await api.post(`/api/v1/image-manipulation/frames/${frame.id}/restore`);
-        toast.success(`Restored ${frame.frameCode}`);
-      }
-      fetchFrames();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to update frame status');
     }
   };
 
@@ -295,12 +263,12 @@ export default function ImageManipulationHubPage() {
             {frames.map((frame) => (
               <div
                 key={frame.id}
-                className="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 backdrop-blur-md space-y-3 shadow-xs hover:border-violet-400/60 transition"
+                className="p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-zinc-900/85 backdrop-blur-md shadow-xs hover:shadow-md hover:border-violet-400/50 transition-all flex flex-col justify-between gap-4"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-violet-600 dark:text-violet-400 truncate">
                         {frame.frameCode}
                       </span>
                       <span
@@ -312,58 +280,52 @@ export default function ImageManipulationHubPage() {
                       >
                         {frame.status}
                       </span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
                         v{frame.currentVersion}
                       </span>
                       {frame.hasPending && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">
                           pending
                         </span>
                       )}
                     </div>
-                    <h3 className="text-sm font-bold text-slate-950 dark:text-white mt-1 truncate">
-                      {frame.name}
-                    </h3>
+
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">
+                      {frame.activeViewers} live
+                    </span>
                   </div>
 
-                  <div className="text-right text-[10px] font-mono text-zinc-500 shrink-0">
-                    <div>{frame.activeViewers} live</div>
-                    <div>{frame.counts?.tokens || 1} links</div>
-                  </div>
+                  <h3 className="text-base font-bold text-slate-950 dark:text-white truncate">
+                    {frame.name}
+                  </h3>
                 </div>
 
                 {frame.latestVersionMeta && (
-                  <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-950/60 px-2.5 py-1.5 rounded-lg border border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between">
+                  <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-950/60 px-3 py-2 rounded-xl border border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between gap-2">
                     <span>
                       {frame.latestVersionMeta.width} × {frame.latestVersionMeta.height} px
                     </span>
-                    <span className="capitalize">{frame.accessMode.replace('_', ' ')}</span>
+                    <span className="capitalize truncate">
+                      {frame.accessMode.replace('_', ' ')} • {frame.counts?.tokens || 1} link{(frame.counts?.tokens || 1) === 1 ? '' : 's'}
+                    </span>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <div className="flex items-center gap-2 pt-0.5">
                   <Link
                     href={`/image-manipulation/studio?id=${encodeURIComponent(frame.id)}`}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition"
+                    className="flex-1 h-9 px-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition"
                   >
-                    <Sliders className="w-3.5 h-3.5" />
-                    Open Studio
+                    <Sliders className="w-3.5 h-3.5 shrink-0" />
+                    <span>Open Studio</span>
                   </Link>
                   <button
                     type="button"
                     onClick={() => handleOpenFrameViewer(frame)}
                     title="Open in Live Viewer"
-                    className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+                    className="h-9 w-9 shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center justify-center transition cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyShareLink(frame)}
-                    title="Copy Live WhatsApp / Chat Share Link"
-                    className="p-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 cursor-pointer"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
+                    <Eye className="w-4 h-4" />
                   </button>
                   <select
                     aria-label="Export format"
@@ -372,29 +334,21 @@ export default function ImageManipulationHubPage() {
                       const fmt = e.target.value as 'svg' | 'png' | 'jpeg' | 'webp' | '';
                       if (fmt) handleDownloadFormat(frame, fmt);
                     }}
-                    className="px-2 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
+                    className="h-9 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold outline-none focus:ring-2 focus:ring-violet-500/40 cursor-pointer shrink-0"
                   >
-                    <option value="">Export…</option>
-                    <option value="png">PNG (WhatsApp)</option>
-                    <option value="jpeg">JPEG (WhatsApp)</option>
+                    <option value="">Export</option>
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPEG</option>
                     <option value="webp">WebP</option>
-                    <option value="svg">SVG (Browser Live)</option>
+                    <option value="svg">SVG</option>
                   </select>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleRevoke(frame)}
-                    title={frame.status === 'active' ? 'Revoke Frame' : 'Restore Frame'}
-                    className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-amber-500/20 text-zinc-700 dark:text-zinc-300 cursor-pointer"
-                  >
-                    {frame.status === 'active' ? <Ban className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                  </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(frame)}
                     title="Delete Frame"
-                    className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-rose-500/20 text-rose-500 cursor-pointer"
+                    className="h-9 w-9 shrink-0 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/15 hover:border-rose-300 dark:hover:border-rose-500/30 text-rose-500 inline-flex items-center justify-center transition cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
