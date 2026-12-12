@@ -70,12 +70,14 @@ function StudioInner() {
   // BitMorph Lab state
   const [bmRefUrl, setBmRefUrl] = useState<string>('');
   const [bmTgtUrl, setBmTgtUrl] = useState<string>('');
-  const [bmMode, setBmMode] = useState<'permute' | 'bitplane' | 'both'>('both');
-  const [bmKeepBits, setBmKeepBits] = useState(4);
-  const [bmBlend, setBmBlend] = useState(0.2);
-  const [bmIters, setBmIters] = useState(150);
-  const [bmAutoMask, setBmAutoMask] = useState(true);
+  const [bmMode, setBmMode] = useState<'permute' | 'bitplane' | 'both'>('permute');
+  const [bmKeepBits, setBmKeepBits] = useState(3);
+  const [bmBlend, setBmBlend] = useState(0);
+  const [bmIters, setBmIters] = useState(125);
+  const [bmMaxSide, setBmMaxSide] = useState(320);
+  const [bmAutoMask, setBmAutoMask] = useState(false);
   const [bmRunning, setBmRunning] = useState(false);
+  const [bmCreatingFrame, setBmCreatingFrame] = useState(false);
   const [bmResult, setBmResult] = useState<any>(null);
 
   // Tokens & Forensic Decoder state
@@ -263,7 +265,7 @@ function StudioInner() {
   };
 
   const handleRunBitMorph = async () => {
-    if (!bmRefUrl || !bmTgtUrl) return toast.error('Provide both Reference and Target images');
+    if (!bmRefUrl || !bmTgtUrl) return toast.error('Provide both Reference and Target images', { id: 'bitmorph-missing' });
     setBmRunning(true);
     try {
       const res = await api.post('/api/v1/image-manipulation/bitmorph/simulate', {
@@ -273,14 +275,48 @@ function StudioInner() {
         keepBits: bmKeepBits,
         blendWeight: bmBlend,
         iters: bmIters,
+        maxSide: bmMaxSide,
         autoMask: bmAutoMask,
       });
       setBmResult(res.data?.data);
-      toast.success(`BitMorph complete (PSNR ${res.data?.data?.metrics?.psnrAfterDb} dB)`);
+      toast.success(`BitMorph complete (PSNR ${res.data?.data?.metrics?.psnrAfterDb} dB)`, { id: 'bitmorph-done' });
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'BitMorph simulation failed');
+      toast.error(err.response?.data?.error || 'BitMorph simulation failed', { id: 'bitmorph-err' });
     } finally {
       setBmRunning(false);
+    }
+  };
+
+  const downloadDataUrl = (dataUrl: string, filename: string) => {
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const handleCreateFrameFromBitMorph = async () => {
+    if (!bmResult?.morphedBase64) return toast.error('Run BitMorph simulation first', { id: 'bitmorph-no-out' });
+    setBmCreatingFrame(true);
+    try {
+      const res = await api.post('/api/v1/image-manipulation/frames', {
+        name: `BitMorph (${bmMode})`,
+        imageBase64: bmResult.morphedBase64,
+        accessMode: 'token',
+        viewerOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
+      });
+      const created = res.data?.data?.frame;
+      await loadFrames();
+      if (created?.id) {
+        setSelectedId(created.id);
+        router.replace(`/image-manipulation/studio?id=${created.id}`);
+        toast.success(`Created living frame ${created.frameCode} from BitMorph output!`);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Could not create frame from BitMorph output');
+    } finally {
+      setBmCreatingFrame(false);
     }
   };
 
@@ -754,13 +790,21 @@ function StudioInner() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
               <div>
                 <label className="text-[11px] font-semibold text-zinc-500">Mode</label>
                 <select value={bmMode} onChange={(e) => setBmMode(e.target.value as any)} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
                   <option value="permute">permute (1-to-1 pixels)</option>
                   <option value="bitplane">bitplane (MSB/LSB)</option>
                   <option value="both">both (permute + bitplane)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-zinc-500">Canvas Size</label>
+                <select value={bmMaxSide} onChange={(e) => setBmMaxSide(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+                  <option value={240}>240px (Fast)</option>
+                  <option value={320}>320px (Balanced)</option>
+                  <option value={480}>480px (HD)</option>
                 </select>
               </div>
               <div>
@@ -781,6 +825,12 @@ function StudioInner() {
               </label>
             </div>
 
+            <p className="text-[11px] text-zinc-500">
+              <span className="font-semibold text-zinc-700 dark:text-zinc-300">Mode guide:</span>{' '}
+              <code>permute</code> rearranges Target&apos;s exact pixels into Reference (visual morph);{' '}
+              <code>bitplane</code> / <code>both</code> lock the top <code>K</code> MSBs to Reference while embedding Target in the lower bits.
+            </p>
+
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -790,6 +840,17 @@ function StudioInner() {
               >
                 {bmRunning ? 'Morphing Pixels...' : 'Run BitMorph Simulation'}
               </button>
+              {bmResult?.morphedBase64 && (
+                <button
+                  type="button"
+                  disabled={bmCreatingFrame}
+                  onClick={handleCreateFrameFromBitMorph}
+                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-45 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {bmCreatingFrame ? 'Creating Frame...' : 'Create Living Frame from Output'}
+                </button>
+              )}
               {bmResult?.morphedBase64 && selectedId && (
                 <button
                   type="button"
@@ -804,6 +865,30 @@ function StudioInner() {
 
           {bmResult && (
             <div className="p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-slate-950 dark:text-white">
+                  BitMorph Generated Result ({bmResult.metrics.width} × {bmResult.metrics.height} px • {bmResult.metrics.mode})
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => downloadDataUrl(bmResult.morphedBase64, `bitmorph-${bmResult.metrics.mode}.png`)}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-violet-500" />
+                    Download Morphed PNG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadDataUrl(bmResult.sideBySideBase64, `bitmorph-comparison-${bmResult.metrics.mode}.png`)}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-emerald-500" />
+                    Download Side-by-Side
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
                   <div className="text-[10px] text-zinc-500 uppercase">PSNR Before → After</div>
@@ -837,15 +922,19 @@ function StudioInner() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                <div className="md:col-span-2 p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div className="lg:col-span-4 p-2 rounded-xl bg-zinc-950 border border-violet-500/40">
+                  <div className="text-[10px] font-mono text-violet-400 mb-1">Morphed Output PNG</div>
+                  <img src={bmResult.morphedBase64} alt="Morphed output" className="w-full max-h-64 object-contain rounded mx-auto" />
+                </div>
+                <div className={bmResult.maskBase64 ? 'lg:col-span-5 p-2 rounded-xl bg-zinc-950 border border-zinc-800' : 'lg:col-span-8 p-2 rounded-xl bg-zinc-950 border border-zinc-800'}>
                   <div className="text-[10px] font-mono text-zinc-400 mb-1">Side-by-Side (Target | Output | Reference)</div>
                   <img src={bmResult.sideBySideBase64} alt="Side by side" className="w-full rounded" />
                 </div>
                 {bmResult.maskBase64 && (
-                  <div className="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+                  <div className="lg:col-span-3 p-2 rounded-xl bg-zinc-950 border border-zinc-800">
                     <div className="text-[10px] font-mono text-zinc-400 mb-1">Auto-Segmented Subject Mask</div>
-                    <img src={bmResult.maskBase64} alt="Mask" className="w-full rounded" />
+                    <img src={bmResult.maskBase64} alt="Mask" className="w-full max-h-64 object-contain rounded mx-auto" />
                   </div>
                 )}
               </div>

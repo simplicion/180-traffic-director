@@ -1029,7 +1029,7 @@ export class ImageFrameService {
   static simulateBitMorph(
     refPng: Buffer,
     tgtPng: Buffer,
-    options: { mode?: BitMorphMode; keepBits?: number; iters?: number; autoMask?: boolean; blendWeight?: number; seed?: number }
+    options: { mode?: BitMorphMode; keepBits?: number; iters?: number; autoMask?: boolean; blendWeight?: number; seed?: number; maxSide?: number }
   ) {
     return runBitMorph(refPng, tgtPng, options);
   }

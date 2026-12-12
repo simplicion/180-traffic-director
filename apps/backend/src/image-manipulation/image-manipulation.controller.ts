@@ -305,6 +305,9 @@ export class ImageManipulationController {
         autoMask: req.body?.autoMask === true || req.body?.autoMask === 'true',
         blendWeight: req.body?.blendWeight !== undefined ? Number(req.body.blendWeight) : 0,
         seed: req.body?.seed !== undefined ? Number(req.body.seed) : 0,
+        maxSide: req.body?.maxSide !== undefined
+          ? Math.max(64, Math.min(640, Number(req.body.maxSide) || 320))
+          : 320,
       });
 
       return res.json({

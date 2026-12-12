@@ -16,15 +16,25 @@ import {
 
 const WM_MAGIC = [0x4d, 0x46, 0x57, 0x4d]; // "MFWM"
 
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return function next(): number {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+function flattenAlphaToWhite(rgba: Uint8Array): Uint8Array {
+  let hasAlpha = false;
+  for (let i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] < 255) {
+      hasAlpha = true;
+      break;
+    }
+  }
+  if (!hasAlpha) return rgba;
+  const out = new Uint8Array(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3] / 255;
+    const inv = 1 - a;
+    out[i] = Math.round(rgba[i] * a + 255 * inv);
+    out[i + 1] = Math.round(rgba[i + 1] * a + 255 * inv);
+    out[i + 2] = Math.round(rgba[i + 2] * a + 255 * inv);
+    out[i + 3] = 255;
+  }
+  return out;
 }
 
 function popcountByte(b: number): number {
@@ -81,51 +91,136 @@ export function bitplaneMerge(refRgba: Uint8Array, tgtRgba: Uint8Array, keepBits
 }
 
 /**
- * Fast pure-TS foreground segmentation mask comparing border background statistics vs interior pixels.
+ * Pure-TS foreground segmentation combining border-palette clustering,
+ * edge-connected flood fill, center-weighted saliency fallback, and 3x3 morphological cleanup.
  */
-export function autoSegmentSubject(refRgba: Uint8Array, width: number, height: number, margin = 0.04): Uint8Array {
+export function autoSegmentSubject(refRgba: Uint8Array, width: number, height: number): Uint8Array {
   const n = width * height;
   const mask = new Uint8Array(n);
-  const mx = Math.max(1, Math.floor(width * margin));
-  const my = Math.max(1, Math.floor(height * margin));
 
-  // Estimate border color median/mean from perimeter strip
-  let sumR = 0, sumG = 0, sumB = 0, borderCount = 0;
+  // Sample border perimeter colors (2px or ~2% edge strip)
+  const bx = Math.max(1, Math.floor(width * 0.02));
+  const by = Math.max(1, Math.floor(height * 0.02));
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let bCount = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (x < mx || x >= width - mx || y < my || y >= height - my) {
+      if (x < bx || x >= width - bx || y < by || y >= height - by) {
         const o = (y * width + x) * 4;
         sumR += refRgba[o];
         sumG += refRgba[o + 1];
         sumB += refRgba[o + 2];
-        borderCount++;
+        bCount++;
       }
     }
   }
-  const bgR = sumR / Math.max(1, borderCount);
-  const bgG = sumG / Math.max(1, borderCount);
-  const bgB = sumB / Math.max(1, borderCount);
+  const bgR = sumR / Math.max(1, bCount);
+  const bgG = sumG / Math.max(1, bCount);
+  const bgB = sumB / Math.max(1, bCount);
 
-  let selected = 0;
+  // Measure perimeter variance to tell solid/studio backgrounds apart from full-bleed photos
+  let varSum = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (x < mx || x >= width - mx || y < my || y >= height - my) continue;
-      const idx = y * width + x;
+      if (x < bx || x >= width - bx || y < by || y >= height - by) {
+        const o = (y * width + x) * 4;
+        const dr = refRgba[o] - bgR;
+        const dg = refRgba[o + 1] - bgG;
+        const db = refRgba[o + 2] - bgB;
+        varSum += Math.sqrt(dr * dr + dg * dg + db * db);
+      }
+    }
+  }
+  const borderStd = varSum / Math.max(1, bCount);
+
+  if (borderStd < 38) {
+    // Clean studio/solid background: BFS flood-fill inward from the 4 outer edges
+    const visitedBg = new Uint8Array(n);
+    const queue = new Int32Array(n);
+    let head = 0;
+    let tail = 0;
+    const tol = 42;
+
+    const trySeed = (idx: number) => {
+      if (visitedBg[idx]) return;
       const o = idx * 4;
-      const dist = Math.hypot(refRgba[o] - bgR, refRgba[o + 1] - bgG, refRgba[o + 2] - bgB);
-      if (dist > 28) {
-        mask[idx] = 1;
-        selected++;
+      const d = Math.hypot(refRgba[o] - bgR, refRgba[o + 1] - bgG, refRgba[o + 2] - bgB);
+      if (d <= tol) {
+        visitedBg[idx] = 1;
+        queue[tail++] = idx;
+      }
+    };
+
+    for (let x = 0; x < width; x++) {
+      trySeed(x);
+      trySeed((height - 1) * width + x);
+    }
+    for (let y = 1; y < height - 1; y++) {
+      trySeed(y * width);
+      trySeed(y * width + (width - 1));
+    }
+
+    while (head < tail) {
+      const cur = queue[head++];
+      const cx = cur % width;
+      const cy = (cur - cx) / width;
+      const co = cur * 4;
+      const cr = refRgba[co];
+      const cg = refRgba[co + 1];
+      const cb = refRgba[co + 2];
+
+      const neighbors = [
+        cx > 0 ? cur - 1 : -1,
+        cx < width - 1 ? cur + 1 : -1,
+        cy > 0 ? cur - width : -1,
+        cy < height - 1 ? cur + width : -1,
+      ];
+      for (let k = 0; k < 4; k++) {
+        const nb = neighbors[k];
+        if (nb < 0 || visitedBg[nb]) continue;
+        const no = nb * 4;
+        const dBg = Math.hypot(refRgba[no] - bgR, refRgba[no + 1] - bgG, refRgba[no + 2] - bgB);
+        const dLocal = Math.hypot(refRgba[no] - cr, refRgba[no + 1] - cg, refRgba[no + 2] - cb);
+        if (dBg <= tol || dLocal <= 18) {
+          visitedBg[nb] = 1;
+          queue[tail++] = nb;
+        }
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      mask[i] = visitedBg[i] ? 0 : 1;
+    }
+  } else {
+    // Full-bleed busy image: soft center-weighted color saliency vs border mean
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const invRx = 1 / Math.max(1, width * 0.44);
+    const invRy = 1 / Math.max(1, height * 0.44);
+    for (let y = 0; y < height; y++) {
+      const dy = (y - cy) * invRy;
+      for (let x = 0; x < width; x++) {
+        const dx = (x - cx) * invRx;
+        const r2 = dx * dx + dy * dy;
+        const idx = y * width + x;
+        const o = idx * 4;
+        const dist = Math.hypot(refRgba[o] - bgR, refRgba[o + 1] - bgG, refRgba[o + 2] - bgB);
+        const saliency = dist * (1 - Math.min(0.85, r2 * 0.52));
+        mask[idx] = r2 <= 0.65 || (r2 <= 1.25 && saliency > 30) ? 1 : 0;
       }
     }
   }
 
-  // Fallback to center ellipse if border was too varied or uniform
-  if (selected < n * 0.03) {
+  // Verify reasonable foreground coverage; fallback to clean center ellipse if degenerate
+  let fgCount = 0;
+  for (let i = 0; i < n; i++) fgCount += mask[i];
+  if (fgCount < n * 0.04 || fgCount > n * 0.94) {
     const cx = width / 2;
     const cy = height / 2;
-    const rx = Math.max(1, width * 0.4);
-    const ry = Math.max(1, height * 0.4);
+    const rx = Math.max(1, width * 0.38);
+    const ry = Math.max(1, height * 0.38);
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const nx = (x - cx) / rx;
@@ -133,12 +228,33 @@ export function autoSegmentSubject(refRgba: Uint8Array, width: number, height: n
         mask[y * width + x] = nx * nx + ny * ny <= 1 ? 1 : 0;
       }
     }
+    return mask;
   }
-  return mask;
+
+  // 3x3 majority filter to remove isolated speckles without carving a fake border frame
+  const smoothed = new Uint8Array(n);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let ones = 0;
+      let total = 0;
+      for (let oy = -1; oy <= 1; oy++) {
+        const yy = y + oy;
+        if (yy < 0 || yy >= height) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          const xx = x + ox;
+          if (xx < 0 || xx >= width) continue;
+          ones += mask[yy * width + xx];
+          total++;
+        }
+      }
+      smoothed[y * width + x] = ones * 2 >= total ? 1 : 0;
+    }
+  }
+  return smoothed;
 }
 
 /**
- * Rearranges target pixels onto reference layout using brightness rank-matching + swap refinement.
+ * Rearranges target pixels onto reference layout using brightness rank-matching + fast swap refinement.
  * Every target pixel is used at most once.
  */
 export function permutePixels(
@@ -165,11 +281,21 @@ export function permutePixels(
     throw new Error('Mask is too small for pixel permutation');
   }
 
-  const tLuma = new Float32Array(n);
+  // Flat RGB arrays for cache-friendly integer inner loops
+  const tR = new Uint8Array(n);
+  const tG = new Uint8Array(n);
+  const tB = new Uint8Array(n);
+  const tLuma = new Int32Array(n);
   const tRank = new Int32Array(n);
   for (let i = 0; i < n; i++) {
     const o = i * 4;
-    tLuma[i] = 0.299 * tgtRgba[o] + 0.587 * tgtRgba[o + 1] + 0.114 * tgtRgba[o + 2];
+    const r = tgtRgba[o];
+    const g = tgtRgba[o + 1];
+    const b = tgtRgba[o + 2];
+    tR[i] = r;
+    tG[i] = g;
+    tB[i] = b;
+    tLuma[i] = r * 299 + g * 587 + b * 114;
     tRank[i] = i;
   }
   tRank.sort((a, b) => tLuma[a] - tLuma[b]);
@@ -184,11 +310,20 @@ export function permutePixels(
     }
   }
 
-  const refLuma = new Float32Array(m);
+  const rR = new Uint8Array(m);
+  const rG = new Uint8Array(m);
+  const rB = new Uint8Array(m);
+  const refLuma = new Int32Array(m);
   const refOrder = new Int32Array(m);
   for (let i = 0; i < m; i++) {
     const o = destIndices[i] * 4;
-    refLuma[i] = 0.299 * refRgba[o] + 0.587 * refRgba[o + 1] + 0.114 * refRgba[o + 2];
+    const r = refRgba[o];
+    const g = refRgba[o + 1];
+    const b = refRgba[o + 2];
+    rR[i] = r;
+    rG[i] = g;
+    rB[i] = b;
+    refLuma[i] = r * 299 + g * 587 + b * 114;
     refOrder[i] = i;
   }
   refOrder.sort((a, b) => refLuma[a] - refLuma[b]);
@@ -198,48 +333,28 @@ export function permutePixels(
     srcLocal[refOrder[i]] = pick[i];
   }
 
-  // Swap refinement rounds
-  const rng = mulberry32(seed);
-  const perm = new Int32Array(m);
-  for (let i = 0; i < m; i++) perm[i] = i;
-  const half = Math.floor(m / 2);
+  // Fast swap refinement using exact algebraic dot-product delta:
+  // new_err < cur_err  <=>  (ra - rb) * (tb - ta) > 0  (summed over R, G, B)
+  let rngState = (seed ^ 0x9e3779b9) >>> 0 || 1;
+  const maxRounds = Math.min(400, Math.max(0, Math.round(iters)));
+  for (let round = 0; round < maxRounds; round++) {
+    for (let a = 0; a < m; a++) {
+      rngState ^= rngState << 13;
+      rngState ^= rngState >>> 17;
+      rngState ^= rngState << 5;
+      const b = (rngState >>> 0) % m;
+      const sa = srcLocal[a];
+      const sb = srcLocal[b];
+      if (sa === sb) continue;
 
-  for (let round = 0; round < iters; round++) {
-    for (let i = m - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      const tmp = perm[i];
-      perm[i] = perm[j];
-      perm[j] = tmp;
-    }
+      const gain =
+        (rR[a] - rR[b]) * (tR[sb] - tR[sa]) +
+        (rG[a] - rG[b]) * (tG[sb] - tG[sa]) +
+        (rB[a] - rB[b]) * (tB[sb] - tB[sa]);
 
-    for (let k = 0; k < half; k++) {
-      const a = perm[k];
-      const b = perm[k + half];
-      const ra = destIndices[a] * 4;
-      const rb = destIndices[b] * 4;
-      const ta = srcLocal[a] * 4;
-      const tb = srcLocal[b] * 4;
-
-      const cur =
-        (tgtRgba[ta] - refRgba[ra]) ** 2 +
-        (tgtRgba[ta + 1] - refRgba[ra + 1]) ** 2 +
-        (tgtRgba[ta + 2] - refRgba[ra + 2]) ** 2 +
-        (tgtRgba[tb] - refRgba[rb]) ** 2 +
-        (tgtRgba[tb + 1] - refRgba[rb + 1]) ** 2 +
-        (tgtRgba[tb + 2] - refRgba[rb + 2]) ** 2;
-
-      const swapped =
-        (tgtRgba[tb] - refRgba[ra]) ** 2 +
-        (tgtRgba[tb + 1] - refRgba[ra + 1]) ** 2 +
-        (tgtRgba[tb + 2] - refRgba[ra + 2]) ** 2 +
-        (tgtRgba[ta] - refRgba[rb]) ** 2 +
-        (tgtRgba[ta + 1] - refRgba[rb + 1]) ** 2 +
-        (tgtRgba[ta + 2] - refRgba[rb + 2]) ** 2;
-
-      if (swapped < cur) {
-        const tmp = srcLocal[a];
-        srcLocal[a] = srcLocal[b];
-        srcLocal[b] = tmp;
+      if (gain > 0) {
+        srcLocal[a] = sb;
+        srcLocal[b] = sa;
       }
     }
   }
@@ -250,10 +365,9 @@ export function permutePixels(
     const dIdx = destIndices[i];
     const sIdx = srcLocal[i];
     const doff = dIdx * 4;
-    const soff = sIdx * 4;
-    out[doff] = tgtRgba[soff];
-    out[doff + 1] = tgtRgba[soff + 1];
-    out[doff + 2] = tgtRgba[soff + 2];
+    out[doff] = tR[sIdx];
+    out[doff + 1] = tG[sIdx];
+    out[doff + 2] = tB[sIdx];
     out[doff + 3] = 255;
     srcMap[dIdx] = sIdx;
   }
@@ -299,14 +413,20 @@ export function runBitMorph(
   const iters = options.iters ?? 200;
   const seed = options.seed ?? 0;
   const blendWeight = options.blendWeight ?? 0;
-  const maxSide = options.maxSide ?? 640;
+  const maxSide = options.maxSide ?? 360;
 
   let refDec = decodePng(refPng);
+  refDec = { ...refDec, rgba: flattenAlphaToWhite(refDec.rgba) };
   if (Math.max(refDec.width, refDec.height) > maxSide) {
     const ratio = maxSide / Math.max(refDec.width, refDec.height);
-    refDec = resizeRgba(refDec, Math.round(refDec.width * ratio), Math.round(refDec.height * ratio));
+    refDec = resizeRgba(refDec, Math.max(1, Math.round(refDec.width * ratio)), Math.max(1, Math.round(refDec.height * ratio)));
   }
-  const tgtDec = resizeRgba(decodePng(tgtPng), refDec.width, refDec.height);
+  const rawTgtDec = decodePng(tgtPng);
+  const tgtDec = resizeRgba(
+    { ...rawTgtDec, rgba: flattenAlphaToWhite(rawTgtDec.rgba) },
+    refDec.width,
+    refDec.height
+  );
   const { width, height } = refDec;
   const n = width * height;
 
@@ -330,6 +450,17 @@ export function runBitMorph(
 
   if (mode === 'bitplane') {
     outRgba = bitplaneMerge(refDec.rgba, tgtDec.rgba, keepBits);
+    if (mask) {
+      for (let i = 0; i < n; i++) {
+        if (!mask[i]) {
+          const o = i * 4;
+          outRgba[o] = refDec.rgba[o];
+          outRgba[o + 1] = refDec.rgba[o + 1];
+          outRgba[o + 2] = refDec.rgba[o + 2];
+          outRgba[o + 3] = 255;
+        }
+      }
+    }
   } else {
     const permRes = permutePixels(refDec.rgba, tgtDec.rgba, width, height, iters, seed, mask);
     srcMap = permRes.srcMap;
@@ -351,14 +482,15 @@ export function runBitMorph(
 
   let eachUnique = true;
   if (srcMap) {
-    const seen = new Set<number>();
+    const seen = new Uint8Array(n);
     for (let i = 0; i < srcMap.length; i++) {
-      if (srcMap[i] >= 0) {
-        if (seen.has(srcMap[i])) {
+      const s = srcMap[i];
+      if (s >= 0) {
+        if (seen[s]) {
           eachUnique = false;
           break;
         }
-        seen.add(srcMap[i]);
+        seen[s] = 1;
       }
     }
   }
