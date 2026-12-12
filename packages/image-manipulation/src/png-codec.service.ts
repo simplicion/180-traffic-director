@@ -505,19 +505,19 @@ export function buildFrameSvg(params: {
     `  </metadata>`,
     `  <image id="fallback-image" x="0" y="0" width="${w}" height="${h}" href="${dataUri}" />`,
   ];
-  if (params.liveImageUrl) {
-    lines.push(
-      `  <image id="live-image" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${escapeXmlAttr(params.liveImageUrl)}" />`
-    );
-  }
-  if (params.liveSyncApiOrigin && params.liveImageUrl) {
+  if (params.liveSyncApiOrigin) {
     const safeFrame = JSON.stringify(params.frameId).replace(/]]>/g, '');
     const safeToken = JSON.stringify(params.accessToken).replace(/]]>/g, '');
     const safeApi = JSON.stringify(params.liveSyncApiOrigin.replace(/\/+$/, '')).replace(/]]>/g, '');
     lines.push(
+      `  <image id="live-image" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" visibility="hidden" />`,
       `  <script id="mf-live-sync" type="application/ecmascript"><![CDATA[`,
-      `(function(){var f=${safeFrame},t=${safeToken},api=${safeApi},w=${w},h=${h},ver=${ver},img=document.getElementById('live-image');if(!img)return;var locked=false;function swap(nextVer){ver=nextVer;img.setAttribute('href',api+'/i/'+encodeURIComponent(f)+'?token='+encodeURIComponent(t)+'&live_svg=1&w='+w+'&h='+h+'&v='+encodeURIComponent(String(nextVer))+'&_='+Date.now());}function connectWs(){if(locked)return;try{var ws=new WebSocket(api.replace(/^http/i,'ws')+'/ws/frames/'+encodeURIComponent(f));ws.onopen=function(){try{ws.send(JSON.stringify({type:'auth',token:t}));}catch(e){}};ws.onmessage=function(ev){try{var m=JSON.parse(ev.data);if((m.event==='image_updated'||m.event==='subscribed')&&typeof m.version==='number'&&m.version!==ver){swap(m.version);}else if(m.event==='revoked'){locked=true;swap('revoked');}}catch(e){}};ws.onclose=function(ev){if(ev&&ev.code===4403){locked=true;swap('revoked');return;}setTimeout(connectWs,3000);};}catch(e){}}connectWs();setInterval(function(){if(locked)return;fetch(api+'/api/public/frames/'+encodeURIComponent(f)+'/manifest?token='+encodeURIComponent(t)+'&_='+Date.now(),{cache:'no-store',credentials:'omit'}).then(function(r){if(r.status===401||r.status===403||r.status===404){locked=true;swap('revoked');return null;}return r.ok?r.json():null;}).then(function(d){if(d&&typeof d.current_version==='number'&&d.current_version!==ver){swap(d.current_version);}}).catch(function(){});},3500);})();`,
+      `(function(){var f=${safeFrame},t=${safeToken},api=${safeApi},w=${w},h=${h},ver=${ver},img=document.getElementById('live-image');if(!img)return;var locked=false;function loadImg(url){fetch(url,{cache:'no-store',credentials:'omit'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(function(b){var fr=new FileReader();fr.onload=function(){if(typeof fr.result==='string'){img.setAttribute('href',fr.result);img.setAttribute('visibility','visible');}};fr.readAsDataURL(b);}).catch(function(){});}function swap(nextVer){ver=nextVer;loadImg(api+'/i/'+encodeURIComponent(f)+'?token='+encodeURIComponent(t)+'&live_svg=1&w='+w+'&h='+h+'&v='+encodeURIComponent(String(nextVer))+'&_='+Date.now());}function checkManifest(){if(locked)return;fetch(api+'/api/public/frames/'+encodeURIComponent(f)+'/manifest?token='+encodeURIComponent(t)+'&_='+Date.now(),{cache:'no-store',credentials:'omit'}).then(function(r){if(r.status===401||r.status===403||r.status===404){locked=true;swap('revoked');return null;}return r.ok?r.json():null;}).then(function(d){if(d&&typeof d.current_version==='number'&&d.current_version!==ver){swap(d.current_version);}}).catch(function(){});}function connectWs(){if(locked)return;try{var ws=new WebSocket(api.replace(/^http/i,'ws')+'/ws/frames/'+encodeURIComponent(f));ws.onopen=function(){try{ws.send(JSON.stringify({type:'auth',token:t}));}catch(e){}};ws.onmessage=function(ev){try{var m=JSON.parse(ev.data);if((m.event==='image_updated'||m.event==='subscribed')&&typeof m.version==='number'&&m.version!==ver){swap(m.version);}else if(m.event==='revoked'){locked=true;swap('revoked');}}catch(e){}};ws.onclose=function(ev){if(ev&&ev.code===4403){locked=true;swap('revoked');return;}setTimeout(connectWs,3000);};}catch(e){}}checkManifest();connectWs();setInterval(checkManifest,3500);})();`,
       `]]></script>`
+    );
+  } else if (params.liveImageUrl) {
+    lines.push(
+      `  <image id="live-image" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${escapeXmlAttr(params.liveImageUrl)}" />`
     );
   }
   lines.push(`</svg>`);
@@ -635,17 +635,19 @@ export function parseAndValidateFrameSvg(svgText: string): ParsedMirrorFrameSvg 
       fallbackAttrText = attrTxt;
     } else if (imgId === 'live-image') {
       const liveHref = getAttr(attrTxt, 'href') || getAttr(attrTxt, 'xlink:href');
-      try {
-        const u = new URL(liveHref);
-        const isLoop = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
-        if (!(u.protocol === 'https:' || (u.protocol === 'http:' && isLoop))) {
-          throw new Error('Insecure protocol');
+      if (liveHref) {
+        try {
+          const u = new URL(liveHref);
+          const isLoop = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+          if (!(u.protocol === 'https:' || (u.protocol === 'http:' && isLoop))) {
+            throw new Error('Insecure protocol');
+          }
+          if (u.username || u.password || u.pathname !== `/i/${frameId}`) {
+            throw new Error('Invalid live-image target');
+          }
+        } catch {
+          throw new ImageRejectedError('Invalid live-image URL inside SVG');
         }
-        if (u.username || u.password || u.pathname !== `/i/${frameId}`) {
-          throw new Error('Invalid live-image target');
-        }
-      } catch {
-        throw new ImageRejectedError('Invalid live-image URL inside SVG');
       }
     } else {
       throw new ImageRejectedError('Fallback <image> must have id="fallback-image"');

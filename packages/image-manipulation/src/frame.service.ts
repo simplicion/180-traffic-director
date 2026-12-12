@@ -295,7 +295,6 @@ export class ImageFrameService {
     const watermarkTag = `WM-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const viewerBase = this.resolvePublicViewerBase(options.viewerOrigin);
     const apiBase = this.resolvePublicApiBase(options.apiOrigin);
-    const liveImageUrl = `${apiBase}/i/${frameCode}?token=${rawViewerToken}&live_svg=1&w=${norm.width}&h=${norm.height}`;
 
     const svgText = buildFrameSvg({
       frameId: frameCode,
@@ -305,7 +304,6 @@ export class ImageFrameService {
       pngBytes: norm.png,
       width: norm.width,
       height: norm.height,
-      liveImageUrl,
       liveSyncApiOrigin: apiBase,
     });
 
@@ -587,7 +585,6 @@ export class ImageFrameService {
       const apiBase = this.resolvePublicApiBase(opts.apiOrigin);
       const viewerBase = this.resolvePublicViewerBase(opts.viewerOrigin);
       const pngBytes = Buffer.from(ver.pngBase64, 'base64');
-      const liveImageUrl = `${apiBase}/i/${frame.frameCode}?token=${rawToken}&live_svg=1&w=${ver.width}&h=${ver.height}`;
       const freshSvg = buildFrameSvg({
         frameId: frame.frameCode,
         version: ver.version,
@@ -596,7 +593,6 @@ export class ImageFrameService {
         pngBytes,
         width: ver.width,
         height: ver.height,
-        liveImageUrl,
         liveSyncApiOrigin: opts.mode === 'passive' ? undefined : apiBase,
       });
       await db.imageFrame.update({ where: { id: frame.id }, data: { svgCache: freshSvg } }).catch(() => {});

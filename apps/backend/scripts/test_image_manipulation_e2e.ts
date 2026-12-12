@@ -359,7 +359,8 @@ async function run() {
     });
     assert.strictEqual(liveSvgRes.status, 200);
     const liveSvgText = await liveSvgRes.text();
-    assert(liveSvgText.includes('id="live-image"') && liveSvgText.includes('live_svg=1'), 'SVG should embed HTTPS live-image layer');
+    assert(liveSvgText.includes('id="live-image"') && liveSvgText.includes('visibility="hidden"'), 'SVG live-image should stay hidden until script loads');
+    assert(!liveSvgText.includes('href="http'), 'Static SVG must not embed an unguarded external <image href="http..."> that renders broken in offline/WhatsApp previews');
     assert(liveSvgText.includes('id="mf-live-sync"') && liveSvgText.includes('/ws/frames/'), 'SVG should embed WS live-sync script');
 
     const svgRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/svg?mode=passive`, {

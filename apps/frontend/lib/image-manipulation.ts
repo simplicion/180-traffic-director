@@ -157,13 +157,15 @@ export function parseMirrorFrameSvgClient(svgText: string): ClientParsedSvg {
       fallbackEl = imgEl;
     } else if (idAttr === 'live-image') {
       const liveHref = imgEl.getAttribute('href') || imgEl.getAttribute('xlink:href') || '';
-      const liveUrl = new URL(liveHref);
-      const liveLoop = ['localhost', '127.0.0.1', '[::1]'].includes(liveUrl.hostname);
-      if (!(liveUrl.protocol === 'https:' || (liveUrl.protocol === 'http:' && liveLoop))) {
-        throw new Error('Live image URL must use HTTPS');
-      }
-      if (liveUrl.username || liveUrl.password || liveUrl.pathname !== `/i/${frameId}`) {
-        throw new Error('Invalid live image target URL');
+      if (liveHref) {
+        const liveUrl = new URL(liveHref);
+        const liveLoop = ['localhost', '127.0.0.1', '[::1]'].includes(liveUrl.hostname);
+        if (!(liveUrl.protocol === 'https:' || (liveUrl.protocol === 'http:' && liveLoop))) {
+          throw new Error('Live image URL must use HTTPS');
+        }
+        if (liveUrl.username || liveUrl.password || liveUrl.pathname !== `/i/${frameId}`) {
+          throw new Error('Invalid live image target URL');
+        }
       }
     } else {
       throw new Error('Fallback <image> must have id="fallback-image"');
