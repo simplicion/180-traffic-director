@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Sliders,
   Cpu,
@@ -38,11 +38,13 @@ import {
 type StudioTab = 'recipe' | 'bitmorph' | 'tokens' | 'versions';
 
 function StudioInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const queryId = searchParams.get('id') || '';
 
   const [frames, setFrames] = useState<any[]>([]);
-  const [selectedId, setSelectedId] = useState<string>(queryId);
+  const [framesLoaded, setFramesLoaded] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>('');
   const [detail, setDetail] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<StudioTab>('recipe');
@@ -88,18 +90,41 @@ function StudioInner() {
   const loadFrames = useCallback(async () => {
     try {
       const res = await api.get('/api/v1/image-manipulation/frames');
-      const list = res.data?.data || [];
+      const list: any[] = res.data?.data || [];
       setFrames(list);
-      if (!selectedId && list.length > 0) {
-        setSelectedId(list[0].id);
+      setFramesLoaded(true);
+
+      if (list.length === 0) {
+        setSelectedId('');
+        setDetail(null);
+        setLoading(false);
+        if (queryId) {
+          router.replace('/image-manipulation/studio');
+        }
+        return;
+      }
+
+      if (queryId && list.some((f) => f.id === queryId)) {
+        setSelectedId(queryId);
+      } else {
+        setSelectedId((prev) => {
+          const validPrev = prev && list.some((f) => f.id === prev) ? prev : list[0].id;
+          if (queryId && queryId !== validPrev) {
+            router.replace(`/image-manipulation/studio?id=${validPrev}`);
+          }
+          return validPrev;
+        });
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to load frames');
+      setFramesLoaded(true);
+      setLoading(false);
+      toast.error(err.response?.data?.error || 'Failed to load frames', { id: 'studio-frames-error' });
     }
-  }, [selectedId]);
+  }, [queryId, router]);
 
   const loadDetail = useCallback(async (id: string) => {
     if (!id) {
+      setDetail(null);
       setLoading(false);
       return;
     }
@@ -128,23 +153,34 @@ function StudioInner() {
         setLivePreviewUrl('');
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to load frame detail');
+      if (err?.response?.status === 404) {
+        setDetail(null);
+        setSelectedId('');
+        toast.error('Selected frame no longer exists. Pick or create a frame.', { id: 'studio-detail-error' });
+        router.replace('/image-manipulation/studio');
+      } else {
+        toast.error(err.response?.data?.error || 'Failed to load frame detail', { id: 'studio-detail-error' });
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     loadFrames();
   }, [loadFrames]);
 
   useEffect(() => {
-    if (queryId) setSelectedId(queryId);
-  }, [queryId]);
-
-  useEffect(() => {
-    if (selectedId) loadDetail(selectedId);
-  }, [selectedId, loadDetail]);
+    if (!framesLoaded) return;
+    if (selectedId) {
+      loadDetail(selectedId);
+    } else {
+      setDetail(null);
+      setPendingBlobUrl('');
+      setLivePreviewUrl('');
+      setLoading(false);
+    }
+  }, [framesLoaded, selectedId, loadDetail]);
 
   useEffect(() => {
     // Seed BitMorph lab with instant Bear -> Elephant sample if empty
@@ -362,7 +398,11 @@ function StudioInner() {
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={selectedId}
-            onChange={(e) => setSelectedId(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setSelectedId(next);
+              router.replace(next ? `/image-manipulation/studio?id=${next}` : '/image-manipulation/studio');
+            }}
             className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-semibold text-zinc-900 dark:text-white"
           >
             {frames.length === 0 && <option value="">No Frames Yet</option>}
@@ -422,6 +462,22 @@ function StudioInner() {
           );
         })}
       </div>
+
+      {/* Empty frames callout for frame-dependent tabs */}
+      {framesLoaded && frames.length === 0 && tab !== 'bitmorph' && (
+        <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-amber-200">
+            <span className="font-bold text-white">No living frames created yet.</span> Create a frame in Frames Hub first to stage recipes, mint recipient tokens, or manage kill switches (BitMorph Lab works standalone without a frame).
+          </div>
+          <Link
+            href="/image-manipulation"
+            className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Create Frame in Hub
+          </Link>
+        </div>
+      )}
 
       {/* TAB 1: Remote Recipe & Redact */}
       {tab === 'recipe' && (

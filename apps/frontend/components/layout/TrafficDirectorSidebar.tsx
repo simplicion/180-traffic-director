@@ -165,7 +165,7 @@ export function TrafficDirectorSidebar() {
 
   const primaryItems: NavItem[] = [
     {
-      label: 'Smart Links',
+      label: 'Cloaking Lab',
       href: '/traffic-director/links',
       icon: LinkIcon,
       isActive: (p) => p.startsWith('/traffic-director/links'),

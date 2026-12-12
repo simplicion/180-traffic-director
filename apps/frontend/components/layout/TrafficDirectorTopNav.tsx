@@ -134,7 +134,7 @@ export function TrafficDirectorTopNav() {
               )}
             >
               <LinkIcon className="w-3.5 h-3.5" />
-              <span>Smart Links</span>
+              <span>Cloaking Lab</span>
             </Link>
 
             <Link

@@ -70,7 +70,7 @@ export default function ImageManipulationHubPage() {
       const res = await api.get('/api/v1/image-manipulation/frames');
       setFrames(res.data?.data || []);
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to load image frames');
+      toast.error(err.response?.data?.error || 'Failed to load image frames', { id: 'hub-frames-error' });
     } finally {
       setLoading(false);
     }
