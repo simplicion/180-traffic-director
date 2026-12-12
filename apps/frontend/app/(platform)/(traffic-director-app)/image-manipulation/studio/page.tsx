@@ -24,6 +24,7 @@ import {
   Fingerprint,
   Layers,
   Globe,
+  ArrowLeft,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/lib/api';
@@ -415,12 +416,19 @@ function StudioInner() {
       {/* Top Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
+          <Link
+            href="/image-manipulation"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-400 mb-2 transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to Image Lab
+          </Link>
           <div className="flex items-center gap-2 text-xs text-violet-600 dark:text-violet-400 font-bold mb-1">
             <Layers className="w-4 h-4" />
-            <span>180 Image Manipulation Studio</span>
+            <span>180 Image Studio</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">
-            {frame ? `${frame.name} (${frame.frameCode})` : 'Remote Manipulation & BitMorph Studio'}
+            {frame ? `${frame.name} (${frame.frameCode})` : 'Image & BitMorph Studio'}
           </h1>
         </div>
 
@@ -442,12 +450,6 @@ function StudioInner() {
             ))}
           </select>
 
-          <Link
-            href="/image-manipulation"
-            className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
-          >
-            Frames Hub
-          </Link>
           <a
             href={viewerHref}
             target={frame ? '_blank' : undefined}

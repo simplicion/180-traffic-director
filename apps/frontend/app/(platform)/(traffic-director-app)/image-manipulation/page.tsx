@@ -4,29 +4,22 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Layers,
   Plus,
   Download,
-  ExternalLink,
-  ShieldCheck,
   Sparkles,
   Trash2,
   Ban,
   RotateCcw,
   Sliders,
-  FileCode2,
-  Radio,
-  Cpu,
-  Lock,
   Eye,
   Upload,
+  X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/lib/api';
 import {
   fetchAuthedRaw,
   fileToPngDataUrl,
-  getImageApiBase,
 } from '@/lib/image-manipulation';
 
 interface FrameItem {
@@ -58,6 +51,7 @@ export default function ImageManipulationHubPage() {
   const router = useRouter();
   const [frames, setFrames] = useState<FrameItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [accessMode, setAccessMode] = useState<'token' | 'public' | 'geo_fenced'>('token');
@@ -112,6 +106,7 @@ export default function ImageManipulationHubPage() {
       toast.success(`Created ${created?.frame?.frameCode || 'frame'}!`);
       setNewName('');
       setPreviewDataUrl('');
+      setDrawerOpen(false);
       await fetchFrames();
       if (created?.frame?.id) {
         router.push(`/image-manipulation/studio?id=${encodeURIComponent(created.frame.id)}`);
@@ -183,183 +178,33 @@ export default function ImageManipulationHubPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header + Multi-Page Navigation */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Clean Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20 text-[11px] font-bold uppercase tracking-wider mb-2">
-            <Layers className="w-3.5 h-3.5" />
-            180 Image Manipulation • MirrorFrame + BitMorph
-          </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-950 dark:text-white">
-            Remote Dynamic Image Control
+            180 Image Lab
           </h1>
           <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Persistent passive SVG frames, non-destructive remote recipes, BitMorph pixel/bit-plane transforms, forensic LSB watermarking, and edge delivery.
+            Create and manage your dynamic image frames.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/image-manipulation"
-            className="px-3.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold shadow-sm"
-          >
-            Frames Hub
-          </Link>
-          <Link
-            href="/image-manipulation/studio"
-            className="px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-zinc-800 dark:text-zinc-200 text-xs font-semibold hover:border-violet-400 transition"
-          >
-            Studio &amp; BitMorph Lab
-          </Link>
-          {frames.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => handleOpenFrameViewer(frames[0])}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              Zero-Trust Viewer
-            </button>
-          ) : (
-            <Link
-              href="/viewer"
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              Zero-Trust Viewer
-            </Link>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition shadow-sm cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          New Frame
+        </button>
       </div>
-
-      {/* 4 Core Technology Pillars */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 backdrop-blur-md space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-950 dark:text-white">
-            <Lock className="w-4 h-4 text-violet-500" />
-            Post-Share Privacy &amp; LSB
-          </div>
-          <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Remotely blur/pixelate regions, revoke scoped recipient tokens, and embed invisible LSB forensic watermarks to trace leaks.
-          </p>
-        </div>
-        <div className="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 backdrop-blur-md space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-950 dark:text-white">
-            <Sliders className="w-4 h-4 text-emerald-500" />
-            Non-Destructive Recipes
-          </div>
-          <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Stage lightweight JSON transform recipes (crop, color, redactions, watermarks), preview pending PNG, and approve immutably.
-          </p>
-        </div>
-        <div className="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 backdrop-blur-md space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-950 dark:text-white">
-            <Cpu className="w-4 h-4 text-blue-500" />
-            BitMorph Pixel Engine
-          </div>
-          <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Run 1-to-1 brightness permutation, bit-plane merging, and foreground masking with live PSNR (dB) and MSE telemetry.
-          </p>
-        </div>
-        <div className="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 backdrop-blur-md space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-950 dark:text-white">
-            <Radio className="w-4 h-4 text-amber-500" />
-            Live WS Push &amp; Edge CDN
-          </div>
-          <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Real-time WebSocket + SSE updates with SHA-256 verification, IndexedDB offline cache, and crawler-safe `/i/:frameCode` delivery.
-          </p>
-        </div>
-      </div>
-
-      {/* Create Frame Form */}
-      <form
-        onSubmit={handleCreateFrame}
-        className="p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 backdrop-blur-xl shadow-xs space-y-4"
-      >
-        <div>
-          <h2 className="text-sm font-bold text-slate-950 dark:text-white">
-            Create Persistent MIRRORFRAME &amp; Generate Passive SVG
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-zinc-400">
-            Your image is decoded, stripped of hidden metadata, hashed with SHA-256, and packaged inside a script-free SVG identity file.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-          <div className="md:col-span-4">
-            <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              Frame Name
-            </label>
-            <input
-              type="text"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Summer Promo Banner"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              Access Mode
-            </label>
-            <select
-              value={accessMode}
-              onChange={(e) => setAccessMode(e.target.value as any)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-            >
-              <option value="token">Scoped Token (Zero-Trust)</option>
-              <option value="geo_fenced">Geo-Fenced Token</option>
-              <option value="public">Public Edge Delivery</option>
-            </select>
-          </div>
-
-          <div className="md:col-span-3">
-            <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              Initial Image (PNG/JPG/WebP)
-            </label>
-            <label className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-500 bg-zinc-50/60 dark:bg-zinc-800/50 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer transition">
-              <Upload className="w-3.5 h-3.5 text-violet-500" />
-              <span>{previewDataUrl ? 'Change Image' : 'Choose Image'}</span>
-              <input type="file" accept="image/*" onChange={handleFilePick} className="hidden" />
-            </label>
-          </div>
-
-          <div className="md:col-span-2 flex items-end justify-end pt-4 md:pt-0">
-            <button
-              type="submit"
-              disabled={creating || !previewDataUrl}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white text-xs font-bold transition shadow-sm cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              {creating ? 'Creating...' : 'Create Frame'}
-            </button>
-          </div>
-        </div>
-
-        {previewDataUrl && (
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-white/10">
-            <img src={previewDataUrl} alt="Preview" className="w-16 h-12 object-cover rounded-lg border border-zinc-200 dark:border-zinc-800" />
-            <div className="text-xs">
-              <div className="font-semibold text-zinc-900 dark:text-white">Normalized PNG Ready</div>
-              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Ready to mint <code className="font-mono">v1</code> and generate a passive <code className="font-mono">MF-xxxxxx.svg</code>
-              </div>
-            </div>
-          </div>
-        )}
-      </form>
 
       {/* Frames Directory */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-950 dark:text-white">
-            Your Living Image Frames ({frames.length})
+            Your Image Frames ({frames.length})
           </h2>
-          <span className="text-[11px] text-zinc-500 font-mono">
-            Edge Base: {getImageApiBase()}
-          </span>
         </div>
 
         {loading ? (
@@ -369,12 +214,22 @@ export default function ImageManipulationHubPage() {
             ))}
           </div>
         ) : frames.length === 0 ? (
-          <div className="p-10 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 text-center space-y-2">
+          <div className="p-10 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 text-center space-y-3">
             <Sparkles className="w-7 h-7 text-violet-500 mx-auto" />
             <div className="text-sm font-bold text-slate-950 dark:text-white">No Image Frames Yet</div>
             <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
-              Upload any image above to create your first persistent MirrorFrame SVG, then manage live updates, BitMorph transforms, and forensic watermarking.
+              Create your first image frame to manage live updates, redactions, and BitMorph transforms.
             </p>
+            <div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Create Frame
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -384,8 +239,8 @@ export default function ImageManipulationHubPage() {
                 className="p-4 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 backdrop-blur-md space-y-3 shadow-xs hover:border-violet-400/60 transition"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">
                         {frame.frameCode}
                       </span>
@@ -412,20 +267,18 @@ export default function ImageManipulationHubPage() {
                     </h3>
                   </div>
 
-                  <div className="text-right text-[10px] font-mono text-zinc-500">
+                  <div className="text-right text-[10px] font-mono text-zinc-500 shrink-0">
                     <div>{frame.activeViewers} live</div>
-                    <div>{frame.counts?.tokens || 1} tokens</div>
+                    <div>{frame.counts?.tokens || 1} links</div>
                   </div>
                 </div>
 
                 {frame.latestVersionMeta && (
                   <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-950/60 px-2.5 py-1.5 rounded-lg border border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between">
                     <span>
-                      {frame.latestVersionMeta.width}×{frame.latestVersionMeta.height}
+                      {frame.latestVersionMeta.width} × {frame.latestVersionMeta.height} px
                     </span>
-                    <span className="truncate max-w-[140px]" title={frame.latestVersionMeta.sha256}>
-                      sha256:{frame.latestVersionMeta.sha256.slice(0, 12)}…
-                    </span>
+                    <span className="capitalize">{frame.accessMode.replace('_', ' ')}</span>
                   </div>
                 )}
 
@@ -440,16 +293,15 @@ export default function ImageManipulationHubPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenFrameViewer(frame)}
-                    title="Open active frame in Viewer"
-                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    title="Open in Live Viewer"
+                    className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    View
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDownloadSvg(frame)}
-                    title="Download passive SVG"
+                    title="Download SVG"
                     className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -477,6 +329,109 @@ export default function ImageManipulationHubPage() {
           </div>
         )}
       </div>
+
+      {/* Slide-Over Side Menu: Create Frame */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-full max-w-md h-full bg-white dark:bg-zinc-950 border-l border-zinc-200 dark:border-white/10 shadow-2xl p-6 flex flex-col justify-between overflow-y-auto">
+            <form onSubmit={handleCreateFrame} className="space-y-5">
+              <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/10 pb-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-950 dark:text-white">
+                    Create Frame
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                    Upload an image to create a new frame.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                    Frame Name
+                  </label>
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="e.g. Summer Promo Banner"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                    Access Mode
+                  </label>
+                  <select
+                    value={accessMode}
+                    onChange={(e) => setAccessMode(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  >
+                    <option value="token">Scoped Token</option>
+                    <option value="geo_fenced">Geo-Fenced Token</option>
+                    <option value="public">Public Edge Delivery</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                    Initial Image (PNG/JPG/WebP)
+                  </label>
+                  <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-500 bg-zinc-50/60 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer transition">
+                    <Upload className="w-4 h-4 text-violet-500" />
+                    <span>{previewDataUrl ? 'Change Image' : 'Choose Image'}</span>
+                    <input type="file" accept="image/*" onChange={handleFilePick} className="hidden" />
+                  </label>
+                </div>
+
+                {previewDataUrl && (
+                  <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 space-y-2">
+                    <img
+                      src={previewDataUrl}
+                      alt="Preview"
+                      className="w-full max-h-48 object-contain rounded-lg border border-zinc-200 dark:border-zinc-800"
+                    />
+                    <div className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                      Image ready
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating || !previewDataUrl}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  {creating ? 'Creating...' : 'Create Frame'}
+                </button>
+              </div>
+            </form>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
