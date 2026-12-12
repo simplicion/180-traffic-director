@@ -76,19 +76,31 @@ export default function ImageManipulationHubPage() {
     fetchFrames();
   }, []);
 
-  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
+  const loadPickedFile = async (file: File) => {
     try {
       const pngUrl = await fileToPngDataUrl(file);
       setPreviewDataUrl(pngUrl);
       if (!newName) {
         setNewName(file.name.replace(/\.[^.]+$/, ''));
       }
-      toast.success('Image normalized to PNG cleanly');
+      toast.success('Image ready');
     } catch (err: any) {
       toast.error(err.message || 'Could not decode image');
     }
+  };
+
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) await loadPickedFile(file);
   };
 
   const handleCreateFrame = async (e: React.FormEvent) => {
@@ -223,7 +235,8 @@ export default function ImageManipulationHubPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <>
+      <div className="space-y-6">
       {/* Clean Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -390,108 +403,140 @@ export default function ImageManipulationHubPage() {
         )}
       </div>
 
-      {/* Slide-Over Side Menu: Create Frame */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="relative z-10 w-full max-w-md h-full bg-white dark:bg-zinc-950 border-l border-zinc-200 dark:border-white/10 shadow-2xl p-6 flex flex-col justify-between overflow-y-auto">
-            <form onSubmit={handleCreateFrame} className="space-y-5">
-              <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/10 pb-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-950 dark:text-white">
-                    Create Frame
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                    Upload an image to create a new frame.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+      </div>
+
+      {/* Animated Slide-Over Side Menu: Create Frame (outside space-y-6 so top:0 sits flush) */}
+      <div
+        aria-hidden={!drawerOpen}
+        className={`fixed inset-0 z-[100] flex justify-end transition-opacity duration-300 ${
+          drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div
+          className={`fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300 ${
+            drawerOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={() => setDrawerOpen(false)}
+        />
+        <aside
+          className={`relative z-10 w-full max-w-md h-full bg-white dark:bg-zinc-950 border-l border-zinc-200 dark:border-white/10 shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${
+            drawerOpen ? 'translate-x-0' : 'translate-x-full'
+          }`}
+        >
+          <form onSubmit={handleCreateFrame} className="flex flex-col h-full">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-200 dark:border-white/10 shrink-0">
+              <div>
+                <h2 className="text-base font-bold text-slate-950 dark:text-white">
+                  Create Frame
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Upload an image to create a new frame.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  Frame Name
+                </label>
+                <input
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g. Summer Promo Banner"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
               </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    Frame Name
-                  </label>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  Access Mode
+                </label>
+                <select
+                  value={accessMode}
+                  onChange={(e) => setAccessMode(e.target.value as any)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                >
+                  <option value="token">Scoped Token</option>
+                  <option value="geo_fenced">Geo-Fenced Token</option>
+                  <option value="public">Public Edge Delivery</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  Initial Image (PNG/JPG/WebP/SVG)
+                </label>
+                <label
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={async (e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) await loadPickedFile(file);
+                  }}
+                  className="flex flex-col items-center justify-center gap-1.5 px-4 py-6 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-500 bg-zinc-50/60 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer transition text-center"
+                >
+                  <Upload className="w-4 h-4 text-violet-500" />
+                  <span>{previewDataUrl ? 'Change or Drop New Image' : 'Choose or Drop Image'}</span>
+                  <span className="text-[11px] font-normal text-zinc-400">PNG, JPEG, WebP, SVG</span>
                   <input
-                    type="text"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="e.g. Summer Promo Banner"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*"
+                    onChange={handleFilePick}
+                    className="hidden"
                   />
-                </div>
+                </label>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    Access Mode
-                  </label>
-                  <select
-                    value={accessMode}
-                    onChange={(e) => setAccessMode(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-                  >
-                    <option value="token">Scoped Token</option>
-                    <option value="geo_fenced">Geo-Fenced Token</option>
-                    <option value="public">Public Edge Delivery</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    Initial Image (PNG/JPG/WebP)
-                  </label>
-                  <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-500 bg-zinc-50/60 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer transition">
-                    <Upload className="w-4 h-4 text-violet-500" />
-                    <span>{previewDataUrl ? 'Change Image' : 'Choose Image'}</span>
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*" onChange={handleFilePick} className="hidden" />
-                  </label>
-                </div>
-
-                {previewDataUrl && (
-                  <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 space-y-2">
-                    <img
-                      src={previewDataUrl}
-                      alt="Preview"
-                      className="w-full max-h-48 object-contain rounded-lg border border-zinc-200 dark:border-zinc-800"
-                    />
-                    <div className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                      Image ready
-                    </div>
+              {previewDataUrl && (
+                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 space-y-2">
+                  <img
+                    src={previewDataUrl}
+                    alt="Preview"
+                    className="w-full max-h-52 object-contain rounded-lg border border-zinc-200 dark:border-zinc-800"
+                  />
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">Image ready</span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDataUrl('')}
+                      className="text-zinc-500 hover:text-rose-500 cursor-pointer"
+                    >
+                      Clear
+                    </button>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+            </div>
 
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating || !previewDataUrl}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white text-xs font-bold transition shadow-sm cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  {creating ? 'Creating...' : 'Create Frame'}
-                </button>
-              </div>
-            </form>
-          </aside>
-        </div>
-      )}
-    </div>
+            <div className="px-6 py-4 border-t border-zinc-200 dark:border-white/10 bg-zinc-50/60 dark:bg-zinc-900/40 flex gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                className="px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creating || !previewDataUrl}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                {creating ? 'Creating...' : 'Create Frame'}
+              </button>
+            </div>
+          </form>
+        </aside>
+      </div>
+    </>
   );
 }
