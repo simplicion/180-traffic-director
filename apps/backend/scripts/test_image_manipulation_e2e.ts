@@ -41,6 +41,7 @@ function installInMemoryImageDb() {
   const auditLogs: any[] = [];
 
   db.$executeRawUnsafe = async () => 0;
+  db.$transaction = async (fn: any) => fn(db);
   db.user = { findFirst: async () => null };
 
   db.imageFrame = {

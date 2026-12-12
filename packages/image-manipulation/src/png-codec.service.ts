@@ -307,7 +307,7 @@ export function encodePng(width: number, height: number, rgba: Uint8Array): Buff
     }
   }
 
-  const compressed = zlib.deflateSync(rawScanlines, { level: 6 });
+  const compressed = zlib.deflateSync(rawScanlines, { level: 3 });
   return Buffer.concat([
     PNG_SIGNATURE,
     makeChunk('IHDR', ihdr),

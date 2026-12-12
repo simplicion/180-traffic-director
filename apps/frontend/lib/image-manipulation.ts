@@ -62,7 +62,7 @@ export function arrayBufferToBase64(buf: ArrayBuffer): string {
  * Converts any browser-supported image file (PNG, JPEG, WebP) into a normalized PNG Data URI.
  * If preserveRawPng is true and the file is already a PNG, reads raw bytes directly so 1-bit LSB watermarks stay bit-exact.
  */
-export async function fileToPngDataUrl(file: File, maxSide = 1280, preserveRawPng = false): Promise<string> {
+export async function fileToPngDataUrl(file: File, maxSide = 960, preserveRawPng = false): Promise<string> {
   if (preserveRawPng && (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png'))) {
     const buf = await file.arrayBuffer();
     return `data:image/png;base64,${arrayBufferToBase64(buf)}`;

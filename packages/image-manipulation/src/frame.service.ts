@@ -285,44 +285,53 @@ export class ImageFrameService {
     });
 
     const pngBase64 = norm.png.toString('base64');
-    const frame = await db.imageFrame.create({
-      data: {
-        frameCode,
-        userId,
-        name: (options.name || frameCode).trim().slice(0, 120),
-        description: options.description?.trim().slice(0, 500) || null,
-        status: 'active',
-        currentVersion: 1,
-        accessMode: options.accessMode || 'token',
-        safeFallbackVersion: 1,
-        svgCache: svgText,
-      },
-    });
+    const runCreateTx = async (tx: any) => {
+      const frame = await tx.imageFrame.create({
+        data: {
+          frameCode,
+          userId,
+          name: (options.name || frameCode).trim().slice(0, 120),
+          description: options.description?.trim().slice(0, 500) || null,
+          status: 'active',
+          currentVersion: 1,
+          accessMode: options.accessMode || 'token',
+          safeFallbackVersion: 1,
+          svgCache: svgText,
+        },
+      });
 
-    await db.imageFrameVersion.create({
-      data: {
-        frameId: frame.id,
-        version: 1,
-        sha256: norm.sha256,
-        width: norm.width,
-        height: norm.height,
-        byteSize: norm.png.length,
-        mimeType: 'image/png',
-        pngBase64,
-      },
-    });
+      await tx.imageFrameVersion.create({
+        data: {
+          frameId: frame.id,
+          version: 1,
+          sha256: norm.sha256,
+          width: norm.width,
+          height: norm.height,
+          byteSize: norm.png.length,
+          mimeType: 'image/png',
+          pngBase64,
+        },
+      });
 
-    const tokenRow = await db.imageFrameToken.create({
-      data: {
-        frameId: frame.id,
-        userId,
-        label: 'Primary SVG Viewer',
-        tokenHash,
-        tokenPreview: rawViewerToken.slice(-6),
-        watermarkTag,
-        allowedCountries: [],
-      },
-    });
+      const tokenRow = await tx.imageFrameToken.create({
+        data: {
+          frameId: frame.id,
+          userId,
+          label: 'Primary SVG Viewer',
+          tokenHash,
+          tokenPreview: rawViewerToken.slice(-6),
+          watermarkTag,
+          allowedCountries: [],
+        },
+      });
+
+      return { frame, tokenRow };
+    };
+
+    const { frame, tokenRow } =
+      typeof db.$transaction === 'function'
+        ? await db.$transaction(runCreateTx, { timeout: 20000 })
+        : await runCreateTx(db);
 
     await this.recordAudit({
       frameId: frame.id,
