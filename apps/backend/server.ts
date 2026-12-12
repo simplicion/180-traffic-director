@@ -21,6 +21,9 @@ import {
 } from './src/advertising';
 import { TorExitSyncService, CapiTokenHealthService } from '@workspace/traffic-director';
 import { FormCapiService } from '@workspace/advertising';
+import { ImageFrameService, frameRealtimeManager } from '@workspace/image-manipulation';
+import { imageProtectedRoutes, imagePublicRoutes } from './src/image-manipulation/image-manipulation.routes';
+import { ImageManipulationController } from './src/image-manipulation/image-manipulation.controller';
 
 // Load environment configuration
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -455,6 +458,10 @@ const publicApiLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, error: 'Too many requests, please try again shortly.' },
 });
+// Public Image Frame Edge Delivery & Viewer APIs
+app.get('/i/:frameCode', ImageManipulationController.edgeServeImage);
+app.use('/api/public/frames', imagePublicRoutes);
+
 app.use(
   '/api/public',
   (req, res, next) => {
@@ -468,6 +475,7 @@ app.use(
 
 // ─── Authenticated Management API ───────────────────────────────────────────
 app.use('/api/v1/traffic-director', protect, trafficDirectorRoutes);
+app.use('/api/v1/image-manipulation', protect, imageProtectedRoutes);
 app.use('/api/v1/advertising', protect, advertisingProtectedRoutes);
 app.use('/api/v1/domains', protect, domainsRoutes);
 app.use('/api/forms', protect, formBuilderRoutes);
@@ -513,6 +521,8 @@ app.all('*', (req, res, next) => {
     req.path.startsWith('/api/websites') ||
     req.path.startsWith('/api/files') ||
     req.path === '/api/users' ||
+    req.path.startsWith('/i/') ||
+    req.path.startsWith('/ws/') ||
     req.path.startsWith('/uploads');
 
   if (!isPlatformHost && !isInternalPlatformPath) {
@@ -569,16 +579,23 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   });
 });
 
-// Start Server
-app.listen(PORT, () => {
+// Wire WebSocket Auth & Start Server
+ImageFrameService.wireRealtimeAuth();
+const httpServer = app.listen(PORT, () => {
   console.log(`\n================================================================`);
   console.log(` 🚀 180 TRAFFIC DIRECTOR DEDICATED BACKEND ONLINE`);
   console.log(` 🌐 Dedicated Edge Port: ${PORT}`);
   console.log(` 🛡️  Edge Public Redirects: /r/:slug`);
+  console.log(` 🖼️  Remote Image Studio:   /api/v1/image-manipulation & /i/:frameCode`);
   console.log(` 📦 Dynamic Pixel Tags:   /tag/:slug.js`);
   console.log(` ⚡ CAPI Beacon Ingest:    /pixel/event`);
   console.log(` 🔑 Management API:       /api/v1/traffic-director`);
   console.log(`================================================================\n`);
+
+  // Ensure Image Manipulation / MirrorFrame tables exist cleanly in Postgres
+  ImageFrameService.ensureSchema().catch((e: any) => {
+    console.warn('[ImageFrameService] Schema sync warning:', e?.message || e);
+  });
 
   // Start background Tor exit node synchronization
   TorExitSyncService.syncTorExitNodes().catch((e: any) => {
@@ -594,3 +611,4 @@ app.listen(PORT, () => {
   CapiTokenHealthService.startScheduledSweep();
   console.log(' 🩺 CAPI token-health sweep scheduled (daily)');
 });
+frameRealtimeManager.attachToServer(httpServer);

@@ -12,6 +12,7 @@
   "dependencies": {
     "@workspace/advertising": "workspace:*",
     "@workspace/db": "workspace:*",
+    "@workspace/image-manipulation": "workspace:*",
     "@workspace/public": "workspace:*",
     "@workspace/traffic-director": "workspace:*",
     "axios": "^1.13.6",

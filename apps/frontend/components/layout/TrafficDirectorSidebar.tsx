@@ -17,6 +17,7 @@ import {
   Menu,
   X,
   BookOpen,
+  Layers,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { getAuthToken } from '@/lib/api';
@@ -168,6 +169,12 @@ export function TrafficDirectorSidebar() {
       href: '/traffic-director/links',
       icon: LinkIcon,
       isActive: (p) => p.startsWith('/traffic-director/links'),
+    },
+    {
+      label: '180 Image Lab',
+      href: '/image-manipulation',
+      icon: Layers,
+      isActive: (p) => p.startsWith('/image-manipulation'),
     },
     {
       label: '180 Forms',

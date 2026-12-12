@@ -78,6 +78,7 @@ model User {
   trafficDirectorSubscription TrafficDirectorSubscription?
   forms                       Form[]
   websites                    Website[]
+  imageFrames                 ImageFrame[]
 
   @@index([email])
 }
@@ -536,4 +537,104 @@ model WebsiteFormSubmission {
 
   @@index([websiteId])
   @@index([userId])
+}
+
+// ==========================================
+// 180 IMAGE MANIPULATION / MIRRORFRAME SCHEMA
+// ==========================================
+
+model ImageFrame {
+  id                  String   @id @default(uuid())
+  frameCode           String   @unique // e.g. MF-000001
+  userId              String
+  name                String
+  description         String?
+  status              String   @default("active") // active | revoked
+  currentVersion      Int      @default(1)
+  accessMode          String   @default("token") // token | public | geo_fenced
+  customDomain        String?
+  safeFallbackVersion Int      @default(1)
+  pendingPngBase64    String?  @db.Text
+  pendingSha256       String?
+  pendingWidth        Int?
+  pendingHeight       Int?
+  pendingRecipe       Json?
+  pendingMetrics      Json?
+  svgCache            String?  @db.Text
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions  ImageFrameVersion[]
+  tokens    ImageFrameToken[]
+  auditLogs ImageFrameAuditLog[]
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([frameCode])
+}
+
+model ImageFrameVersion {
+  id             String   @id @default(uuid())
+  frameId        String
+  version        Int
+  sha256         String
+  width          Int
+  height         Int
+  byteSize       Int
+  mimeType       String   @default("image/png")
+  pngBase64      String   @db.Text
+  storageKey     String?
+  recipeJson     Json?
+  psnrDb         Float?
+  mse            Float?
+  bitsChangedPct Float?
+  createdAt      DateTime @default(now())
+
+  frame ImageFrame @relation(fields: [frameId], references: [id], onDelete: Cascade)
+
+  @@unique([frameId, version])
+  @@index([frameId])
+}
+
+model ImageFrameToken {
+  id               String    @id @default(uuid())
+  frameId          String
+  userId           String
+  label            String    @default("Default Viewer")
+  tokenHash        String    @unique
+  tokenPreview     String
+  watermarkTag     String
+  allowedCountries String[]  @default([])
+  expiresAt        DateTime?
+  isRevoked        Boolean   @default(false)
+  viewCount        Int       @default(0)
+  lastAccessedAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  frame ImageFrame @relation(fields: [frameId], references: [id], onDelete: Cascade)
+
+  @@index([frameId])
+  @@index([userId])
+  @@index([watermarkTag])
+}
+
+model ImageFrameAuditLog {
+  id            String   @id @default(uuid())
+  frameId       String
+  tokenId       String?
+  eventType     String   // create | stage_upload | stage_recipe | approve | revoke | token_revoke | view | manifest | edge_serve | ws_connect | watermark_decode
+  ipAddress     String?
+  country       String?
+  userAgent     String?
+  versionServed Int?
+  watermarkTag  String?
+  details       Json?
+  createdAt     DateTime @default(now())
+
+  frame ImageFrame @relation(fields: [frameId], references: [id], onDelete: Cascade)
+
+  @@index([frameId, createdAt])
+  @@index([eventType])
 }
