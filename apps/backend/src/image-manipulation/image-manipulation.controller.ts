@@ -444,8 +444,67 @@ export class ImageManipulationController {
     }
   }
 
+  static async publicSharePage(req: Request, res: Response) {
+    try {
+      const rawCode = String(req.params.frameCode || '').replace(/\.(png|jpe?g|webp|svg)$/i, '');
+      const token = extractBearerOrQueryToken(req);
+      const signals = SignalExtractor.extractFromRequest(req);
+      const strictCountry = resolveStrictGeoCountry(req, signals);
+
+      const manifest = await ImageFrameService.getPublicManifest(rawCode, token, {
+        ip: signals.ipAddress,
+        country: strictCountry,
+        ua: signals.userAgent,
+      });
+
+      const origin = resolveRequestOrigin(req) || 'https://api.180trafficdirector.pro';
+      const viewerBase = (
+        process.env.TRAFFIC_DIRECTOR_WEB_URL ||
+        process.env.PUBLIC_EDGE_URL ||
+        'https://180trafficdirector.pro'
+      ).replace(/\/+$/, '');
+      const tokQuery = token ? `&token=${encodeURIComponent(token)}` : '';
+      const ogImageUrl = `${origin}/i/${encodeURIComponent(rawCode)}.png?v=${manifest.version}${tokQuery}`;
+      const targetViewerUrl = token
+        ? `${viewerBase}/viewer?frame=${encodeURIComponent(rawCode)}&token=${encodeURIComponent(token)}`
+        : `${viewerBase}/viewer?frame=${encodeURIComponent(rawCode)}`;
+
+      const safeTitle = String(manifest.frame_id || rawCode).replace(/[<>"&]/g, '');
+      const safeOgImg = ogImageUrl.replace(/"/g, '&quot;');
+      const safeViewer = targetViewerUrl.replace(/"/g, '&quot;');
+
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, must-revalidate');
+      return res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${safeTitle}</title>
+  <meta property="og:title" content="${safeTitle}" />
+  <meta property="og:description" content="Open live dynamic image viewer" />
+  <meta property="og:image" content="${safeOgImg}" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${safeTitle}" />
+  <meta name="twitter:image" content="${safeOgImg}" />
+  <meta http-equiv="refresh" content="0;url=${safeViewer}" />
+</head>
+<body style="margin:0;background:#090a0f;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;">
+  <p>Opening live viewer… <a href="${safeViewer}" style="color:#8b5cf6;">Click here</a></p>
+  <script>window.location.replace(${JSON.stringify(targetViewerUrl)});</script>
+</body>
+</html>`);
+    } catch {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(403).send(`<!DOCTYPE html><html><head><title>Access Unavailable</title></head><body style="margin:0;background:#090a0f;color:#f43f5e;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;"><p>This dynamic image link has expired or been revoked.</p></body></html>`);
+    }
+  }
+
   static async edgeServeImage(req: Request, res: Response) {
     try {
+      const cleanFrameCode = String(req.params.frameCode || '').replace(/\.(png|jpe?g|webp)$/i, '');
       const token = extractBearerOrQueryToken(req);
       const signals = SignalExtractor.extractFromRequest(req);
       const strictCountry = resolveStrictGeoCountry(req, signals);
@@ -454,7 +513,7 @@ export class ImageManipulationController {
       const targetWidth = req.query.w ? parseInt(String(req.query.w), 10) : undefined;
       const targetHeight = req.query.h ? parseInt(String(req.query.h), 10) : undefined;
 
-      const result = await ImageFrameService.serveEdgeImage(String(req.params.frameCode), {
+      const result = await ImageFrameService.serveEdgeImage(cleanFrameCode, {
         token,
         country: strictCountry,
         userAgent: signals.userAgent,

@@ -53,4 +53,5 @@ imagePublicRoutes.get('/:frameCode/manifest', ImageManipulationController.public
 imagePublicRoutes.get('/:frameCode/content/:version', ImageManipulationController.publicContent);
 imagePublicRoutes.get('/:frameCode/stream', ImageManipulationController.publicStreamSse);
 imagePublicRoutes.get('/:frameCode/live.png', ImageManipulationController.edgeServeImage);
+imagePublicRoutes.get('/:frameCode/share', ImageManipulationController.publicSharePage);
 imagePublicRoutes.post('/validate-svg', ImageManipulationController.publicValidateSvg);

@@ -90,6 +90,50 @@ export async function fileToPngDataUrl(file: File, maxSide = 960, preserveRawPng
 }
 
 /**
+ * Converts a PNG Blob/DataURI cleanly into PNG, JPEG, or WebP Blob in-browser (for WhatsApp & multi-format downloads).
+ */
+export async function convertPngBlobToFormat(
+  pngInput: Blob | string,
+  format: 'png' | 'jpeg' | 'webp'
+): Promise<Blob> {
+  if (format === 'png' && typeof pngInput !== 'string') {
+    return pngInput;
+  }
+  const srcUrl = typeof pngInput === 'string' ? pngInput : URL.createObjectURL(pngInput);
+  try {
+    const img = new Image();
+    img.src = srcUrl;
+    await img.decode();
+    if (format === 'png' && typeof pngInput === 'string') {
+      const res = await fetch(pngInput);
+      return await res.blob();
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || 1;
+    canvas.height = img.naturalHeight || 1;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    if (format === 'jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(img, 0, 0);
+    const mime = format === 'jpeg' ? 'image/jpeg' : 'image/webp';
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error(`Could not encode ${format.toUpperCase()} image`))),
+        mime,
+        0.92
+      );
+    });
+  } finally {
+    if (typeof pngInput !== 'string') {
+      URL.revokeObjectURL(srcUrl);
+    }
+  }
+}
+
+/**
  * Zero-Trust Client SVG Parser (matches MIRRORFRAME viewer.js whitelist strictly).
  */
 export function parseMirrorFrameSvgClient(svgText: string): ClientParsedSvg {

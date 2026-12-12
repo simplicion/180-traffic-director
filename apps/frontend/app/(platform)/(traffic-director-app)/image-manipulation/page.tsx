@@ -13,13 +13,16 @@ import {
   Sliders,
   Eye,
   Upload,
+  Share2,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/lib/api';
 import {
+  convertPngBlobToFormat,
   fetchAuthedRaw,
   fileToPngDataUrl,
+  getImageApiBase,
 } from '@/lib/image-manipulation';
 
 interface FrameItem {
@@ -135,6 +138,49 @@ export default function ImageManipulationHubPage() {
       toast.success(`Downloaded ${frame.frameCode}.svg`);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to download SVG');
+    }
+  };
+
+  const handleDownloadFormat = async (frame: FrameItem, format: 'svg' | 'png' | 'jpeg' | 'webp') => {
+    if (format === 'svg') {
+      return handleDownloadSvg(frame);
+    }
+    try {
+      const sesRes = await api.post(`/api/v1/image-manipulation/frames/${frame.id}/viewer-session`);
+      const d = sesRes.data?.data;
+      const tokParam = d?.token ? `token=${encodeURIComponent(d.token)}&` : '';
+      const imgRes = await fetch(
+        `${getImageApiBase()}/i/${encodeURIComponent(frame.frameCode)}.png?${tokParam}v=${frame.currentVersion}`,
+        { cache: 'no-store' }
+      );
+      if (!imgRes.ok) throw new Error(`Download failed (${imgRes.status})`);
+      const pngBlob = await imgRes.blob();
+      const outBlob = await convertPngBlobToFormat(pngBlob, format);
+      const ext = format === 'jpeg' ? 'jpg' : format;
+      const url = URL.createObjectURL(outBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${frame.frameCode}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded ${frame.frameCode}.${ext}`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || err?.message || `Failed to export ${format.toUpperCase()}`);
+    }
+  };
+
+  const handleCopyShareLink = async (frame: FrameItem) => {
+    try {
+      const sesRes = await api.post(`/api/v1/image-manipulation/frames/${frame.id}/viewer-session`);
+      const d = sesRes.data?.data;
+      const tokQuery = d?.token ? `?token=${encodeURIComponent(d.token)}` : '';
+      const shareUrl = `${getImageApiBase()}/api/public/frames/${encodeURIComponent(frame.frameCode)}/share${tokQuery}`;
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success('Live share link copied for WhatsApp & chat!');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Could not create share link');
     }
   };
 
@@ -300,13 +346,27 @@ export default function ImageManipulationHubPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDownloadSvg(frame)}
-                    title="Download SVG"
-                    className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    onClick={() => handleCopyShareLink(frame)}
+                    title="Copy Live WhatsApp / Chat Share Link"
+                    className="p-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    SVG
+                    <Share2 className="w-3.5 h-3.5" />
                   </button>
+                  <select
+                    aria-label="Export format"
+                    value=""
+                    onChange={(e) => {
+                      const fmt = e.target.value as 'svg' | 'png' | 'jpeg' | 'webp' | '';
+                      if (fmt) handleDownloadFormat(frame, fmt);
+                    }}
+                    className="px-2 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
+                  >
+                    <option value="">Export…</option>
+                    <option value="png">PNG (WhatsApp)</option>
+                    <option value="jpeg">JPEG (WhatsApp)</option>
+                    <option value="webp">WebP</option>
+                    <option value="svg">SVG (Browser Live)</option>
+                  </select>
                   <button
                     type="button"
                     onClick={() => handleToggleRevoke(frame)}
@@ -393,7 +453,7 @@ export default function ImageManipulationHubPage() {
                   <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-500 bg-zinc-50/60 dark:bg-zinc-900/50 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer transition">
                     <Upload className="w-4 h-4 text-violet-500" />
                     <span>{previewDataUrl ? 'Change Image' : 'Choose Image'}</span>
-                    <input type="file" accept="image/*" onChange={handleFilePick} className="hidden" />
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*" onChange={handleFilePick} className="hidden" />
                   </label>
                 </div>
 

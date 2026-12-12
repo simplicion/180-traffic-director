@@ -493,12 +493,17 @@ async function run() {
     assert.strictEqual(crawlerRes.headers.get('x-edge-safe-fallback'), 'true');
     assert.strictEqual(crawlerRes.headers.get('x-frame-version'), '1');
 
-    const edgeWmRes = await fetch(`${baseUrl}/i/${frameCode}?token=${encodeURIComponent(tokA.rawToken)}&wm=1`, {
+    const edgeWmRes = await fetch(`${baseUrl}/i/${frameCode}.png?token=${encodeURIComponent(tokA.rawToken)}&wm=1`, {
       headers: { 'User-Agent': 'Mozilla/5.0 Chrome/126.0' },
     });
     assert.strictEqual(edgeWmRes.status, 200);
     assert.strictEqual(edgeWmRes.headers.get('x-forensic-watermark'), tokA.tokenRecord.watermarkTag);
     const wmPngBytes = Buffer.from(await edgeWmRes.arrayBuffer());
+
+    const shareRes = await fetch(`${baseUrl}/api/public/frames/${frameCode}/share?token=${encodeURIComponent(tokA.rawToken)}`);
+    assert.strictEqual(shareRes.status, 200);
+    const shareHtml = await shareRes.text();
+    assert(shareHtml.includes('property="og:image"') && shareHtml.includes(`/i/${frameCode}.png`), 'Share card must emit og:image .png URL');
 
     const traceRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/decode-watermark`, {
       method: 'POST',

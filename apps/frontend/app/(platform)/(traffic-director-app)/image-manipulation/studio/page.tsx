@@ -25,10 +25,12 @@ import {
   Layers,
   Globe,
   ArrowLeft,
+  Share2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/lib/api';
 import {
+  convertPngBlobToFormat,
   fetchAuthedRaw,
   fileToPngDataUrl,
   getImageApiBase,
@@ -286,6 +288,27 @@ function StudioInner() {
     document.body.appendChild(a);
     a.click();
     a.remove();
+  };
+
+  const downloadDataUrlAsFormat = async (
+    pngDataUrl: string,
+    format: 'png' | 'jpeg' | 'webp',
+    baseName: string
+  ) => {
+    try {
+      const blob = await convertPngBlobToFormat(pngDataUrl, format);
+      const ext = format === 'jpeg' ? 'jpg' : format;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${baseName}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast.error(err?.message || `Failed to export ${format.toUpperCase()}`);
+    }
   };
 
   const handleCreateFrameFromBitMorph = async () => {
@@ -856,7 +879,23 @@ function StudioInner() {
                     className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-violet-500" />
-                    Download Morphed PNG
+                    PNG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadDataUrlAsFormat(bmResult.morphedBase64, 'jpeg', `bitmorph-${bmResult.metrics.mode}`)}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-blue-500" />
+                    JPEG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadDataUrlAsFormat(bmResult.morphedBase64, 'webp', `bitmorph-${bmResult.metrics.mode}`)}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-amber-500" />
+                    WebP
                   </button>
                   <button
                     type="button"
@@ -864,7 +903,7 @@ function StudioInner() {
                     className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-emerald-500" />
-                    Download Side-by-Side
+                    Side-by-Side
                   </button>
                 </div>
               </div>
@@ -1013,17 +1052,37 @@ function StudioInner() {
                 <div className="flex items-center gap-2">
                   <input
                     readOnly
-                    value={`${getImageApiBase()}/i/${frame.frameCode}?token=${issuedToken.rawToken}&wm=1`}
+                    value={`${getImageApiBase()}/i/${frame.frameCode}.png?token=${issuedToken.rawToken}&wm=1`}
                     className="flex-1 px-2.5 py-1.5 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 font-mono text-[11px]"
                   />
                   <button
                     type="button"
                     onClick={() =>
-                      copyText(`${getImageApiBase()}/i/${frame.frameCode}?token=${issuedToken.rawToken}&wm=1`, 'edgeUrl')
+                      copyText(`${getImageApiBase()}/i/${frame.frameCode}.png?token=${issuedToken.rawToken}&wm=1`, 'edgeUrl')
                     }
                     className="px-3 py-1.5 rounded bg-violet-600 text-white text-[11px] font-semibold cursor-pointer"
                   >
                     {copiedKey === 'edgeUrl' ? <Check className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={`${getImageApiBase()}/api/public/frames/${frame.frameCode}/share?token=${issuedToken.rawToken}`}
+                    className="flex-1 px-2.5 py-1.5 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 font-mono text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        `${getImageApiBase()}/api/public/frames/${frame.frameCode}/share?token=${issuedToken.rawToken}`,
+                        'shareUrl'
+                      )
+                    }
+                    title="Copy WhatsApp / Social Share Card Link"
+                    className="px-3 py-1.5 rounded bg-blue-600 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    {copiedKey === 'shareUrl' ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
                   </button>
                 </div>
               </div>
