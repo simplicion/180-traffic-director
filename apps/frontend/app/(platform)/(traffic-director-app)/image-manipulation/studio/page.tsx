@@ -747,245 +747,314 @@ function StudioInner() {
 
       {/* TAB 2: BitMorph Pixel & Bit-Plane Lab */}
       {tab === 'bitmorph' && (
-        <div className="space-y-5">
-          <div className="p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Panel: Single-Row Image Upload Boxes + Settings */}
+          <div className="lg:col-span-5 p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 space-y-4">
             <div>
               <h2 className="text-sm font-bold text-slate-950 dark:text-white">
-                BitMorph Pixel Permutation &amp; Bit-Plane Engine
+                BitMorph Controls
               </h2>
-              <p className="text-xs text-zinc-500">
-                Rewrites target pixels into the reference layout (1-to-1 pixel conservation, bit-plane MSB/LSB merge, or hybrid) with real-time PSNR/MSE telemetry.
+              <p className="text-xs text-zinc-500 mt-0.5">
+                Click either box to upload an image, then configure options below.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span>Reference Layout Image</span>
-                  <label className="text-violet-600 dark:text-violet-400 cursor-pointer hover:underline">
-                    Upload
-                    <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setBmRefUrl(await fileToPngDataUrl(f, 480)); }} />
-                  </label>
+            {/* Both Upload Boxes in a Single Row (Entire Box Clickable + Drag/Drop) */}
+            <div className="grid grid-cols-2 gap-3">
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) setBmRefUrl(await fileToPngDataUrl(f, 480));
+                }}
+                className="group p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-500 transition cursor-pointer flex flex-col gap-2"
+              >
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setBmRefUrl(await fileToPngDataUrl(f, 480));
+                  }}
+                />
+                <div className="flex items-center justify-between text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
+                  <span className="truncate">Reference Layout</span>
+                  <Upload className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                 </div>
                 {bmRefUrl ? (
-                  <img src={bmRefUrl} alt="Reference" className="h-36 mx-auto rounded-lg object-contain" />
+                  <div className="relative h-28 w-full rounded-lg overflow-hidden bg-zinc-900/5 dark:bg-black/40 flex items-center justify-center">
+                    <img src={bmRefUrl} alt="Reference" className="max-h-28 w-full object-contain rounded" />
+                    <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] opacity-0 group-hover:opacity-100 transition">
+                      Replace
+                    </span>
+                  </div>
                 ) : (
-                  <div className="h-36 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-[11px] text-zinc-500">
-                    Upload a Reference layout image (PNG/JPG/WebP)
+                  <div className="h-28 rounded-lg flex flex-col items-center justify-center text-center px-2 text-[11px] text-zinc-500">
+                    <Upload className="w-4 h-4 text-zinc-400 mb-1 group-hover:text-violet-500 transition" />
+                    <span>Click to upload</span>
                   </div>
                 )}
-              </div>
-              <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span>Target Pixel Source</span>
-                  <label className="text-violet-600 dark:text-violet-400 cursor-pointer hover:underline">
-                    Upload
-                    <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setBmTgtUrl(await fileToPngDataUrl(f, 480)); }} />
-                  </label>
+              </label>
+
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) setBmTgtUrl(await fileToPngDataUrl(f, 480));
+                }}
+                className="group p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-violet-500 transition cursor-pointer flex flex-col gap-2"
+              >
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setBmTgtUrl(await fileToPngDataUrl(f, 480));
+                  }}
+                />
+                <div className="flex items-center justify-between text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
+                  <span className="truncate">Target Source</span>
+                  <Upload className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                 </div>
                 {bmTgtUrl ? (
-                  <img src={bmTgtUrl} alt="Target" className="h-36 mx-auto rounded-lg object-contain" />
+                  <div className="relative h-28 w-full rounded-lg overflow-hidden bg-zinc-900/5 dark:bg-black/40 flex items-center justify-center">
+                    <img src={bmTgtUrl} alt="Target" className="max-h-28 w-full object-contain rounded" />
+                    <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] opacity-0 group-hover:opacity-100 transition">
+                      Replace
+                    </span>
+                  </div>
                 ) : (
-                  <div className="h-36 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-[11px] text-zinc-500">
-                    Upload a Target source image (PNG/JPG/WebP)
+                  <div className="h-28 rounded-lg flex flex-col items-center justify-center text-center px-2 text-[11px] text-zinc-500">
+                    <Upload className="w-4 h-4 text-zinc-400 mb-1 group-hover:text-violet-500 transition" />
+                    <span>Click to upload</span>
                   </div>
                 )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
-              <div>
-                <label className="text-[11px] font-semibold text-zinc-500">Mode</label>
-                <select value={bmMode} onChange={(e) => setBmMode(e.target.value as any)} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
-                  <option value="permute">permute (1-to-1 pixels)</option>
-                  <option value="bitplane">bitplane (MSB/LSB)</option>
-                  <option value="both">both (permute + bitplane)</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-zinc-500">Canvas Size</label>
-                <select value={bmMaxSide} onChange={(e) => setBmMaxSide(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
-                  <option value={240}>240px (Fast)</option>
-                  <option value={320}>320px (Balanced)</option>
-                  <option value={480}>480px (HD)</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-zinc-500">Keep Bits K ({bmKeepBits})</label>
-                <input type="range" min={0} max={8} value={bmKeepBits} onChange={(e) => setBmKeepBits(Number(e.target.value))} className="w-full" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-zinc-500">Blend ({bmBlend})</label>
-                <input type="range" min={0} max={1} step={0.05} value={bmBlend} onChange={(e) => setBmBlend(Number(e.target.value))} className="w-full" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-zinc-500">Swap Rounds ({bmIters})</label>
-                <input type="range" min={0} max={400} step={25} value={bmIters} onChange={(e) => setBmIters(Number(e.target.value))} className="w-full" />
-              </div>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold pb-2 cursor-pointer">
-                <input type="checkbox" checked={bmAutoMask} onChange={(e) => setBmAutoMask(e.target.checked)} />
-                Auto-Mask Subject
               </label>
             </div>
 
-            <p className="text-[11px] text-zinc-500">
-              <span className="font-semibold text-zinc-700 dark:text-zinc-300">Mode guide:</span>{' '}
-              <code>permute</code> rearranges Target&apos;s exact pixels into Reference (visual morph);{' '}
-              <code>bitplane</code> / <code>both</code> lock the top <code>K</code> MSBs to Reference while embedding Target in the lower bits.
-            </p>
+            {/* Settings Below Upload Boxes */}
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-500">Mode</label>
+                  <select value={bmMode} onChange={(e) => setBmMode(e.target.value as any)} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+                    <option value="permute">permute (1-to-1 pixels)</option>
+                    <option value="bitplane">bitplane (MSB/LSB)</option>
+                    <option value="both">both (permute + bitplane)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-500">Canvas Size</label>
+                  <select value={bmMaxSide} onChange={(e) => setBmMaxSide(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
+                    <option value={240}>240px (Fast)</option>
+                    <option value={320}>320px (Balanced)</option>
+                    <option value={480}>480px (HD)</option>
+                  </select>
+                </div>
+              </div>
 
-            <div className="flex flex-wrap gap-2">
+              <div className="space-y-2.5">
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-500">Keep Bits K ({bmKeepBits})</label>
+                  <input type="range" min={0} max={8} value={bmKeepBits} onChange={(e) => setBmKeepBits(Number(e.target.value))} className="w-full" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-500">Blend ({bmBlend})</label>
+                  <input type="range" min={0} max={1} step={0.05} value={bmBlend} onChange={(e) => setBmBlend(Number(e.target.value))} className="w-full" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-500">Swap Rounds ({bmIters})</label>
+                  <input type="range" min={0} max={400} step={25} value={bmIters} onChange={(e) => setBmIters(Number(e.target.value))} className="w-full" />
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input type="checkbox" checked={bmAutoMask} onChange={(e) => setBmAutoMask(e.target.checked)} />
+                Auto-Mask Subject
+              </label>
+
+              <p className="text-[11px] text-zinc-500 leading-relaxed">
+                <code>permute</code> rearranges Target&apos;s exact pixels into Reference; <code>bitplane</code> / <code>both</code> lock top <code>K</code> MSBs to Reference.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-1">
               <button
                 type="button"
-                disabled={bmRunning}
+                disabled={bmRunning || !bmRefUrl || !bmTgtUrl}
                 onClick={handleRunBitMorph}
-                className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                className="w-full px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
               >
                 {bmRunning ? 'Morphing Pixels...' : 'Run BitMorph Transform'}
               </button>
               {bmResult?.morphedBase64 && (
-                <button
-                  type="button"
-                  disabled={bmCreatingFrame}
-                  onClick={handleCreateFrameFromBitMorph}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-45 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  {bmCreatingFrame ? 'Creating Frame...' : 'Create Living Frame from Output'}
-                </button>
-              )}
-              {bmResult?.morphedBase64 && selectedId && (
-                <button
-                  type="button"
-                  onClick={handleStageBitMorphOutput}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
-                >
-                  Stage Result as Frame Pending
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={bmCreatingFrame}
+                    onClick={handleCreateFrameFromBitMorph}
+                    className="flex-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-45 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {bmCreatingFrame ? 'Creating...' : 'Create Frame'}
+                  </button>
+                  {selectedId && (
+                    <button
+                      type="button"
+                      onClick={handleStageBitMorphOutput}
+                      className="flex-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Stage to Frame
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </div>
 
-          {bmResult && (
-            <div className="p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold text-slate-950 dark:text-white">
-                  BitMorph Generated Result ({bmResult.metrics.width} × {bmResult.metrics.height} px • {bmResult.metrics.mode})
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => downloadDataUrl(bmResult.morphedBase64, `bitmorph-${bmResult.metrics.mode}.png`)}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-violet-500" />
-                    PNG
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => downloadDataUrlAsFormat(bmResult.morphedBase64, 'jpeg', `bitmorph-${bmResult.metrics.mode}`)}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-blue-500" />
-                    JPEG
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => downloadDataUrlAsFormat(bmResult.morphedBase64, 'webp', `bitmorph-${bmResult.metrics.mode}`)}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-amber-500" />
-                    WebP
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => downloadDataUrl(bmResult.sideBySideBase64, `bitmorph-comparison-${bmResult.metrics.mode}.png`)}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-emerald-500" />
-                    Side-by-Side
-                  </button>
-                </div>
+          {/* Right Broader Area: Output Preview, Telemetry & Exports */}
+          <div className="lg:col-span-7 p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 space-y-4">
+            {bmRunning ? (
+              <div className="min-h-[420px] rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 flex flex-col items-center justify-center text-center p-6 space-y-3">
+                <Cpu className="w-8 h-8 text-violet-500 animate-pulse" />
+                <div className="text-sm font-bold text-slate-950 dark:text-white">Morphing Pixels…</div>
+                <p className="text-xs text-zinc-500">Computing pixel layout and generating output preview.</p>
               </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
-                  <div className="text-[10px] text-zinc-500 uppercase">PSNR Before → After</div>
-                  <div className="text-sm font-mono font-bold text-emerald-500">
-                    {bmResult.metrics.psnrBeforeDb} → {bmResult.metrics.psnrAfterDb} dB
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
-                  <div className="text-[10px] text-zinc-500 uppercase">MSE Before → After</div>
-                  <div className="text-sm font-mono font-bold text-zinc-900 dark:text-white">
-                    {bmResult.metrics.mseBefore} → {bmResult.metrics.mseAfter}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
-                  <div className="text-[10px] text-zinc-500 uppercase">Bits Changed</div>
-                  <div className="text-sm font-mono font-bold text-violet-500">
-                    {bmResult.metrics.bitsChangedPct}%
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
-                  <div className="text-[10px] text-zinc-500 uppercase">1-to-1 Pixel Reuse</div>
-                  <div className="text-sm font-mono font-bold text-emerald-500">
-                    {String(bmResult.metrics.eachTargetPixelUsedAtMostOnce)}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
-                  <div className="text-[10px] text-zinc-500 uppercase">Compute Time</div>
-                  <div className="text-sm font-mono font-bold text-zinc-900 dark:text-white">
-                    {bmResult.metrics.durationMs} ms
-                  </div>
-                </div>
+            ) : !bmResult ? (
+              <div className="min-h-[420px] rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 flex flex-col items-center justify-center text-center p-6 space-y-2">
+                <Sparkles className="w-7 h-7 text-violet-500" />
+                <div className="text-sm font-bold text-slate-950 dark:text-white">BitMorph Output Area</div>
+                <p className="text-xs text-zinc-500 max-w-sm">
+                  Upload a Reference Layout and Target Source on the left, then click Run BitMorph Transform to inspect the generated output and metrics here.
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <div className="lg:col-span-4 p-2 rounded-xl bg-zinc-950 border border-violet-500/40">
-                  <div className="text-[10px] font-mono text-violet-400 mb-1">Morphed Output PNG</div>
-                  <img src={bmResult.morphedBase64} alt="Morphed output" className="w-full max-h-64 object-contain rounded mx-auto" />
-                </div>
-                <div className={bmResult.maskBase64 ? 'lg:col-span-5 p-2 rounded-xl bg-zinc-950 border border-zinc-800' : 'lg:col-span-8 p-2 rounded-xl bg-zinc-950 border border-zinc-800'}>
-                  <div className="text-[10px] font-mono text-zinc-400 mb-1">Side-by-Side (Target | Output | Reference)</div>
-                  <img src={bmResult.sideBySideBase64} alt="Side by side" className="w-full rounded" />
-                </div>
-                {bmResult.maskBase64 && (
-                  <div className="lg:col-span-3 p-2 rounded-xl bg-zinc-950 border border-zinc-800">
-                    <div className="text-[10px] font-mono text-zinc-400 mb-1">Auto-Segmented Subject Mask</div>
-                    <img src={bmResult.maskBase64} alt="Mask" className="w-full max-h-64 object-contain rounded mx-auto" />
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-slate-950 dark:text-white">
+                    Generated Output ({bmResult.metrics.width} × {bmResult.metrics.height} px • {bmResult.metrics.mode})
                   </div>
-                )}
-              </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => downloadDataUrl(bmResult.morphedBase64, `bitmorph-${bmResult.metrics.mode}.png`)}
+                      className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-violet-500" />
+                      PNG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadDataUrlAsFormat(bmResult.morphedBase64, 'jpeg', `bitmorph-${bmResult.metrics.mode}`)}
+                      className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-blue-500" />
+                      JPEG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadDataUrlAsFormat(bmResult.morphedBase64, 'webp', `bitmorph-${bmResult.metrics.mode}`)}
+                      className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-amber-500" />
+                      WebP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadDataUrl(bmResult.sideBySideBase64, `bitmorph-comparison-${bmResult.metrics.mode}.png`)}
+                      className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-500" />
+                      Side-by-Side
+                    </button>
+                  </div>
+                </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] font-mono text-left">
-                  <thead>
-                    <tr className="text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
-                      <th className="py-1.5 pr-3">Coord</th>
-                      <th className="py-1.5 pr-3">Region</th>
-                      <th className="py-1.5 pr-3">Target</th>
-                      <th className="py-1.5 pr-3">Output</th>
-                      <th className="py-1.5 pr-3">Reference</th>
-                      <th className="py-1.5 pr-3">Err Before → After</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(bmResult.samples || []).slice(0, 8).map((s: any, i: number) => (
-                      <tr key={i} className="border-b border-zinc-100 dark:border-zinc-800/60">
-                        <td className="py-1 pr-3">({s.x},{s.y})</td>
-                        <td className="py-1 pr-3">{s.region}</td>
-                        <td className="py-1 pr-3">{s.targetHex}</td>
-                        <td className="py-1 pr-3 text-violet-500">{s.outputHex}</td>
-                        <td className="py-1 pr-3">{s.referenceHex}</td>
-                        <td className="py-1 pr-3">{s.absErrorBefore} → {s.absErrorAfter}</td>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <div className="text-[10px] text-zinc-500 uppercase">PSNR</div>
+                    <div className="text-xs font-mono font-bold text-emerald-500">
+                      {bmResult.metrics.psnrBeforeDb} → {bmResult.metrics.psnrAfterDb} dB
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <div className="text-[10px] text-zinc-500 uppercase">MSE</div>
+                    <div className="text-xs font-mono font-bold text-zinc-900 dark:text-white">
+                      {bmResult.metrics.mseBefore} → {bmResult.metrics.mseAfter}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <div className="text-[10px] text-zinc-500 uppercase">Bits Changed</div>
+                    <div className="text-xs font-mono font-bold text-violet-500">
+                      {bmResult.metrics.bitsChangedPct}%
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <div className="text-[10px] text-zinc-500 uppercase">1-to-1 Reuse</div>
+                    <div className="text-xs font-mono font-bold text-emerald-500">
+                      {String(bmResult.metrics.eachTargetPixelUsedAtMostOnce)}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800">
+                    <div className="text-[10px] text-zinc-500 uppercase">Time</div>
+                    <div className="text-xs font-mono font-bold text-zinc-900 dark:text-white">
+                      {bmResult.metrics.durationMs} ms
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+                  <div className="md:col-span-5 p-2 rounded-xl bg-zinc-950 border border-violet-500/40">
+                    <div className="text-[10px] font-mono text-violet-400 mb-1">Morphed Output</div>
+                    <img src={bmResult.morphedBase64} alt="Morphed output" className="w-full max-h-64 object-contain rounded mx-auto" />
+                  </div>
+                  <div className="md:col-span-7 space-y-3">
+                    <div className="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+                      <div className="text-[10px] font-mono text-zinc-400 mb-1">Side-by-Side (Target | Output | Reference)</div>
+                      <img src={bmResult.sideBySideBase64} alt="Side by side" className="w-full rounded" />
+                    </div>
+                    {bmResult.maskBase64 && (
+                      <div className="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+                        <div className="text-[10px] font-mono text-zinc-400 mb-1">Auto-Segmented Subject Mask</div>
+                        <img src={bmResult.maskBase64} alt="Mask" className="w-full max-h-36 object-contain rounded mx-auto" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px] font-mono text-left">
+                    <thead>
+                      <tr className="text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
+                        <th className="py-1.5 pr-3">Coord</th>
+                        <th className="py-1.5 pr-3">Region</th>
+                        <th className="py-1.5 pr-3">Target</th>
+                        <th className="py-1.5 pr-3">Output</th>
+                        <th className="py-1.5 pr-3">Reference</th>
+                        <th className="py-1.5 pr-3">Err Before → After</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                    </thead>
+                    <tbody>
+                      {(bmResult.samples || []).slice(0, 8).map((s: any, i: number) => (
+                        <tr key={i} className="border-b border-zinc-100 dark:border-zinc-800/60">
+                          <td className="py-1 pr-3">({s.x},{s.y})</td>
+                          <td className="py-1 pr-3">{s.region}</td>
+                          <td className="py-1 pr-3">{s.targetHex}</td>
+                          <td className="py-1 pr-3 text-violet-500">{s.outputHex}</td>
+                          <td className="py-1 pr-3">{s.referenceHex}</td>
+                          <td className="py-1 pr-3">{s.absErrorBefore} → {s.absErrorAfter}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
 
