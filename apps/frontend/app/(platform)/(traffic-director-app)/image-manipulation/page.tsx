@@ -26,7 +26,6 @@ import api from '@/lib/api';
 import {
   fetchAuthedRaw,
   fileToPngDataUrl,
-  generateSyntheticSamplePng,
   getImageApiBase,
 } from '@/lib/image-manipulation';
 
@@ -95,19 +94,10 @@ export default function ImageManipulationHubPage() {
     }
   };
 
-  const handleCreateSample = (kind: 'bear' | 'badge' | 'panda') => {
-    const dataUrl = generateSyntheticSamplePng(kind, 320, 240);
-    setPreviewDataUrl(dataUrl);
-    if (!newName) {
-      setNewName(kind === 'bear' ? 'Bear Living Frame' : kind === 'panda' ? 'Panda Frame' : '180 Dynamic Badge');
-    }
-    toast.success(`Loaded synthetic ${kind} PNG sample`);
-  };
-
   const handleCreateFrame = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!previewDataUrl) {
-      toast.error('Please upload an image or pick a synthetic sample first');
+      toast.error('Please upload an image first');
       return;
     }
     setCreating(true);
@@ -207,12 +197,6 @@ export default function ImageManipulationHubPage() {
             Studio &amp; BitMorph Lab
           </Link>
           <Link
-            href="/image-manipulation/plan"
-            className="px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-zinc-800 dark:text-zinc-200 text-xs font-semibold hover:border-violet-400 transition"
-          >
-            Architecture &amp; Live Sim
-          </Link>
-          <Link
             href="/viewer"
             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
           >
@@ -267,38 +251,13 @@ export default function ImageManipulationHubPage() {
         onSubmit={handleCreateFrame}
         className="p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 backdrop-blur-xl shadow-xs space-y-4"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-slate-950 dark:text-white">
-              Create Persistent MIRRORFRAME &amp; Generate Passive SVG
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Your image is decoded, stripped of hidden metadata, hashed with SHA-256, and packaged inside a script-free SVG identity file.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleCreateSample('bear')}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 transition cursor-pointer"
-            >
-              Sample: Bear
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCreateSample('panda')}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 transition cursor-pointer"
-            >
-              Sample: Panda
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCreateSample('badge')}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 transition cursor-pointer"
-            >
-              Sample: 180 Badge
-            </button>
-          </div>
+        <div>
+          <h2 className="text-sm font-bold text-slate-950 dark:text-white">
+            Create Persistent MIRRORFRAME &amp; Generate Passive SVG
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-zinc-400">
+            Your image is decoded, stripped of hidden metadata, hashed with SHA-256, and packaged inside a script-free SVG identity file.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
@@ -388,7 +347,7 @@ export default function ImageManipulationHubPage() {
             <Sparkles className="w-7 h-7 text-violet-500 mx-auto" />
             <div className="text-sm font-bold text-slate-950 dark:text-white">No Image Frames Yet</div>
             <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
-              Click a sample above or upload any image to create your first persistent MirrorFrame SVG, then test live updates, BitMorph, and forensic watermarking.
+              Upload any image above to create your first persistent MirrorFrame SVG, then manage live updates, BitMorph transforms, and forensic watermarking.
             </p>
           </div>
         ) : (

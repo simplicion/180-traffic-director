@@ -10,8 +10,6 @@ import {
   WifiOff,
   AlertTriangle,
   Lock,
-  CheckCircle2,
-  Bug,
   ArrowLeft,
 } from 'lucide-react';
 import {
@@ -38,7 +36,6 @@ function ViewerInner() {
   const [imageSrc, setImageSrc] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [shaVerified, setShaVerified] = useState<string>('');
-  const [securityTestResult, setSecurityTestResult] = useState<string>('');
 
   const stateRef = useRef({
     frameId: '',
@@ -275,25 +272,6 @@ function ViewerInner() {
     }
   };
 
-  const runMaliciousSvgSelfTest = () => {
-    const vectors = [
-      `<svg xmlns="http://www.w3.org/2000/svg"><script>alert('xss')</script></svg>`,
-      `<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><svg xmlns="http://www.w3.org/2000/svg"/>`,
-      `<svg xmlns="http://www.w3.org/2000/svg" onload="fetch('evil')"/>`,
-      `<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><html></html></foreignObject></svg>`,
-      `<svg xmlns="http://www.w3.org/2000/svg" style="background:url(javascript:alert(1))"/>`,
-    ];
-    let blocked = 0;
-    for (const v of vectors) {
-      try {
-        parseMirrorFrameSvgClient(v);
-      } catch {
-        blocked++;
-      }
-    }
-    setSecurityTestResult(`Blocked ${blocked}/${vectors.length} malicious SVG injection payloads (0 executed).`);
-  };
-
   return (
     <div className="min-h-screen bg-[#090a0f] text-zinc-100 p-4 sm:p-8">
       <div className="max-w-4xl mx-auto space-y-6">
@@ -324,7 +302,7 @@ function ViewerInner() {
           </div>
         </div>
 
-        {/* SVG Drop / File Input + Security Self-Test */}
+        {/* SVG Drop / File Input */}
         <div className="p-4 rounded-2xl bg-[#101117] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs text-zinc-400">
             Drop or select a passive <code className="font-mono text-zinc-200">MF-xxxxxx.svg</code> file. Parsed strictly as XML data—scripts never execute.
@@ -335,23 +313,8 @@ function ViewerInner() {
               Open .SVG Frame
               <input type="file" accept=".svg,image/svg+xml" onChange={handleSvgUpload} className="hidden" />
             </label>
-            <button
-              type="button"
-              onClick={runMaliciousSvgSelfTest}
-              className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Bug className="w-3.5 h-3.5 text-amber-400" />
-              Test SVG Guard
-            </button>
           </div>
         </div>
-
-        {securityTestResult && (
-          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            {securityTestResult}
-          </div>
-        )}
 
         {errorMsg && (
           <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-2">

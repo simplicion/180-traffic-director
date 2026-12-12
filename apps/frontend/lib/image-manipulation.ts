@@ -90,68 +90,6 @@ export async function fileToPngDataUrl(file: File, maxSide = 960, preserveRawPng
 }
 
 /**
- * Generates crisp synthetic PNG test subjects in-browser (for instant zero-upload simulations).
- */
-export function generateSyntheticSamplePng(kind: 'bear' | 'elephant' | 'panda' | 'badge', w = 240, h = 180): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
-
-  if (kind === 'bear') {
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#78350f';
-    ctx.beginPath(); ctx.arc(w * 0.34, h * 0.28, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(w * 0.66, h * 0.28, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#92400e';
-    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.52, 54, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#d97706';
-    ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.62, 24, 18, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#090a0f';
-    ctx.beginPath(); ctx.arc(w * 0.41, h * 0.45, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(w * 0.59, h * 0.45, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.58, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
-  } else if (kind === 'panda') {
-    ctx.fillStyle = '#ecfdf5';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath(); ctx.arc(w * 0.32, h * 0.26, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(w * 0.68, h * 0.26, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.54, 54, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath(); ctx.ellipse(w * 0.39, h * 0.48, 13, 10, -0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(w * 0.61, h * 0.48, 13, 10, 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.63, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
-  } else if (kind === 'elephant') {
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#64748b';
-    ctx.beginPath(); ctx.ellipse(w * 0.28, h * 0.48, 28, 42, 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(w * 0.72, h * 0.48, 28, 42, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#94a3b8';
-    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.48, 46, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(w * 0.46, h * 0.55, 16, 46);
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.arc(w * 0.41, h * 0.43, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(w * 0.59, h * 0.43, 4.5, 0, Math.PI * 2); ctx.fill();
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#0060FD');
-    grad.addColorStop(1, '#7c3aed');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(16, 16, w - 32, h - 32);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('180 LIVE FRAME', 42, h / 2 + 6);
-  }
-  return canvas.toDataURL('image/png');
-}
-
-/**
  * Zero-Trust Client SVG Parser (matches MIRRORFRAME viewer.js whitelist strictly).
  */
 export function parseMirrorFrameSvgClient(svgText: string): ClientParsedSvg {

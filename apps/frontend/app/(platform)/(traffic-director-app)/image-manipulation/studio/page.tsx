@@ -28,10 +28,8 @@ import {
 import toast from 'react-hot-toast';
 import api from '@/lib/api';
 import {
-  arrayBufferToBase64,
   fetchAuthedRaw,
   fileToPngDataUrl,
-  generateSyntheticSamplePng,
   getImageApiBase,
 } from '@/lib/image-manipulation';
 
@@ -61,7 +59,7 @@ function StudioInner() {
   const [watermarkText, setWatermarkText] = useState('');
   const [watermarkPos, setWatermarkPos] = useState<'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' | 'center'>('bottom-right');
   const [forensicEnabled, setForensicEnabled] = useState(false);
-  const [forensicPayload, setForensicPayload] = useState('frame:MF-LIVE|tag:WM-DEMO');
+  const [forensicPayload, setForensicPayload] = useState('');
   const [forensicBitDepth, setForensicBitDepth] = useState<1 | 2>(1);
   const [redactRegions, setRedactRegions] = useState<Array<{ x: number; y: number; w: number; h: number; mode: 'blur' | 'pixelate' | 'solid'; intensity: number }>>([]);
   const [staging, setStaging] = useState(false);
@@ -184,14 +182,6 @@ function StudioInner() {
     }
   }, [framesLoaded, selectedId, loadDetail]);
 
-  useEffect(() => {
-    // Seed BitMorph lab with instant Bear -> Elephant sample if empty
-    if (!bmRefUrl && typeof document !== 'undefined') {
-      setBmRefUrl(generateSyntheticSamplePng('elephant', 220, 165));
-      setBmTgtUrl(generateSyntheticSamplePng('bear', 220, 165));
-    }
-  }, [bmRefUrl]);
-
   const copyText = (val: string, key: string) => {
     navigator.clipboard.writeText(val);
     setCopiedKey(key);
@@ -281,7 +271,7 @@ function StudioInner() {
       setBmResult(res.data?.data);
       toast.success(`BitMorph complete (PSNR ${res.data?.data?.metrics?.psnrAfterDb} dB)`, { id: 'bitmorph-done' });
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'BitMorph simulation failed', { id: 'bitmorph-err' });
+      toast.error(err.response?.data?.error || 'BitMorph transform failed', { id: 'bitmorph-err' });
     } finally {
       setBmRunning(false);
     }
@@ -297,7 +287,7 @@ function StudioInner() {
   };
 
   const handleCreateFrameFromBitMorph = async () => {
-    if (!bmResult?.morphedBase64) return toast.error('Run BitMorph simulation first', { id: 'bitmorph-no-out' });
+    if (!bmResult?.morphedBase64) return toast.error('Run BitMorph transform first', { id: 'bitmorph-no-out' });
     setBmCreatingFrame(true);
     try {
       const res = await api.post('/api/v1/image-manipulation/frames', {
@@ -392,29 +382,6 @@ function StudioInner() {
     }
   };
 
-  const handleTestEdgeLeakDecode = async () => {
-    if (!selectedId || !issuedToken || !detail?.frame?.frameCode) {
-      return toast.error('Create a scoped token first to test live edge watermark extraction');
-    }
-    setDecoding(true);
-    try {
-      const edgeUrl = `${getImageApiBase()}/i/${detail.frame.frameCode}?token=${encodeURIComponent(issuedToken.rawToken)}&wm=1`;
-      const imgRes = await fetch(edgeUrl);
-      if (!imgRes.ok) throw new Error(`Edge serve failed (${imgRes.status})`);
-      const buf = await imgRes.arrayBuffer();
-      const b64 = arrayBufferToBase64(buf);
-      const decRes = await api.post(`/api/v1/image-manipulation/frames/${selectedId}/decode-watermark`, {
-        imageBase64: `data:image/png;base64,${b64}`,
-      });
-      setDecodeResult(decRes.data?.data);
-      toast.success('Fetched live edge PNG & traced recipient watermark!');
-    } catch (err: any) {
-      toast.error(err.message || 'Edge leak test failed');
-    } finally {
-      setDecoding(false);
-    }
-  };
-
   const frame = detail?.frame;
 
   return (
@@ -454,12 +421,6 @@ function StudioInner() {
             className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
           >
             Frames Hub
-          </Link>
-          <Link
-            href="/image-manipulation/plan"
-            className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
-          >
-            Blueprint &amp; Sim
           </Link>
           <Link
             href="/viewer"
@@ -642,7 +603,7 @@ function StudioInner() {
                     value={forensicPayload}
                     onChange={(e) => setForensicPayload(e.target.value)}
                     className="col-span-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-mono"
-                    placeholder="Payload string"
+                    placeholder="e.g. frame:MF-000001|recipient:client-a"
                   />
                   <select
                     value={forensicBitDepth}
@@ -734,37 +695,13 @@ function StudioInner() {
       {tab === 'bitmorph' && (
         <div className="space-y-5">
           <div className="p-5 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-900/80 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-bold text-slate-950 dark:text-white">
-                  BitMorph Pixel Permutation &amp; Bit-Plane Engine
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  Rewrites target pixels into the reference layout (1-to-1 pixel conservation, bit-plane MSB/LSB merge, or hybrid) with real-time PSNR/MSE telemetry.
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBmRefUrl(generateSyntheticSamplePng('elephant', 220, 165));
-                    setBmTgtUrl(generateSyntheticSamplePng('bear', 220, 165));
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold cursor-pointer"
-                >
-                  Bear → Elephant
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBmRefUrl(generateSyntheticSamplePng('panda', 220, 165));
-                    setBmTgtUrl(generateSyntheticSamplePng('bear', 220, 165));
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold cursor-pointer"
-                >
-                  Bear → Panda
-                </button>
-              </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-950 dark:text-white">
+                BitMorph Pixel Permutation &amp; Bit-Plane Engine
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Rewrites target pixels into the reference layout (1-to-1 pixel conservation, bit-plane MSB/LSB merge, or hybrid) with real-time PSNR/MSE telemetry.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -776,7 +713,13 @@ function StudioInner() {
                     <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setBmRefUrl(await fileToPngDataUrl(f, 480)); }} />
                   </label>
                 </div>
-                {bmRefUrl && <img src={bmRefUrl} alt="Reference" className="h-36 mx-auto rounded-lg object-contain" />}
+                {bmRefUrl ? (
+                  <img src={bmRefUrl} alt="Reference" className="h-36 mx-auto rounded-lg object-contain" />
+                ) : (
+                  <div className="h-36 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-[11px] text-zinc-500">
+                    Upload a Reference layout image (PNG/JPG/WebP)
+                  </div>
+                )}
               </div>
               <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold">
@@ -786,7 +729,13 @@ function StudioInner() {
                     <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setBmTgtUrl(await fileToPngDataUrl(f, 480)); }} />
                   </label>
                 </div>
-                {bmTgtUrl && <img src={bmTgtUrl} alt="Target" className="h-36 mx-auto rounded-lg object-contain" />}
+                {bmTgtUrl ? (
+                  <img src={bmTgtUrl} alt="Target" className="h-36 mx-auto rounded-lg object-contain" />
+                ) : (
+                  <div className="h-36 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-[11px] text-zinc-500">
+                    Upload a Target source image (PNG/JPG/WebP)
+                  </div>
+                )}
               </div>
             </div>
 
@@ -838,7 +787,7 @@ function StudioInner() {
                 onClick={handleRunBitMorph}
                 className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
               >
-                {bmRunning ? 'Morphing Pixels...' : 'Run BitMorph Simulation'}
+                {bmRunning ? 'Morphing Pixels...' : 'Run BitMorph Transform'}
               </button>
               {bmResult?.morphedBase64 && (
                 <button
@@ -1094,15 +1043,6 @@ function StudioInner() {
                 {decoding ? 'Scanning LSB Planes...' : 'Upload PNG to Trace'}
                 <input type="file" accept="image/png" onChange={handleDecodeWatermarkFile} className="hidden" />
               </label>
-
-              <button
-                type="button"
-                disabled={decoding || !issuedToken}
-                onClick={handleTestEdgeLeakDecode}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
-              >
-                Self-Test Live Edge Watermark
-              </button>
             </div>
 
             {decodeResult && (
