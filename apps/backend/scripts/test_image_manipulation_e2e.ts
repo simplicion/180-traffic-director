@@ -353,15 +353,22 @@ async function run() {
     assert.strictEqual(crossUser.status, 404, 'Cross-user frame access must return 404');
     console.log('  [PASS] 2. Strict userId isolation enforced (cross-user returns 404)');
 
-    // 3. Download Passive SVG & verify zero-script whitelist
-    const svgRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/svg`, {
+    // 3. Download Live SVG & verify passive SVG passes zero-script whitelist
+    const liveSvgRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/svg`, {
+      headers: { Authorization: `Bearer ${ownerJwtA}` },
+    });
+    assert.strictEqual(liveSvgRes.status, 200);
+    const liveSvgText = await liveSvgRes.text();
+    assert(liveSvgText.includes('id="live-image"') && liveSvgText.includes('live_svg=1'), 'SVG should embed HTTPS live-image layer');
+    assert(liveSvgText.includes('id="mf-live-sync"') && liveSvgText.includes('/ws/frames/'), 'SVG should embed WS live-sync script');
+
+    const svgRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/svg?mode=passive`, {
       headers: { Authorization: `Bearer ${ownerJwtA}` },
     });
     assert.strictEqual(svgRes.status, 200);
     const svgText = await svgRes.text();
     const parsedSvg = parseAndValidateFrameSvg(svgText);
     assert.strictEqual(parsedSvg.frameId, frameCode);
-    assert(svgText.includes('id="live-image"') && svgText.includes(`live_svg=1`), 'SVG should embed HTTPS live-image layer');
 
     const vsRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}/viewer-session`, {
       method: 'POST',

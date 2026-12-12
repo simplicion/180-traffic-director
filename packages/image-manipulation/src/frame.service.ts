@@ -306,6 +306,7 @@ export class ImageFrameService {
       width: norm.width,
       height: norm.height,
       liveImageUrl,
+      liveSyncApiOrigin: apiBase,
     });
 
     const pngBase64 = norm.png.toString('base64');
@@ -560,7 +561,7 @@ export class ImageFrameService {
   static async getFrameSvg(
     userId: string,
     frameIdOrCode: string,
-    opts: { apiOrigin?: string; viewerOrigin?: string } = {}
+    opts: { apiOrigin?: string; viewerOrigin?: string; mode?: 'live' | 'passive' } = {}
   ): Promise<{ frameCode: string; svg: string }> {
     const frame = await this.findOwnedFrame(userId, frameIdOrCode);
     const ver = await db.imageFrameVersion.findUnique({
@@ -596,6 +597,7 @@ export class ImageFrameService {
         width: ver.width,
         height: ver.height,
         liveImageUrl,
+        liveSyncApiOrigin: opts.mode === 'passive' ? undefined : apiBase,
       });
       await db.imageFrame.update({ where: { id: frame.id }, data: { svgCache: freshSvg } }).catch(() => {});
       return { frameCode: frame.frameCode, svg: freshSvg };

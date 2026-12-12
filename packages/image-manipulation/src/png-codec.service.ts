@@ -478,7 +478,7 @@ export function renderBlockedStatusPng(width = 480, height = 320): Buffer {
 }
 
 /**
- * Builds the passive MIRRORFRAME SVG document (zero scripts, escaped attributes, fallback PNG + optional HTTPS live layer).
+ * Builds the MIRRORFRAME SVG document (fallback PNG + HTTPS live image layer + optional zero-refresh live-sync script).
  */
 export function buildFrameSvg(params: {
   frameId: string;
@@ -489,23 +489,35 @@ export function buildFrameSvg(params: {
   width: number;
   height: number;
   liveImageUrl?: string;
+  liveSyncApiOrigin?: string;
 }): string {
   const b64 = params.pngBytes.toString('base64');
   const dataUri = `data:image/png;base64,${b64}`;
   const w = Math.round(params.width);
   const h = Math.round(params.height);
+  const ver = Math.round(params.version);
   const lines = [
     `<?xml version="1.0" encoding="utf-8"?>`,
     `<svg xmlns="${SVG_NAMESPACE}" xmlns:mf="${MF_NAMESPACE}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet">`,
     `  <title>MIRRORFRAME ${escapeXmlAttr(params.frameId)}</title>`,
     `  <metadata>`,
-    `    <mf:frame id="${escapeXmlAttr(params.frameId)}" version="${Math.round(params.version)}" viewer="${escapeXmlAttr(params.viewerUrl)}" access="${escapeXmlAttr(params.accessToken)}" />`,
+    `    <mf:frame id="${escapeXmlAttr(params.frameId)}" version="${ver}" viewer="${escapeXmlAttr(params.viewerUrl)}" access="${escapeXmlAttr(params.accessToken)}" />`,
     `  </metadata>`,
     `  <image id="fallback-image" x="0" y="0" width="${w}" height="${h}" href="${dataUri}" />`,
   ];
   if (params.liveImageUrl) {
     lines.push(
       `  <image id="live-image" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${escapeXmlAttr(params.liveImageUrl)}" />`
+    );
+  }
+  if (params.liveSyncApiOrigin && params.liveImageUrl) {
+    const safeFrame = JSON.stringify(params.frameId).replace(/]]>/g, '');
+    const safeToken = JSON.stringify(params.accessToken).replace(/]]>/g, '');
+    const safeApi = JSON.stringify(params.liveSyncApiOrigin.replace(/\/+$/, '')).replace(/]]>/g, '');
+    lines.push(
+      `  <script id="mf-live-sync" type="application/ecmascript"><![CDATA[`,
+      `(function(){var f=${safeFrame},t=${safeToken},api=${safeApi},w=${w},h=${h},ver=${ver},img=document.getElementById('live-image');if(!img)return;var locked=false;function swap(nextVer){ver=nextVer;img.setAttribute('href',api+'/i/'+encodeURIComponent(f)+'?token='+encodeURIComponent(t)+'&live_svg=1&w='+w+'&h='+h+'&v='+encodeURIComponent(String(nextVer))+'&_='+Date.now());}function connectWs(){if(locked)return;try{var ws=new WebSocket(api.replace(/^http/i,'ws')+'/ws/frames/'+encodeURIComponent(f));ws.onopen=function(){try{ws.send(JSON.stringify({type:'auth',token:t}));}catch(e){}};ws.onmessage=function(ev){try{var m=JSON.parse(ev.data);if((m.event==='image_updated'||m.event==='subscribed')&&typeof m.version==='number'&&m.version!==ver){swap(m.version);}else if(m.event==='revoked'){locked=true;swap('revoked');}}catch(e){}};ws.onclose=function(ev){if(ev&&ev.code===4403){locked=true;swap('revoked');return;}setTimeout(connectWs,3000);};}catch(e){}}connectWs();setInterval(function(){if(locked)return;fetch(api+'/api/public/frames/'+encodeURIComponent(f)+'/manifest?token='+encodeURIComponent(t)+'&_='+Date.now(),{cache:'no-store',credentials:'omit'}).then(function(r){if(r.status===401||r.status===403||r.status===404){locked=true;swap('revoked');return null;}return r.ok?r.json():null;}).then(function(d){if(d&&typeof d.current_version==='number'&&d.current_version!==ver){swap(d.current_version);}}).catch(function(){});},3500);})();`,
+      `]]></script>`
     );
   }
   lines.push(`</svg>`);

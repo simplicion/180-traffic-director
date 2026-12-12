@@ -119,9 +119,11 @@ export class ImageManipulationController {
     try {
       const userId = extractUserId(req);
       const viewerOrigin = typeof req.query.viewerOrigin === 'string' ? req.query.viewerOrigin : undefined;
+      const mode = req.query.mode === 'passive' ? 'passive' : 'live';
       const { frameCode, svg } = await ImageFrameService.getFrameSvg(userId, String(req.params.frameId), {
         apiOrigin: resolveRequestOrigin(req),
         viewerOrigin,
+        mode,
       });
       res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${frameCode}.svg"`);
@@ -361,6 +363,7 @@ export class ImageManipulationController {
         country: strictCountry,
         ua: signals.userAgent,
       });
+      res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Cache-Control', 'no-store');
       return res.json(manifest);
     } catch (err) {

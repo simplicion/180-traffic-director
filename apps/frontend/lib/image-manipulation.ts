@@ -113,7 +113,12 @@ export function parseMirrorFrameSvgClient(svgText: string): ClientParsedSvg {
   const all = [rootEl, ...Array.from(rootEl.getElementsByTagName('*'))];
   for (const el of all) {
     const key = `${el.namespaceURI}|${el.localName}`;
-    if (!ALLOWED_ELEMENTS.has(key)) {
+    const isOwnLiveSyncScript =
+      key === `${SVG_NAMESPACE}|script` &&
+      el.getAttribute('id') === 'mf-live-sync' &&
+      !el.getAttribute('src') &&
+      el.children.length === 0;
+    if (!isOwnLiveSyncScript && !ALLOWED_ELEMENTS.has(key)) {
       throw new Error(`Rejected <${el.localName}> element (only passive MIRRORFRAME elements allowed)`);
     }
     for (const attr of Array.from(el.attributes)) {
