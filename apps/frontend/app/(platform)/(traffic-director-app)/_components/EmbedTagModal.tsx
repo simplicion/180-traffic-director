@@ -626,66 +626,146 @@ if ($http_code === 200 && $response) {
 serve_safe_page($config);
 ?>`;
 
-  // 5. Dynamic HTML Script Tag Snippet
-  // 5. Dynamic HTML Script Tag Snippet (Zero-Flash Anti-Flicker + Sync Tag)
+  // 5. Dynamic HTML Script Tag Snippet (Zero-Flash Anti-Flicker + Preload Lock)
   const scriptTagCode = `<!-- 
   ============================================================================
-  180workspace Traffic Director - Fallback Quick Tag (Zero-Flash Anti-Flicker)
+  180workspace Traffic Director - Fallback Quick Tag (Zero-Flash Preload)
   ============================================================================
   📍 WHERE TO PLACE:
   Paste at the very TOP of your landing page's <head> tag (before CSS/body).
+  Do NOT add async/defer (and in Next.js/React, place directly in <head>, not <Script afterInteractive>).
   
   ⚡ HOW IT WORKS:
-  • Keeps host content hidden via Anti-Flicker Curtain until decision completes (max 2.0s fail-open).
-  • Reverse Proxy (200 OK) / 302 mounts cleanly with ZERO visual flash.
+  • Keeps host content hidden from byte 1 until rule evaluation + final output complete.
+  • Reverse Proxy (200 OK) / 302 mounts directly with ZERO safe-page flash.
   • ⚠️ NOTE: For strict ad review crawlers (curl / View Source), prefer Server-Side
     Standalone index.php or Vercel/Next.js Edge Middleware instead.
 -->
-<style id="__td_cloak_hide__">html,body{opacity:0!important;pointer-events:none!important;}</style>
-<script>setTimeout(function(){var s=document.getElementById('__td_cloak_hide__');if(s&&s.parentNode)s.parentNode.removeChild(s);},2000);</script>
+<style id="__td_cloak_hide__">html,body{background:#fff!important;background-image:none!important;overflow:hidden!important;}body{visibility:hidden!important;opacity:0!important;pointer-events:none!important;}</style>
+<script>window.__td_cloak_timer__=setTimeout(function(){var s=document.getElementById('__td_cloak_hide__');if(s&&s.parentNode)s.parentNode.removeChild(s);},4500);</script>
 <script src="${activeTagScriptUrl}"></script>`;
 
   // 6. Standalone Inline Ad Shield Snippet (Anti-Flicker Client-Side Tag)
   const inlineShieldCode = `<!-- 
   ============================================================================
-  Site Performance & Telemetry Optimization Tag (Anti-Flicker Fallback Tag)
+  Site Performance & Telemetry Optimization Tag (Zero-Flash Preload Tag)
   ============================================================================
   📍 WHERE TO PLACE:
   Paste inside the TOP of the <head> section of your landing page HTML / Page Builder.
   ⚠️ NOTE: Use Server-Side index.php or Edge Middleware whenever your host allows it.
 -->
-<style id="__td_cloak_hide__">html,body{opacity:0!important;pointer-events:none!important;}</style>
+<style id="__td_cloak_hide__">html,body{background:#fff!important;background-image:none!important;overflow:hidden!important;}body{visibility:hidden!important;opacity:0!important;pointer-events:none!important;}</style>
 <script>
 (function(w, d, n){
   'use strict';
   var _ep = "${activeBase}";
   var _sid = "${slug}";
-  var _revealed = false;
-  function revealHost(){
-    if (_revealed) return;
-    _revealed = true;
+  var _hideId = '__td_cloak_hide__';
+  var _lockId = '__td_target_lock__';
+  var _frameId = '__td_proxy_frame__';
+  var _state = 'pending';
+  var _activeFrame = null;
+  var _observer = null;
+  var _safetyTimer = null;
+
+  var _hideCss = 'html,body{background:#fff!important;background-image:none!important;overflow:hidden!important;}body{visibility:hidden!important;opacity:0!important;pointer-events:none!important;}';
+  var _lockCss = 'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#fff!important;background-image:none!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;font-size:0!important;color:transparent!important;}body>*:not(#' + _frameId + '){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}#' + _frameId + '{display:block!important;visibility:visible!important;pointer-events:auto!important;}';
+
+  function ensureStyle(id, cssText) {
     try {
-      var st = d.getElementById('__td_cloak_hide__');
-      if (st && st.parentNode) st.parentNode.removeChild(st);
-      if (d.documentElement) { d.documentElement.style.opacity = ''; d.documentElement.style.pointerEvents = ''; }
-      if (d.body) { d.body.style.opacity = ''; d.body.style.pointerEvents = ''; }
+      var el = d.getElementById(id);
+      if (!el) {
+        el = d.createElement('style');
+        el.id = id;
+        (d.head || d.documentElement).appendChild(el);
+      }
+      if (el.textContent !== cssText) el.textContent = cssText;
     } catch(e){}
   }
-  var _safetyTimer = setTimeout(revealHost, 2000);
+  function removeEl(id) {
+    try {
+      var el = d.getElementById(id);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    } catch(e){}
+  }
+  function stopObserver() {
+    try { if (_observer) { _observer.disconnect(); _observer = null; } } catch(e){}
+  }
+  function revealHost(){
+    if (_state === 'revealed' || _state === 'locked') return;
+    _state = 'revealed';
+    if (_safetyTimer) { clearTimeout(_safetyTimer); _safetyTimer = null; }
+    stopObserver();
+    removeEl(_lockId);
+    removeEl(_hideId);
+    try {
+      if (d.documentElement) { d.documentElement.style.opacity = ''; d.documentElement.style.pointerEvents = ''; }
+      if (d.body) { d.body.style.opacity = ''; d.body.style.pointerEvents = ''; d.body.style.overflow = ''; }
+    } catch(e){}
+  }
+  function forceRevealHost(){
+    _state = 'pending';
+    revealHost();
+  }
+  function lockTargetMode(){
+    _state = 'locked';
+    if (_safetyTimer) { clearTimeout(_safetyTimer); _safetyTimer = null; }
+    ensureStyle(_lockId, _lockCss);
+    removeEl(_hideId);
+  }
 
-  // 1. Client-Side Telemetry & Automated Browser Filter
-  var ua = (n.userAgent || '').toLowerCase();
-  var isMob = /iphone|ipad|ipod|android|mobile/.test(ua);
-  var tp = n.maxTouchPoints || 0;
-  var hasT = ('ontouchstart' in w) || (tp > 0);
-  var isAuto = n.webdriver === true || !!w.__nightmare || !!w._phantom;
-
-  // Automated reviewer sandboxes / emulators stay on safe page
-  if (isAuto || (isMob && !hasT && tp === 0) || (w.self !== w.top)) {
-    clearTimeout(_safetyTimer);
+  if (w.self !== w.top) {
     revealHost();
     return;
   }
+
+  ensureStyle(_hideId, _hideCss);
+  try {
+    if (typeof MutationObserver !== 'undefined' && d.documentElement) {
+      _observer = new MutationObserver(function() {
+        if (_state === 'pending' && !d.getElementById(_hideId)) ensureStyle(_hideId, _hideCss);
+        else if (_state === 'locked') {
+          if (!d.getElementById(_lockId)) ensureStyle(_lockId, _lockCss);
+          if (_activeFrame && d.body && !d.body.contains(_activeFrame)) {
+            d.body.style.overflow = 'hidden';
+            d.body.appendChild(_activeFrame);
+          }
+        }
+      });
+      _observer.observe(d.documentElement, { childList: true });
+      if (d.head) _observer.observe(d.head, { childList: true });
+      if (d.body) _observer.observe(d.body, { childList: true });
+    }
+  } catch(e){}
+
+  _safetyTimer = setTimeout(revealHost, 4500);
+
+  // 1. Client-Side Telemetry & Automated Browser Detection
+  var tp = n.maxTouchPoints || 0;
+  var isWd = n.webdriver === true || !!w.__nightmare || !!w._phantom || !!w.callPhantom;
+  var gpu = '';
+  try {
+    var cv = d.createElement('canvas');
+    var gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
+    if (gl) {
+      var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) gpu = (gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '').toLowerCase();
+    }
+  } catch(e){}
+  var tz = '';
+  try { if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e){}
+
+  function normEndpoint(u) {
+    try {
+      var p = new URL(u, w.location.origin);
+      return (p.origin + p.pathname).replace(/\\/+$/, '').toLowerCase();
+    } catch(e) {
+      return String(u || '').split('#')[0].split('?')[0].replace(/\\/+$/, '').toLowerCase();
+    }
+  }
+
+  var _ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var _evalTimer = _ctrl ? setTimeout(function(){ try { _ctrl.abort(); } catch(e){} }, 4200) : null;
 
   // 2. Telemetry Evaluation Ping
   fetch(_ep + '/api/v1/traffic-director/evaluate/' + _sid, {
@@ -693,18 +773,24 @@ serve_safe_page($config);
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       touchPoints: tp,
+      gpuRenderer: gpu,
+      isWebdriver: isWd,
+      screenWidth: w.screen ? w.screen.width : 0,
+      screenHeight: w.screen ? w.screen.height : 0,
       referrer: d.referrer || '',
       url: w.location.href,
-      screenWidth: w.screen ? w.screen.width : 0
-    })
+      integrationMethod: 'js_tag',
+      clientTimezone: tz,
+      timezoneOffset: new Date().getTimezoneOffset()
+    }),
+    signal: _ctrl ? _ctrl.signal : undefined
   })
   .then(function(res){ return res.json(); })
   .then(function(payload){
-    if (payload && payload.success && payload.destinationUrl) {
-      var currentPath = w.location.href.split('#')[0].replace(/\\/+$/, '');
-      var targetPath = payload.destinationUrl.split('#')[0].replace(/\\/+$/, '');
-      if (currentPath === targetPath || w.location.pathname === targetPath || currentPath.indexOf(targetPath) === 0) {
-        clearTimeout(_safetyTimer);
+    if (_evalTimer) clearTimeout(_evalTimer);
+    if (payload && payload.success && (payload.route === 'target' || payload.route === 'fallback') && payload.destinationUrl) {
+      var hasHostedSafe = payload.route === 'fallback' && Boolean(payload.safePageHostedUrl);
+      if (!hasHostedSafe && normEndpoint(w.location.href) === normEndpoint(payload.destinationUrl)) {
         revealHost();
         return;
       }
@@ -712,20 +798,37 @@ serve_safe_page($config);
       var action = (payload.actionType || '').toLowerCase().trim();
       if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
         try {
+          lockTargetMode();
           var f = d.createElement('iframe');
-          f.src = (payload.route === 'fallback' && payload.safePageHostedUrl)
+          f.id = _frameId;
+          f.src = hasHostedSafe
             ? payload.safePageHostedUrl
             : (_ep + '/r/_proxy/stream?url=' + encodeURIComponent(payload.destinationUrl) + '&_pv=2');
-          f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;border:none;margin:0;padding:0;overflow:hidden;z-index:2147483647;background:#fff;';
+          f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;width:100%;height:100%;border:none;margin:0;padding:0;overflow:hidden;z-index:2147483647;background:#fff;opacity:0;transition:opacity 0.12s ease-out;';
           f.setAttribute('allow', 'fullscreen; payment; camera; microphone; geolocation; clipboard-read; clipboard-write');
           f.setAttribute('sandbox', 'allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts allow-top-navigation-by-user-activation');
-          f.onload = function(){ clearTimeout(_safetyTimer); revealHost(); };
+          _activeFrame = f;
+
+          try {
+            w.addEventListener('message', function(ev) {
+              if (ev.data && ev.data.type === '__TD_TITLE__' && ev.data.title) d.title = ev.data.title;
+            });
+          } catch(me){}
+
+          var _frameShown = false;
+          function showFrame() {
+            if (_frameShown) return;
+            _frameShown = true;
+            try { f.style.opacity = '1'; } catch(e){}
+          }
+          f.onload = function(){ clearTimeout(_safetyTimer); showFrame(); };
 
           function mountSafeFrame() {
             if (d.body) {
               d.body.style.overflow = 'hidden';
-              d.body.appendChild(f);
-              setTimeout(revealHost, 1200);
+              if (_observer) { try { _observer.observe(d.body, { childList: true }); } catch(e){} }
+              if (!d.body.contains(f)) d.body.appendChild(f);
+              setTimeout(showFrame, 2500);
             } else {
               d.addEventListener('DOMContentLoaded', mountSafeFrame);
             }
@@ -735,15 +838,19 @@ serve_safe_page($config);
         } catch(frameErr) {}
       }
 
-      w.location.replace(payload.destinationUrl);
-      setTimeout(revealHost, 1500);
+      lockTargetMode();
+      try {
+        w.location.replace(payload.destinationUrl);
+        setTimeout(forceRevealHost, 6000);
+      } catch(navErr) {
+        w.location.href = payload.destinationUrl;
+      }
       return;
     }
-    clearTimeout(_safetyTimer);
     revealHost();
   })
   .catch(function(){
-    clearTimeout(_safetyTimer);
+    if (_evalTimer) clearTimeout(_evalTimer);
     revealHost();
   });
 })(window, document, navigator);

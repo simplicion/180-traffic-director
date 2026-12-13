@@ -177,33 +177,72 @@ export class ClientShieldGenerator {
     var bUrl = ${safeBaseUrl};
     var s = ${safeSlug};
     var ua = (navigator.userAgent || '').toLowerCase();
-    var isMobile = /iphone|ipad|ipod|android|mobile/.test(ua);
     var tp = navigator.maxTouchPoints || 0;
-    var hasTouch = ('ontouchstart' in window) || (tp > 0);
     var isWd = navigator.webdriver === true || !!window.__nightmare || !!window._phantom || !!window.callPhantom;
 
-    // If running inside a reverse-proxy sandbox or frame, don't double-evaluate
-    if (window.self !== window.top) {
-      return;
-    }
-
-    // Zero-Flash Anti-Flicker Curtain: keep host HTML hidden until decision + target/safe frame paint
     var cloakHideId = '__td_cloak_hide__';
-    if (!document.getElementById(cloakHideId)) {
+    var cloakGuardId = '__td_cloak_guard__';
+    var targetLockId = '__td_target_lock__';
+    var frameId = '__td_proxy_frame__';
+    var cloakState = 'pending'; // 'pending' | 'locked' | 'revealed'
+    var activeHideId = cloakHideId;
+    var activeFrame = null;
+    var safetyRevealTimer = null;
+    var observer = null;
+
+    // Cancel any pre-existing inline fail-open timer so this script owns the full preload lifecycle
+    try {
+      if (window.__td_cloak_timer__) {
+        clearTimeout(window.__td_cloak_timer__);
+        window.__td_cloak_timer__ = null;
+      }
+    } catch(e) {}
+
+    var hideCss = 'html,body{background:#fff!important;background-image:none!important;overflow:hidden!important;}body{visibility:hidden!important;opacity:0!important;pointer-events:none!important;}';
+    var lockCss = 'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#fff!important;background-image:none!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;font-size:0!important;color:transparent!important;}body>*:not(#' + frameId + '){display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}#' + frameId + '{display:block!important;visibility:visible!important;pointer-events:auto!important;}';
+
+    function ensureStyle(id, cssText) {
       try {
-        var hs = document.createElement('style');
-        hs.id = cloakHideId;
-        hs.textContent = 'html,body{opacity:0!important;pointer-events:none!important;}';
-        (document.head || document.documentElement).appendChild(hs);
+        var el = document.getElementById(id);
+        if (!el) {
+          el = document.createElement('style');
+          el.id = id;
+          (document.head || document.documentElement).appendChild(el);
+        }
+        if (el.textContent !== cssText) {
+          el.textContent = cssText;
+        }
       } catch(e) {}
     }
-    var revealed = false;
-    function revealHost() {
-      if (revealed) return;
-      revealed = true;
+
+    function removeEl(id) {
       try {
-        var st = document.getElementById(cloakHideId);
-        if (st && st.parentNode) st.parentNode.removeChild(st);
+        var el = document.getElementById(id);
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      } catch(e) {}
+    }
+
+    function stopObserver() {
+      try {
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+      } catch(e) {}
+    }
+
+    function revealHost() {
+      if (cloakState === 'revealed' || cloakState === 'locked') return;
+      cloakState = 'revealed';
+      if (safetyRevealTimer) {
+        clearTimeout(safetyRevealTimer);
+        safetyRevealTimer = null;
+      }
+      stopObserver();
+      removeEl(targetLockId);
+      removeEl(cloakGuardId);
+      removeEl(cloakHideId);
+      try {
         if (document.documentElement) {
           document.documentElement.style.opacity = '';
           document.documentElement.style.pointerEvents = '';
@@ -211,10 +250,71 @@ export class ClientShieldGenerator {
         if (document.body) {
           document.body.style.opacity = '';
           document.body.style.pointerEvents = '';
+          document.body.style.overflow = '';
         }
       } catch(e) {}
     }
-    var safetyRevealTimer = setTimeout(revealHost, 2000);
+
+    function forceRevealHost() {
+      cloakState = 'pending';
+      revealHost();
+    }
+
+    // If running inside a reverse-proxy sandbox or frame, lift curtain immediately and don't double-evaluate
+    if (window.self !== window.top) {
+      revealHost();
+      return;
+    }
+
+    // Zero-Flash Preload Curtain:
+    // If host HTML already had an inline __td_cloak_hide__ (possibly with an older uncancellable 2000ms timer),
+    // swap in __td_cloak_guard__ first and remove __td_cloak_hide__ so the old timer becomes a harmless no-op.
+    if (document.getElementById(cloakHideId)) {
+      activeHideId = cloakGuardId;
+      ensureStyle(cloakGuardId, hideCss);
+      removeEl(cloakHideId);
+    } else {
+      activeHideId = cloakHideId;
+      ensureStyle(cloakHideId, hideCss);
+    }
+
+    function lockTargetMode() {
+      cloakState = 'locked';
+      if (safetyRevealTimer) {
+        clearTimeout(safetyRevealTimer);
+        safetyRevealTimer = null;
+      }
+      ensureStyle(targetLockId, lockCss);
+      removeEl(cloakGuardId);
+      removeEl(cloakHideId);
+    }
+
+    // Protect preload curtain & proxy frame against React / Next.js hydration removing head/body nodes
+    try {
+      if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+        observer = new MutationObserver(function() {
+          if (cloakState === 'pending') {
+            if (!document.getElementById(activeHideId)) {
+              ensureStyle(activeHideId, hideCss);
+            }
+          } else if (cloakState === 'locked') {
+            if (!document.getElementById(targetLockId)) {
+              ensureStyle(targetLockId, lockCss);
+            }
+            if (activeFrame && document.body && !document.body.contains(activeFrame)) {
+              document.body.style.overflow = 'hidden';
+              document.body.appendChild(activeFrame);
+            }
+          }
+        });
+        observer.observe(document.documentElement, { childList: true });
+        if (document.head) observer.observe(document.head, { childList: true });
+        if (document.body) observer.observe(document.body, { childList: true });
+      }
+    } catch(e) {}
+
+    // Fail-open timer ONLY for the evaluation request (cancelled the moment a target/proxy decision arrives)
+    safetyRevealTimer = setTimeout(revealHost, 4500);
 
     // WebGL software renderer check (passed to edge evaluator)
     var gpu = '';
@@ -259,42 +359,72 @@ export class ClientShieldGenerator {
       }
     }
 
+    var evalController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var evalTimeout = evalController ? setTimeout(function() { try { evalController.abort(); } catch(e) {} }, 4200) : null;
+
     fetch(bUrl + '/api/v1/traffic-director/evaluate/' + s, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: evalController ? evalController.signal : undefined
     })
     .then(function(res) { return res.json(); })
     .then(function(data) {
+      if (evalTimeout) clearTimeout(evalTimeout);
       if (data && data.success && (data.route === 'target' || data.route === 'fallback') && data.destinationUrl) {
-        if (normEndpoint(window.location.href) === normEndpoint(data.destinationUrl)) {
-          clearTimeout(safetyRevealTimer);
+        var hasHostedSafe = data.route === 'fallback' && Boolean(data.safePageHostedUrl);
+        if (!hasHostedSafe && normEndpoint(window.location.href) === normEndpoint(data.destinationUrl)) {
           revealHost();
           return;
         }
 
-        // If rule action is In-Place Reverse Proxy (proxy_target_offer, proxy_safe_page, rewrite), display destination in-place on the same URL
+        // If rule action is In-Place Reverse Proxy (proxy_target_offer, proxy_safe_page, rewrite), lock host page hidden and render destination directly
         var action = (data.actionType || '').toLowerCase().trim();
         if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
           try {
+            lockTargetMode();
+
             var f = document.createElement('iframe');
-            var proxyTarget = (data.route === 'fallback' && data.safePageHostedUrl)
+            f.id = frameId;
+            var proxyTarget = hasHostedSafe
               ? data.safePageHostedUrl
               : (bUrl + '/r/_proxy/stream?url=' + encodeURIComponent(data.destinationUrl) + '&_pv=2');
             f.src = proxyTarget;
-            f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;border:none;margin:0;padding:0;overflow:hidden;z-index:2147483647;background:#fff;';
+            f.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;width:100%;height:100%;border:none;margin:0;padding:0;overflow:hidden;z-index:2147483647;background:#fff;opacity:0;transition:opacity 0.12s ease-out;';
             f.setAttribute('allow', 'fullscreen; payment; camera; microphone; geolocation; clipboard-read; clipboard-write');
             f.setAttribute('sandbox', 'allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts allow-top-navigation-by-user-activation');
+            activeFrame = f;
+
+            try {
+              window.addEventListener('message', function(ev) {
+                if (ev.data && ev.data.type === '__TD_TITLE__' && ev.data.title) {
+                  document.title = ev.data.title;
+                }
+              });
+            } catch(me) {}
+
+            var frameShown = false;
+            function showFrame() {
+              if (frameShown) return;
+              frameShown = true;
+              try { f.style.opacity = '1'; } catch(e) {}
+            }
+
             f.onload = function() {
               clearTimeout(safetyRevealTimer);
-              revealHost();
+              showFrame();
             };
 
             function mountFrame() {
               if (document.body) {
                 document.body.style.overflow = 'hidden';
-                document.body.appendChild(f);
-                setTimeout(revealHost, 1200);
+                if (observer) {
+                  try { observer.observe(document.body, { childList: true }); } catch(e) {}
+                }
+                if (!document.body.contains(f)) {
+                  document.body.appendChild(f);
+                }
+                setTimeout(showFrame, 2500);
               } else {
                 document.addEventListener('DOMContentLoaded', mountFrame);
               }
@@ -304,21 +434,21 @@ export class ClientShieldGenerator {
           } catch(frameErr) {}
         }
 
-        // Standard 302 / Location replace
+        // Standard 302 / Location replace: keep host page hidden during navigation so safe page never flashes
+        lockTargetMode();
         try {
           window.location.replace(data.destinationUrl);
-          setTimeout(revealHost, 1500);
+          setTimeout(forceRevealHost, 6000);
         } catch(err) {
           window.location.href = data.destinationUrl;
         }
         return;
       }
-      clearTimeout(safetyRevealTimer);
       revealHost();
     })
     .catch(function() {
+      if (evalTimeout) clearTimeout(evalTimeout);
       // On network failure or adblocker interception, gracefully reveal safe page
-      clearTimeout(safetyRevealTimer);
       revealHost();
     });
   } catch(fatal) {}

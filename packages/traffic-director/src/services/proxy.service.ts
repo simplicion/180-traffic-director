@@ -293,8 +293,9 @@ export class ReverseProxyService {
       const titleMatch = html.match(/<title[^>]*>([^<]*)<\/title>/i);
       const pageTitle = titleMatch ? titleMatch[1].trim() : 'Website';
 
-      // 1. Strip any embedded Traffic Director client evaluation tags (e.g. /tag/*.js, foodandus.js, etc.)
-      // so they don't execute client-side window.location.replace when served via reverse proxy
+      // 1. Strip any embedded Traffic Director client evaluation tags & anti-flicker styles
+      // so they don't execute or hide content when served via reverse proxy
+      html = html.replace(/<style[^>]*id=["']__td_(?:cloak_hide|cloak_guard|target_lock)__["'][^>]*>[\s\S]*?<\/style>/gi, '');
       html = html.replace(/<script[^>]*src=["'][^"']*(?:\/tag\/|\/shield\/|\/evaluate\/|\.180workspace\.com\/tag)[^"']*["'][^>]*>\s*<\/script>/gi, '');
       html = html.replace(/<script[^>]*src=["'][^"']*(?:\/tag\/|\/shield\/|\/evaluate\/|\.180workspace\.com\/tag)[^"']*["'][^>]*\/>/gi, '');
 

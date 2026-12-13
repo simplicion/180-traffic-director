@@ -124,7 +124,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
     if (e) e.preventDefault();
     if (loading || !isFormValid) return;
 
-    if (!name.trim() || !slug.trim() || !fallbackUrl.trim()) {
+    if (!name.trim() || !slug.trim() || !hasSafePageTarget) {
       toast.error('Please fill in all required fields');
       return;
     }
