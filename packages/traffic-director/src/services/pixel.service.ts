@@ -539,22 +539,27 @@ export class PixelManagerService {
     if (!link) return null;
 
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const logs = await prisma.trafficPixelLog.findMany({
-      where: { linkId, userId, timestamp: { gte: since }, platform: 'meta' },
+    const allLogs = await prisma.trafficPixelLog.findMany({
+      where: { linkId, userId, timestamp: { gte: since } },
       orderBy: { timestamp: 'desc' },
       take: 5000
     });
+    const logs = allLogs.filter(log => log.platform === 'meta');
+    const googleLogs = allLogs.filter(log => log.platform === 'google');
     const deduplicated = logs.filter(log => log.capiStatus === 'deduplicated').length;
     const capiEvents = logs.filter(log => log.capiFired);
     const browserCapiPairs = capiEvents.filter(log => log.browserFired).length;
-    const enabledEvents = new Set(
-      (link.pixelConfig?.events || []).filter(event => event.isEnabled).map(event => event.eventName)
+    const enabledEvents = new Set<string>(
+      (link.pixelConfig?.events || [])
+        .filter((event: any) => event.isEnabled)
+        .map((event: any) => String(event.eventName))
     );
     if (link.pixelConfig?.trackPageViews) enabledEvents.add('PageView');
-    const observedEvents = new Set(logs.map(log => log.eventName));
+    const observedEvents = new Set(allLogs.map(log => log.eventName));
     const coveredEvents = [...enabledEvents].filter(name => observedEvents.has(name)).length;
-    const signalEvents = logs.filter(log => Boolean(log.fbp || log.fbc || log.ipAddress || log.userAgent)).length;
-    const latestEventAt = logs[0]?.timestamp ?? null;
+    const signalLogs = logs.length > 0 ? logs : allLogs;
+    const signalEvents = signalLogs.filter(log => Boolean(log.fbp || log.fbc || log.ipAddress || log.userAgent)).length;
+    const latestEventAt = allLogs[0]?.timestamp ?? null;
     const config = link.pixelConfig;
     const qualityTargets = config
       ? [
@@ -579,12 +584,22 @@ export class PixelManagerService {
           apiVersion: process.env.META_DATASET_QUALITY_API_VERSION || 'v27.0',
           fetchedAt: new Date().toISOString(),
           events: [],
+          metaStatsStatus: 'unavailable' as const,
+          metaStatsEvents: [] as Array<{ eventName: string; count: number }>,
+          metaTotalEvents: 0,
           error: 'A valid CAPI access token is not configured for this dataset.'
         };
       }
+      const [quality, stats] = await Promise.all([
+        MetaDatasetQualityService.getDatasetQuality(target.pixelId, accessToken),
+        MetaDatasetQualityService.getPixelEventStats(target.pixelId, accessToken, 30)
+      ]);
       return {
         pixelId: target.pixelId,
-        ...await MetaDatasetQualityService.getDatasetQuality(target.pixelId, accessToken)
+        ...quality,
+        metaStatsStatus: stats.status,
+        metaStatsEvents: stats.events,
+        metaTotalEvents: stats.totalEvents
       };
     }));
     const metaDatasetQuality = metaDatasetQualityDestinations.find(
@@ -594,20 +609,123 @@ export class PixelManagerService {
       apiVersion: process.env.META_DATASET_QUALITY_API_VERSION || 'v27.0',
       fetchedAt: new Date().toISOString(),
       events: [],
+      metaStatsStatus: 'unavailable' as const,
+      metaStatsEvents: [] as Array<{ eventName: string; count: number }>,
+      metaTotalEvents: 0,
       error: 'Configure a Meta Pixel ID and CAPI access token to load Meta Dataset Quality metrics.'
     };
 
+    // Build Meta Events Manager-style per-event breakdown merging local browser/CAPI + Google + Meta direct metrics
+    const metaQualityByEvent = new Map<string, (typeof metaDatasetQuality.events)[number]>();
+    for (const ev of metaDatasetQuality.events || []) {
+      metaQualityByEvent.set(ev.eventName, ev);
+    }
+    const metaStatsByEvent = new Map<string, number>();
+    for (const ev of metaDatasetQuality.metaStatsEvents || []) {
+      metaStatsByEvent.set(ev.eventName, ev.count);
+    }
+
+    const breakdownMap = new Map<string, {
+      eventName: string;
+      totalCount: number;
+      metaCount: number;
+      googleCount: number;
+      browserCount: number;
+      capiCount: number;
+      botSuppressedCount: number;
+      signalCount: number;
+      lastSeenAt: Date | null;
+    }>();
+
+    const ensureBucket = (name: string) => {
+      let bucket = breakdownMap.get(name);
+      if (!bucket) {
+        bucket = {
+          eventName: name,
+          totalCount: 0,
+          metaCount: 0,
+          googleCount: 0,
+          browserCount: 0,
+          capiCount: 0,
+          botSuppressedCount: 0,
+          signalCount: 0,
+          lastSeenAt: null
+        };
+        breakdownMap.set(name, bucket);
+      }
+      return bucket;
+    };
+
+    for (const evName of enabledEvents) {
+      ensureBucket(evName);
+    }
+    for (const evName of metaStatsByEvent.keys()) {
+      ensureBucket(evName);
+    }
+    for (const log of allLogs) {
+      const bucket = ensureBucket(log.eventName);
+      bucket.totalCount += 1;
+      if (log.platform === 'meta') bucket.metaCount += 1;
+      if (log.platform === 'google') bucket.googleCount += 1;
+      if (log.browserFired) bucket.browserCount += 1;
+      if (log.capiFired) bucket.capiCount += 1;
+      if (log.isBotFiltered) bucket.botSuppressedCount += 1;
+      if (log.fbp || log.fbc || log.ipAddress || log.userAgent) bucket.signalCount += 1;
+      if (!bucket.lastSeenAt || log.timestamp > bucket.lastSeenAt) {
+        bucket.lastSeenAt = log.timestamp;
+      }
+    }
+
+    const eventBreakdown = [...breakdownMap.values()]
+      .map((b) => {
+        const mq = metaQualityByEvent.get(b.eventName);
+        const metaReportedCount = metaStatsByEvent.get(b.eventName) ?? null;
+        return {
+          eventName: b.eventName,
+          totalCount: b.totalCount,
+          metaCount: b.metaCount,
+          googleCount: b.googleCount,
+          browserCount: b.browserCount,
+          capiCount: b.capiCount,
+          botSuppressedCount: b.botSuppressedCount,
+          matchSignalPct: b.totalCount ? Math.round((b.signalCount / b.totalCount) * 100) : 0,
+          dedupRatePct: b.capiCount ? Math.round((Math.min(b.browserCount, b.capiCount) / b.capiCount) * 100) : 0,
+          lastSeenAt: b.lastSeenAt,
+          metaReportedCount,
+          metaEmqScore: mq?.eventMatchQualityScore ?? null,
+          metaCoveragePct: mq?.eventCoveragePct ?? null,
+          metaDedupPct: mq?.eventIdDedupCoveragePct ?? null,
+          metaFreshness: mq?.dataFreshness ?? null
+        };
+      })
+      .sort((a, b) => (b.totalCount + (b.metaReportedCount || 0)) - (a.totalCount + (a.metaReportedCount || 0)));
+
     return {
       windowDays: 30,
-      eventMatchSignalCoveragePct: logs.length ? Math.round(signalEvents / logs.length * 100) : 0,
+      eventMatchSignalCoveragePct: signalLogs.length ? Math.round(signalEvents / signalLogs.length * 100) : 0,
       deduplicationRatePct: capiEvents.length ? Math.round(browserCapiPairs / capiEvents.length * 100) : 0,
       duplicateAttemptsPrevented: deduplicated,
       dataFreshnessMs: latestEventAt ? Math.max(0, Date.now() - latestEventAt.getTime()) : null,
       eventCoveragePct: enabledEvents.size ? Math.round(coveredEvents / enabledEvents.size * 100) : 0,
-      eventsReceived: logs.length,
+      eventsReceived: allLogs.length,
       latestEventAt,
       enabledEventCount: enabledEvents.size,
       observedEventCount: coveredEvents,
+      platformSummary: {
+        meta: {
+          pixelId: config?.masterPixelId || null,
+          totalEvents: logs.length,
+          browserEvents: logs.filter(l => l.browserFired).length,
+          capiEvents: capiEvents.length,
+          metaDirectTotalEvents: metaDatasetQuality.metaTotalEvents || 0
+        },
+        google: {
+          conversionId: config?.googleConversionId || null,
+          totalEvents: googleLogs.length,
+          gtagDispatchedEvents: googleLogs.filter(l => l.capiStatus === 'gtag_dispatched').length
+        }
+      },
+      eventBreakdown,
       metaDatasetQuality,
       metaDatasetQualityDestinations
     };

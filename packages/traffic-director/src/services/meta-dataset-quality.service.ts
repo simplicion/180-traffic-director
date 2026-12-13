@@ -6,6 +6,20 @@ export interface MetaDatasetQualityEvent {
   dataFreshness: string | null;
 }
 
+export interface MetaPixelEventStat {
+  eventName: string;
+  count: number;
+}
+
+export interface MetaPixelStatsResult {
+  status: 'available' | 'unavailable';
+  apiVersion: string;
+  fetchedAt: string;
+  events: MetaPixelEventStat[];
+  totalEvents: number;
+  error?: string;
+}
+
 export interface MetaDatasetQualityResult {
   status: 'available' | 'unavailable';
   apiVersion: string;
@@ -125,5 +139,93 @@ export class MetaDatasetQualityService {
 
   private static numericValue(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  }
+
+  static async getPixelEventStats(
+    datasetId: string,
+    accessToken: string,
+    days = 30
+  ): Promise<MetaPixelStatsResult> {
+    const apiVersion = process.env.META_API_VERSION || 'v22.0';
+    const fetchedAt = new Date().toISOString();
+    const unavailable = (error: string): MetaPixelStatsResult => ({
+      status: 'unavailable',
+      apiVersion,
+      fetchedAt,
+      events: [],
+      totalEvents: 0,
+      error
+    });
+
+    if (!/^\d+$/.test(datasetId) || !accessToken) {
+      return unavailable('A numeric Meta dataset ID and configured access token are required.');
+    }
+
+    const endUnix = Math.floor(Date.now() / 1000);
+    const startUnix = endUnix - Math.max(1, days) * 24 * 60 * 60;
+    const url = new URL(`${this.GRAPH_API_HOST}/${apiVersion}/${datasetId}/stats`);
+    url.searchParams.set('aggregation', 'event');
+    url.searchParams.set('start_time', String(startUnix));
+    url.searchParams.set('end_time', String(endUnix));
+    url.searchParams.set('access_token', accessToken);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.REQUEST_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal
+      });
+      const body = asRecord(await response.json().catch(() => null));
+      if (!response.ok) {
+        const graphError = asRecord(body?.error);
+        const msg = typeof graphError?.message === 'string'
+          ? graphError.message
+          : `Meta Pixel stats request failed (HTTP ${response.status}).`;
+        return unavailable(msg);
+      }
+
+      const counts = new Map<string, number>();
+      const buckets = Array.isArray(body?.data) ? body.data : [];
+      for (const bucket of buckets) {
+        const bRec = asRecord(bucket);
+        if (!bRec) continue;
+        const inner = Array.isArray(bRec.data) ? bRec.data : [bRec];
+        for (const item of inner) {
+          const itemRec = asRecord(item);
+          if (!itemRec) continue;
+          const evName = typeof itemRec.value === 'string'
+            ? itemRec.value
+            : typeof itemRec.event === 'string'
+              ? itemRec.event
+              : null;
+          const cnt = typeof itemRec.count === 'number'
+            ? itemRec.count
+            : Number(itemRec.count || 0);
+          if (evName && Number.isFinite(cnt) && cnt > 0) {
+            counts.set(evName, (counts.get(evName) || 0) + cnt);
+          }
+        }
+      }
+
+      const events = [...counts.entries()]
+        .map(([eventName, count]) => ({ eventName, count }))
+        .sort((a, b) => b.count - a.count);
+      const totalEvents = events.reduce((sum, ev) => sum + ev.count, 0);
+
+      return {
+        status: 'available',
+        apiVersion,
+        fetchedAt,
+        events,
+        totalEvents
+      };
+    } catch {
+      return unavailable('Meta Pixel stats request timed out or could not be reached.');
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 }

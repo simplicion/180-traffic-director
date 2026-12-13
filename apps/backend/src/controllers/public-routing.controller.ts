@@ -584,28 +584,24 @@ export class PublicRoutingController {
         scriptJs = cached.scriptJs;
       } else {
         const pixelCfg = (link as any).pixelConfig;
-        if (pixelCfg && (pixelCfg.masterPixelId || pixelCfg.googleConversionId)) {
-          scriptJs = ClientShieldGenerator.generateUniversalPixelTag({
-            slug: link.slug,
-            apiBaseUrl,
-            activePlatform: pixelCfg.activePlatform || 'both',
-            masterPixelId: pixelCfg.masterPixelId,
-            backupPixelIds: pixelCfg.backupPixelIds || [],
-            enableCapi: pixelCfg.enableCapi,
-            enableLdu: pixelCfg.enableLdu,
-            googleConversionId: pixelCfg.googleConversionId,
-            googleConversionLabels: pixelCfg.googleConversionLabels,
-            enableGoogleEnhancedConversions: pixelCfg.enableGoogleEnhancedConversions,
-            enableGoogleConsentMode: pixelCfg.enableGoogleConsentMode,
-            googleDefaultConsent: pixelCfg.googleDefaultConsent,
-            fireOnBots: pixelCfg.fireOnBots,
-            trackPageViews: pixelCfg.trackPageViews,
-            trackOutbound: pixelCfg.trackOutbound,
-            events: pixelCfg.events || []
-          });
-        } else {
-          scriptJs = `// 180 Traffic Director Pixel (${link.slug}): Configure a Meta Pixel ID or Google Conversion ID in Pixel Manager to activate.\n`;
-        }
+        scriptJs = ClientShieldGenerator.generateUniversalPixelTag({
+          slug: link.slug,
+          apiBaseUrl,
+          activePlatform: pixelCfg?.activePlatform || 'both',
+          masterPixelId: pixelCfg?.masterPixelId || null,
+          backupPixelIds: pixelCfg?.backupPixelIds || [],
+          enableCapi: pixelCfg?.enableCapi ?? true,
+          enableLdu: pixelCfg?.enableLdu ?? false,
+          googleConversionId: pixelCfg?.googleConversionId || null,
+          googleConversionLabels: pixelCfg?.googleConversionLabels || {},
+          enableGoogleEnhancedConversions: pixelCfg?.enableGoogleEnhancedConversions ?? true,
+          enableGoogleConsentMode: pixelCfg?.enableGoogleConsentMode ?? true,
+          googleDefaultConsent: pixelCfg?.googleDefaultConsent || 'granted',
+          fireOnBots: pixelCfg?.fireOnBots ?? false,
+          trackPageViews: pixelCfg?.trackPageViews ?? true,
+          trackOutbound: pixelCfg?.trackOutbound ?? true,
+          events: pixelCfg?.events || []
+        });
 
         PublicRoutingController.dynamicTagCache.set(cacheKey, {
           scriptJs,
@@ -654,11 +650,37 @@ export class PublicRoutingController {
         rawUserData.postalCode = String(req.headers['cf-postal-code']);
       }
 
+      const slug = String(body.slug || (req.params as any).slug || '').replace(/\.js$/, '').trim();
+      const eventName = body.eventName || 'PageView';
+      const eventId = body.eventId || `evt_${Date.now()}`;
+      const eventSourceUrl = body.eventSourceUrl || req.headers.referer || '';
+
+      if (slug && (body.recordAnalytics === true || eventName === 'PageView')) {
+        setImmediate(() => {
+          PublicRoutingController.recordPixelWebsiteVisit(req, slug, body, clientIp, userAgent).catch((err) => {
+            console.error('[PublicRoutingController.recordPixelWebsiteVisit]', err);
+          });
+        });
+      }
+
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+      if (body.analyticsOnly === true) {
+        return res.json({
+          success: true,
+          eventId,
+          capiFired: false,
+          analyticsRecorded: true,
+          isBotFiltered: Boolean(body.isBot)
+        });
+      }
+
       const result = await CapiDispatcherService.ingestAndDispatch({
-        slug: body.slug || (req.params as any).slug || '',
-        eventName: body.eventName || 'PageView',
-        eventId: body.eventId || `evt_${Date.now()}`,
-        eventSourceUrl: body.eventSourceUrl || req.headers.referer || '',
+        slug,
+        eventName,
+        eventId,
+        eventSourceUrl,
         customData: body.customData || {},
         userData: rawUserData,
         clientIp,
@@ -670,13 +692,173 @@ export class PublicRoutingController {
           : undefined
       });
 
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       return res.json(result);
     } catch (err: any) {
       console.error('[PublicRoutingController.handlePixelEvent]', err);
       return res.status(500).json({ success: false, error: err.message || 'Internal error' });
     }
+  }
+
+  private static mergeClientSignals(req: Request, clientBody: any) {
+    const syntheticReq = {
+      ...req,
+      headers: req.headers,
+      query: req.query,
+      ip: req.ip,
+      socket: req.socket,
+      body: clientBody || {}
+    };
+    const serverSignals = SignalExtractor.extractFromRequest(syntheticReq);
+
+    const effectiveUserAgent = clientBody.userAgent || serverSignals.userAgent;
+    const effectiveIp = clientBody.clientIp || serverSignals.ipAddress;
+    const effectiveTouchPoints = typeof clientBody.touchPoints === 'number' ? clientBody.touchPoints : serverSignals.touchPoints;
+    const effectiveGpuRenderer = clientBody.gpuRenderer || serverSignals.gpuRenderer;
+
+    const clientTz = clientBody.clientTimezone;
+    let hasTimezoneDelta = serverSignals.hasTimezoneDelta;
+    let isVpn = serverSignals.isVpn;
+    let vpnReason = serverSignals.vpnReason;
+
+    if (clientTz && serverSignals.timezone) {
+      const normalizeTz = (t: string) => t.toLowerCase().replace(/_/g, '/').split('/')[0];
+      const sRegion = normalizeTz(serverSignals.timezone);
+      const cRegion = normalizeTz(clientTz);
+      if (sRegion !== cRegion) {
+        hasTimezoneDelta = true;
+        isVpn = true;
+        vpnReason = `Timezone mismatch (IP: ${serverSignals.timezone} vs Client: ${clientTz})`;
+      }
+    }
+
+    const hasEmulatedGpu = Boolean(
+      effectiveGpuRenderer &&
+      /swiftshader|llvmpipe|software rasterizer|virtualbox|vmware/i.test(String(effectiveGpuRenderer))
+    );
+    const isClientHeadless = Boolean(clientBody.isWebdriver || hasEmulatedGpu);
+
+    const mergedSignals = {
+      ...serverSignals,
+      ipAddress: effectiveIp,
+      userAgent: effectiveUserAgent,
+      referrer: clientBody.referrer || serverSignals.referrer,
+      touchPoints: effectiveTouchPoints,
+      gpuRenderer: effectiveGpuRenderer,
+      isWebdriver: Boolean(serverSignals.isWebdriver || clientBody.isWebdriver),
+      screenWidth: typeof clientBody.screenWidth === 'number' ? clientBody.screenWidth : serverSignals.screenWidth,
+      screenHeight: typeof clientBody.screenHeight === 'number' ? clientBody.screenHeight : serverSignals.screenHeight,
+      integrationMethod: (typeof clientBody.integrationMethod === 'string' && clientBody.integrationMethod.trim()) || serverSignals.integrationMethod,
+      clientTimezone: clientTz || serverSignals.clientTimezone,
+      hasTimezoneDelta,
+      isVpn,
+      vpnReason,
+      isEmulated: Boolean(serverSignals.isEmulated || isClientHeadless),
+      isBot: Boolean(serverSignals.isBot || isClientHeadless),
+      botName: serverSignals.botName || (clientBody.isWebdriver ? 'HeadlessWebDriver' : (hasEmulatedGpu ? 'EmulatedGPU' : undefined))
+    };
+
+    if (clientBody.userAgent) {
+      const { deviceType, os, browser } = SignalExtractor.parseClientCharacteristics(effectiveUserAgent);
+      mergedSignals.deviceType = deviceType;
+      mergedSignals.os = os;
+      mergedSignals.browser = browser;
+
+      for (const bot of [
+        { name: 'Googlebot', regex: /googlebot/i },
+        { name: 'Bingbot', regex: /bingbot/i },
+        { name: 'FacebookExternalHit', regex: /facebookexternalhit/i },
+        { name: 'Twitterbot', regex: /twitterbot/i },
+        { name: 'LinkedInBot', regex: /linkedinbot/i },
+        { name: 'PythonRequests', regex: /python-requests/i },
+        { name: 'cURL', regex: /curl\//i },
+        { name: 'HeadlessChrome', regex: /headlesschrome/i }
+      ]) {
+        if (bot.regex.test(effectiveUserAgent)) {
+          mergedSignals.isBot = true;
+          mergedSignals.botName = bot.name;
+          break;
+        }
+      }
+    }
+
+    return mergedSignals;
+  }
+
+  private static async recordPixelWebsiteVisit(
+    req: Request,
+    cleanSlug: string,
+    body: any,
+    clientIp: string,
+    userAgent: string
+  ) {
+    const link = await TrafficLinksService.getLinkBySlug(cleanSlug);
+    if (!link) return;
+
+    const telemetry = body.telemetry && typeof body.telemetry === 'object' ? body.telemetry : {};
+    const mergedSignals = PublicRoutingController.mergeClientSignals(req, {
+      url: telemetry.url || body.eventSourceUrl || req.headers.referer || '',
+      referrer: telemetry.referrer || req.headers.referer || '',
+      userAgent: telemetry.userAgent || userAgent,
+      clientIp,
+      clientTimezone: telemetry.clientTimezone,
+      screenWidth: telemetry.screenWidth,
+      screenHeight: telemetry.screenHeight,
+      touchPoints: telemetry.touchPoints,
+      gpuRenderer: telemetry.gpuRenderer,
+      isWebdriver: telemetry.isWebdriver,
+      integrationMethod: telemetry.integrationMethod || 'universal_pixel'
+    });
+
+    if (body.isBot) {
+      mergedSignals.isBot = true;
+    }
+
+    const hasRules = Array.isArray(link.rules) && link.rules.length > 0;
+    const result = hasRules
+      ? DecisionEngine.evaluate(
+          {
+            id: link.id,
+            fallbackUrl: link.fallbackUrl,
+            isActive: link.isActive,
+            warmupUntil: link.warmupUntil,
+            rampUpEnabled: link.rampUpEnabled,
+            rampUpDurationHours: link.rampUpDurationHours,
+            datacenterBlocked: link.datacenterBlocked,
+            blockSpyServices: (link as any).blockSpyServices,
+            blockVpn: (link as any).blockVpn,
+            safePageProxyMode: (link as any).safePageProxyMode,
+            reviewMode: Boolean((link as any).reviewMode),
+            safePageHtml: (link as any).safePageHtml,
+            threatFeeds: link.threatFeeds,
+            customThreatList: link.customThreatList,
+            createdAt: (link as any).createdAt,
+            rules: link.rules
+          },
+          mergedSignals
+        )
+      : (() => {
+          const isThreatOrBot = Boolean(
+            mergedSignals.isBot ||
+            mergedSignals.isEmulated ||
+            mergedSignals.isSpyService ||
+            mergedSignals.isVpn ||
+            mergedSignals.isTor ||
+            (link.datacenterBlocked && mergedSignals.networkType === 'datacenter')
+          );
+          return {
+            matchedRuleId: null,
+            matchedRuleName: isThreatOrBot ? 'Bot / Threat Shield Filtered' : 'Direct Website Visit (Universal Pixel)',
+            destinationUrl: body.eventSourceUrl || link.fallbackUrl || '',
+            actionType: 'direct_pixel' as any,
+            isFallback: isThreatOrBot,
+            threatBlocked: isThreatOrBot,
+            datacenterBlocked: Boolean(link.datacenterBlocked && mergedSignals.networkType === 'datacenter'),
+            evaluationLatencyMs: 1,
+            signals: mergedSignals
+          };
+        })();
+
+    await TrafficAnalyticsService.recordTrafficLog(link.id, result as any, mergedSignals, link.userId || undefined);
   }
 
   static async handleEdgeEvaluate(req: Request, res: Response) {
@@ -696,81 +878,7 @@ export class PublicRoutingController {
         return res.status(404).json({ success: false, error: 'Smart Link Not Found' });
       }
 
-      // Merge server-side request signals with client-side hardware telemetry
-      const serverSignals = SignalExtractor.extractFromRequest(req);
-      const clientBody = req.body || {};
-
-      const effectiveUserAgent = clientBody.userAgent || serverSignals.userAgent;
-      const effectiveIp = clientBody.clientIp || serverSignals.ipAddress;
-      const effectiveTouchPoints = typeof clientBody.touchPoints === 'number' ? clientBody.touchPoints : serverSignals.touchPoints;
-      const effectiveGpuRenderer = clientBody.gpuRenderer || serverSignals.gpuRenderer;
-
-      const clientTz = clientBody.clientTimezone;
-      let hasTimezoneDelta = serverSignals.hasTimezoneDelta;
-      let isVpn = serverSignals.isVpn;
-      let vpnReason = serverSignals.vpnReason;
-
-      if (clientTz && serverSignals.timezone) {
-        const normalizeTz = (t: string) => t.toLowerCase().replace(/_/g, '/').split('/')[0];
-        const sRegion = normalizeTz(serverSignals.timezone);
-        const cRegion = normalizeTz(clientTz);
-        if (sRegion !== cRegion) {
-          hasTimezoneDelta = true;
-          isVpn = true;
-          vpnReason = `Timezone mismatch (IP: ${serverSignals.timezone} vs Client: ${clientTz})`;
-        }
-      }
-
-      const hasEmulatedGpu = Boolean(
-        effectiveGpuRenderer &&
-        /swiftshader|llvmpipe|software rasterizer|virtualbox|vmware/i.test(String(effectiveGpuRenderer))
-      );
-      const isClientHeadless = Boolean(clientBody.isWebdriver || hasEmulatedGpu);
-
-      const mergedSignals = {
-        ...serverSignals,
-        ipAddress: effectiveIp,
-        userAgent: effectiveUserAgent,
-        referrer: clientBody.referrer || serverSignals.referrer,
-        touchPoints: effectiveTouchPoints,
-        gpuRenderer: effectiveGpuRenderer,
-        isWebdriver: Boolean(serverSignals.isWebdriver || clientBody.isWebdriver),
-        screenWidth: typeof clientBody.screenWidth === 'number' ? clientBody.screenWidth : serverSignals.screenWidth,
-        screenHeight: typeof clientBody.screenHeight === 'number' ? clientBody.screenHeight : serverSignals.screenHeight,
-        integrationMethod: (typeof clientBody.integrationMethod === 'string' && clientBody.integrationMethod.trim()) || serverSignals.integrationMethod,
-        clientTimezone: clientTz || serverSignals.clientTimezone,
-        hasTimezoneDelta,
-        isVpn,
-        vpnReason,
-        isEmulated: Boolean(serverSignals.isEmulated || isClientHeadless),
-        isBot: Boolean(serverSignals.isBot || isClientHeadless),
-        botName: serverSignals.botName || (clientBody.isWebdriver ? 'HeadlessWebDriver' : (hasEmulatedGpu ? 'EmulatedGPU' : undefined))
-      };
-
-      // Re-evaluate bot patterns on effective user-agent if provided in client body
-      if (clientBody.userAgent) {
-        const { deviceType, os, browser } = SignalExtractor.parseClientCharacteristics(effectiveUserAgent);
-        mergedSignals.deviceType = deviceType;
-        mergedSignals.os = os;
-        mergedSignals.browser = browser;
-
-        for (const bot of [
-          { name: 'Googlebot', regex: /googlebot/i },
-          { name: 'Bingbot', regex: /bingbot/i },
-          { name: 'FacebookExternalHit', regex: /facebookexternalhit/i },
-          { name: 'Twitterbot', regex: /twitterbot/i },
-          { name: 'LinkedInBot', regex: /linkedinbot/i },
-          { name: 'PythonRequests', regex: /python-requests/i },
-          { name: 'cURL', regex: /curl\//i },
-          { name: 'HeadlessChrome', regex: /headlesschrome/i }
-        ]) {
-          if (bot.regex.test(effectiveUserAgent)) {
-            mergedSignals.isBot = true;
-            mergedSignals.botName = bot.name;
-            break;
-          }
-        }
-      }
+      const mergedSignals = PublicRoutingController.mergeClientSignals(req, req.body || {});
 
       const result = DecisionEngine.evaluate(
         {

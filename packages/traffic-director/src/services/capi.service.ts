@@ -208,6 +208,52 @@ export class CapiDispatcherService {
     return { ok: false, error: lastError };
   }
 
+  private static queuePixelLog(data: {
+    linkId: string;
+    userId: string | null;
+    platform: string;
+    pixelId: string;
+    eventId: string;
+    eventName: string;
+    deliverySource: string;
+    browserFired: boolean;
+    capiFired: boolean;
+    capiStatus: string;
+    capiLatencyMs: number;
+    isBotFiltered: boolean;
+    ipAddress?: string | null;
+    userAgent?: string | null;
+    fbp?: string | null;
+    fbc?: string | null;
+  }) {
+    setImmediate(async () => {
+      try {
+        await prisma.trafficPixelLog.create({
+          data: {
+            linkId: data.linkId,
+            userId: data.userId,
+            platform: data.platform,
+            pixelId: data.pixelId,
+            eventId: data.eventId,
+            eventName: data.eventName,
+            deliverySource: data.deliverySource,
+            browserFired: data.browserFired,
+            capiFired: data.capiFired,
+            capiStatus: data.capiStatus,
+            capiLatencyMs: data.capiLatencyMs,
+            isBotFiltered: data.isBotFiltered,
+            ipAddress: data.ipAddress || null,
+            userAgent: data.userAgent || null,
+            fbp: data.fbp || null,
+            fbc: data.fbc || null
+          }
+        });
+      } catch (err) {
+        console.error('[CapiDispatcherService.logWriteError]', err);
+      }
+    });
+  }
+
   static async ingestAndDispatch(params: IngestPixelEventParams): Promise<CapiDispatchResult> {
     const startTime = Date.now();
     const {
@@ -244,9 +290,10 @@ export class CapiDispatcherService {
     }
 
     const cfg = link.pixelConfig;
+    const hasMeta = cfg.activePlatform !== 'google' && Boolean(cfg.masterPixelId);
+    const hasGoogle = cfg.activePlatform !== 'meta' && Boolean(cfg.googleConversionId);
 
-    // If Meta is not active on this link, skip Meta CAPI
-    if (cfg.activePlatform === 'google' || !cfg.masterPixelId) {
+    if (!hasMeta && !hasGoogle) {
       return {
         success: true,
         eventId,
@@ -255,30 +302,25 @@ export class CapiDispatcherService {
       };
     }
 
-    // 2. Bot Shield Check (Preserve Meta Ads Machine Learning)
+    // 2. Bot Shield Check (Preserve Meta & Google Ads Machine Learning)
     if (isBot && !cfg.fireOnBots) {
-      // Record suppressed event in pixel log for audit transparency
-      setImmediate(async () => {
-        try {
-          await prisma.trafficPixelLog.create({
-            data: {
-              linkId: link.id,
-              userId: link.userId,
-              platform: cfg.activePlatform === 'google' ? 'google' : 'meta',
-              pixelId: (cfg.activePlatform === 'google' ? cfg.googleConversionId : cfg.masterPixelId) || 'pixel',
-              eventId,
-              eventName,
-              deliverySource: 'server_capi',
-              browserFired: false,
-              capiFired: false,
-              capiStatus: 'bot_suppressed',
-              capiLatencyMs: Date.now() - startTime,
-              isBotFiltered: true,
-              ipAddress: clientIp || null,
-              userAgent: userAgent || null
-            }
-          });
-        } catch (err) { console.error('[CapiDispatcherService.logWriteError]', err); }
+      CapiDispatcherService.queuePixelLog({
+        linkId: link.id,
+        userId: link.userId,
+        platform: hasMeta ? 'meta' : 'google',
+        pixelId: (hasMeta ? cfg.masterPixelId : cfg.googleConversionId) || 'pixel',
+        eventId,
+        eventName,
+        deliverySource: 'server_capi',
+        browserFired: false,
+        capiFired: false,
+        capiStatus: 'bot_suppressed',
+        capiLatencyMs: Date.now() - startTime,
+        isBotFiltered: true,
+        ipAddress: clientIp,
+        userAgent,
+        fbp: userData.fbp,
+        fbc: userData.fbc
       });
 
       return {
@@ -290,31 +332,29 @@ export class CapiDispatcherService {
       };
     }
 
-    // 2b. If Google Only platform mode, record Google Ads Enhanced telemetry
-    if (cfg.activePlatform === 'google') {
-      setImmediate(async () => {
-        try {
-          await prisma.trafficPixelLog.create({
-            data: {
-              linkId: link.id,
-              userId: link.userId,
-              platform: 'google',
-              pixelId: cfg.googleConversionId || 'AW-GOOGLE',
-              eventId,
-              eventName,
-              deliverySource: 'gtag_enhanced',
-              browserFired,
-              capiFired: false,
-              capiStatus: 'gtag_dispatched',
-              capiLatencyMs: Date.now() - startTime,
-              isBotFiltered: false,
-              ipAddress: clientIp || null,
-              userAgent: userAgent || null
-            }
-          });
-        } catch (err) { console.error('[CapiDispatcherService.logWriteError]', err); }
+    // 2b. Record Google Ads Enhanced telemetry whenever Google Tag is active
+    if (hasGoogle && cfg.googleConversionId) {
+      CapiDispatcherService.queuePixelLog({
+        linkId: link.id,
+        userId: link.userId,
+        platform: 'google',
+        pixelId: cfg.googleConversionId,
+        eventId,
+        eventName,
+        deliverySource: 'gtag_enhanced',
+        browserFired,
+        capiFired: false,
+        capiStatus: 'gtag_dispatched',
+        capiLatencyMs: 0,
+        isBotFiltered: false,
+        ipAddress: clientIp,
+        userAgent,
+        fbp: userData.fbp,
+        fbc: userData.fbc
       });
+    }
 
+    if (!hasMeta || !cfg.masterPixelId) {
       return {
         success: true,
         eventId,
@@ -324,28 +364,42 @@ export class CapiDispatcherService {
       };
     }
 
-    // 3. Verify CAPI is enabled and has token
-    if (!cfg.enableCapi) {
-      return {
-        success: true,
-        eventId,
-        capiFired: false,
-        isBotFiltered: false
-      };
-    }
+    // 3. Verify CAPI is enabled and has destinations; still persist browser pixel events for dashboard visibility
+    const destinations = cfg.enableCapi
+      ? selectCapiDestinations(
+          cfg.masterPixelId,
+          cfg.capiTokenEnc,
+          cfg.masterCapiEventNames,
+          cfg.capiDestinations,
+          eventName,
+          cfg.testEventCode
+        )
+      : [];
 
-    const destinations = selectCapiDestinations(
-      cfg.masterPixelId,
-      cfg.capiTokenEnc,
-      cfg.masterCapiEventNames,
-      cfg.capiDestinations,
-      eventName,
-      cfg.testEventCode
-    );
-    if (destinations.length === 0) {
+    if (!cfg.enableCapi || destinations.length === 0) {
+      CapiDispatcherService.queuePixelLog({
+        linkId: link.id,
+        userId: link.userId,
+        platform: 'meta',
+        pixelId: cfg.masterPixelId,
+        eventId,
+        eventName,
+        deliverySource: 'browser_pixel',
+        browserFired,
+        capiFired: false,
+        capiStatus: !cfg.enableCapi ? 'browser_only' : 'no_capi_token',
+        capiLatencyMs: Date.now() - startTime,
+        isBotFiltered: false,
+        ipAddress: clientIp,
+        userAgent,
+        fbp: userData.fbp,
+        fbc: userData.fbc
+      });
+
       return {
         success: true,
         eventId,
+        browserFired,
         capiFired: false,
         isBotFiltered: false
       };
@@ -404,32 +458,6 @@ export class CapiDispatcherService {
       requestBody.data_processing_options_country = isUnitedStates ? 1 : 0;
       requestBody.data_processing_options_state =
         isUnitedStates && (state === 'ca' || state === 'california') ? 1000 : 0;
-    }
-
-    // Persist Google telemetry separately; Meta CAPI receipts are destination-scoped.
-    if (cfg.activePlatform === 'both' && cfg.googleConversionId) {
-      setImmediate(async () => {
-        try {
-          await prisma.trafficPixelLog.create({
-            data: {
-              linkId: link.id,
-              userId: link.userId,
-              platform: 'google',
-              pixelId: cfg.googleConversionId,
-              eventId,
-              eventName,
-              deliverySource: 'gtag_enhanced',
-              browserFired,
-              capiFired: false,
-              capiStatus: 'gtag_dispatched',
-              capiLatencyMs: 0,
-              isBotFiltered: false,
-              ipAddress: clientIp || null,
-              userAgent: userAgent || null
-            }
-          });
-        } catch (err) { console.error('[CapiDispatcherService.logWriteError]', err); }
-      });
     }
 
     const destinationResults: NonNullable<CapiDispatchResult['destinationResults']> = [];

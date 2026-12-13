@@ -1122,60 +1122,10 @@ export default async function middleware(request) {
       } catch(err) {}
 ` : '';
 
-    // Dynamic S2S Telemetry Beacon (Meta CAPI & Google Ads Logging)
-    const telemetryBeaconBlock = (hasMeta || hasGoogle) ? `
-      try {
-        var beaconPayload = {
-          slug: _slug,
-          eventName: eventName,
-          eventId: eventId,
-          eventSourceUrl: w.location.href,
-          customData: customData,
-          userData: {
-            email: extractedUser.email,
-            phone: extractedUser.phone,
-            firstName: extractedUser.firstName,
-            lastName: extractedUser.lastName,
-            city: extractedUser.city,
-            state: extractedUser.state,
-            postalCode: extractedUser.postalCode,
-            country: extractedUser.country,
-            gender: extractedUser.gender,
-            dob: extractedUser.dob,
-            subscriptionId: extractedUser.subscriptionId,
-            externalId: _extId,
-            fbp: _fbp,
-            fbc: _fbc,
-            gclid: _gcl_aw,
-            wbraid: _gcl_wb,
-            gbraid: _gcl_gb
-          },
-          isBot: isBot,
-          optOut: extractedUser.optOut,
-          originalEventData: extractedUser.originalEventData
-        };
-
-        var bodyStr = JSON.stringify(beaconPayload);
-        var sent = false;
-        if (nav.sendBeacon) {
-          try {
-            if (typeof Blob !== 'undefined') {
-              sent = nav.sendBeacon(_bUrl + '/pixel/event', new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' }));
-            } else {
-              sent = nav.sendBeacon(_bUrl + '/pixel/event', bodyStr);
-            }
-          } catch(sbErr) { sent = false; }
-        }
-        if (!sent) {
-          fetch(_bUrl + '/pixel/event', {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-            body: bodyStr,
-            keepalive: true
-          }).catch(function() {});
-        }
-      } catch(bErr) {}
-    ` : '';
+    // Dynamic S2S Telemetry Beacon (Website Analytics + Meta CAPI & Google Ads Logging)
+    const telemetryBeaconBlock = `
+      sendBeaconPayload(eventName, eventId, customData, extractedUser, dispatchOpts);
+    `;
 
     // Dynamic Google Dispatch Block
     const googleDispatchBlock = hasGoogle ? `
@@ -1262,19 +1212,30 @@ export default async function middleware(request) {
     var isWd = (navigator.webdriver === true) || nav.webdriver === true || !!w.__nightmare || !!w._phantom || !!w.callPhantom;
     
     var isEmulatedGpu = false;
+    var _gpuRenderer = '';
     try {
       var cv = d.createElement('canvas');
       var gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
       if (gl) {
         var dbg = gl.getExtension('WEBGL_debug_renderer_info');
         if (dbg) {
-          var gpu = (gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '').toLowerCase();
+          _gpuRenderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+          var gpu = _gpuRenderer.toLowerCase();
           if (gpu.indexOf('swiftshader') !== -1 || gpu.indexOf('llvmpipe') !== -1 || gpu.indexOf('software rasterizer') !== -1) {
             isEmulatedGpu = true;
           }
         }
       }
     } catch(e) {}
+
+    var _clientTz = '';
+    try {
+      if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
+        _clientTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      }
+    } catch(tzErr) {}
+    var _scrW = (w.screen && typeof w.screen.width === 'number') ? w.screen.width : undefined;
+    var _scrH = (w.screen && typeof w.screen.height === 'number') ? w.screen.height : undefined;
 
     var isBot = isWd || isEmulatedGpu || (isMobile && !hasTouch && tp === 0);
 
@@ -1371,11 +1332,79 @@ export default async function middleware(request) {
       return 'evt_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9);
     }
 
-    // Unified Multi-Platform Event Dispatcher
-    function dispatchEvent(eventName, customData, extractedUser) {
-      if (isBot && !_fireOnBots) return;
+    function sendBeaconPayload(eventName, eventId, customData, extractedUser, dispatchOpts) {
+      try {
+        var beaconPayload = {
+          slug: _slug,
+          eventName: eventName,
+          eventId: eventId,
+          eventSourceUrl: w.location.href,
+          customData: customData,
+          userData: {
+            email: extractedUser.email,
+            phone: extractedUser.phone,
+            firstName: extractedUser.firstName,
+            lastName: extractedUser.lastName,
+            city: extractedUser.city,
+            state: extractedUser.state,
+            postalCode: extractedUser.postalCode,
+            country: extractedUser.country,
+            gender: extractedUser.gender,
+            dob: extractedUser.dob,
+            subscriptionId: extractedUser.subscriptionId,
+            externalId: _extId,
+            fbp: _fbp,
+            fbc: _fbc,
+            gclid: _gcl_aw,
+            wbraid: _gcl_wb,
+            gbraid: _gcl_gb
+          },
+          telemetry: {
+            url: w.location.href,
+            referrer: d.referrer || '',
+            userAgent: nav.userAgent || '',
+            language: nav.language || '',
+            clientTimezone: _clientTz,
+            screenWidth: _scrW,
+            screenHeight: _scrH,
+            touchPoints: tp,
+            gpuRenderer: _gpuRenderer,
+            isWebdriver: isWd,
+            integrationMethod: 'universal_pixel'
+          },
+          recordAnalytics: Boolean(dispatchOpts && dispatchOpts.recordAnalytics),
+          analyticsOnly: Boolean(dispatchOpts && dispatchOpts.analyticsOnly),
+          isBot: isBot,
+          optOut: extractedUser.optOut,
+          originalEventData: extractedUser.originalEventData
+        };
 
+        var bodyStr = JSON.stringify(beaconPayload);
+        var sent = false;
+        if (nav.sendBeacon) {
+          try {
+            if (typeof Blob !== 'undefined') {
+              sent = nav.sendBeacon(_bUrl + '/pixel/event', new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' }));
+            } else {
+              sent = nav.sendBeacon(_bUrl + '/pixel/event', bodyStr);
+            }
+          } catch(sbErr) { sent = false; }
+        }
+        if (!sent) {
+          fetch(_bUrl + '/pixel/event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: bodyStr,
+            keepalive: true
+          }).catch(function() {});
+        }
+      } catch(bErr) {}
+    }
+
+    // Unified Multi-Platform Event Dispatcher
+    function dispatchEvent(eventName, customData, extractedUser, dispatchOpts) {
       customData = customData || {};
+      dispatchOpts = dispatchOpts || {};
       if ((eventName === 'Purchase' || eventName === 'Donate') && customData.order_id) {
         var orderKey = '__td_order_' + _slug + '_' + encodeURIComponent(String(customData.order_id));
         if (_processedOrders[orderKey]) return;
@@ -1401,17 +1430,26 @@ export default async function middleware(request) {
         extractedUser.originalEventData = suppliedUserData.originalEventData;
       }
 
-      ${metaDispatchBlock}
+      var suppressAds = (isBot && !_fireOnBots) || Boolean(dispatchOpts.analyticsOnly);
+      if (!suppressAds) {
+        ${metaDispatchBlock}
 
-      ${googleDispatchBlock}
+        ${googleDispatchBlock}
+      }
 
       ${telemetryBeaconBlock}
     }
 
-    // Track Initial PageView
-    if (_trackPv) {
-      ${hasMeta || Boolean(googleConversionLabels?.PageView) ? "dispatchEvent('PageView');" : ''}
+    function firePageViewEvent() {
+      var shouldFireAdPv = _trackPv && ${hasMeta || Boolean(googleConversionLabels?.PageView) ? 'true' : 'false'};
+      dispatchEvent('PageView', {}, {}, {
+        recordAnalytics: true,
+        analyticsOnly: !shouldFireAdPv
+      });
     }
+
+    // Track Initial PageView (Website Analytics + Ad Pixels if enabled)
+    firePageViewEvent();
 
     // Identity Extraction Helper (DOM Forms)
     function extractFormIdentity(form) {
@@ -1910,16 +1948,12 @@ export default async function middleware(request) {
       var origPush = w.history.pushState;
       w.history.pushState = function() {
         origPush.apply(this, arguments);
-        if (_trackPv) {
-          ${hasMeta || Boolean(googleConversionLabels?.PageView) ? "dispatchEvent('PageView');" : ''}
-        }
+        firePageViewEvent();
         evaluateUrlTriggers();
         armViewContentForCurrentPath();
       };
       w.addEventListener('popstate', function() {
-        if (_trackPv) {
-          ${hasMeta || Boolean(googleConversionLabels?.PageView) ? "dispatchEvent('PageView');" : ''}
-        }
+        firePageViewEvent();
         evaluateUrlTriggers();
         armViewContentForCurrentPath();
       });

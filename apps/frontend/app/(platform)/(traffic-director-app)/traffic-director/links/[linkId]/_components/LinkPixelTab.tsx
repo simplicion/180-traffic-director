@@ -38,16 +38,52 @@ interface MetaDatasetQualityEvent {
   dataFreshness: string | null;
 }
 
+interface PixelEventBreakdownItem {
+  eventName: string;
+  totalCount: number;
+  metaCount: number;
+  googleCount: number;
+  browserCount: number;
+  capiCount: number;
+  botSuppressedCount: number;
+  matchSignalPct: number;
+  dedupRatePct: number;
+  lastSeenAt: string | null;
+  metaReportedCount: number | null;
+  metaEmqScore: number | null;
+  metaCoveragePct: number | null;
+  metaDedupPct: number | null;
+  metaFreshness: string | null;
+}
+
 interface PixelHealthMetrics {
   eventMatchSignalCoveragePct: number;
   deduplicationRatePct: number;
   dataFreshnessMs: number | null;
   eventCoveragePct: number;
   eventsReceived: number;
+  platformSummary?: {
+    meta: {
+      pixelId: string | null;
+      totalEvents: number;
+      browserEvents: number;
+      capiEvents: number;
+      metaDirectTotalEvents: number;
+    };
+    google: {
+      conversionId: string | null;
+      totalEvents: number;
+      gtagDispatchedEvents: number;
+    };
+  };
+  eventBreakdown?: PixelEventBreakdownItem[];
   metaDatasetQuality?: {
     status: 'available' | 'unavailable';
     apiVersion: string;
     events: MetaDatasetQualityEvent[];
+    metaStatsStatus?: 'available' | 'unavailable';
+    metaStatsEvents?: Array<{ eventName: string; count: number }>;
+    metaTotalEvents?: number;
     error?: string;
   };
   metaDatasetQualityDestinations?: Array<{
@@ -55,6 +91,9 @@ interface PixelHealthMetrics {
     status: 'available' | 'unavailable';
     apiVersion: string;
     events: MetaDatasetQualityEvent[];
+    metaStatsStatus?: 'available' | 'unavailable';
+    metaStatsEvents?: Array<{ eventName: string; count: number }>;
+    metaTotalEvents?: number;
     error?: string;
   }>;
 }
@@ -793,6 +832,94 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
               )}
             </div>
           </div>
+
+          {/* Events Breakdown & Meta/Google Telemetry Table */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-white/5 pb-3">
+              <div>
+                <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <Activity className="w-4 h-4 text-violet-500" />
+                  Events Breakdown &amp; Platform Telemetry (30d)
+                </h4>
+                <p className="text-[11px] text-gray-500">
+                  Browser Pixel, Server CAPI, Meta Graph API, and Google gtag event metrics
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {healthMetrics?.platformSummary?.meta && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-300">
+                    Meta: {healthMetrics.platformSummary.meta.browserEvents} browser · {healthMetrics.platformSummary.meta.capiEvents} CAPI
+                  </span>
+                )}
+                {healthMetrics?.platformSummary?.google && (healthMetrics.platformSummary.google.totalEvents > 0 || googleConversionId.trim()) && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                    Google: {healthMetrics.platformSummary.google.gtagDispatchedEvents} gtag
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={fetchHealthMetrics}
+                  disabled={loadingHealth}
+                  className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${loadingHealth ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {(!healthMetrics?.eventBreakdown || healthMetrics.eventBreakdown.length === 0) ? (
+              <div className="py-6 text-center text-xs text-gray-400">
+                No event telemetry recorded yet. Events fire automatically once visitors land on pages with your async pixel script.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-white/10">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-gray-50 dark:bg-gray-800/60 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-white/10">
+                      <th className="py-2.5 px-3">Event</th>
+                      <th className="py-2.5 px-3">Browser</th>
+                      <th className="py-2.5 px-3">Server CAPI</th>
+                      <th className="py-2.5 px-3">Google gtag</th>
+                      <th className="py-2.5 px-3">Meta API</th>
+                      <th className="py-2.5 px-3">Match / EMQ</th>
+                      <th className="py-2.5 px-3">Last Seen</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                    {healthMetrics.eventBreakdown.map((row) => (
+                      <tr key={row.eventName} className="hover:bg-gray-50/70 dark:hover:bg-zinc-800/40">
+                        <td className="py-2.5 px-3 font-bold text-gray-900 dark:text-white">
+                          <div className="flex items-center gap-1.5">
+                            <span>{row.eventName}</span>
+                            {row.botSuppressedCount > 0 && (
+                              <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                {row.botSuppressedCount} bot filtered
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-gray-700 dark:text-gray-300">{row.browserCount}</td>
+                        <td className="py-2.5 px-3 font-mono text-emerald-600 dark:text-emerald-400">{row.capiCount}</td>
+                        <td className="py-2.5 px-3 font-mono text-gray-700 dark:text-gray-300">{row.googleCount}</td>
+                        <td className="py-2.5 px-3 font-mono text-violet-600 dark:text-violet-400">
+                          {row.metaReportedCount != null ? row.metaReportedCount : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-[11px] text-gray-600 dark:text-gray-300">
+                          {row.metaEmqScore != null
+                            ? `${row.metaEmqScore}/10 EMQ`
+                            : `${row.matchSignalPct}% signal`}
+                        </td>
+                        <td className="py-2.5 px-3 text-[11px] text-gray-500 whitespace-nowrap">
+                          {row.lastSeenAt ? new Date(row.lastSeenAt).toLocaleString() : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* ─── Column 3: Live Verification & Conversion Telemetry Logs ─── */}
@@ -841,7 +968,14 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                 <div key={dataset.pixelId} className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-mono text-gray-600 dark:text-gray-400">{dataset.pixelId}</span>
-                    <span className="text-[10px] text-gray-500">{dataset.apiVersion}</span>
+                    <div className="flex items-center gap-2">
+                      {dataset.metaStatsStatus === 'available' && (
+                        <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          {dataset.metaTotalEvents ?? 0} Meta API events
+                        </span>
+                      )}
+                      <span className="text-[10px] text-gray-500">{dataset.apiVersion}</span>
+                    </div>
                   </div>
                   {dataset.status === 'available' && dataset.events.length ? (
                     <div className="max-h-56 overflow-auto rounded-lg border border-gray-200 dark:border-white/10">
@@ -975,6 +1109,94 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                 ))
               )}
             </div>
+          </div>
+
+          {/* Events Breakdown & Meta/Google Telemetry Table */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-white/5 pb-3">
+              <div>
+                <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <Activity className="w-4 h-4 text-violet-500" />
+                  Events Breakdown &amp; Platform Telemetry (30d)
+                </h4>
+                <p className="text-[11px] text-gray-500">
+                  Browser Pixel, Server CAPI, Meta Graph API, and Google gtag event metrics
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {healthMetrics?.platformSummary?.meta && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-300">
+                    Meta: {healthMetrics.platformSummary.meta.browserEvents} browser · {healthMetrics.platformSummary.meta.capiEvents} CAPI
+                  </span>
+                )}
+                {healthMetrics?.platformSummary?.google && (healthMetrics.platformSummary.google.totalEvents > 0 || googleConversionId.trim()) && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                    Google: {healthMetrics.platformSummary.google.gtagDispatchedEvents} gtag
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={fetchHealthMetrics}
+                  disabled={loadingHealth}
+                  className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${loadingHealth ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {(!healthMetrics?.eventBreakdown || healthMetrics.eventBreakdown.length === 0) ? (
+              <div className="py-6 text-center text-xs text-gray-400">
+                No event telemetry recorded yet. Events fire automatically once visitors land on pages with your async pixel script.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-white/10">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-gray-50 dark:bg-gray-800/60 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-white/10">
+                      <th className="py-2.5 px-3">Event</th>
+                      <th className="py-2.5 px-3">Browser</th>
+                      <th className="py-2.5 px-3">Server CAPI</th>
+                      <th className="py-2.5 px-3">Google gtag</th>
+                      <th className="py-2.5 px-3">Meta API</th>
+                      <th className="py-2.5 px-3">Match / EMQ</th>
+                      <th className="py-2.5 px-3">Last Seen</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                    {healthMetrics.eventBreakdown.map((row) => (
+                      <tr key={row.eventName} className="hover:bg-gray-50/70 dark:hover:bg-zinc-800/40">
+                        <td className="py-2.5 px-3 font-bold text-gray-900 dark:text-white">
+                          <div className="flex items-center gap-1.5">
+                            <span>{row.eventName}</span>
+                            {row.botSuppressedCount > 0 && (
+                              <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                {row.botSuppressedCount} bot filtered
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-gray-700 dark:text-gray-300">{row.browserCount}</td>
+                        <td className="py-2.5 px-3 font-mono text-emerald-600 dark:text-emerald-400">{row.capiCount}</td>
+                        <td className="py-2.5 px-3 font-mono text-gray-700 dark:text-gray-300">{row.googleCount}</td>
+                        <td className="py-2.5 px-3 font-mono text-violet-600 dark:text-violet-400">
+                          {row.metaReportedCount != null ? row.metaReportedCount : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-[11px] text-gray-600 dark:text-gray-300">
+                          {row.metaEmqScore != null
+                            ? `${row.metaEmqScore}/10 EMQ`
+                            : `${row.matchSignalPct}% signal`}
+                        </td>
+                        <td className="py-2.5 px-3 text-[11px] text-gray-500 whitespace-nowrap">
+                          {row.lastSeenAt ? new Date(row.lastSeenAt).toLocaleString() : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       </div>
