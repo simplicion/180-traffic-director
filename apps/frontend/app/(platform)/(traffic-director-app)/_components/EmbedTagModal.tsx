@@ -14,6 +14,7 @@ import {
   buildCustomDomainUrl,
   buildSmartLinkUrl, 
   buildTagScriptUrl, 
+  buildPixelScriptUrl,
   buildEvaluateUrl, 
   buildDomainBase,
   getPortalOrigin
@@ -121,6 +122,8 @@ export default function EmbedTagModal({
   const activeEvaluateUrl = buildEvaluateUrl(slug, selectedDomain);
   const activeProxyBase = `${activeBase.replace(/\/+$/, '')}/r/_proxy/stream`;
   const activeTagScriptUrl = buildTagScriptUrl(slug, selectedDomain);
+  const activePixelScriptUrl = buildPixelScriptUrl(slug, selectedDomain);
+  const activePixelScriptSnippet = `<script src="${activePixelScriptUrl}" async></script>`;
   const activeSmartLinkUrl = buildSmartLinkUrl(slug, selectedDomain, customDomain);
 
   // 1. Vercel / Next.js / Edge Middleware Snippet (Full Developer Guide)
@@ -1267,6 +1270,36 @@ serve_safe_page($config);
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Universal Async Conversion Pixel Script (Meta & Google Ads + CAPI) */}
+          <div className="p-4 rounded-xl bg-gradient-to-br from-violet-50/80 via-white to-emerald-50/60 dark:from-violet-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-violet-200/80 dark:border-violet-800/40 space-y-2.5 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="p-1.5 rounded-lg bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 shrink-0">
+                  <Sparkles className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                    Universal Async Conversion Pixel Script
+                  </h4>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    Paste once in <code className="font-mono text-violet-600 dark:text-violet-400">&lt;head&gt;</code> for Meta Pixel, CAPI &amp; Google Ads tracking.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(activePixelScriptSnippet, 'pixel_script', 'Async Pixel Script copied! Paste in <head> of target pages.')}
+                className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+              >
+                {copiedType === 'pixel_script' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedType === 'pixel_script' ? 'Copied' : 'Copy Script'}
+              </button>
+            </div>
+            <div className="px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto">
+              <span className="whitespace-nowrap select-all">{activePixelScriptSnippet}</span>
             </div>
           </div>
 

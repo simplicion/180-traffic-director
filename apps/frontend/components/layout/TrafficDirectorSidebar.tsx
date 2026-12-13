@@ -18,11 +18,15 @@ import {
   X,
   BookOpen,
   Layers,
+  Sparkles,
+  BarChart3,
+  ChevronDown,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { getAuthToken } from '@/lib/api';
 import { useSubscription } from '@/lib/useSubscription';
 import { WEBSITE_BUILDER_COMING_SOON } from '@/lib/feature-flags';
+import { useLinkDetailNav } from '@/context/LinkDetailNavContext';
 
 interface NavItem {
   label: string;
@@ -54,8 +58,10 @@ const ACTIVE_PILL_SPRING = {
 export function TrafficDirectorSidebar() {
   const pathname = usePathname();
   const { planTier, isPaidPlan } = useSubscription();
+  const { isLinkDetail, activeTab, setActiveTab, metadata } = useLinkDetailNav();
 
   const [isHovered, setIsHovered] = useState(false);
+  const [isCloakingHovered, setIsCloakingHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(true);
@@ -70,6 +76,7 @@ export function TrafficDirectorSidebar() {
   });
 
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cloakingHoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isExpanded = isPinned || isHovered;
 
   useEffect(() => {
@@ -118,6 +125,7 @@ export function TrafficDirectorSidebar() {
 
     return () => {
       if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+      if (cloakingHoverTimeoutRef.current) clearTimeout(cloakingHoverTimeoutRef.current);
     };
   }, []);
 
@@ -139,6 +147,21 @@ export function TrafficDirectorSidebar() {
     hoverTimeoutRef.current = setTimeout(() => {
       setIsHovered(false);
     }, 130);
+  };
+
+  const handleCloakingEnter = () => {
+    if (cloakingHoverTimeoutRef.current) {
+      clearTimeout(cloakingHoverTimeoutRef.current);
+      cloakingHoverTimeoutRef.current = null;
+    }
+    setIsCloakingHovered(true);
+  };
+
+  const handleCloakingLeave = () => {
+    if (cloakingHoverTimeoutRef.current) clearTimeout(cloakingHoverTimeoutRef.current);
+    cloakingHoverTimeoutRef.current = setTimeout(() => {
+      setIsCloakingHovered(false);
+    }, 140);
   };
 
   const togglePin = () => {
@@ -214,11 +237,33 @@ export function TrafficDirectorSidebar() {
     },
   ];
 
+  const cloakingChildItems = [
+    {
+      id: 'rules' as const,
+      label: 'Rules',
+      icon: Layers,
+      badge: String(metadata?.rulesCount ?? 0),
+    },
+    {
+      id: 'pixel' as const,
+      label: 'Pixel Manager',
+      icon: Sparkles,
+      badge: 'CAPI',
+    },
+    {
+      id: 'analytics' as const,
+      label: 'Analytics',
+      icon: BarChart3,
+      badge: `${metadata?.totalClicks ?? 0} views`,
+    },
+  ];
+
   const renderNavGroup = (
     title: string,
     items: NavItem[],
     expanded: boolean,
-    layoutScope: string
+    layoutScope: string,
+    isMobileDrawer = false
   ) => (
     <div className="space-y-1">
       <div className="h-5 px-3 flex items-center overflow-hidden">
@@ -238,97 +283,170 @@ export function TrafficDirectorSidebar() {
       {items.map((item, idx) => {
         const Icon = item.icon;
         const active = item.isActive(pathname || '');
+        const showCloakingChildren = item.href === '/traffic-director/links' && isLinkDetail;
+        const isChildrenVisible = showCloakingChildren && (isMobileDrawer || (expanded && isCloakingHovered));
         return (
-          <Link
+          <div
             key={item.href}
-            href={item.href}
-            title={!expanded ? item.label : undefined}
-            className="block relative group focus:outline-none"
+            className="space-y-1"
+            onMouseEnter={showCloakingChildren ? handleCloakingEnter : undefined}
+            onMouseLeave={showCloakingChildren ? handleCloakingLeave : undefined}
           >
-            <motion.div
-              whileHover={{ x: expanded ? 2 : 0 }}
-              whileTap={{ scale: 0.98 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-              className={clsx(
-                'relative flex items-center h-10 rounded-xl text-xs font-semibold overflow-hidden transition-colors duration-200',
-                active
-                  ? 'text-violet-600 dark:text-violet-400'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-white/[0.05]'
-              )}
+            <Link
+              href={item.href}
+              title={!expanded ? item.label : undefined}
+              className="block relative group focus:outline-none"
             >
-              {/* Smooth Gliding Active Pill */}
-              {active && (
-                <motion.div
-                  layoutId={`td-active-pill-${layoutScope}`}
-                  transition={ACTIVE_PILL_SPRING}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-500/15 via-purple-500/10 to-transparent dark:from-violet-500/20 dark:via-purple-500/10 dark:to-transparent border border-violet-500/25 dark:border-violet-400/25 shadow-[0_2px_12px_-4px_rgba(124,58,237,0.25)]"
-                />
-              )}
-
-              {/* Active Edge Accent Bar */}
-              {active && (
-                <motion.div
-                  layoutId={`td-active-bar-${layoutScope}`}
-                  transition={ACTIVE_PILL_SPRING}
-                  className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-gradient-to-b from-violet-500 to-purple-600 shadow-[0_0_8px_rgba(124,58,237,0.65)]"
-                />
-              )}
-
-              {/* Fixed-width icon slot so icons NEVER jump horizontally on expand */}
-              <div className="relative z-10 w-[44px] h-10 flex items-center justify-center shrink-0">
-                <div className="relative flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
-                  <Icon
-                    className={clsx(
-                      'w-[18px] h-[18px] transition-colors duration-200',
-                      active
-                        ? 'text-violet-600 dark:text-violet-400'
-                        : 'text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white'
-                    )}
-                  />
-                  {item.liveDot && (
-                    <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Organic Label + Badge Reveal */}
               <motion.div
-                initial={false}
-                animate={{
-                  opacity: expanded ? 1 : 0,
-                  x: expanded ? 0 : -10,
-                }}
-                transition={{
-                  duration: 0.22,
-                  delay: expanded ? Math.min(idx * 0.025, 0.09) : 0,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
+                whileHover={{ x: expanded ? 2 : 0 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 32 }}
                 className={clsx(
-                  'relative z-10 flex items-center gap-2 pr-3 flex-1 min-w-0 whitespace-nowrap',
-                  !expanded && 'pointer-events-none'
+                  'relative flex items-center h-10 rounded-xl text-xs font-semibold overflow-hidden transition-colors duration-200',
+                  active
+                    ? 'text-violet-600 dark:text-violet-400'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-white/[0.05]'
                 )}
               >
-                <span className="truncate flex-1">{item.label}</span>
-                {item.badge && (
-                  <span
-                    className={clsx(
-                      'text-[9px] px-1.5 py-0.5 rounded-md font-mono font-bold uppercase shrink-0',
-                      item.badgePaid
-                        ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25'
-                        : item.badge === 'SOON'
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
-                        : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
-                    )}
-                  >
-                    {item.badge}
-                  </span>
+                {/* Smooth Gliding Active Pill */}
+                {active && (
+                  <motion.div
+                    layoutId={`td-active-pill-${layoutScope}`}
+                    transition={ACTIVE_PILL_SPRING}
+                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-500/15 via-purple-500/10 to-transparent dark:from-violet-500/20 dark:via-purple-500/10 dark:to-transparent border border-violet-500/25 dark:border-violet-400/25 shadow-[0_2px_12px_-4px_rgba(124,58,237,0.25)]"
+                  />
                 )}
+
+                {/* Active Edge Accent Bar */}
+                {active && (
+                  <motion.div
+                    layoutId={`td-active-bar-${layoutScope}`}
+                    transition={ACTIVE_PILL_SPRING}
+                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-gradient-to-b from-violet-500 to-purple-600 shadow-[0_0_8px_rgba(124,58,237,0.65)]"
+                  />
+                )}
+
+                {/* Fixed-width icon slot so icons NEVER jump horizontally on expand */}
+                <div className="relative z-10 w-[44px] h-10 flex items-center justify-center shrink-0">
+                  <div className="relative flex items-center justify-center transition-transform duration-200 group-hover:scale-110">
+                    <Icon
+                      className={clsx(
+                        'w-[18px] h-[18px] transition-colors duration-200',
+                        active
+                          ? 'text-violet-600 dark:text-violet-400'
+                          : 'text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white'
+                      )}
+                    />
+                    {item.liveDot && (
+                      <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Organic Label + Badge Reveal */}
+                <motion.div
+                  initial={false}
+                  animate={{
+                    opacity: expanded ? 1 : 0,
+                    x: expanded ? 0 : -10,
+                  }}
+                  transition={{
+                    duration: 0.22,
+                    delay: expanded ? Math.min(idx * 0.025, 0.09) : 0,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className={clsx(
+                    'relative z-10 flex items-center gap-2 pr-3 flex-1 min-w-0 whitespace-nowrap',
+                    !expanded && 'pointer-events-none'
+                  )}
+                >
+                  <span className="truncate flex-1">{item.label}</span>
+                  {showCloakingChildren && expanded && (
+                    <ChevronDown
+                      className={clsx(
+                        'w-3.5 h-3.5 shrink-0 text-zinc-400 transition-transform duration-200',
+                        isChildrenVisible && 'rotate-180 text-violet-600 dark:text-violet-400'
+                      )}
+                    />
+                  )}
+                  {item.badge && (
+                    <span
+                      className={clsx(
+                        'text-[9px] px-1.5 py-0.5 rounded-md font-mono font-bold uppercase shrink-0',
+                        item.badgePaid
+                          ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25'
+                          : item.badge === 'SOON'
+                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                          : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                      )}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </motion.div>
               </motion.div>
-            </motion.div>
-          </Link>
+            </Link>
+
+            <AnimatePresence initial={false}>
+              {isChildrenVisible && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-1 ml-[22px] pl-2.5 pt-0.5 border-l border-zinc-200/80 dark:border-white/10">
+                    {cloakingChildItems.map((child) => {
+                      const ChildIcon = child.icon;
+                      const childActive = activeTab === child.id;
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(child.id);
+                            if (isMobileDrawer) setMobileOpen(false);
+                          }}
+                          className={clsx(
+                            'w-full relative flex items-center h-9 rounded-xl text-[11.5px] font-semibold overflow-hidden transition-colors duration-200 cursor-pointer',
+                            childActive
+                              ? 'bg-violet-600 text-white shadow-xs'
+                              : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-white/[0.05]'
+                          )}
+                        >
+                          <div className="w-8 h-9 flex items-center justify-center shrink-0">
+                            <ChildIcon
+                              className={clsx(
+                                'w-3.5 h-3.5',
+                                childActive ? 'text-white' : 'text-zinc-500 dark:text-zinc-400'
+                              )}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pr-2.5 flex-1 min-w-0 whitespace-nowrap">
+                            <span className="truncate">{child.label}</span>
+                            <span
+                              className={clsx(
+                                'text-[9px] px-1.5 py-0.5 rounded-md font-mono font-bold shrink-0',
+                                childActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                              )}
+                            >
+                              {child.badge}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         );
       })}
     </div>
@@ -428,9 +546,9 @@ export function TrafficDirectorSidebar() {
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3.5 space-y-5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          {renderNavGroup('Platform', primaryItems, expanded, layoutScope)}
+          {renderNavGroup('Platform', primaryItems, expanded, layoutScope, isMobileDrawer)}
           <div className="border-t border-zinc-200/70 dark:border-white/[0.07] pt-4">
-            {renderNavGroup('Workspace', workspaceItems, expanded, layoutScope)}
+            {renderNavGroup('Workspace', workspaceItems, expanded, layoutScope, isMobileDrawer)}
           </div>
         </nav>
 

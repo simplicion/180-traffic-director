@@ -6,8 +6,8 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { 
-  ArrowLeft, Plus, Play, Layers, Power, Check, Copy, 
-  BarChart3, Lock, Sparkles, ShieldCheck, Globe 
+  ArrowLeft, Plus, Play, Power, Check, Copy, 
+  Lock, ShieldCheck, Globe 
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -17,7 +17,7 @@ import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
 import { getDefaultEdgeDomain, buildCustomDomainUrl } from '@/lib/domains';
 import { useLinkDetailNav } from '@/context/LinkDetailNavContext';
-import { SPRING_SNAPPY, EASE_FLUID } from '@/components/ui/MotionPrimitives';
+import { EASE_FLUID } from '@/components/ui/MotionPrimitives';
 import CreateRuleModal from '../../../_components/CreateRuleModal';
 import EditRuleModal from '../../../_components/EditRuleModal';
 import EditLinkModal from '../../../_components/EditLinkModal';
@@ -88,7 +88,7 @@ export default function SmartLinkRuleCanvasPage() {
   const [shieldMode, setShieldMode] = useState<'server' | 'client_shield'>('server');
   const [savingShield, setSavingShield] = useState(false);
 
-  const fetchLinkDetails = async (idToFetch?: string) => {
+  const fetchLinkDetails = async (idToFetch?: string, silent = false) => {
     const targetId = idToFetch || linkId;
     if (!targetId || targetId === 'default') {
       setLoading(false);
@@ -96,7 +96,9 @@ export default function SmartLinkRuleCanvasPage() {
       return;
     }
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const res = await api.get(`/api/v1/traffic-director/links/${targetId}`);
       const lk = res.data?.data?.link || res.data?.link;
       if (!lk) {
@@ -269,27 +271,6 @@ export default function SmartLinkRuleCanvasPage() {
   if (loading || !linkData) {
     return <AdaptiveSkeleton variant="analytics" />;
   }
-
-  const navItems = [
-    {
-      id: 'rules' as const,
-      name: 'Rules',
-      icon: Layers,
-      badge: String(linkData?.rules?.length || 0),
-    },
-    {
-      id: 'pixel' as const,
-      name: 'Pixel Manager',
-      icon: Sparkles,
-      badge: 'CAPI',
-    },
-    {
-      id: 'analytics' as const,
-      name: 'Analytics',
-      icon: BarChart3,
-      badge: `${linkData?.totalClicks || 0} views`,
-    }
-  ];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 w-full">
@@ -474,41 +455,6 @@ export default function SmartLinkRuleCanvasPage() {
         </div>
       </div>
 
-      {/* Canvas Navigation Tabs with Organic Gliding Pill */}
-      <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 border-b border-gray-200 dark:border-zinc-800 pb-3">
-        {navItems.map((item) => {
-          const isActive = activeTab === item.id;
-          return (
-            <motion.button
-              key={item.id}
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setActiveTab(item.id)}
-              className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer min-w-0 ${
-                isActive
-                  ? 'text-white'
-                  : 'bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800'
-              }`}
-            >
-              {isActive && (
-                <motion.span
-                  layoutId="link-detail-canvas-tab"
-                  transition={SPRING_SNAPPY}
-                  className="absolute inset-0 rounded-xl bg-primary-600 shadow-md shadow-primary-500/25"
-                />
-              )}
-              <item.icon className="relative z-10 w-3.5 h-3.5 shrink-0 hidden sm:block" />
-              <span className="relative z-10 truncate">{item.name}</span>
-              <span className={`relative z-10 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold shrink-0 ${
-                isActive ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400'
-              }`}>
-                {item.badge}
-              </span>
-            </motion.button>
-          );
-        })}
-      </div>
-
       {/* Main Full-Space Workspace Canvas with Organic Tab Reveal */}
       <motion.div
         key={activeTab}
@@ -553,7 +499,7 @@ export default function SmartLinkRuleCanvasPage() {
         )}
 
         {activeTab === 'pixel' && (
-          <LinkPixelTab linkId={linkId} linkData={linkData} onUpdated={fetchLinkDetails} />
+          <LinkPixelTab linkId={linkId} linkData={linkData} onUpdated={() => fetchLinkDetails(undefined, true)} />
         )}
 
         {activeTab === 'analytics' && (
