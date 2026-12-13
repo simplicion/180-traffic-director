@@ -476,7 +476,7 @@ function get_client_ip() {
 }
 
 function sanitize_local_file($rel_path) {
-    $clean = str_replace(["\0", "\\\\"], [''], trim((string)$rel_path));
+    $clean = str_replace([chr(0), "\\\\"], [''], trim((string)$rel_path));
     $clean = ltrim(preg_replace('/\\.\\.+/', '', $clean), '/');
     if (empty($clean)) return null;
     $full = __DIR__ . '/' . $clean;
@@ -484,6 +484,18 @@ function sanitize_local_file($rel_path) {
         return $full;
     }
     return null;
+}
+
+function output_local_file($file_path) {
+    http_response_code(200);
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    if (strtolower(pathinfo($file_path, PATHINFO_EXTENSION)) === 'php') {
+        include $file_path;
+    } else {
+        header('Content-Type: text/html; charset=utf-8');
+        readfile($file_path);
+    }
+    exit;
 }
 
 function serve_remote_url_200($url, $config) {
@@ -494,7 +506,7 @@ function serve_remote_url_200($url, $config) {
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 4);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 8);
         curl_setopt($ch, CURLOPT_USERAGENT, $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0');
         $html = curl_exec($ch);
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -520,9 +532,7 @@ function serve_safe_page($config, $data = []) {
     if ($mode === 'local_file') {
         $chosen = sanitize_local_file($local_rel);
         if ($chosen) {
-            http_response_code(200);
-            include $chosen;
-            exit;
+            output_local_file($chosen);
         }
     }
 
@@ -530,13 +540,14 @@ function serve_safe_page($config, $data = []) {
         $ch = curl_init($data['safePageHostedUrl']);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
         $html = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         if ($code === 200 && !empty($html)) {
             http_response_code(200);
             header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate');
             echo $html;
             exit;
         }
@@ -549,9 +560,7 @@ function serve_safe_page($config, $data = []) {
     foreach ([$local_rel, 'safe.html', 'white_page.html'] as $candidate) {
         $f = sanitize_local_file($candidate);
         if ($f) {
-            http_response_code(200);
-            include $f;
-            exit;
+            output_local_file($f);
         }
     }
 
@@ -565,16 +574,19 @@ function serve_safe_page($config, $data = []) {
 }
 
 // 3. Assemble Evaluation Payload
-$current_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') 
+$is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+$current_url = ($is_https ? 'https' : 'http')
     . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
 
 $payload = [
-    'ip'          => get_client_ip(),
-    'userAgent'   => $_SERVER['HTTP_USER_AGENT'] ?? '',
-    'referrer'    => $_SERVER['HTTP_REFERER'] ?? '',
-    'url'         => $current_url,
-    'language'    => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
-    'headers'     => [
+    'ip'                => get_client_ip(),
+    'userAgent'         => $_SERVER['HTTP_USER_AGENT'] ?? '',
+    'referrer'          => $_SERVER['HTTP_REFERER'] ?? '',
+    'url'               => $current_url,
+    'language'          => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
+    'integrationMethod' => 'php_gateway',
+    'headers'           => [
         'sec-ch-ua'          => $_SERVER['HTTP_SEC_CH_UA'] ?? '',
         'sec-ch-ua-mobile'   => $_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? '',
         'sec-ch-ua-platform' => $_SERVER['HTTP_SEC_CH_UA_PLATFORM'] ?? '',
@@ -594,7 +606,11 @@ $ch = curl_init($config['api_endpoint']);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-curl_setopt($ch, CURLOPT_TIMEOUT, $config['timeout_sec']);
+if (defined('CURLOPT_TIMEOUT_MS')) {
+    curl_setopt($ch, CURLOPT_TIMEOUT_MS, (int)($config['timeout_sec'] * 1000));
+} else {
+    curl_setopt($ch, CURLOPT_TIMEOUT, max(2, (int)ceil($config['timeout_sec'])));
+}
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
 curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.1');
