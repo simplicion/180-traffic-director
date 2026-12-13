@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+storage/mirrorframe.db*
+storage/frames/*
+!storage/frames/.gitkeep
+demo_output/

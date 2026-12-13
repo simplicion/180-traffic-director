@@ -1,0 +1,16 @@
+Metric,Value
+mode,both
+keep_bits (K),4
+reference blend weight,0.0
+canvas,293 x 220
+target original size,287 x 176
+total pixels,64460
+subject mask pixels,26090
+total bits,1547040
+bits changed vs target,800145
+bits changed %,51.721
+MSE target vs reference (before),22044.84
+MSE output vs reference (after),18.944
+PSNR before (dB),4.698
+PSNR after (dB),35.356
+each target pixel used at most once,True

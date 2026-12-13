@@ -1,0 +1,6 @@
+numpy
+pillow
+pandas
+openpyxl
+opencv-python-headless
+streamlit

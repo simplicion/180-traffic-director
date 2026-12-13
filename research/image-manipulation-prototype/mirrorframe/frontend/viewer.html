@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MIRRORFRAME Viewer</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>MIRRORFRAME · Viewer</h1>
+    <span class="pill" id="status-pill" role="status" aria-live="polite">Idle</span>
+  </header>
+
+  <main id="viewer-root" data-connection="idle" data-version="" data-source="" data-frame="">
+    <section class="card" id="open-card" aria-labelledby="open-h">
+      <h2 id="open-h">Open a frame</h2>
+      <div class="dropzone" id="dropzone">
+        <p>Drop a MIRRORFRAME <code>.svg</code> here, or choose one:</p>
+        <input id="svg-input" type="file" accept=".svg,image/svg+xml" aria-label="MIRRORFRAME SVG file">
+      </div>
+      <p class="msg" id="error" role="alert"></p>
+      <div id="trust-banner" class="msg warn" hidden>
+        <span id="trust-text"></span>
+        <button id="trust-btn" type="button">Trust this server and connect</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="frame-h">
+      <h2 id="frame-h">Frame <span class="mono" id="frame-label">—</span></h2>
+      <div class="stage">
+        <img id="frame-image" alt="Current frame image" hidden>
+        <p class="muted" id="placeholder">No frame open.</p>
+      </div>
+      <dl class="meta">
+        <dt>Version</dt><dd id="meta-version">—</dd>
+        <dt>Showing</dt><dd id="meta-source">—</dd>
+        <dt>Server</dt><dd id="meta-server">—</dd>
+      </dl>
+    </section>
+
+    <details class="card">
+      <summary>Trusted servers</summary>
+      <p class="muted">Imported SVGs may only connect to servers listed here. This server (<span class="mono" id="own-origin"></span>) is always trusted.</p>
+      <ul class="frames" id="trusted-list"></ul>
+      <div class="row mt">
+        <label for="trust-input" class="muted">Add origin</label>
+        <input id="trust-input" type="text" placeholder="https://frames.example.com">
+        <button id="trust-add" type="button">Add</button>
+      </div>
+    </details>
+  </main>
+  <script src="/static/viewer.js"></script>
+</body>
+</html>
