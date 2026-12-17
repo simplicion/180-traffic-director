@@ -35,6 +35,8 @@ import {
   fileToPngDataUrl,
   getImageApiBase,
 } from '@/lib/image-manipulation';
+import { CREATIVE_CLOAKING_COMING_SOON } from '@/lib/feature-flags';
+import WebsiteBuilderComingSoon from '@/components/shared/WebsiteBuilderComingSoon';
 
 type StudioTab = 'recipe' | 'bitmorph' | 'tokens' | 'versions';
 
@@ -1321,6 +1323,9 @@ function StudioInner() {
 }
 
 export default function ImageManipulationStudioPage() {
+  if (CREATIVE_CLOAKING_COMING_SOON) {
+    return <WebsiteBuilderComingSoon title="Creative Cloaking" icon="layers" />;
+  }
   return (
     <Suspense fallback={<div className="p-8 text-xs text-zinc-500">Loading Image Studio...</div>}>
       <StudioInner />

@@ -20,6 +20,8 @@ import {
   fileToPngDataUrl,
   getImageApiBase,
 } from '@/lib/image-manipulation';
+import { CREATIVE_CLOAKING_COMING_SOON } from '@/lib/feature-flags';
+import WebsiteBuilderComingSoon from '@/components/shared/WebsiteBuilderComingSoon';
 
 interface FrameItem {
   id: string;
@@ -47,6 +49,13 @@ interface FrameItem {
 }
 
 export default function ImageManipulationHubPage() {
+  if (CREATIVE_CLOAKING_COMING_SOON) {
+    return <WebsiteBuilderComingSoon title="Creative Cloaking" icon="layers" />;
+  }
+  return <ImageManipulationHubContent />;
+}
+
+function ImageManipulationHubContent() {
   const router = useRouter();
   const [frames, setFrames] = useState<FrameItem[]>([]);
   const [loading, setLoading] = useState(true);

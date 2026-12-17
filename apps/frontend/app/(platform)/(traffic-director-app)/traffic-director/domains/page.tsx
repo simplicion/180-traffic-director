@@ -150,7 +150,7 @@ export default function CustomDomainsConsolePage() {
       {/* Add Domain Card */}
       <form
         onSubmit={handleAddDomain}
-        className="p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-gray-200 dark:border-white/10 backdrop-blur-md space-y-4"
+        className="relative z-30 p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-gray-200 dark:border-white/10 backdrop-blur-md space-y-4"
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
           <div>
@@ -300,18 +300,18 @@ export default function CustomDomainsConsolePage() {
                         </td>
                         <td className="px-4 py-3 font-mono text-[11px] text-gray-600 dark:text-zinc-300">{item.sslStatus}</td>
                         <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => setExpandedDnsDomain(isExpanded ? null : item.domain)}
-                              className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-300 font-semibold text-[11px] cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-300 font-semibold text-[11px] whitespace-nowrap cursor-pointer"
                             >
                               {isExpanded ? 'Hide DNS' : 'DNS Records'}
                             </button>
                             <button
                               onClick={() => handleVerify(item.domain)}
                               disabled={verifyingDomain === item.domain}
-                              className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-950/30 text-violet-600 dark:text-violet-400 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-950/30 text-violet-600 dark:text-violet-400 font-semibold text-[11px] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                             >
                               <RefreshCw className={`w-3 h-3 ${verifyingDomain === item.domain ? 'animate-spin' : ''}`} />
                               <span>Verify</span>

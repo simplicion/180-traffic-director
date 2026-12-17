@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, X } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -60,8 +61,25 @@ export default function CustomSelect({
 }: CustomSelectProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState('');
+    const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number; openUpward: boolean } | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLDivElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+
+    const updateMenuPosition = useCallback(() => {
+        if (!triggerRef.current || typeof window === 'undefined') return;
+        const rect = triggerRef.current.getBoundingClientRect();
+        const estimatedMenuHeight = 250;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const openUpward = spaceBelow < estimatedMenuHeight && rect.top > spaceBelow;
+        setMenuPos({
+            top: openUpward ? rect.top - 4 : rect.bottom + 4,
+            left: rect.left,
+            width: rect.width,
+            openUpward,
+        });
+    }, []);
 
     // Normalize options to { label, value } objects
     const normalizedOptions: SelectOption[] = options.map(opt => 
@@ -105,8 +123,22 @@ export default function CustomSelect({
     };
 
     useEffect(() => {
+        if (!isOpen) return;
+        updateMenuPosition();
+        window.addEventListener('resize', updateMenuPosition);
+        window.addEventListener('scroll', updateMenuPosition, true);
+        return () => {
+            window.removeEventListener('resize', updateMenuPosition);
+            window.removeEventListener('scroll', updateMenuPosition, true);
+        };
+    }, [isOpen, updateMenuPosition]);
+
+    useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
-            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+            const targetNode = event.target as Node;
+            const insideContainer = Boolean(containerRef.current && containerRef.current.contains(targetNode));
+            const insideMenu = Boolean(menuRef.current && menuRef.current.contains(targetNode));
+            if (!insideContainer && !insideMenu) {
                 if (isOpen) {
                     if (creatable && search.trim() && search.trim() !== primitiveValue) {
                         handleSelect(search.trim());
@@ -159,6 +191,7 @@ export default function CustomSelect({
             
             {/* Trigger Input */}
             <div
+                ref={triggerRef}
                 onClick={() => {
                     if (disabled) return;
                     if (!isOpen) {
@@ -257,9 +290,21 @@ export default function CustomSelect({
             
             {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
 
-            {/* Dropdown Menu */}
-            {isOpen && (
-                <div className="absolute z-50 min-w-full w-max max-w-[290px] left-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-xl max-h-60 overflow-hidden flex flex-col animate-in fade-in-50 zoom-in-95 duration-100">
+            {/* Dropdown Menu (Portaled to body to prevent clipping in backdrop-blur/overflow containers) */}
+            {isOpen && menuPos && typeof document !== 'undefined' && createPortal(
+                <div
+                    ref={menuRef}
+                    style={{
+                        position: 'fixed',
+                        top: menuPos.top,
+                        left: menuPos.left,
+                        minWidth: menuPos.width,
+                        maxWidth: Math.max(menuPos.width, 320),
+                        transform: menuPos.openUpward ? 'translateY(-100%)' : undefined,
+                        zIndex: 9999,
+                    }}
+                    className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xl max-h-60 overflow-hidden flex flex-col animate-in fade-in-50 zoom-in-95 duration-100"
+                >
                     <div className="overflow-y-auto p-1 flex-1">
                         {filteredOptions.length > 0 && (
                             filteredOptions.map((opt, idx) => {
@@ -298,7 +343,8 @@ export default function CustomSelect({
                             <div className="p-3 text-xs text-gray-500 dark:text-gray-400 text-center">No options found</div>
                         )}
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     );

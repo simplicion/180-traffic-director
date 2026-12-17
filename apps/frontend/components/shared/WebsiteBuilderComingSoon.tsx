@@ -3,10 +3,16 @@
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Globe, ArrowRight, FileText, Link as LinkIcon } from 'lucide-react';
+import { Globe, Layers, ArrowRight, FileText, Link as LinkIcon } from 'lucide-react';
 import { SPRING_ORGANIC } from '@/components/ui/MotionPrimitives';
 
-export function WebsiteBuilderComingSoon() {
+export function WebsiteBuilderComingSoon({
+  title = 'Website Builder',
+  icon = 'globe',
+}: {
+  title?: string;
+  icon?: 'globe' | 'layers';
+}) {
   return (
     <div className="min-h-[72vh] flex items-center justify-center px-4">
       <motion.div
@@ -35,13 +41,17 @@ export function WebsiteBuilderComingSoon() {
             className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 p-[1px] shadow-md shadow-violet-500/20"
           >
             <div className="w-full h-full rounded-[15px] bg-white dark:bg-zinc-950 flex items-center justify-center">
-              <Globe className="w-7 h-7 text-violet-600 dark:text-violet-400" />
+              {icon === 'layers' ? (
+                <Layers className="w-7 h-7 text-violet-600 dark:text-violet-400" />
+              ) : (
+                <Globe className="w-7 h-7 text-violet-600 dark:text-violet-400" />
+              )}
             </div>
           </motion.div>
 
           <div className="space-y-1.5">
             <h1 className="text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-white">
-              Website Builder
+              {title}
             </h1>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
               Launching soon — included automatically with your active plan.

@@ -28,7 +28,7 @@ import {
 import clsx from 'clsx';
 import { getAuthToken } from '@/lib/api';
 import { useSubscription } from '@/lib/useSubscription';
-import { WEBSITE_BUILDER_COMING_SOON } from '@/lib/feature-flags';
+import { WEBSITE_BUILDER_COMING_SOON, CREATIVE_CLOAKING_COMING_SOON } from '@/lib/feature-flags';
 import { useLinkDetailNav } from '@/context/LinkDetailNavContext';
 
 interface NavItem {
@@ -197,16 +197,17 @@ export function TrafficDirectorSidebar() {
       isActive: (p) => p.startsWith('/traffic-director/links'),
     },
     {
-      label: '180 Image Lab',
-      href: '/image-manipulation',
-      icon: Layers,
-      isActive: (p) => p.startsWith('/image-manipulation'),
-    },
-    {
       label: '180 Forms',
       href: '/forms',
       icon: FileText,
       isActive: (p) => p.startsWith('/forms'),
+    },
+    {
+      label: 'Creative Cloaking',
+      href: '/image-manipulation',
+      icon: Layers,
+      isActive: (p) => p.startsWith('/image-manipulation'),
+      badge: CREATIVE_CLOAKING_COMING_SOON ? 'SOON' : null,
     },
     {
       label: 'Website Builder',

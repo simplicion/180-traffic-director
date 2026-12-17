@@ -25,9 +25,12 @@ import { MarketingFooter } from '@/components/layout/MarketingFooter';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { buildUtmUrl, inspectQueryUrl, CustomQueryParam } from '@/lib/utm';
 import { FRONTEND_AD_NETWORKS } from '@/app/(platform)/(traffic-director-app)/_components/AdNetworkCatalog';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 const PLATFORM_PRESETS: Array<{
+  id: string;
   label: string;
+  category: string;
   utmSource: string;
   utmMedium: string;
   utmCampaign: string;
@@ -35,7 +38,9 @@ const PLATFORM_PRESETS: Array<{
   utmContent: string;
   utmTerm: string;
 }> = FRONTEND_AD_NETWORKS.filter((n) => n.id !== 'other').map((n) => ({
+  id: n.id,
   label: n.label,
+  category: n.category,
   utmSource: n.utmSource,
   utmMedium: n.utmMedium,
   utmCampaign: n.utmCampaign || 'campaign_name',
@@ -43,6 +48,8 @@ const PLATFORM_PRESETS: Array<{
   utmContent: n.utmContent || '',
   utmTerm: n.utmTerm || '',
 }));
+
+const FEATURED_PRESET_IDS = ['meta_ads', 'google_ads', 'tiktok_ads', 'taboola', 'microsoft_ads'];
 
 export default function UtmBuilderClient() {
   const { isAuthenticated, isDark, toggleTheme, handleLogin, isOpeningIdentity } = useMarketingAuth({
@@ -62,6 +69,7 @@ export default function UtmBuilderClient() {
   const [copied, setCopied] = useState(false);
 
   const [explorerInput, setExplorerInput] = useState('');
+  const [selectedPresetId, setSelectedPresetId] = useState('meta_ads');
   const [history, setHistory] = useState<string[]>([]);
   const [qrSvg, setQrSvg] = useState<string>('');
   const [showQr, setShowQr] = useState<boolean>(false);
@@ -145,6 +153,7 @@ export default function UtmBuilderClient() {
   };
 
   const applyPreset = (p: (typeof PLATFORM_PRESETS)[number]) => {
+    setSelectedPresetId(p.id);
     setUtmSource(p.utmSource);
     setUtmMedium(p.utmMedium);
     setUtmCampaign(p.utmCampaign);
@@ -224,22 +233,43 @@ export default function UtmBuilderClient() {
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Form (7 cols) */}
           <div className="lg:col-span-7 p-6 rounded-3xl bg-white dark:bg-zinc-900/90 border border-zinc-200 dark:border-white/10 shadow-sm space-y-5">
-            <div className="space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block">
-                1-Click Ad Platform Presets
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {PLATFORM_PRESETS.map((p) => (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => applyPreset(p)}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-violet-600 hover:text-white text-xs font-semibold text-zinc-700 dark:text-zinc-200 transition cursor-pointer"
-                  >
-                    {p.label}
-                  </button>
-                ))}
+            <div className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Ad Platform Presets ({PLATFORM_PRESETS.length} Networks)
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {PLATFORM_PRESETS.filter((p) => FEATURED_PRESET_IDS.includes(p.id)).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => applyPreset(p)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        selectedPresetId === p.id
+                          ? 'bg-violet-600 text-white'
+                          : 'bg-zinc-100 dark:bg-zinc-800 hover:bg-violet-600 hover:text-white text-zinc-700 dark:text-zinc-200'
+                      }`}
+                    >
+                      {p.label.split(' ')[0]}
+                    </button>
+                  ))}
+                </div>
               </div>
+              <CustomSelect
+                searchable
+                value={selectedPresetId}
+                onChange={(val: any) => {
+                  const id = String(val?.target?.value ?? val ?? '');
+                  const found = PLATFORM_PRESETS.find((p) => p.id === id);
+                  if (found) applyPreset(found);
+                }}
+                options={PLATFORM_PRESETS.map((p) => ({
+                  value: p.id,
+                  label: `${p.label} · ${p.category}`,
+                  displayLabel: p.label,
+                }))}
+                placeholder="Search any ad network (Meta, Google, Taboola, Bing, PropellerAds...)"
+              />
             </div>
 
             <div>
