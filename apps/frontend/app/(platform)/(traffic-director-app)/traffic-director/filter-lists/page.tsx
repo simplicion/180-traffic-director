@@ -222,16 +222,19 @@ export default function FilterListsPage() {
               </button>
             ))}
           </div>
-          <select
+          <CustomSelect
+            size="sm"
+            searchable={false}
+            className="w-40"
             value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value as any)}
-            className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs font-semibold text-gray-700 dark:text-gray-200 cursor-pointer"
-          >
-            <option value="ALL">All Dates</option>
-            <option value="TODAY">Created Today</option>
-            <option value="7D">Last 7 Days</option>
-            <option value="30D">Last 30 Days</option>
-          </select>
+            onChange={(e: any) => setDateFilter((e?.target?.value ?? e ?? 'ALL') as any)}
+            options={[
+              { value: 'ALL', label: 'All Dates' },
+              { value: 'TODAY', label: 'Created Today' },
+              { value: '7D', label: 'Last 7 Days' },
+              { value: '30D', label: 'Last 30 Days' },
+            ]}
+          />
         </div>
       </div>
 

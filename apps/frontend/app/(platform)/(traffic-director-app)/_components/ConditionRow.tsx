@@ -486,7 +486,7 @@ export default function ConditionRow({
 
             {/* Dropdown Menu Popover */}
             {isMultiDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-xl bg-white dark:bg-gray-850 border border-gray-200 dark:border-zinc-800 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150 max-h-[300px] flex flex-col">
+              <div className="absolute top-full left-0 right-0 mt-1.5 z-[80] rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150 max-h-[300px] flex flex-col">
                 {/* Search Header */}
                 <div className="p-2 border-b border-gray-200/80 dark:border-zinc-800/80 bg-gray-50/70 dark:bg-gray-800/70 flex items-center justify-between gap-2">
                   <div className="relative flex-1">

@@ -70,12 +70,13 @@ export default function CustomSelect({
     const updateMenuPosition = useCallback(() => {
         if (!triggerRef.current || typeof window === 'undefined') return;
         const rect = triggerRef.current.getBoundingClientRect();
-        const estimatedMenuHeight = 250;
+        const estimatedMenuHeight = 260;
         const spaceBelow = window.innerHeight - rect.bottom;
         const openUpward = spaceBelow < estimatedMenuHeight && rect.top > spaceBelow;
+        const clampedLeft = Math.max(8, Math.min(rect.left, window.innerWidth - Math.min(rect.width, window.innerWidth - 16) - 8));
         setMenuPos({
             top: openUpward ? rect.top - 4 : rect.bottom + 4,
-            left: rect.left,
+            left: clampedLeft,
             width: rect.width,
             openUpward,
         });
@@ -86,17 +87,23 @@ export default function CustomSelect({
         typeof opt === 'string' ? { label: opt, value: opt } : opt
     );
 
-    // Extract options from children if provided
+    // Extract options recursively from children (supports <option> and <optgroup>)
     if (children) {
-        React.Children.toArray(children).forEach((child: any) => {
-            if (React.isValidElement(child) && child.type === 'option') {
+        const extractChildOptions = (nodes: React.ReactNode) => {
+            React.Children.toArray(nodes).forEach((child: any) => {
+                if (!React.isValidElement(child)) return;
                 const props = child.props as any;
-                normalizedOptions.push({
-                    value: props.value !== undefined ? props.value : String(props.children),
-                    label: props.children as string
-                });
-            }
-        });
+                if (child.type === 'option') {
+                    normalizedOptions.push({
+                        value: props.value !== undefined ? String(props.value) : String(props.children ?? ''),
+                        label: String(props.children ?? props.value ?? '')
+                    });
+                } else if (props?.children) {
+                    extractChildOptions(props.children);
+                }
+            });
+        };
+        extractChildOptions(children);
     }
 
     const primitiveValue = value != null ? String(value) : '';
@@ -153,10 +160,12 @@ export default function CustomSelect({
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [isOpen, search, creatable, primitiveValue]);
 
-    const query = search.trim().toLowerCase();
+    const query = searchable ? search.trim().toLowerCase() : '';
     const filteredOptions = query 
         ? normalizedOptions.filter(opt => 
-            String(opt.label ?? '').toLowerCase().includes(query)
+            String(opt.label ?? '').toLowerCase().includes(query) ||
+            String(opt.value ?? '').toLowerCase().includes(query) ||
+            String(opt.displayLabel ?? '').toLowerCase().includes(query)
         ).sort((a, b) => {
             const labelA = String(a.label ?? '').toLowerCase();
             const labelB = String(b.label ?? '').toLowerCase();
@@ -173,6 +182,7 @@ export default function CustomSelect({
     );
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (!searchable && !creatable) return;
         const newVal = e.target.value;
         setSearch(newVal);
         if (!isOpen) setIsOpen(true);
@@ -194,6 +204,10 @@ export default function CustomSelect({
                 ref={triggerRef}
                 onClick={() => {
                     if (disabled) return;
+                    if (!searchable && !creatable) {
+                        setIsOpen((prev) => !prev);
+                        return;
+                    }
                     if (!isOpen) {
                         setIsOpen(true);
                         setSearch('');
@@ -221,12 +235,13 @@ export default function CustomSelect({
                         title={title}
                         required={required}
                         disabled={disabled}
+                        readOnly={!searchable && !creatable}
                         type="text"
-                        placeholder={isOpen ? (displayValue || placeholder) : placeholder}
-                        value={isOpen ? search : displayValue}
+                        placeholder={searchable && isOpen ? (displayValue || placeholder) : placeholder}
+                        value={searchable && isOpen ? search : displayValue}
                         onChange={handleInputChange}
                         onFocus={() => {
-                            if (!disabled) {
+                            if (!disabled && (searchable || creatable)) {
                                 setIsOpen(true);
                                 setSearch('');
                             }
@@ -290,18 +305,20 @@ export default function CustomSelect({
             
             {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
 
-            {/* Dropdown Menu (Portaled to body to prevent clipping in backdrop-blur/overflow containers) */}
+            {/* Dropdown Menu (Portaled to body above all modals & drawers) */}
             {isOpen && menuPos && typeof document !== 'undefined' && createPortal(
                 <div
                     ref={menuRef}
+                    onMouseDown={(e) => e.stopPropagation()}
                     style={{
                         position: 'fixed',
                         top: menuPos.top,
                         left: menuPos.left,
                         minWidth: menuPos.width,
-                        maxWidth: Math.max(menuPos.width, 320),
+                        maxWidth: Math.min(window.innerWidth - 16, Math.max(menuPos.width, 340)),
                         transform: menuPos.openUpward ? 'translateY(-100%)' : undefined,
-                        zIndex: 9999,
+                        zIndex: 250000,
+                        pointerEvents: 'auto',
                     }}
                     className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xl max-h-60 overflow-hidden flex flex-col animate-in fade-in-50 zoom-in-95 duration-100"
                 >

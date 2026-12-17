@@ -85,7 +85,7 @@ export default function InfoTooltip({
         <div
           role="tooltip"
           className={clsx(
-            "absolute z-[9999] w-64 max-w-xs p-2.5 bg-gray-900/95 dark:bg-gray-800/95 text-white text-[11px] leading-relaxed rounded-xl shadow-xl backdrop-blur-sm border border-gray-800 dark:border-zinc-800 pointer-events-none animate-in fade-in zoom-in-95 duration-150",
+            "absolute z-[260000] w-64 max-w-xs p-2.5 bg-gray-900/95 dark:bg-gray-800/95 text-white text-[11px] leading-relaxed rounded-xl shadow-xl backdrop-blur-sm border border-gray-800 dark:border-zinc-800 pointer-events-none animate-in fade-in zoom-in-95 duration-150",
             positionClasses[position]
           )}
         >

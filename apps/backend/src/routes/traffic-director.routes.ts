@@ -41,6 +41,7 @@ router.delete('/links/bulk', requireScope('links:write'), TrafficDirectorControl
 router.get('/links/:linkId', requireScope('links:read'), TrafficDirectorController.getLinkById);
 router.get('/links/:linkId/analytics', requireScope('analytics:read'), TrafficDirectorController.getLinkAnalytics);
 router.get('/links/:linkId/analytics/dimension', requireScope('analytics:read'), TrafficDirectorController.getLinkDimensionAnalytics);
+router.get('/links/:linkId/logs/:logId/profile', requireScope('analytics:read'), TrafficDirectorController.getVisitorLogProfile);
 router.put('/links/:linkId', requireScope('links:write'), TrafficDirectorController.updateLink);
 router.patch('/links/:linkId', requireScope('links:write'), TrafficDirectorController.updateLink);
 router.delete('/links/:linkId', requireScope('links:write'), TrafficDirectorController.deleteLink);

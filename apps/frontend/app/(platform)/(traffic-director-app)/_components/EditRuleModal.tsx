@@ -1,17 +1,12 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Plus, Layers, ArrowRight } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { Drawer } from '@/components/ui/Drawer';
-import CustomSelect from '@/components/ui/CustomSelect';
-import InfoTooltip from '@/components/ui/InfoTooltip';
-import { LogoLoader } from '@workspace/ui';
 import { ensureExternalUrl } from '@/lib/url';
-import ConditionRow, { ConditionItem } from './ConditionRow';
-import RuleTargetDeliveryFields from './RuleTargetDeliveryFields';
+import { ConditionItem } from './ConditionRow';
 import { getDefaultValueForType } from './TargetingSignalPresets';
+import RuleWorkspaceModal from './RuleWorkspaceModal';
 
 interface EditRuleModalProps {
   isOpen: boolean;
@@ -48,7 +43,7 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess
       if (typeof rule.conditions === 'string') {
         try {
           parsedConditions = JSON.parse(rule.conditions);
-        } catch (e) {
+        } catch {
           parsedConditions = [];
         }
       } else if (Array.isArray(rule.conditions)) {
@@ -60,13 +55,6 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess
       ]);
     }
   }, [rule]);
-
-  const handleAddCondition = () => {
-    setConditions(prev => [
-      ...prev,
-      { type: 'device_type', operator: 'equals', value: 'mobile' }
-    ]);
-  };
 
   const handleRemoveCondition = (index: number) => {
     setConditions(prev => prev.filter((_, i) => i !== index));
@@ -80,7 +68,7 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess
           ...copy[index],
           type: val,
           value: getDefaultValueForType(val),
-          key: (val === 'header' || val === 'query_param') ? (copy[index].key || '') : undefined
+          key: (val === 'header' || val === 'query_param' || val === 'custom_utm') ? (copy[index].key || '') : undefined
         };
       } else {
         copy[index] = { ...copy[index], [field]: val };
@@ -138,115 +126,35 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess
   };
 
   return (
-    <Drawer
+    <RuleWorkspaceModal
       isOpen={isOpen}
       onClose={onClose}
       title="Edit Dynamic Routing Rule"
       description="Update visitor matching conditions and destination landing endpoint"
-      icon={<Layers className="w-5 h-5 text-purple-600 dark:text-purple-400" />}
-      maxWidth="max-w-2xl"
-      position="right"
-      footer={
-        <div className="flex items-center justify-end gap-3 w-full">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 active:scale-[0.98] rounded-xl shadow-md shadow-purple-500/20 disabled:opacity-50 transition cursor-pointer"
-          >
-            {loading ? (
-              <LogoLoader className="w-4 h-4 animate-spin text-white" />
-            ) : (
-              <ArrowRight className="w-4 h-4" />
-            )}
-            Update Rule
-          </button>
-        </div>
-      }
-    >
-      <form onSubmit={handleSubmit} className="space-y-5 p-1">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-              Rule Name <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. US Mobile Visitors"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-              <span>HTTP Action Type</span>
-              <InfoTooltip content="302 is recommended for cloaking and dynamic routing because it avoids client-side browser caching." />
-            </label>
-            <CustomSelect
-              value={actionType}
-              onChange={(e: any) => setActionType(e.target.value)}
-              options={[
-                { value: 'proxy_target_offer', label: 'In-Place Reverse Proxy (200 OK - URL Preserved)' },
-                { value: 'redirect_302', label: '302 Temporary Redirect (Standard Browser Redirect)' },
-                { value: 'js_replace', label: 'Client-Side JavaScript Replace (Clean Back Button)' },
-                { value: 'redirect_307', label: '307 Temporary Redirect (Preserve Method)' },
-                { value: 'redirect_301', label: '301 Permanent Redirect (SEO Link Equity)' }
-              ]}
-            />
-          </div>
-        </div>
-
-        <RuleTargetDeliveryFields
-          targetSourceMode={targetSourceMode}
-          setTargetSourceMode={setTargetSourceMode}
-          destinationUrl={destinationUrl}
-          setDestinationUrl={setDestinationUrl}
-          targetLocalPath={targetLocalPath}
-          setTargetLocalPath={setTargetLocalPath}
-          targetHtml={targetHtml}
-          setTargetHtml={setTargetHtml}
-          splitGroup={splitGroup}
-          setSplitGroup={setSplitGroup}
-          weight={weight}
-          setWeight={setWeight}
-        />
-
-        {/* Condition Matrix */}
-        <div className="space-y-3 pt-2">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              Condition Matrix (All must match - AND Logic)
-            </label>
-            <button
-              type="button"
-              onClick={handleAddCondition}
-              className="flex items-center gap-1 text-xs font-semibold text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Condition
-            </button>
-          </div>
-
-          {conditions.map((cond, idx) => (
-            <ConditionRow
-              key={idx}
-              condition={cond}
-              index={idx}
-              totalCount={conditions.length}
-              onUpdate={handleUpdateCondition}
-              onRemove={handleRemoveCondition}
-            />
-          ))}
-        </div>
-      </form>
-    </Drawer>
+      submitLabel="Update Rule"
+      loading={loading}
+      onSubmit={handleSubmit}
+      showTemplates={false}
+      name={name}
+      setName={setName}
+      actionType={actionType}
+      setActionType={setActionType}
+      targetSourceMode={targetSourceMode}
+      setTargetSourceMode={setTargetSourceMode}
+      destinationUrl={destinationUrl}
+      setDestinationUrl={setDestinationUrl}
+      targetLocalPath={targetLocalPath}
+      setTargetLocalPath={setTargetLocalPath}
+      targetHtml={targetHtml}
+      setTargetHtml={setTargetHtml}
+      splitGroup={splitGroup}
+      setSplitGroup={setSplitGroup}
+      weight={weight}
+      setWeight={setWeight}
+      conditions={conditions}
+      setConditions={setConditions}
+      onUpdateCondition={handleUpdateCondition}
+      onRemoveCondition={handleRemoveCondition}
+    />
   );
 }

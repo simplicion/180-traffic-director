@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { 
-  GitFork, Link as LinkIcon, Plus, Search, CheckCircle2, XCircle,
+  GitFork, Link as LinkIcon, Plus, Search, ExternalLink,
   Trash2, Power, ArrowRight, Lock,
   Users, ShieldCheck, RefreshCw
 } from 'lucide-react';
@@ -17,7 +17,7 @@ import clsx from 'clsx';
 import { useSubscription } from '@/lib/useSubscription';
 import CreateLinkModal from '../../_components/CreateLinkModal';
 import EditLinkModal from '../../_components/EditLinkModal';
-import { getDefaultEdgeDomain, buildCustomDomainUrl } from '@/lib/domains';
+import { getDefaultEdgeDomain, buildCustomDomainUrl, buildSmartLinkUrl } from '@/lib/domains';
 import { AliveProgressBar, AlivePillTabs, AliveListCard } from '@/components/ui/MotionPrimitives';
 
 export default function SmartLinksDirectoryPage() {
@@ -437,19 +437,25 @@ export default function SmartLinksDirectoryPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {filteredLinks.map((link, idx) => {
             const summary = link.campaignSummary || {};
-            const rulesCount = summary.rulesCount ?? (link.rules?.length || 0);
-            const metaPixelAdded = Boolean(
-              summary.metaPixelAdded ?? (link.pixelConfig?.masterPixelId && link.pixelConfig?.activePlatform !== 'google')
+            const totalViews = Number(
+              link._count?.logs ??
+              ((summary.realUsersCount ?? 0) + (summary.botUsersCount ?? 0))
             );
-            const capiAdded = Boolean(
-              summary.capiAdded ?? (link.pixelConfig?.enableCapi && link.pixelConfig?.hasCapiToken)
-            );
-            const todayVisitors = Number(summary.todayVisitors ?? 0);
-            const realUsersCount = Number(summary.realUsersCount ?? 0);
-            const botUsersCount = Number(summary.botUsersCount ?? 0);
-            const realUserRatePct = Number(summary.realUserRatePct ?? 100);
-            const topCountry = summary.topCountry || '—';
             const liveActive = Boolean(link.isActive && cloakingEnabled);
+            const defaultHost = getDefaultEdgeDomain();
+            const fullTargetUrl = buildSmartLinkUrl(
+              link.slug,
+              link.customDomain || defaultHost,
+              link.customDomain
+            );
+            const displaySubdomain = fullTargetUrl.replace(/^https?:\/\//i, '');
+            const createdLabel = link.createdAt
+              ? new Date(link.createdAt).toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })
+              : '—';
 
             return (
               <AliveListCard
@@ -465,62 +471,54 @@ export default function SmartLinksDirectoryPage() {
                   }
                 }}
                 className={clsx(
-                  "group p-3.5 rounded-2xl bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md border border-gray-200/80 dark:border-white/10 hover:shadow-lg hover:shadow-violet-500/5 hover:border-violet-400 dark:hover:border-violet-500/60 transition-all flex flex-col justify-between gap-2.5 cursor-pointer select-none",
+                  "group p-4 rounded-2xl bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md border border-gray-200/80 dark:border-white/10 hover:shadow-lg hover:shadow-violet-500/5 hover:border-violet-400 dark:hover:border-violet-500/60 transition-all flex flex-col justify-between gap-3 cursor-pointer select-none",
                   !liveActive && "opacity-75"
                 )}
               >
-                {/* Compact Header: Status Dot + Name + Country */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        liveActive ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'
-                      }`}
-                    />
-                    <h3
-                      className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors truncate"
-                      title={link.name}
-                    >
-                      {link.name}
-                    </h3>
+                {/* Header: Status Dot + Name + Created Date */}
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          liveActive ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'
+                        }`}
+                      />
+                      <h3
+                        className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors truncate"
+                        title={link.name}
+                      >
+                        {link.name}
+                      </h3>
+                    </div>
+                    <span className="text-[10.5px] font-mono text-gray-400 dark:text-zinc-500 shrink-0">
+                      {createdLabel}
+                    </span>
                   </div>
-                  <span className="text-[11px] font-bold font-mono text-gray-500 dark:text-gray-400 shrink-0">
-                    {topCountry}
+
+                  {/* Clickable Subdomain / Tracking Link (opens in new window) */}
+                  <a
+                    href={fullTargetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-zinc-800/80 border border-gray-200/70 dark:border-white/10 text-[11px] font-mono text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:border-violet-300 dark:hover:border-violet-700 transition"
+                    title={`Open ${fullTargetUrl} in new tab`}
+                  >
+                    <span className="truncate">{displaySubdomain}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                </div>
+
+                {/* All-Time Total Views */}
+                <div className="flex items-center justify-between text-xs border-t border-gray-100 dark:border-zinc-800/80 pt-2.5">
+                  <span className="text-gray-500 dark:text-gray-400 font-medium">Total Views</span>
+                  <span className="font-bold font-mono text-gray-900 dark:text-white">
+                    {totalViews.toLocaleString()}
                   </span>
                 </div>
 
-                {/* Compact Flat 2x2 Key Metrics */}
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] border-t border-gray-100 dark:border-zinc-800/80 pt-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-500 dark:text-gray-400">Rules</span>
-                    <span className="font-bold font-mono text-gray-900 dark:text-white">{rulesCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-500 dark:text-gray-400">Today</span>
-                    <span className="font-bold font-mono text-gray-900 dark:text-white">{todayVisitors.toLocaleString()}</span>
-                  </div>
-                  <div className="flex items-center justify-between col-span-2">
-                    <span className="text-gray-500 dark:text-gray-400">Real / Bot</span>
-                    <span className="font-bold font-mono text-gray-900 dark:text-white">
-                      <span className="text-emerald-600 dark:text-emerald-400">{realUsersCount.toLocaleString()}</span>
-                      <span className="text-gray-400 mx-1">/</span>
-                      <span className="text-amber-500">{botUsersCount.toLocaleString()}</span>
-                      <span className="ml-1 text-[10px] font-normal text-gray-400">({realUserRatePct}%)</span>
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3 col-span-2 pt-0.5 text-[11px] font-semibold">
-                    <span className={clsx("inline-flex items-center gap-1", metaPixelAdded ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400")}>
-                      {metaPixelAdded ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                      Pixel
-                    </span>
-                    <span className={clsx("inline-flex items-center gap-1", capiAdded ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400")}>
-                      {capiAdded ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                      CAPI
-                    </span>
-                  </div>
-                </div>
-
-                {/* Compact Bottom Actions: Active/Inactive & Delete */}
+                {/* Bottom Actions: Active/Inactive & Delete */}
                 <div
                   className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-zinc-800"
                   onClick={(e) => e.stopPropagation()}

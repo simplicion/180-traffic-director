@@ -70,15 +70,39 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   // Data state
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
+  const [logsTotal, setLogsTotal] = useState<number>(0);
+  const [logsEndCursor, setLogsEndCursor] = useState<string | null>(null);
+  const [hasMoreLogs, setHasMoreLogs] = useState<boolean>(false);
+  const [loadingMoreLogs, setLoadingMoreLogs] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [logsLoading, setLogsLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [selectedLog, setSelectedLog] = useState<any>(null);
 
-  // SWR Cache for sub-second reactive switching
+  // SWR Cache & scroll-loader refs
   const cacheRef = useRef<Map<string, { data: any; ts: number }>>(new Map());
+  const tableContainerRef = useRef<HTMLDivElement | null>(null);
+  const logsSentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreRef = useRef<boolean>(false);
 
   const cacheKey = `${linkId}:${timeRange}:${customStartDate}:${customEndDate}:${selectedCountry}:${routingAction}:${selectedChannel}:${selectedAsn}:${selectedGateway}:${uniqueOnly}:${logSearch}:${logsLimit}`;
+
+  const buildLogFilterParams = (extra: Record<string, any> = {}) => ({
+    linkId,
+    timeRange,
+    startDate: timeRange === 'custom' ? customStartDate : undefined,
+    endDate: timeRange === 'custom' ? customEndDate : undefined,
+    country: selectedCountry || undefined,
+    action: routingAction !== 'all' ? routingAction : undefined,
+    trafficChannel: selectedChannel || undefined,
+    asn: selectedAsn || undefined,
+    integrationMethod: selectedGateway || undefined,
+    uniqueOnly: uniqueOnly ? 'true' : undefined,
+    search: logSearch.trim() || undefined,
+    limit: logsLimit,
+    useCursor: 'true',
+    ...extra,
+  });
 
   const fetchAnalytics = async (isBackground = false) => {
     if (!isBackground && !cacheRef.current.has(cacheKey)) {
@@ -101,30 +125,46 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
       const [analyticsResult, logsResult] = await Promise.allSettled([
         api.get(`/api/v1/traffic-director/links/${linkId}/analytics`, { params }),
         api.get(`/api/v1/traffic-director/logs`, {
-          params: {
-            linkId,
-            timeRange,
-            startDate: timeRange === 'custom' ? customStartDate : undefined,
-            endDate: timeRange === 'custom' ? customEndDate : undefined,
-            country: selectedCountry || undefined,
-            action: routingAction !== 'all' ? routingAction : undefined,
-            trafficChannel: selectedChannel || undefined,
-            asn: selectedAsn || undefined,
-            integrationMethod: selectedGateway || undefined,
-            uniqueOnly: uniqueOnly ? 'true' : undefined,
-            search: logSearch.trim() || undefined,
-            limit: logsLimit
-          }
+          params: buildLogFilterParams({ includeTotalCount: 'true' })
         })
       ]);
 
       const aData = analyticsResult.status === 'fulfilled' ? analyticsResult.value.data?.data : null;
-      const lData = logsResult.status === 'fulfilled' ? logsResult.value.data?.data?.logs || [] : [];
+      const logsPayload = logsResult.status === 'fulfilled' ? logsResult.value.data?.data : null;
+      const lData: any[] = Array.isArray(logsPayload?.logs) ? logsPayload.logs : [];
+      const lPageInfo = logsPayload?.pageInfo || null;
+      const lTotal = Number(lPageInfo?.totalCount ?? logsPayload?.total ?? logsPayload?.pagination?.total ?? lData.length);
 
       if (aData) {
         setAnalyticsData(aData);
-        setLogs(lData);
-        cacheRef.current.set(cacheKey, { data: { analytics: aData, logs: lData }, ts: Date.now() });
+        if (logsPayload) {
+          setLogsTotal(lTotal);
+          if (isBackground) {
+            setLogs((prev) => {
+              if (prev.length === 0) return lData;
+              const headMap = new Map(lData.map((r) => [r.id, r]));
+              const prevIds = new Set(prev.map((r) => r.id));
+              const newHead = lData.filter((r) => !prevIds.has(r.id));
+              const updatedTail = prev.map((r) => headMap.get(r.id) || r);
+              return [...newHead, ...updatedTail];
+            });
+            setLogsEndCursor((prevCursor) => prevCursor || lPageInfo?.endCursor || null);
+          } else {
+            setLogs(lData);
+            setLogsEndCursor(lPageInfo?.endCursor || null);
+            setHasMoreLogs(Boolean(lPageInfo?.hasNextPage));
+          }
+        }
+        cacheRef.current.set(cacheKey, {
+          data: {
+            analytics: aData,
+            logs: lData,
+            total: lTotal,
+            endCursor: lPageInfo?.endCursor || null,
+            hasNextPage: Boolean(lPageInfo?.hasNextPage),
+          },
+          ts: Date.now()
+        });
       } else if (analyticsResult.status === 'rejected') {
         throw analyticsResult.reason;
       }
@@ -139,12 +179,66 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
     }
   };
 
+  const loadMoreLogs = async () => {
+    if (loadingMoreRef.current || !hasMoreLogs || !logsEndCursor) return;
+    loadingMoreRef.current = true;
+    setLoadingMoreLogs(true);
+    try {
+      const res = await api.get(`/api/v1/traffic-director/logs`, {
+        params: buildLogFilterParams({
+          cursor: logsEndCursor,
+          direction: 'forward',
+          includeTotalCount: 'false',
+        })
+      });
+      const payload = res.data?.data;
+      const nextRows: any[] = Array.isArray(payload?.logs) ? payload.logs : [];
+      const pageInfo = payload?.pageInfo || null;
+      setLogs((prev) => {
+        const seen = new Set(prev.map((r) => r.id));
+        const uniqueNext = nextRows.filter((r) => !seen.has(r.id));
+        return [...prev, ...uniqueNext];
+      });
+      setLogsEndCursor(pageInfo?.endCursor || null);
+      setHasMoreLogs(Boolean(pageInfo?.hasNextPage && pageInfo?.endCursor));
+    } catch (err) {
+      console.error('Failed to lazy-load more logs:', err);
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMoreLogs(false);
+    }
+  };
+
   useEffect(() => {
-    // Check cached data first
+    const sentinel = logsSentinelRef.current;
+    if (!sentinel || !hasMoreLogs) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMoreLogs();
+        }
+      },
+      {
+        root: tableContainerRef.current,
+        rootMargin: '250px',
+        threshold: 0.01,
+      }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreLogs, logsEndCursor, cacheKey]);
+
+  useEffect(() => {
+    // Reset pagination cursor whenever filters change & check SWR cache
+    setLogsEndCursor(null);
+    setHasMoreLogs(false);
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
       setAnalyticsData(cached.data.analytics);
       setLogs(cached.data.logs);
+      setLogsTotal(cached.data.total ?? cached.data.logs?.length ?? 0);
+      setLogsEndCursor(cached.data.endCursor ?? null);
+      setHasMoreLogs(Boolean(cached.data.hasNextPage));
       setLoading(false);
       fetchAnalytics(true); // background revalidate
     } else {
@@ -1065,26 +1159,30 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                   className="pl-8 pr-3 py-1.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500 w-52"
                 />
               </div>
-              <select
-                value={logsLimit}
-                onChange={(e) => setLogsLimit(Number(e.target.value))}
-                aria-label="Number of Records"
-                className="px-2.5 py-1.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs font-semibold text-gray-700 dark:text-gray-200 cursor-pointer"
-              >
-                {[10, 20, 50, 100, 200].map((n) => (
-                  <option key={n} value={n}>{n} records</option>
-                ))}
-              </select>
-              <span className="text-xs text-gray-400 whitespace-nowrap">
-                {logs.length} rows
+              <CustomSelect
+                size="sm"
+                searchable={false}
+                className="w-32"
+                value={String(logsLimit)}
+                onChange={(e: any) => setLogsLimit(Number(e?.target?.value ?? e ?? 50))}
+                options={[25, 50, 100].map((n) => ({
+                  value: String(n),
+                  label: `${n} / batch`,
+                }))}
+              />
+              <span className="text-xs text-gray-400 whitespace-nowrap font-mono">
+                {logs.length.toLocaleString()} / {Math.max(logsTotal, logs.length).toLocaleString()} loaded
               </span>
             </div>
           </div>
 
           {logs.length > 0 ? (
-            <div className="overflow-x-auto rounded-xl border border-gray-200/80 dark:border-white/10">
+            <div
+              ref={tableContainerRef}
+              className="overflow-x-auto max-h-[640px] overflow-y-auto rounded-xl border border-gray-200/80 dark:border-white/10"
+            >
               <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50 dark:bg-gray-800/60 text-gray-400 uppercase tracking-wider border-b border-gray-200/80 dark:border-white/10">
+                <thead className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800 text-gray-400 uppercase tracking-wider border-b border-gray-200/80 dark:border-white/10">
                   <tr>
                     <th className="py-3 px-3.5">Time</th>
                     <th className="py-3 px-3.5">Flow &amp; Channel</th>
@@ -1179,6 +1277,29 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                   })}
                 </tbody>
               </table>
+              {/* Infinite-scroll sentinel & load-more status bar */}
+              <div
+                ref={logsSentinelRef}
+                className="px-4 py-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-zinc-900/60 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400"
+              >
+                <span className="font-mono">
+                  Showing {logs.length.toLocaleString()} of {Math.max(logsTotal, logs.length).toLocaleString()} logs
+                </span>
+                {hasMoreLogs ? (
+                  <button
+                    type="button"
+                    onClick={loadMoreLogs}
+                    disabled={loadingMoreLogs}
+                    className="px-3 py-1 rounded-lg bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 font-semibold transition cursor-pointer disabled:opacity-50"
+                  >
+                    {loadingMoreLogs ? 'Loading more logs...' : 'Scroll or click to load more'}
+                  </button>
+                ) : (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                    All matching logs loaded
+                  </span>
+                )}
+              </div>
             </div>
           ) : (
             <div className="py-12 text-center text-xs text-gray-400">
@@ -1198,6 +1319,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
 
       {/* ─── Deep Inspection Drawer for Individual Request ──────────────── */}
       <ForensicLogDrawer
+        linkId={linkId}
         selectedLog={selectedLog}
         onClose={() => setSelectedLog(null)}
         fallbackUrl={linkData?.fallbackUrl}

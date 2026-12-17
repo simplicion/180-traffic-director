@@ -22,6 +22,7 @@ import {
 } from '@/lib/image-manipulation';
 import { CREATIVE_CLOAKING_COMING_SOON } from '@/lib/feature-flags';
 import WebsiteBuilderComingSoon from '@/components/shared/WebsiteBuilderComingSoon';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 interface FrameItem {
   id: string;
@@ -336,21 +337,23 @@ function ImageManipulationHubContent() {
                   >
                     <Eye className="w-4 h-4" />
                   </button>
-                  <select
-                    aria-label="Export format"
+                  <CustomSelect
+                    size="sm"
+                    searchable={false}
+                    className="w-24 shrink-0"
+                    placeholder="Export"
                     value=""
-                    onChange={(e) => {
-                      const fmt = e.target.value as 'svg' | 'png' | 'jpeg' | 'webp' | '';
+                    onChange={(e: any) => {
+                      const fmt = (e?.target?.value ?? e ?? '') as 'svg' | 'png' | 'jpeg' | 'webp' | '';
                       if (fmt) handleDownloadFormat(frame, fmt);
                     }}
-                    className="h-9 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold outline-none focus:ring-2 focus:ring-violet-500/40 cursor-pointer shrink-0"
-                  >
-                    <option value="">Export</option>
-                    <option value="png">PNG</option>
-                    <option value="jpeg">JPEG</option>
-                    <option value="webp">WebP</option>
-                    <option value="svg">SVG</option>
-                  </select>
+                    options={[
+                      { value: 'png', label: 'PNG' },
+                      { value: 'jpeg', label: 'JPEG' },
+                      { value: 'webp', label: 'WebP' },
+                      { value: 'svg', label: 'SVG' },
+                    ]}
+                  />
                   <button
                     type="button"
                     onClick={() => handleDelete(frame)}
@@ -423,15 +426,17 @@ function ImageManipulationHubContent() {
                 <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
                   Access Mode
                 </label>
-                <select
+                <CustomSelect
+                  size="sm"
+                  searchable={false}
                   value={accessMode}
-                  onChange={(e) => setAccessMode(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-                >
-                  <option value="token">Scoped Token</option>
-                  <option value="geo_fenced">Geo-Fenced Token</option>
-                  <option value="public">Public Edge Delivery</option>
-                </select>
+                  onChange={(e: any) => setAccessMode((e?.target?.value ?? e ?? 'token') as any)}
+                  options={[
+                    { value: 'token', label: 'Scoped Token' },
+                    { value: 'geo_fenced', label: 'Geo-Fenced Token' },
+                    { value: 'public', label: 'Public Edge Delivery' },
+                  ]}
+                />
               </div>
 
               <div>

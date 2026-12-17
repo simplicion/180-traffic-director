@@ -38,8 +38,12 @@ async function run() {
   const origReceiptUpdateMany = dbAny.trafficPixelEventReceipt.updateMany;
   const origPixelLogFindFirst = dbAny.trafficPixelLog.findFirst;
   const origPixelLogCreate = dbAny.trafficPixelLog.create;
+  const origPixelLogFindMany = dbAny.trafficPixelLog.findMany;
   const origTrafficLogFindFirst = dbAny.trafficLog.findFirst;
+  const origTrafficLogFindMany = dbAny.trafficLog.findMany;
+  const origTrafficLogCount = dbAny.trafficLog.count;
   const origTrafficLogUpdate = dbAny.trafficLog.update;
+  const origTrafficLogUpdateMany = dbAny.trafficLog.updateMany;
   const origGetLinkBySlug = TrafficLinksService.getLinkBySlug;
   const origFetch = globalThis.fetch;
 
@@ -85,15 +89,36 @@ async function run() {
   dbAny.trafficPixelEventReceipt.updateMany = async () => ({ count: 1 });
   dbAny.trafficPixelLog.findFirst = async () => null;
   dbAny.trafficPixelLog.create = async () => ({ id: 'pxlog-http' });
-  dbAny.trafficLog.findFirst = async () => ({
+  dbAny.trafficPixelLog.findMany = async () => [];
+  const sampleHttpLog = {
     id: 'tlog-http-1',
+    linkId: 'link-http-1',
+    timestamp: new Date('2026-12-18T12:00:00.000Z'),
+    visitorHash: 'vh_http_1',
+    externalId: 'td_eid_http_1',
+    visitSessionId: 'td_vs_http_1',
+    ipAddress: '203.0.113.10',
+    userAgent: 'Mozilla/5.0',
+    decision: 'target',
+    destinationUrl: 'https://offer.example.com/checkout',
+    integrationMethod: 'subdomain',
+    fraudScore: 0,
+    latencyMs: 1,
     sessionJourneyJson: null,
-    externalId: null,
-  });
+    link: mockLink,
+  };
+  dbAny.trafficLog.findFirst = async ({ where }: any) => {
+    if (where?.id === 'missing_log_id') return null;
+    if (where?.link?.userId && where.link.userId !== 'user-http-1') return null;
+    return sampleHttpLog;
+  };
+  dbAny.trafficLog.findMany = async () => [sampleHttpLog];
+  dbAny.trafficLog.count = async () => 1;
   dbAny.trafficLog.update = async ({ data }: any) => {
     persistedJourneyUpdate = data;
     return { id: 'tlog-http-1' };
   };
+  dbAny.trafficLog.updateMany = async () => ({ count: 0 });
 
   const app = express();
   app.set('trust proxy', 1);
@@ -234,7 +259,37 @@ async function run() {
     assert(s2sJson.dispatch?.userDataKeysSent.includes('fn'));
 
     await new Promise((r) => setImmediate(r));
-    console.log('✅ Phase 24 HTTP Contract Tests PASSED (7/7 scenarios verified)!');
+
+    // 7. Cursor Pagination Logs API (/api/v1/traffic-director/logs?useCursor=true)
+    const unauthLogs = await origFetch(`${baseUrl}/api/v1/traffic-director/logs?linkId=link-http-1&useCursor=true`);
+    assert.strictEqual(unauthLogs.status, 401, 'Unauthenticated logs endpoint must return 401');
+
+    const logsRes = await origFetch(`${baseUrl}/api/v1/traffic-director/logs?linkId=link-http-1&useCursor=true&includeTotalCount=true&limit=25`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.strictEqual(logsRes.status, 200);
+    const logsJson: any = await logsRes.json();
+    assert(Array.isArray(logsJson.data?.logs) && logsJson.data.logs.length === 1);
+    assert(logsJson.data?.pageInfo && typeof logsJson.data.pageInfo.totalCount === 'number', 'Cursor mode must include pageInfo.totalCount');
+
+    // 8. Visitor Lifetime Profile Endpoint (/api/v1/traffic-director/links/:linkId/logs/:logId/profile)
+    const unauthProfile = await origFetch(`${baseUrl}/api/v1/traffic-director/links/link-http-1/logs/tlog-http-1/profile`);
+    assert.strictEqual(unauthProfile.status, 401, 'Unauthenticated visitor profile must return 401');
+
+    const profileRes = await origFetch(`${baseUrl}/api/v1/traffic-director/links/link-http-1/logs/tlog-http-1/profile`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.strictEqual(profileRes.status, 200);
+    const profileJson: any = await profileRes.json();
+    assert.strictEqual(profileJson.data?.selectedLog?.id, 'tlog-http-1');
+    assert.strictEqual(profileJson.data?.lifetime?.totalVisits, 1);
+
+    const missingProfileRes = await origFetch(`${baseUrl}/api/v1/traffic-director/links/link-http-1/logs/missing_log_id/profile`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.strictEqual(missingProfileRes.status, 404, 'Missing or unauthorized log must return 404');
+
+    console.log('✅ Phase 24 + Visitor Lifetime & Cursor HTTP Contract Tests PASSED (9/9 scenarios verified)!');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     dbAny.user.findUnique = origUserFindUnique;
@@ -247,8 +302,12 @@ async function run() {
     dbAny.trafficPixelEventReceipt.updateMany = origReceiptUpdateMany;
     dbAny.trafficPixelLog.findFirst = origPixelLogFindFirst;
     dbAny.trafficPixelLog.create = origPixelLogCreate;
+    dbAny.trafficPixelLog.findMany = origPixelLogFindMany;
     dbAny.trafficLog.findFirst = origTrafficLogFindFirst;
+    dbAny.trafficLog.findMany = origTrafficLogFindMany;
+    dbAny.trafficLog.count = origTrafficLogCount;
     dbAny.trafficLog.update = origTrafficLogUpdate;
+    dbAny.trafficLog.updateMany = origTrafficLogUpdateMany;
     (TrafficLinksService as any).getLinkBySlug = origGetLinkBySlug;
     globalThis.fetch = origFetch;
   }

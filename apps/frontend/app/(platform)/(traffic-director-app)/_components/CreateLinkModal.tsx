@@ -41,9 +41,6 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
   const [safePageLocalPath, setSafePageLocalPath] = useState('safe.html');
   const [safePageHtml, setSafePageHtml] = useState('');
   const [safePageProxyMode, setSafePageProxyMode] = useState(true);
-  const [description, setDescription] = useState('');
-  const [flowLabel, setFlowLabel] = useState('');
-  const [purposeDescription, setPurposeDescription] = useState('');
   const [trafficSourcePreset, setTrafficSourcePreset] = useState('other');
   const [shieldMode, setShieldMode] = useState<'server' | 'client_shield'>('server');
   const [loading, setLoading] = useState(false);
@@ -163,9 +160,6 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
         safePageSourceMode,
         safePageLocalPath: safePageSourceMode === 'local_file' ? (safePageLocalPath.trim() || 'safe.html') : undefined,
         safePageHtml: safePageSourceMode === 'hosted_html' && safePageHtml.trim() ? safePageHtml : undefined,
-        description: description.trim() || undefined,
-        flowLabel: flowLabel.trim() || undefined,
-        purposeDescription: purposeDescription.trim().slice(0, 280) || undefined,
         trafficSourcePreset,
         datacenterBlocked: true,
         tags: ['block_spy', 'block_vpn'],
@@ -188,9 +182,6 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
       setSafePageLocalPath('safe.html');
       setSafePageHtml('');
       setSafePageProxyMode(true);
-      setDescription('');
-      setFlowLabel('');
-      setPurposeDescription('');
       setTrafficSourcePreset('other');
       setShieldMode('server');
     } catch (error: any) {
@@ -584,65 +575,21 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-              Flow Label / Tag
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Nutra US Q4"
-              value={flowLabel}
-              onChange={(e) => setFlowLabel(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-              Primary Traffic Source ({AD_NETWORK_SELECT_OPTIONS.length} Networks)
-            </label>
-            <CustomSelect
-              size="sm"
-              searchable
-              value={trafficSourcePreset}
-              onChange={(val: any) => setTrafficSourcePreset(String(val?.target?.value ?? val ?? 'other'))}
-              options={AD_NETWORK_SELECT_OPTIONS.map((opt) => ({
-                value: opt.value,
-                label: `${opt.label} · ${opt.hint}`,
-                displayLabel: opt.label,
-              }))}
-              placeholder="Search Meta, Google, Taboola, Bing..."
-            />
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              Purpose / Objective (Optional)
-            </label>
-            <span className="text-[11px] font-mono text-gray-400">{purposeDescription.length} / 280</span>
-          </div>
-          <textarea
-            rows={2}
-            maxLength={280}
-            placeholder="Helps teammates understand why this routing flow exists..."
-            value={purposeDescription}
-            onChange={(e) => setPurposeDescription(e.target.value.slice(0, 280))}
-            className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
-          />
-        </div>
-
         <div>
           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-            Description (Optional)
+            Primary Traffic Source ({AD_NETWORK_SELECT_OPTIONS.length} Networks)
           </label>
-          <textarea
-            rows={2}
-            placeholder="Internal campaign notes or target segment info..."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+          <CustomSelect
+            size="sm"
+            searchable
+            value={trafficSourcePreset}
+            onChange={(val: any) => setTrafficSourcePreset(String(val?.target?.value ?? val ?? 'other'))}
+            options={AD_NETWORK_SELECT_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: `${opt.label} · ${opt.hint}`,
+              displayLabel: opt.label,
+            }))}
+            placeholder="Search Meta, Google, Taboola, Bing..."
           />
         </div>
       </form>

@@ -589,7 +589,11 @@ export class TrafficDirectorController {
   static async getLogs(req: Request, res: Response) {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
-      const { linkId, isBot, timeRange, startDate, endDate, action, country, deviceType, trafficChannel, clickIdType, asn, integrationMethod, uniqueOnly, minFraudScore, search, page, limit } = req.query;
+      const {
+        linkId, isBot, timeRange, startDate, endDate, action, country, deviceType,
+        trafficChannel, clickIdType, asn, integrationMethod, uniqueOnly, minFraudScore,
+        search, page, limit, cursor, useCursor, direction, includeTotalCount
+      } = req.query;
 
       const result = await TrafficAnalyticsService.getLogs(userId, {
         linkId: linkId ? String(linkId) : undefined,
@@ -608,13 +612,36 @@ export class TrafficDirectorController {
         minFraudScore: minFraudScore ? parseInt(String(minFraudScore), 10) : undefined,
         search: search ? String(search) : undefined,
         page: page ? parseInt(page as string, 10) : 1,
-        limit: limit ? parseInt(limit as string, 10) : 50
+        limit: limit ? parseInt(limit as string, 10) : 50,
+        cursor: cursor !== undefined ? String(cursor) : undefined,
+        useCursor: useCursor === 'true',
+        direction: direction === 'backward' ? 'backward' : 'forward',
+        includeTotalCount: includeTotalCount === 'true'
       });
 
       return res.json({ success: true, data: result });
     } catch (error: any) {
       console.error('[TrafficDirectorController.getLogs]', error);
       return res.status(500).json({ success: false, error: error.message || 'Failed to fetch logs' });
+    }
+  }
+
+  static async getVisitorLogProfile(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const { linkId, logId } = req.params;
+      if (!linkId || !logId) {
+        return res.status(400).json({ success: false, error: 'linkId and logId are required' });
+      }
+      const profile = await TrafficAnalyticsService.getVisitorLifetimeProfile(userId, String(linkId), String(logId));
+      return res.json({ success: true, data: profile });
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      if (msg.toLowerCase().includes('not found') || msg.toLowerCase().includes('unauthorized')) {
+        return res.status(404).json({ success: false, error: 'Traffic log record not found or unauthorized' });
+      }
+      console.error('[TrafficDirectorController.getVisitorLogProfile]', error);
+      return res.status(500).json({ success: false, error: error.message || 'Failed to fetch visitor profile' });
     }
   }
 

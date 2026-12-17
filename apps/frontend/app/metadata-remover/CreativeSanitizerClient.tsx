@@ -26,6 +26,7 @@ import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { getApiBase } from '@/lib/api';
+import CustomSelect from '@/components/ui/CustomSelect';
 import {
   buildAutoSanitizerConfig,
   buildZipArchive,
@@ -469,16 +470,18 @@ export default function CreativeSanitizerClient() {
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Flip Orientation</label>
-                          <select
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
                             value={config.flip}
-                            onChange={(e) => updateCfg('flip', e.target.value as any)}
-                            className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value="none">None</option>
-                            <option value="horizontal">Horizontal Mirror</option>
-                            <option value="vertical">Vertical Flip</option>
-                            <option value="both">Both Axes</option>
-                          </select>
+                            onChange={(e: any) => updateCfg('flip', (e?.target?.value ?? e ?? 'none') as any)}
+                            options={[
+                              { value: 'none', label: 'None' },
+                              { value: 'horizontal', label: 'Horizontal Mirror' },
+                              { value: 'vertical', label: 'Vertical Flip' },
+                              { value: 'both', label: 'Both Axes' },
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">
@@ -572,16 +575,18 @@ export default function CreativeSanitizerClient() {
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Output Format</label>
-                          <select
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
                             value={config.outputFormat}
-                            onChange={(e) => updateCfg('outputFormat', e.target.value as any)}
-                            className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value="auto_clean">Auto Clean Format</option>
-                            <option value="image/jpeg">JPEG (.jpg)</option>
-                            <option value="image/png">PNG Lossless (.png)</option>
-                            <option value="image/webp">WebP (.webp)</option>
-                          </select>
+                            onChange={(e: any) => updateCfg('outputFormat', (e?.target?.value ?? e ?? 'auto_clean') as any)}
+                            options={[
+                              { value: 'auto_clean', label: 'Auto Clean Format' },
+                              { value: 'image/jpeg', label: 'JPEG (.jpg)' },
+                              { value: 'image/png', label: 'PNG Lossless (.png)' },
+                              { value: 'image/webp', label: 'WebP (.webp)' },
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">
@@ -658,17 +663,19 @@ export default function CreativeSanitizerClient() {
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Noise Type</label>
-                          <select
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
                             value={config.noiseType}
-                            onChange={(e) => updateCfg('noiseType', e.target.value as any)}
-                            className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value="none">None</option>
-                            <option value="film_grain">Film Grain (Midtone Organic)</option>
-                            <option value="gaussian">Gaussian Sensor Noise</option>
-                            <option value="uniform">Uniform White Noise</option>
-                            <option value="salt_pepper">Salt &amp; Pepper Speckle</option>
-                          </select>
+                            onChange={(e: any) => updateCfg('noiseType', (e?.target?.value ?? e ?? 'none') as any)}
+                            options={[
+                              { value: 'none', label: 'None' },
+                              { value: 'film_grain', label: 'Film Grain (Midtone Organic)' },
+                              { value: 'gaussian', label: 'Gaussian Sensor Noise' },
+                              { value: 'uniform', label: 'Uniform White Noise' },
+                              { value: 'salt_pepper', label: 'Salt & Pepper Speckle' },
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">
@@ -822,18 +829,20 @@ export default function CreativeSanitizerClient() {
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Position</label>
-                          <select
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
                             value={config.watermarkPosition}
-                            onChange={(e) => updateCfg('watermarkPosition', e.target.value as any)}
-                            className="w-full px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value="bottom-right">Bottom Right</option>
-                            <option value="bottom-left">Bottom Left</option>
-                            <option value="top-right">Top Right</option>
-                            <option value="top-left">Top Left</option>
-                            <option value="center">Center</option>
-                            <option value="diagonal-tile">Diagonal Tile</option>
-                          </select>
+                            onChange={(e: any) => updateCfg('watermarkPosition', (e?.target?.value ?? e ?? 'bottom-right') as any)}
+                            options={[
+                              { value: 'bottom-right', label: 'Bottom Right' },
+                              { value: 'bottom-left', label: 'Bottom Left' },
+                              { value: 'top-right', label: 'Top Right' },
+                              { value: 'top-left', label: 'Top Left' },
+                              { value: 'center', label: 'Center' },
+                              { value: 'diagonal-tile', label: 'Diagonal Tile' },
+                            ]}
+                          />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
@@ -883,14 +892,16 @@ export default function CreativeSanitizerClient() {
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Video Engine</label>
-                          <select
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
                             value={config.videoEngine}
-                            onChange={(e) => updateCfg('videoEngine', e.target.value as any)}
-                            className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value="ffmpeg_server">FFmpeg 9.1 Bitexact MP4 (Recommended)</option>
-                            <option value="browser_local">Browser Local Canvas/WebM (No Upload)</option>
-                          </select>
+                            onChange={(e: any) => updateCfg('videoEngine', (e?.target?.value ?? e ?? 'ffmpeg_server') as any)}
+                            options={[
+                              { value: 'ffmpeg_server', label: 'FFmpeg 9.1 Bitexact MP4 (Recommended)' },
+                              { value: 'browser_local', label: 'Browser Local Canvas/WebM (No Upload)' },
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">
@@ -909,41 +920,47 @@ export default function CreativeSanitizerClient() {
                       <div className="grid grid-cols-3 gap-2">
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Target FPS</label>
-                          <select
-                            value={config.videoFps}
-                            onChange={(e) => updateCfg('videoFps', Number(e.target.value) as any)}
-                            className="w-full px-2 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value={0}>Original</option>
-                            <option value={24}>24 fps</option>
-                            <option value={30}>30 fps</option>
-                            <option value={60}>60 fps</option>
-                          </select>
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
+                            value={String(config.videoFps)}
+                            onChange={(e: any) => updateCfg('videoFps', Number(e?.target?.value ?? e ?? 0) as any)}
+                            options={[
+                              { value: '0', label: 'Original' },
+                              { value: '24', label: '24 fps' },
+                              { value: '30', label: '30 fps' },
+                              { value: '60', label: '60 fps' },
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Bitrate</label>
-                          <select
-                            value={config.videoBitrateMbps}
-                            onChange={(e) => updateCfg('videoBitrateMbps', Number(e.target.value) as any)}
-                            className="w-full px-2 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value={0}>Auto CRF</option>
-                            <option value={4}>4 Mbps</option>
-                            <option value={8}>8 Mbps</option>
-                            <option value={12}>12 Mbps</option>
-                          </select>
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
+                            value={String(config.videoBitrateMbps)}
+                            onChange={(e: any) => updateCfg('videoBitrateMbps', Number(e?.target?.value ?? e ?? 0) as any)}
+                            options={[
+                              { value: '0', label: 'Auto CRF' },
+                              { value: '4', label: '4 Mbps' },
+                              { value: '8', label: '8 Mbps' },
+                              { value: '12', label: '12 Mbps' },
+                            ]}
+                          />
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-500 mb-1">Audio Policy</label>
-                          <select
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
                             value={config.audioPolicy}
-                            onChange={(e) => updateCfg('audioPolicy', e.target.value as any)}
-                            className="w-full px-2 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs"
-                          >
-                            <option value="clean_keep">Keep Clean (Strip Tags)</option>
-                            <option value="micro_normalize">Normalize Audio</option>
-                            <option value="mute_strip">Mute / Strip Audio</option>
-                          </select>
+                            onChange={(e: any) => updateCfg('audioPolicy', (e?.target?.value ?? e ?? 'clean_keep') as any)}
+                            options={[
+                              { value: 'clean_keep', label: 'Keep Clean (Strip Tags)' },
+                              { value: 'micro_normalize', label: 'Normalize Audio' },
+                              { value: 'mute_strip', label: 'Mute / Strip Audio' },
+                            ]}
+                          />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-3">

@@ -406,7 +406,7 @@ export default function CountryPhoneInput({
         <div
           ref={dropdownRef}
           className={clsx(
-            "absolute left-0 right-0 z-[9999] w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl shadow-black/25 dark:shadow-black/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150",
+            "absolute left-0 right-0 z-[250000] w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl shadow-black/25 dark:shadow-black/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150",
             popoverDirection === 'up' ? "bottom-full mb-1.5" : "top-full mt-1.5"
           )}
           role="listbox"

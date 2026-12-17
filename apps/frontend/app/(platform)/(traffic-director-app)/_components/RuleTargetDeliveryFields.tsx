@@ -134,40 +134,30 @@ export default function RuleTargetDeliveryFields({
         )}
       </div>
 
-      {/* Deterministic Traffic Split Allocation */}
-      <div className="p-3.5 rounded-xl bg-gray-50/80 dark:bg-zinc-900/60 border border-gray-200/80 dark:border-zinc-800 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-              <Split className="w-3.5 h-3.5 text-purple-500" />
-              <span>Split Group (Optional)</span>
-              <InfoTooltip content="Rules sharing the same Split Group allocate traffic cumulatively and cannot exceed 100% combined (e.g., 50% Rule A + 50% Rule B = 100%)." />
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. offer_ab_test"
-              value={splitGroup}
-              onChange={(e) => setSplitGroup(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-xs text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-purple-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                Traffic Weight ({weight}%)
-              </label>
-              <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400">{weight}%</span>
-            </div>
-            <input
-              type="range"
-              min="1"
-              max="100"
-              value={weight}
-              onChange={(e) => setWeight(Number(e.target.value))}
-              className="w-full h-2 mt-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-600"
-            />
-          </div>
+      {/* Simplified Traffic Weight Allocation Slider */}
+      <div className="p-3.5 rounded-xl bg-gray-50/80 dark:bg-zinc-900/60 border border-gray-200/80 dark:border-zinc-800 space-y-2">
+        <div className="flex items-center justify-between">
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+            <Split className="w-3.5 h-3.5 text-purple-500" />
+            <span>Traffic Weight Allocation</span>
+            <InfoTooltip content="Percentage of matching traffic routed through this rule (1% to 100%)." />
+          </label>
+          <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/50 text-xs font-mono font-bold text-purple-600 dark:text-purple-400">
+            {weight}%
+          </span>
+        </div>
+        <input
+          type="range"
+          min="1"
+          max="100"
+          value={weight}
+          onChange={(e) => setWeight(Number(e.target.value))}
+          className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-600"
+        />
+        <div className="flex justify-between text-[10px] font-mono text-gray-400">
+          <span>1%</span>
+          <span>50%</span>
+          <span>100%</span>
         </div>
       </div>
     </div>

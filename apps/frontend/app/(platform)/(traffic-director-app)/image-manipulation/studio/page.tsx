@@ -28,6 +28,7 @@ import {
   Share2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import CustomSelect from '@/components/ui/CustomSelect';
 import api from '@/lib/api';
 import {
   convertPngBlobToFormat,
@@ -458,22 +459,22 @@ function StudioInner() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <CustomSelect
+            size="sm"
+            searchable={frames.length > 5}
+            className="w-64"
+            placeholder="No Frames Yet"
             value={selectedId}
-            onChange={(e) => {
-              const next = e.target.value;
+            onChange={(e: any) => {
+              const next = String(e?.target?.value ?? e ?? '');
               setSelectedId(next);
               router.replace(next ? `/image-manipulation/studio?id=${next}` : '/image-manipulation/studio');
             }}
-            className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-semibold text-zinc-900 dark:text-white"
-          >
-            {frames.length === 0 && <option value="">No Frames Yet</option>}
-            {frames.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.frameCode} — {f.name} (v{f.currentVersion})
-              </option>
-            ))}
-          </select>
+            options={frames.map((f) => ({
+              value: f.id,
+              label: `${f.frameCode} — ${f.name} (v${f.currentVersion})`,
+            }))}
+          />
 
           <a
             href={viewerHref}
@@ -604,11 +605,21 @@ function StudioInner() {
                       <input type="number" value={reg.y} min={0} max={95} onChange={(e) => { const n = [...redactRegions]; n[idx].y = Number(e.target.value); setRedactRegions(n); }} className="px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700" placeholder="Y%" />
                       <input type="number" value={reg.w} min={5} max={100} onChange={(e) => { const n = [...redactRegions]; n[idx].w = Number(e.target.value); setRedactRegions(n); }} className="px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700" placeholder="W%" />
                       <input type="number" value={reg.h} min={5} max={100} onChange={(e) => { const n = [...redactRegions]; n[idx].h = Number(e.target.value); setRedactRegions(n); }} className="px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700" placeholder="H%" />
-                      <select value={reg.mode} onChange={(e) => { const n = [...redactRegions]; n[idx].mode = e.target.value as any; setRedactRegions(n); }} className="px-1.5 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700">
-                        <option value="pixelate">Pixelate</option>
-                        <option value="blur">Blur</option>
-                        <option value="solid">Blackout</option>
-                      </select>
+                      <CustomSelect
+                        size="sm"
+                        searchable={false}
+                        value={reg.mode}
+                        onChange={(e: any) => {
+                          const n = [...redactRegions];
+                          n[idx].mode = (e?.target?.value ?? e ?? 'pixelate') as any;
+                          setRedactRegions(n);
+                        }}
+                        options={[
+                          { value: 'pixelate', label: 'Pixelate' },
+                          { value: 'blur', label: 'Blur' },
+                          { value: 'solid', label: 'Blackout' },
+                        ]}
+                      />
                       <button type="button" onClick={() => setRedactRegions((p) => p.filter((_, i) => i !== idx))} className="p-1 text-rose-500 cursor-pointer">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -632,17 +643,21 @@ function StudioInner() {
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-zinc-500">Badge Position</label>
-                <select
-                  value={watermarkPos}
-                  onChange={(e) => setWatermarkPos(e.target.value as any)}
-                  className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs"
-                >
-                  <option value="bottom-right">Bottom Right</option>
-                  <option value="bottom-left">Bottom Left</option>
-                  <option value="top-right">Top Right</option>
-                  <option value="top-left">Top Left</option>
-                  <option value="center">Center</option>
-                </select>
+                <div className="mt-1">
+                  <CustomSelect
+                    size="sm"
+                    searchable={false}
+                    value={watermarkPos}
+                    onChange={(e: any) => setWatermarkPos((e?.target?.value ?? e ?? 'bottom-right') as any)}
+                    options={[
+                      { value: 'bottom-right', label: 'Bottom Right' },
+                      { value: 'bottom-left', label: 'Bottom Left' },
+                      { value: 'top-right', label: 'Top Right' },
+                      { value: 'top-left', label: 'Top Left' },
+                      { value: 'center', label: 'Center' },
+                    ]}
+                  />
+                </div>
               </div>
             </div>
 
@@ -661,14 +676,16 @@ function StudioInner() {
                     className="col-span-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs font-mono"
                     placeholder="e.g. frame:MF-000001|recipient:client-a"
                   />
-                  <select
-                    value={forensicBitDepth}
-                    onChange={(e) => setForensicBitDepth(Number(e.target.value) as 1 | 2)}
-                    className="px-2 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-xs"
-                  >
-                    <option value={1}>1-bit LSB</option>
-                    <option value={2}>2-bit LSB</option>
-                  </select>
+                  <CustomSelect
+                    size="sm"
+                    searchable={false}
+                    value={String(forensicBitDepth)}
+                    onChange={(e: any) => setForensicBitDepth(Number(e?.target?.value ?? e ?? 1) as 1 | 2)}
+                    options={[
+                      { value: '1', label: '1-bit LSB' },
+                      { value: '2', label: '2-bit LSB' },
+                    ]}
+                  />
                 </div>
               )}
             </div>
@@ -843,19 +860,35 @@ function StudioInner() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-semibold text-zinc-500">Mode</label>
-                  <select value={bmMode} onChange={(e) => setBmMode(e.target.value as any)} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
-                    <option value="permute">permute (1-to-1 pixels)</option>
-                    <option value="bitplane">bitplane (MSB/LSB)</option>
-                    <option value="both">both (permute + bitplane)</option>
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      size="sm"
+                      searchable={false}
+                      value={bmMode}
+                      onChange={(e: any) => setBmMode((e?.target?.value ?? e ?? 'permute') as any)}
+                      options={[
+                        { value: 'permute', label: 'permute (1-to-1 pixels)' },
+                        { value: 'bitplane', label: 'bitplane (MSB/LSB)' },
+                        { value: 'both', label: 'both (permute + bitplane)' },
+                      ]}
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-zinc-500">Canvas Size</label>
-                  <select value={bmMaxSide} onChange={(e) => setBmMaxSide(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs">
-                    <option value={240}>240px (Fast)</option>
-                    <option value={320}>320px (Balanced)</option>
-                    <option value={480}>480px (HD)</option>
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      size="sm"
+                      searchable={false}
+                      value={String(bmMaxSide)}
+                      onChange={(e: any) => setBmMaxSide(Number(e?.target?.value ?? e ?? 320))}
+                      options={[
+                        { value: '240', label: '240px (Fast)' },
+                        { value: '320', label: '320px (Balanced)' },
+                        { value: '480', label: '480px (HD)' },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
 

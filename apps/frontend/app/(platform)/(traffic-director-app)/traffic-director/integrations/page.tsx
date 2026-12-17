@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 type ActiveTab = 'api_keys' | 'health_monitor' | 'team_rbac' | 'ecosystem';
 
@@ -352,15 +353,18 @@ export default function IntegrationsHubPage() {
               className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white"
             />
             <div className="flex gap-2">
-              <select
+              <CustomSelect
+                size="sm"
+                searchable={false}
+                className="w-40 shrink-0"
                 value={whChannel}
-                onChange={(e) => setWhChannel(e.target.value as any)}
-                className="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white"
-              >
-                <option value="webhook">JSON Webhook</option>
-                <option value="slack">Slack</option>
-                <option value="discord">Discord</option>
-              </select>
+                onChange={(e: any) => setWhChannel((e?.target?.value ?? e ?? 'webhook') as any)}
+                options={[
+                  { value: 'webhook', label: 'JSON Webhook' },
+                  { value: 'slack', label: 'Slack' },
+                  { value: 'discord', label: 'Discord' },
+                ]}
+              />
               <input
                 type="url"
                 value={whUrl}
@@ -401,15 +405,17 @@ export default function IntegrationsHubPage() {
               placeholder="buyer@agency.com"
               className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white"
             />
-            <select
+            <CustomSelect
+              size="sm"
+              searchable={false}
               value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as any)}
-              className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-white"
-            >
-              <option value="admin">Admin (Links, Rules, Team &amp; API Keys)</option>
-              <option value="buyer">Media Buyer (Links, Rules &amp; Analytics)</option>
-              <option value="analyst">Analyst (Read-Only Logs &amp; Monitor)</option>
-            </select>
+              onChange={(e: any) => setInviteRole((e?.target?.value ?? e ?? 'buyer') as any)}
+              options={[
+                { value: 'admin', label: 'Admin (Links, Rules, Team & API Keys)' },
+                { value: 'buyer', label: 'Media Buyer (Links, Rules & Analytics)' },
+                { value: 'analyst', label: 'Analyst (Read-Only Logs & Monitor)' },
+              ]}
+            />
             <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">
               Invite Member
             </button>

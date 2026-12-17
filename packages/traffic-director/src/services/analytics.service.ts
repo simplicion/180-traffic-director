@@ -373,7 +373,7 @@ export class TrafficAnalyticsService {
         ? mergeSessionJourneys(targetRow.sessionJourneyJson, sanitized, sanitized.visitSessionId)
         : targetRow.sessionJourneyJson;
 
-      return await db.trafficLog.update({
+      const updated = await db.trafficLog.update({
         where: { id: targetRow.id },
         data: {
           ...(params.visitSessionId ? { visitSessionId: params.visitSessionId } : {}),
@@ -382,6 +382,22 @@ export class TrafficAnalyticsService {
         },
         select: { id: true }
       });
+
+      // Backfill persistent first-party externalId onto recent same-visitor redirect rows
+      if (params.externalId && params.visitorHash) {
+        const halfHourAgo = new Date(Date.now() - 30 * 60 * 1000);
+        await db.trafficLog.updateMany({
+          where: {
+            linkId: params.linkId,
+            visitorHash: params.visitorHash,
+            externalId: null,
+            timestamp: { gte: halfHourAgo },
+          },
+          data: { externalId: params.externalId },
+        }).catch(() => {});
+      }
+
+      return updated;
     } catch (error: any) {
       StructuredLogger.error(
         'analytics.record_journey_failed',
@@ -1433,6 +1449,7 @@ export class TrafficAnalyticsService {
       page?: number; 
       limit?: number;
       cursor?: string;
+      useCursor?: boolean;
       direction?: 'forward' | 'backward';
       includeTotalCount?: boolean;
     } = {}
@@ -1530,11 +1547,12 @@ export class TrafficAnalyticsService {
       }
     };
 
-    if (options.cursor) {
+    if (options.cursor !== undefined || options.useCursor) {
+      const cursorLimit = Math.min(limit, 100);
       const result = await paginateWithCursor(db.trafficLog, {
         where,
-        cursor: options.cursor,
-        limit,
+        cursor: options.cursor || undefined,
+        limit: cursorLimit,
         direction: options.direction || 'forward',
         sortField: 'timestamp',
         sortOrder: 'desc',
@@ -1548,9 +1566,9 @@ export class TrafficAnalyticsService {
         total: result.pageInfo.totalCount,
         pagination: {
           page,
-          limit,
+          limit: cursorLimit,
           total: result.pageInfo.totalCount || 0,
-          totalPages: Math.ceil((result.pageInfo.totalCount || 0) / limit)
+          totalPages: Math.ceil((result.pageInfo.totalCount || 0) / cursorLimit)
         }
       };
     }
@@ -1662,6 +1680,381 @@ export class TrafficAnalyticsService {
           ratio: hits > 0 ? Math.round((filtered / hits) * 1000) / 10 : 0,
         };
       }),
+    };
+  }
+
+  /**
+   * Full Visitor Lifetime Dossier & Behavioral Journey Profile.
+   * Joins all matching TrafficLog visits (by visitorHash, externalId, visitSessionId, clickId)
+   * and matching TrafficPixelLog conversions strictly scoped to linkId + userId.
+   */
+  static async getVisitorLifetimeProfile(
+    userId: string | undefined,
+    linkId: string,
+    logId: string
+  ) {
+    const effectiveUserId = this.requireUserId(userId);
+    const selectedLog = await db.trafficLog.findFirst({
+      where: { id: logId, linkId, link: { userId: effectiveUserId } },
+      include: {
+        link: { select: { id: true, name: true, slug: true, fallbackUrl: true } }
+      }
+    });
+
+    if (!selectedLog) {
+      throw new Error('Traffic log record not found or unauthorized');
+    }
+
+    const buildVisitorOr = (rows: any[]) => {
+      const hashes = new Set<string>();
+      const externalIds = new Set<string>();
+      const sessionIds = new Set<string>();
+      const clickIds = new Set<string>();
+
+      for (const r of rows) {
+        if (typeof r?.visitorHash === 'string' && r.visitorHash.trim()) hashes.add(r.visitorHash.trim());
+        if (typeof r?.externalId === 'string' && r.externalId.trim()) externalIds.add(r.externalId.trim());
+        if (typeof r?.visitSessionId === 'string' && r.visitSessionId.trim()) sessionIds.add(r.visitSessionId.trim());
+        if (typeof r?.clickId === 'string' && r.clickId.trim()) clickIds.add(r.clickId.trim());
+      }
+
+      const orList: any[] = [];
+      if (hashes.size > 0) orList.push({ visitorHash: { in: Array.from(hashes).slice(0, 10) } });
+      if (externalIds.size > 0) orList.push({ externalId: { in: Array.from(externalIds).slice(0, 10) } });
+      if (sessionIds.size > 0) orList.push({ visitSessionId: { in: Array.from(sessionIds).slice(0, 25) } });
+      if (clickIds.size > 0) orList.push({ clickId: { in: Array.from(clickIds).slice(0, 10) } });
+      return orList;
+    };
+
+    let initialOr = buildVisitorOr([selectedLog]);
+    if (initialOr.length === 0) {
+      if (selectedLog.ipAddress && selectedLog.userAgent) {
+        initialOr = [{ ipAddress: selectedLog.ipAddress, userAgent: selectedLog.userAgent }];
+      } else {
+        initialOr = [{ id: selectedLog.id }];
+      }
+    }
+
+    const seedRows = (await db.trafficLog.findMany({
+      where: { linkId, link: { userId: effectiveUserId }, OR: initialOr },
+      orderBy: { timestamp: 'desc' },
+      take: 50,
+    })) || [selectedLog];
+
+    const expandedOr = buildVisitorOr([selectedLog, ...seedRows]);
+    const finalWhere = {
+      linkId,
+      link: { userId: effectiveUserId },
+      OR: expandedOr.length > 0 ? expandedOr : initialOr,
+    };
+
+    const [visitRowsRaw, totalVisitsRaw] = await Promise.all([
+      db.trafficLog.findMany({
+        where: finalWhere,
+        orderBy: { timestamp: 'desc' },
+        take: 100,
+      }),
+      typeof db.trafficLog.count === 'function'
+        ? db.trafficLog.count({ where: finalWhere })
+        : Promise.resolve(seedRows.length),
+    ]);
+
+    const visitRows: any[] = Array.isArray(visitRowsRaw) && visitRowsRaw.length > 0
+      ? visitRowsRaw
+      : (seedRows.length > 0 ? seedRows : [selectedLog]);
+
+    if (!visitRows.some((v) => v.id === selectedLog.id)) {
+      visitRows.unshift(selectedLog);
+    }
+
+    const totalVisits = Math.max(Number(totalVisitsRaw || 0), visitRows.length);
+    const chronoVisits = [...visitRows].sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+
+    let firstSeenAt = chronoVisits[0]?.timestamp || selectedLog.timestamp;
+    if (totalVisits > visitRows.length && typeof db.trafficLog.findFirst === 'function') {
+      const oldest = await db.trafficLog.findFirst({
+        where: finalWhere,
+        orderBy: { timestamp: 'asc' },
+        select: { timestamp: true },
+      });
+      if (oldest?.timestamp) firstSeenAt = oldest.timestamp;
+    }
+    const lastSeenAt = chronoVisits[chronoVisits.length - 1]?.timestamp || selectedLog.timestamp;
+
+    // Fetch matching pixel / CAPI conversions
+    const ipSet = new Set<string>();
+    const uaSet = new Set<string>();
+    const cidSet = new Set<string>();
+    for (const v of visitRows) {
+      if (typeof v.ipAddress === 'string' && v.ipAddress.trim() && v.ipAddress !== 'unknown') {
+        ipSet.add(v.ipAddress.trim());
+      }
+      if (typeof v.userAgent === 'string' && v.userAgent.trim()) {
+        uaSet.add(v.userAgent.trim());
+      }
+      if (typeof v.clickId === 'string' && v.clickId.trim()) {
+        cidSet.add(v.clickId.trim());
+      }
+    }
+
+    const pixelOr: any[] = [];
+    if (ipSet.size > 0) pixelOr.push({ ipAddress: { in: Array.from(ipSet).slice(0, 10) } });
+    for (const cid of Array.from(cidSet).slice(0, 5)) {
+      pixelOr.push({ fbc: { contains: cid } });
+    }
+
+    let pixelEvents: any[] = [];
+    if (pixelOr.length > 0 && db.trafficPixelLog?.findMany) {
+      const rawPixels = (await db.trafficPixelLog.findMany({
+        where: { linkId, OR: pixelOr },
+        orderBy: { timestamp: 'desc' },
+        take: 100,
+      })) || [];
+
+      const firstMs = new Date(firstSeenAt).getTime() - 120_000;
+      const lastMs = new Date(lastSeenAt).getTime() + 2 * 3600_000;
+      pixelEvents = rawPixels.filter((p: any) => {
+        if (p.fbc && Array.from(cidSet).some((cid) => String(p.fbc).includes(cid))) return true;
+        if (p.userAgent && uaSet.has(p.userAgent)) return true;
+        const tsMs = new Date(p.timestamp).getTime();
+        return Number.isFinite(tsMs) && tsMs >= firstMs && tsMs <= lastMs;
+      });
+    }
+
+    // Aggregate behavioral journeys across distinct sessions
+    const fallbackUrl = selectedLog.link?.fallbackUrl || '';
+    const sessionBucket = new Map<string, any>();
+    const allScrollStops: any[] = [];
+    const allCtaClicks: any[] = [];
+    const allOutboundClicks: any[] = [];
+    const allFormInteractions: any[] = [];
+    const timelineItems: any[] = [];
+
+    const channelsSeen = new Set<string>();
+    const ipsSeen = new Set<string>();
+    const geosSeen = new Set<string>();
+    const ispsSeen = new Set<string>();
+    const devicesSeen = new Set<string>();
+    const gatewaysSeen = new Set<string>();
+    const externalIdsSeen = new Set<string>();
+    const clickIdsSeenMap = new Map<string, { type: string; value: string }>();
+
+    let offerVisits = 0;
+    let safeVisits = 0;
+    let botHits = 0;
+    let maxScrollDepthPct = 0;
+
+    for (const v of chronoVisits) {
+      const isTarget =
+        v.decision === 'target' ||
+        (!v.actionType && v.destinationUrl !== fallbackUrl && !v.isBot);
+      if (v.isBot) botHits++;
+      if (isTarget) offerVisits++;
+      else safeVisits++;
+
+      if (v.trafficChannel) channelsSeen.add(v.trafficChannel);
+      if (v.ipAddress) ipsSeen.add(v.ipAddress);
+      const geoLabel = [v.city && v.city !== 'Unknown' ? v.city : '', v.region || '', v.country || '']
+        .filter(Boolean)
+        .join(', ');
+      if (geoLabel) geosSeen.add(geoLabel);
+      if (v.isp || v.asnOrg) ispsSeen.add(v.isp || v.asnOrg);
+      const devLabel = [v.deviceBrand || '', v.deviceType || '', v.os || '', v.browser || '']
+        .filter(Boolean)
+        .join(' · ');
+      if (devLabel) devicesSeen.add(devLabel);
+      if (v.integrationMethod) gatewaysSeen.add(v.integrationMethod);
+      if (v.externalId) externalIdsSeen.add(v.externalId);
+      if (v.clickIdType || v.clickId) {
+        const key = `${v.clickIdType || 'click'}:${v.clickId || 'present'}`;
+        clickIdsSeenMap.set(key, { type: v.clickIdType || 'click_id', value: v.clickId || 'present' });
+      }
+
+      timelineItems.push({
+        type: 'visit',
+        label: `${isTarget ? 'Target Offer Routed' : 'Safe Page Served'} (${v.integrationMethod || 'direct_route'})`,
+        detail: `${v.trafficChannel || 'Direct'} · ${v.ipAddress || '—'}${geoLabel ? ` · ${geoLabel}` : ''} → ${v.destinationUrl}`,
+        ts: new Date(v.timestamp).toISOString(),
+        sourceLogId: v.id,
+      });
+
+      const sanitized = v.sessionJourneyJson
+        ? sanitizeJourneyPayload(v.sessionJourneyJson, v.visitSessionId || v.id)
+        : null;
+
+      if (sanitized) {
+        const bucketKey = v.visitSessionId || v.id;
+        const prev = sessionBucket.get(bucketKey);
+        if (!prev) {
+          sessionBucket.set(bucketKey, sanitized);
+        } else {
+          sessionBucket.set(
+            bucketKey,
+            mergeSessionJourneys(prev, sanitized, bucketKey) || sanitized
+          );
+        }
+
+        if (sanitized.maxScrollDepthPct > maxScrollDepthPct) {
+          maxScrollDepthPct = sanitized.maxScrollDepthPct;
+        }
+      }
+    }
+
+    let totalActiveDwellMs = 0;
+    let totalPageMs = 0;
+    let totalScrollUp = 0;
+    let totalScrollDown = 0;
+    let totalScrollEvents = 0;
+    let totalCopies = 0;
+    let totalIdleCount = 0;
+
+    for (const s of sessionBucket.values()) {
+      totalActiveDwellMs += Number(s.activeDwellMs || 0);
+      totalPageMs += Number(s.totalPageMs || 0);
+      totalScrollUp += Number(s.scrollUpCount || 0);
+      totalScrollDown += Number(s.scrollDownCount || 0);
+      totalScrollEvents += Number(s.totalScrollEvents || 0);
+      totalCopies += Number(s.copyCount || 0);
+      totalIdleCount += Number(s.idleCount || 0);
+      if (Array.isArray(s.scrollStops)) allScrollStops.push(...s.scrollStops);
+      if (Array.isArray(s.ctaClicks)) allCtaClicks.push(...s.ctaClicks);
+      if (Array.isArray(s.outboundClicks)) allOutboundClicks.push(...s.outboundClicks);
+      if (Array.isArray(s.formInteractions)) allFormInteractions.push(...s.formInteractions);
+      if (Array.isArray(s.timeline)) timelineItems.push(...s.timeline);
+    }
+
+    for (const px of pixelEvents) {
+      timelineItems.push({
+        type: 'conversion',
+        label: `Pixel / CAPI: ${px.eventName} (${px.platform || 'meta'})`,
+        detail: `Browser: ${px.browserFired ? 'Fired' : 'No'} · CAPI: ${px.capiFired ? (px.capiStatus || 'Sent') : 'Skipped'}${px.capiLatencyMs ? ` (${px.capiLatencyMs}ms)` : ''}`,
+        ts: new Date(px.timestamp).toISOString(),
+        pixelEventId: px.eventId,
+      });
+    }
+
+    // Deduplicate timeline items & sort chronologically ascending
+    const timelineDedup = new Map<string, any>();
+    for (const ev of timelineItems) {
+      const key = `${ev.type}|${ev.ts}|${ev.label}|${ev.detail || ''}`;
+      if (!timelineDedup.has(key)) {
+        timelineDedup.set(key, ev);
+      }
+    }
+    const sortedTimeline = Array.from(timelineDedup.values())
+      .sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime())
+      .slice(-250);
+
+    // Deduplicate scroll stops & form interactions
+    const dedupList = <T extends { ts?: string }>(items: T[], maxItems: number): T[] => {
+      const seen = new Set<string>();
+      const out: T[] = [];
+      for (const item of items) {
+        const key = `${item.ts || ''}|${JSON.stringify(item)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(item);
+      }
+      return out.slice(-maxItems);
+    };
+
+    const hydratedSelectedJourney =
+      (selectedLog.visitSessionId ? sessionBucket.get(selectedLog.visitSessionId) : null) ||
+      sessionBucket.get(selectedLog.id) ||
+      sanitizeJourneyPayload(selectedLog.sessionJourneyJson, selectedLog.visitSessionId || selectedLog.id) ||
+      null;
+
+    return {
+      selectedLog: {
+        ...selectedLog,
+        ...(hydratedSelectedJourney ? { sessionJourneyJson: hydratedSelectedJourney } : {}),
+      },
+      lifetime: {
+        firstSeenAt,
+        lastSeenAt,
+        totalVisits,
+        loadedVisits: visitRows.length,
+        offerVisits,
+        safeVisits,
+        botHits,
+        conversionsCount: pixelEvents.length,
+        capiDispatchedCount: pixelEvents.filter((p) => p.capiFired).length,
+        totalActiveDwellMs,
+        totalPageMs,
+        maxScrollDepthPct,
+        totalScrollUp,
+        totalScrollDown,
+        totalScrollEvents,
+        totalCopies,
+        totalIdleCount,
+        ipsSeen: Array.from(ipsSeen),
+        geosSeen: Array.from(geosSeen),
+        ispsSeen: Array.from(ispsSeen),
+        devicesSeen: Array.from(devicesSeen),
+        channelsSeen: Array.from(channelsSeen),
+        gatewaysSeen: Array.from(gatewaysSeen),
+        externalIdsSeen: Array.from(externalIdsSeen),
+        clickIdsSeen: Array.from(clickIdsSeenMap.values()),
+        scrollStops: dedupList(allScrollStops, 50),
+        ctaClicks: dedupList(allCtaClicks, 50),
+        outboundClicks: dedupList(allOutboundClicks, 50),
+        formInteractions: dedupList(allFormInteractions, 40),
+        timeline: sortedTimeline,
+      },
+      visits: visitRows.map((v) => {
+        const isTarget =
+          v.decision === 'target' ||
+          (!v.actionType && v.destinationUrl !== fallbackUrl && !v.isBot);
+        const j = v.sessionJourneyJson
+          ? sanitizeJourneyPayload(v.sessionJourneyJson, v.visitSessionId || v.id)
+          : null;
+        return {
+          id: v.id,
+          timestamp: v.timestamp,
+          decision: isTarget ? 'target' : 'safe',
+          actionType: v.actionType,
+          integrationMethod: v.integrationMethod,
+          trafficChannel: v.trafficChannel,
+          clickIdType: v.clickIdType,
+          clickId: v.clickId,
+          ipAddress: v.ipAddress,
+          country: v.country,
+          region: v.region,
+          city: v.city,
+          isp: v.isp || v.asnOrg,
+          deviceType: v.deviceType,
+          os: v.os,
+          browser: v.browser,
+          matchedRuleName: v.matchedRuleName,
+          destinationUrl: v.destinationUrl,
+          fraudScore: v.fraudScore,
+          latencyMs: v.latencyMs,
+          visitSessionId: v.visitSessionId,
+          externalId: v.externalId,
+          hasJourney: Boolean(j),
+          maxScrollDepthPct: j?.maxScrollDepthPct ?? 0,
+          activeDwellMs: j?.activeDwellMs ?? 0,
+          formsCount: Array.isArray(j?.formInteractions) ? j.formInteractions.length : 0,
+        };
+      }),
+      pixelEvents: pixelEvents.map((p) => ({
+        id: p.id,
+        timestamp: p.timestamp,
+        platform: p.platform,
+        pixelId: p.pixelId,
+        eventId: p.eventId,
+        eventName: p.eventName,
+        deliverySource: p.deliverySource,
+        browserFired: Boolean(p.browserFired),
+        capiFired: Boolean(p.capiFired),
+        capiStatus: p.capiStatus,
+        capiLatencyMs: p.capiLatencyMs,
+        isBotFiltered: Boolean(p.isBotFiltered),
+        fbp: p.fbp,
+        fbc: p.fbc,
+      })),
     };
   }
 }
