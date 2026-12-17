@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { Lock } from 'lucide-react';
 import { Button } from './Button';
-import Link from 'next/link';
 
 export interface FeatureLockProps {
     title?: string;
@@ -64,11 +63,11 @@ export function FeatureLock({
                     </p>
                     {actionHref && actionText && (
                         <div className="mt-6">
-                            <Link href={actionHref}>
+                            <a href={actionHref}>
                                 <Button variant="default" className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 shadow-sm shadow-indigo-200 dark:shadow-none transition-all hover:scale-105">
                                     {actionText}
                                 </Button>
-                            </Link>
+                            </a>
                         </div>
                     )}
                 </div>

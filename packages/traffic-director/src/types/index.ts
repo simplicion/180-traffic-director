@@ -30,8 +30,18 @@ export type ConditionType =
   | 'fraud_score'        // weighted 0-100 risk score
   | 'sec_fetch_site'     // cross-site, same-origin, same-site, none
   | 'utm_source'
+  | 'utm_medium'
   | 'utm_campaign'
-  | 'referrer_domain';
+  | 'utm_content'
+  | 'utm_term'
+  | 'utm_id'
+  | 'custom_utm'
+  | 'device_brand'
+  | 'connection_type'
+  | 'referrer_domain'
+  | 'ip_clicks_1m'
+  | 'ip_clicks_24h'
+  | 'subnet_clicks_1m';
 
 export type ConditionOperator = 
   | 'equals' 
@@ -65,6 +75,7 @@ export interface ExtractedSignals {
   clientTimezone?: string;
   hasTimezoneDelta?: boolean;
   deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown';
+  deviceBrand?: string;
   os: string;
   browser: string;
   userAgent: string;
@@ -79,6 +90,7 @@ export interface ExtractedSignals {
   isp?: string;
   language: string;
   networkType: 'residential' | 'datacenter' | 'cellular' | 'vpn' | 'unknown';
+  connectionType?: string;
   asn?: string;
   asnOrg?: string;
   touchPoints?: number;
@@ -94,6 +106,30 @@ export interface ExtractedSignals {
   entryDomain?: string;
   requestPath?: string;
   integrationMethod?: string;
+  requestType?: string;
+  ipClicks1m?: number;
+  ipClicks24h?: number;
+  subnetClicks1m?: number;
+  linkGraceCount?: number;
+  velocityBurst?: boolean;
+  networkIntelligence?: {
+    ip: string;
+    ipVersion: 4 | 6 | null;
+    specialRange: string | null;
+    asn?: number;
+    organization?: string;
+    isp?: string;
+    connectionType: string;
+    hosting: boolean | null;
+    vpn: boolean | null;
+    tor: boolean | null;
+    proxy: boolean | null;
+    residentialProxy: boolean | null;
+    confidence: number;
+    sources: string[];
+    datasetVersion: string;
+    observedAt: string;
+  };
   headers: Record<string, string | string[] | undefined>;
   queryParams: Record<string, any>;
   timestamp: Date;
@@ -108,21 +144,57 @@ export type TrafficActionType =
   | 'proxy_target_offer'
   | 'js_replace';
 
+export interface TrafficAssessment {
+  assessmentId: string;
+  classification: 'human_likely' | 'automated_likely' | 'suspicious' | 'unknown';
+  riskScore: number;
+  confidence: number;
+  signals: {
+    network: number;
+    request: number;
+    behavior: number;
+    security: number;
+  };
+  reasons: string[];
+  assessedAt: string;
+  modelVersion: string;
+  datasetVersion: string;
+}
+
+export interface FilterEvaluationRecord {
+  name: string;
+  status: 'pass' | 'fail' | 'skip';
+  detail?: string;
+}
+
 export interface EvaluationResult {
   matchedRuleId: string | null;
   matchedRuleName: string | null;
   destinationUrl: string;
   actionType: TrafficActionType;
+  targetSourceMode?: 'url' | 'local_file' | 'hosted_html';
+  targetLocalPath?: string | null;
+  targetHtml?: string | null;
+  targetHostedUrl?: string;
+  defaultAction?: 'route_safe' | 'route_target' | 'block_403';
+  responseStatus?: number;
   isFallback: boolean;
   evaluationLatencyMs: number;
   signals: ExtractedSignals;
   warmupBlocked?: boolean;
+  graceAllowed?: boolean;
   datacenterBlocked?: boolean;
   rampUpApplied?: boolean;
   threatBlocked?: boolean;
   threatReason?: string;
   threatFeedMatched?: string;
   safePageHostedUrl?: string;
+  filterPassedCount?: number;
+  filterTotalCount?: number;
+  filterSummary?: string;
+  filterEvaluations?: FilterEvaluationRecord[];
+  assessment?: TrafficAssessment;
+  warnings?: string[];
 }
 
 export interface LinkThreatFeedsConfig {
@@ -182,6 +254,22 @@ export interface CreateTrafficLinkDTO {
   safePageLocalPath?: string | null;
   reviewMode?: boolean;
   safePageHtml?: string | null;
+  flowLabel?: string | null;
+  purposeDescription?: string | null;
+  trafficSourcePreset?: string;
+  defaultAction?: 'route_safe' | 'route_target' | 'block_403';
+  blockIpv6?: boolean;
+  blockWithoutIsp?: boolean;
+  blockBlankReferrer?: boolean;
+  blockUnknownBot?: boolean;
+  timezoneMismatchFlag?: boolean;
+  underAttackMode?: boolean;
+  gracePeriodClicks?: number;
+  gracePeriodMode?: 'safe_first' | 'allow_before_filter';
+  referrerFilterMode?: 'disabled' | 'allow_only' | 'block_listed';
+  referrerDomains?: string[];
+  requiredUtmKeys?: string[];
+  filterListIds?: string[];
   threatFeeds?: LinkThreatFeedsConfig | Record<string, boolean>;
   customThreatList?: CustomThreatEntry[];
 }
@@ -204,6 +292,22 @@ export interface UpdateTrafficLinkDTO {
   safePageLocalPath?: string | null;
   reviewMode?: boolean;
   safePageHtml?: string | null;
+  flowLabel?: string | null;
+  purposeDescription?: string | null;
+  trafficSourcePreset?: string;
+  defaultAction?: 'route_safe' | 'route_target' | 'block_403';
+  blockIpv6?: boolean;
+  blockWithoutIsp?: boolean;
+  blockBlankReferrer?: boolean;
+  blockUnknownBot?: boolean;
+  timezoneMismatchFlag?: boolean;
+  underAttackMode?: boolean;
+  gracePeriodClicks?: number;
+  gracePeriodMode?: 'safe_first' | 'allow_before_filter';
+  referrerFilterMode?: 'disabled' | 'allow_only' | 'block_listed';
+  referrerDomains?: string[];
+  requiredUtmKeys?: string[];
+  filterListIds?: string[];
   threatFeeds?: LinkThreatFeedsConfig | Record<string, boolean>;
   customThreatList?: CustomThreatEntry[];
 }
@@ -214,6 +318,10 @@ export interface CreateTrafficRuleDTO {
   priority?: number;
   destinationUrl: string;
   actionType?: TrafficActionType;
+  targetSourceMode?: 'url' | 'local_file' | 'hosted_html';
+  targetLocalPath?: string | null;
+  targetHtml?: string | null;
+  splitGroup?: string | null;
   conditions: RuleCondition[];
   weight?: number;
   isActive?: boolean;
@@ -224,6 +332,10 @@ export interface UpdateTrafficRuleDTO {
   priority?: number;
   destinationUrl?: string;
   actionType?: TrafficActionType;
+  targetSourceMode?: 'url' | 'local_file' | 'hosted_html';
+  targetLocalPath?: string | null;
+  targetHtml?: string | null;
+  splitGroup?: string | null;
   conditions?: RuleCondition[];
   weight?: number;
   isActive?: boolean;

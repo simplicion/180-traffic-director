@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { DeveloperApiKeyService, DeveloperApiScope } from '@workspace/traffic-director';
 import { getJwtSecret } from '../config/secrets';
 
 export interface AuthenticatedUser {
@@ -40,6 +41,34 @@ export async function protect(req: any, res: Response, next: NextFunction) {
         success: false, 
         error: 'Authentication required. Missing Bearer token.' 
       });
+    }
+
+    // Scoped machine-to-machine API Key authentication (`td_live_...`)
+    if (DeveloperApiKeyService.isApiKeyFormat(token)) {
+      const apiKeyAuth = await DeveloperApiKeyService.authenticate(token);
+      if (!apiKeyAuth) {
+        return res.status(401).json({
+          success: false,
+          error: 'Invalid or revoked API key.',
+        });
+      }
+      req.user = {
+        id: apiKeyAuth.userId,
+        userId: apiKeyAuth.userId,
+        sub: apiKeyAuth.userId,
+        email: '',
+        name: 'API Key Client',
+        role: 'api_key',
+      };
+      req.userId = apiKeyAuth.userId;
+      req.apiKeyScopes = apiKeyAuth.scopes;
+      req.authType = 'api_key';
+      try {
+        const { requestContext } = require('@workspace/db');
+        return requestContext.run({ userId: apiKeyAuth.userId }, () => next());
+      } catch (_) {
+        return next();
+      }
     }
 
     let decoded: any = null;
@@ -113,4 +142,24 @@ export async function protect(req: any, res: Response, next: NextFunction) {
       error: 'Authentication verification failure.' 
     });
   }
+}
+
+/**
+ * Enforces API key scope boundaries when authenticated via `td_live_...` tokens.
+ * Interactive JWT user sessions retain full dashboard access.
+ */
+export function requireScope(requiredScope: DeveloperApiScope) {
+  return (req: any, res: Response, next: NextFunction) => {
+    if (req.authType !== 'api_key') {
+      return next();
+    }
+    const scopes: string[] = Array.isArray(req.apiKeyScopes) ? req.apiKeyScopes : [];
+    if (!scopes.includes(requiredScope)) {
+      return res.status(403).json({
+        success: false,
+        error: `Forbidden: API key is missing required scope '${requiredScope}'.`,
+      });
+    }
+    return next();
+  };
 }

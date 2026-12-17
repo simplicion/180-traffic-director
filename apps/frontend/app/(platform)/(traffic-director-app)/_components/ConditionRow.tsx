@@ -3,14 +3,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Trash2, Edit3, List, Key, Check, 
-  ChevronDown, X, Search, Layers, CheckSquare, Square 
+  ChevronDown, X, Search, Layers, CheckSquare, Square, MapPin 
 } from 'lucide-react';
+import api from '@/lib/api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import {
   CONDITION_TYPE_OPTIONS,
   OPERATOR_OPTIONS,
   hasPresetOptions,
-  getPresetsForType
+  getPresetsForType,
+  type PresetOption
 } from './TargetingSignalPresets';
 
 export interface ConditionItem {
@@ -36,7 +38,11 @@ export default function ConditionRow({
   onRemove
 }: ConditionRowProps) {
   const isPresetSupported = hasPresetOptions(condition.type);
-  const presets = getPresetsForType(condition.type);
+  const staticPresets = getPresetsForType(condition.type);
+  const [remotePresets, setRemotePresets] = useState<PresetOption[]>([]);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+
+  const presets = remotePresets.length > 0 ? remotePresets : staticPresets;
 
   // Parse comma-separated values for multi-selection
   const rawValue = condition.value || '';
@@ -58,6 +64,10 @@ export default function ConditionRow({
   const [isMultiDropdownOpen, setIsMultiDropdownOpen] = useState(false);
   const [multiSearch, setMultiSearch] = useState('');
   const multiDropdownRef = useRef<HTMLDivElement>(null);
+  const [osmOpen, setOsmOpen] = useState(false);
+  const [osmQuery, setOsmQuery] = useState('');
+  const [osmResults, setOsmResults] = useState<PresetOption[]>([]);
+  const [osmLoading, setOsmLoading] = useState(false);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -69,9 +79,102 @@ export default function ConditionRow({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const catalogFieldMap: Record<string, string> = {
+      geo_country: 'countries',
+      geo_timezone: 'timezones',
+      language: 'languages',
+      browser: 'browsers',
+      os: 'os',
+      device_brand: 'deviceBrands',
+      connection_type: 'connectionTypes',
+    };
+    const field = catalogFieldMap[condition.type];
+    if (!field) {
+      setRemotePresets([]);
+      return;
+    }
+    api.get('/api/v1/traffic-director/catalog/options')
+      .then((res) => {
+        if (!active) return;
+        const arr = res.data?.data?.[field];
+        if (Array.isArray(arr) && arr.length > 0) {
+          setRemotePresets(arr);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [condition.type]);
+
+  useEffect(() => {
+    if (condition.type !== 'geo_city' && condition.type !== 'geo_region') return;
+    if (!isMultiDropdownOpen || multiSearch.trim().length < 2) return;
+    let active = true;
+    setRemoteLoading(true);
+    const timer = setTimeout(() => {
+      const geoType = condition.type === 'geo_region' ? 'region' : 'city';
+      api.get('/api/v1/traffic-director/catalog/geo', {
+        params: { type: geoType, q: multiSearch.trim(), limit: 60 },
+      })
+        .then((res) => {
+          if (!active) return;
+          const items = res.data?.data?.items;
+          if (Array.isArray(items)) {
+            setRemotePresets(items);
+          }
+        })
+        .catch(() => {})
+        .finally(() => { if (active) setRemoteLoading(false); });
+    }, 220);
+    return () => { active = false; clearTimeout(timer); };
+  }, [condition.type, isMultiDropdownOpen, multiSearch]);
+
+  useEffect(() => {
+    if (condition.type !== 'geo_city' && condition.type !== 'geo_postal_code') return;
+    if (!osmOpen || osmQuery.trim().length < 3) {
+      setOsmResults([]);
+      return;
+    }
+    let active = true;
+    setOsmLoading(true);
+    const timer = setTimeout(() => {
+      api.get('/api/v1/traffic-director/catalog/osm-places', {
+        params: { q: osmQuery.trim(), limit: 8 },
+      })
+        .then((res) => {
+          if (!active) return;
+          const items = res.data?.data?.items;
+          setOsmResults(Array.isArray(items) ? items : []);
+        })
+        .catch(() => {
+          if (active) setOsmResults([]);
+        })
+        .finally(() => {
+          if (active) setOsmLoading(false);
+        });
+    }, 450);
+    return () => { active = false; clearTimeout(timer); };
+  }, [condition.type, osmOpen, osmQuery]);
+
+  const handleOsmSelect = (item: PresetOption) => {
+    const resolved =
+      condition.type === 'geo_postal_code'
+        ? (item.meta?.postcode || item.value)
+        : (item.meta?.city || item.value);
+    if (!resolved) return;
+    if (mode === 'multi' || selectedValues.length > 0) {
+      const next = selectedValues.includes(resolved) ? selectedValues : [...selectedValues, resolved];
+      onUpdate(index, 'value', next.join(','));
+    } else {
+      onUpdate(index, 'value', resolved);
+      setMode('custom');
+    }
+  };
+
   const handleTypeChange = (newType: string) => {
     onUpdate(index, 'type', newType);
-    if (newType === 'header' || newType === 'query_param') {
+    if (newType === 'header' || newType === 'query_param' || newType === 'custom_utm') {
       onUpdate(index, 'key', condition.key || '');
     }
     const newPresets = getPresetsForType(newType);
@@ -137,6 +240,7 @@ export default function ConditionRow({
   );
 
   const quickGeos = [
+    { label: 'Tier-1 Top 5', val: 'US,GB,CA,AU,DE' },
     { label: 'US', val: 'US' },
     { label: 'IN', val: 'IN' },
     { label: 'GB', val: 'GB' },
@@ -226,24 +330,34 @@ export default function ConditionRow({
         </div>
       </div>
 
-      {/* Header / Query Param Key Input */}
-      {(condition.type === 'header' || condition.type === 'query_param') && (
+      {/* Header / Query Param / Custom UTM Key Input */}
+      {(condition.type === 'header' || condition.type === 'query_param' || condition.type === 'custom_utm') && (
         <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900/60 border border-gray-200/80 dark:border-white/10 space-y-1.5">
           <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-700 dark:text-gray-300">
             <Key className="w-3.5 h-3.5 text-purple-500" />
-            <span>{condition.type === 'header' ? 'HTTP Header Key Name' : 'URL Query Parameter Key'}</span>
+            <span>
+              {condition.type === 'header'
+                ? 'HTTP Header Key Name'
+                : condition.type === 'custom_utm'
+                  ? 'Custom UTM / Tracking Parameter Key'
+                  : 'URL Query Parameter Key'}
+            </span>
           </label>
           <input
             type="text"
-            placeholder={condition.type === 'header' ? 'e.g. X-Custom-Header, CF-Ray, Authorization' : 'e.g. utm_source, fbclid, gclid, aff_id'}
+            placeholder={
+              condition.type === 'header'
+                ? 'e.g. X-Custom-Header, CF-Ray, Authorization'
+                : 'e.g. utm_id, utm_source_platform, utm_content, fbclid, subid, aff_id'
+            }
             value={condition.key || ''}
             onChange={(e) => onUpdate(index, 'key', e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-xs text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-purple-500 focus:outline-none"
           />
-          {condition.type === 'query_param' && (
+          {(condition.type === 'query_param' || condition.type === 'custom_utm') && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <span className="text-[10px] text-gray-400">Quick keys:</span>
-              {['utm_source', 'utm_campaign', 'fbclid', 'gclid', 'ttclid', 'subid', 'aff_id'].map(k => (
+              {['utm_id', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', 'ttclid', 'msclkid', 'sub1', 'aff_id'].map(k => (
                 <button
                   key={k}
                   type="button"
@@ -412,7 +526,9 @@ export default function ConditionRow({
 
                 {/* Options List */}
                 <div className="overflow-y-auto p-1 space-y-0.5 flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                  {filteredPresets.length === 0 ? (
+                  {remoteLoading ? (
+                    <p className="text-center py-4 text-xs text-purple-500">Searching global geo catalog...</p>
+                  ) : filteredPresets.length === 0 ? (
                     <div className="p-4 text-center text-xs text-gray-400">
                       No matching options found
                     </div>
@@ -464,7 +580,7 @@ export default function ConditionRow({
                 value: p.value,
                 label: p.badge ? `${p.label} [${p.badge}]` : p.label
               })),
-              { value: '__multi_mode__,', label: 'Switch to Multi-Select Mode...' },
+              { value: '__multi_mode__', label: 'Switch to Multi-Select Mode...' },
               { value: '__custom_mode__', label: 'Enter Custom / Freeform Value...' }
             ]}
           />
@@ -671,6 +787,53 @@ export default function ConditionRow({
         )}
 
         {/* Helpful Tips */}
+        {(condition.type === 'geo_city' || condition.type === 'geo_postal_code') && (
+          <div className="pt-1 space-y-2">
+            <button
+              type="button"
+              onClick={() => setOsmOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>{osmOpen ? 'Hide Street / Locality Lookup (OSM)' : 'Street / Neighborhood / PIN Lookup (Cached OSM)'}</span>
+            </button>
+            {osmOpen && (
+              <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-900/70 border border-gray-200/80 dark:border-zinc-800 space-y-2">
+                <input
+                  type="text"
+                  value={osmQuery}
+                  onChange={(e) => setOsmQuery(e.target.value)}
+                  placeholder="Type 3+ chars (e.g. Connaught Place Delhi, Canary Wharf, Beverly Hills)..."
+                  className="w-full px-3 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+                {osmLoading ? (
+                  <p className="text-[11px] text-purple-500">Querying cached OpenStreetMap Photon index...</p>
+                ) : osmResults.length > 0 ? (
+                  <div className="max-h-36 overflow-y-auto space-y-1">
+                    {osmResults.map((place, idx) => (
+                      <button
+                        key={`${place.value}-${idx}`}
+                        type="button"
+                        onClick={() => handleOsmSelect(place)}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] bg-white dark:bg-gray-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 border border-gray-200/60 dark:border-zinc-800 flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="truncate text-gray-800 dark:text-gray-200">{place.label}</span>
+                        <span className="shrink-0 font-mono text-[10px] text-purple-600 dark:text-purple-400">
+                          {condition.type === 'geo_postal_code'
+                            ? (place.meta?.postcode || place.value)
+                            : (place.meta?.city || place.value)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : osmQuery.trim().length >= 3 ? (
+                  <p className="text-[11px] text-gray-400">No places returned (rate-limited to 1 req/sec or unreachable offline).</p>
+                ) : null}
+              </div>
+            )}
+          </div>
+        )}
+
         {condition.type === 'geo_postal_code' && (
           <p className="text-[11px] text-gray-500 dark:text-gray-400">
             Tip: Use <code className="text-purple-600 dark:text-purple-400 font-semibold">in</code> with comma-separated PINs (<code className="font-mono">110001, 560001</code>), numeric ranges (<code className="font-mono">110001-110099</code>), or prefixes (<code className="font-mono">1100*</code>).

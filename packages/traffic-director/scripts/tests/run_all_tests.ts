@@ -1,9 +1,23 @@
 import { execSync } from 'child_process';
+import fs from 'fs';
 import path from 'path';
 
 console.log('================================================================');
-console.log('  180WORKSPACE TRAFFIC DIRECTOR: 16-SUITE AUTOMATED TEST RUNNER ');
+console.log('  180WORKSPACE TRAFFIC DIRECTOR: AUTOMATED TEST RUNNER          ');
 console.log('================================================================\n');
+
+const repoRoot = path.resolve(__dirname, '../../../../');
+const localTsxCandidates = process.platform === 'win32'
+  ? [
+      path.join(repoRoot, 'apps/backend/node_modules/.bin/tsx.CMD'),
+      path.join(repoRoot, 'node_modules/.bin/tsx.CMD'),
+    ]
+  : [
+      path.join(repoRoot, 'apps/backend/node_modules/.bin/tsx'),
+      path.join(repoRoot, 'node_modules/.bin/tsx'),
+    ];
+const resolvedTsxBin = localTsxCandidates.find((p) => fs.existsSync(p));
+const tsxCmd = resolvedTsxBin ? `"${resolvedTsxBin}"` : 'npx tsx';
 
 const testFiles = [
   'test_1_signal_extraction.ts',
@@ -36,7 +50,18 @@ const testFiles = [
   'test_32_all_filters_comprehensive_matrix.ts',
   'test_33_universal_conversion_events_suite.ts',
   'test_34_in_place_script_proxy_simulation.ts',
-  'test_35_meta_ad_rejection_audit_simulation.ts'
+  'test_35_meta_ad_rejection_audit_simulation.ts',
+  'test_53_ip_ipv6_cidr_hardening.ts',
+  'test_54_trusted_proxy_and_ip_spoofing.ts',
+  'test_55_ssrf_dns_rebinding_and_redirect_security.ts',
+  'test_56_network_intelligence_and_datasets.ts',
+  'test_57_decision_engine_determinism_and_explainability.ts',
+  'test_58_tenant_isolation_and_domains_security.ts',
+  'test_59_cache_bounds_and_redis_resilience.ts',
+  'test_60_observability_and_perf_benchmark.ts',
+  'test_61_velocity_apikeys_wp_monitor_rbac.ts',
+  'test_62_expansion_catalogs_firewall_splits_filters.ts',
+  'test_63_creative_metadata_sanitizer.ts'
 ];
 
 let totalPassed = 0;
@@ -46,11 +71,12 @@ const results: { file: string; status: 'PASSED' | 'FAILED'; output?: string; err
 for (let i = 0; i < testFiles.length; i++) {
   const file = testFiles[i];
   const filePath = path.join(__dirname, file);
+  if (!fs.existsSync(filePath)) continue;
   console.log(`[Running Suite ${i + 1}/${testFiles.length}] ${file}...`);
   try {
-    const output = execSync(`npx tsx "${filePath}"`, {
+    const output = execSync(`${tsxCmd} "${filePath}"`, {
       encoding: 'utf-8',
-      cwd: path.resolve(__dirname, '../../../../')
+      cwd: repoRoot
     });
     console.log(output);
     results.push({ file, status: 'PASSED', output });

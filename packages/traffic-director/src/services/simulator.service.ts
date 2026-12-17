@@ -31,15 +31,16 @@ const db = prisma as any;
 
 export class TrafficSimulatorService {
   private static resolveUserId(providedUserId?: string): string | undefined {
-    return providedUserId || requestContext.getStore()?.userId;
+    const id = providedUserId || requestContext.getStore()?.userId;
+    return typeof id === 'string' && id.trim() ? id.trim() : undefined;
   }
 
   static async simulate(userId: string | undefined, input: SimulationInput) {
     const effectiveUserId = this.resolveUserId(userId);
-    const where: any = { id: input.linkId };
-    if (effectiveUserId) {
-      where.userId = effectiveUserId;
+    if (!effectiveUserId) {
+      throw new Error('Unauthorized: userId is required');
     }
+    const where: any = { id: input.linkId, userId: effectiveUserId };
 
     const link = await db.trafficLink.findFirst({
       where,

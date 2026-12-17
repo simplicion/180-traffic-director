@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { Reader } from 'mmdb-lib';
+import { isInternalOrNonRoutableIp, normalizeIpAddress } from '../utils/ip-address';
+import { DatasetManagerService } from './dataset-manager.service';
 
 export interface IpIntelligenceResult {
   ip: string;
@@ -27,13 +29,22 @@ export class IpIntelligenceService {
   private static asnReader: Reader<any> | null = null;
   private static countryReader: Reader<any> | null = null;
   private static initialized = false;
+  private static datasetVersion = 'mmdb-uninitialized';
 
-  private static findMmdbPath(pkgName: string): string | null {
+  static getDatasetVersion(): string {
+    this.ensureInitialized();
+    return this.datasetVersion;
+  }
+
+  private static findMmdbInfo(pkgName: string): { mmdbPath: string; version: string } | null {
     try {
       const pkgJsonPath = require.resolve(`${pkgName}/package.json`);
+      const pkgMeta = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
       const pkgDir = path.dirname(pkgJsonPath);
       const mmdbFile = fs.readdirSync(pkgDir).find((f) => f.endsWith('.mmdb'));
-      return mmdbFile ? path.join(pkgDir, mmdbFile) : null;
+      return mmdbFile
+        ? { mmdbPath: path.join(pkgDir, mmdbFile), version: String(pkgMeta.version || 'unknown') }
+        : null;
     } catch {
       return null;
     }
@@ -43,45 +54,84 @@ export class IpIntelligenceService {
     if (this.initialized) return;
     this.initialized = true;
 
-    const asnPath = this.findMmdbPath('@ip-location-db/asn-mmdb');
-    if (asnPath) {
+    const versions: string[] = [];
+    const asnInfo = this.findMmdbInfo('@ip-location-db/asn-mmdb');
+    if (asnInfo) {
       try {
-        this.asnReader = new Reader<any>(fs.readFileSync(asnPath));
+        const stat = fs.statSync(asnInfo.mmdbPath);
+        this.asnReader = new Reader<any>(fs.readFileSync(asnInfo.mmdbPath));
+        versions.push(`asn:${asnInfo.version}`);
+        DatasetManagerService.registerMetadata({
+          datasetKey: 'mmdb_asn',
+          version: asnInfo.version,
+          source: '@ip-location-db/asn-mmdb',
+          loadedAt: stat.mtime.toISOString(),
+          recordCount: 1,
+          duplicateCount: 0,
+          invalidCount: 0,
+          status: 'active',
+        });
       } catch (err: any) {
         console.warn('[IpIntelligenceService] Failed to load ASN MMDB:', err?.message);
+        DatasetManagerService.registerMetadata({
+          datasetKey: 'mmdb_asn',
+          version: asnInfo.version,
+          source: '@ip-location-db/asn-mmdb',
+          loadedAt: new Date().toISOString(),
+          recordCount: 0,
+          duplicateCount: 0,
+          invalidCount: 0,
+          status: 'failed',
+          lastError: err?.message,
+        });
       }
     }
 
-    const countryPath = this.findMmdbPath('@ip-location-db/geo-whois-asn-country-mmdb');
-    if (countryPath) {
+    const countryInfo = this.findMmdbInfo('@ip-location-db/geo-whois-asn-country-mmdb');
+    if (countryInfo) {
       try {
-        this.countryReader = new Reader<any>(fs.readFileSync(countryPath));
+        const stat = fs.statSync(countryInfo.mmdbPath);
+        this.countryReader = new Reader<any>(fs.readFileSync(countryInfo.mmdbPath));
+        versions.push(`country:${countryInfo.version}`);
+        DatasetManagerService.registerMetadata({
+          datasetKey: 'mmdb_country',
+          version: countryInfo.version,
+          source: '@ip-location-db/geo-whois-asn-country-mmdb',
+          loadedAt: stat.mtime.toISOString(),
+          recordCount: 1,
+          duplicateCount: 0,
+          invalidCount: 0,
+          status: 'active',
+        });
       } catch (err: any) {
         console.warn('[IpIntelligenceService] Failed to load Country MMDB:', err?.message);
+        DatasetManagerService.registerMetadata({
+          datasetKey: 'mmdb_country',
+          version: countryInfo.version,
+          source: '@ip-location-db/geo-whois-asn-country-mmdb',
+          loadedAt: new Date().toISOString(),
+          recordCount: 0,
+          duplicateCount: 0,
+          invalidCount: 0,
+          status: 'failed',
+          lastError: err?.message,
+        });
       }
     }
+
+    this.datasetVersion = versions.length > 0 ? versions.join('+') : 'mmdb-unavailable';
   }
 
   /**
-   * Normalizes IP strings (strips IPv6 ::ffff: prefix and port suffixes).
+   * Normalizes IP strings (strips IPv6 ::ffff: prefix, brackets, and port suffixes).
+   * Returns empty string for malformed/unparseable IP addresses.
    */
   static normalizeIp(rawIp: string): string {
-    const trimmed = (rawIp || '').trim();
-    if (!trimmed) return '';
-    const withoutMapped = trimmed.startsWith('::ffff:') ? trimmed.slice(7) : trimmed;
-    // Strip port on IPv4:port without touching pure IPv6 addresses
-    if (withoutMapped.includes('.') && withoutMapped.includes(':')) {
-      return withoutMapped.split(':')[0].trim();
-    }
-    return withoutMapped;
+    return normalizeIpAddress(rawIp);
   }
 
   private static isPrivateOrLoopback(ip: string): boolean {
-    if (!ip || ip === '::1' || ip === '127.0.0.1' || ip === '0.0.0.0') return true;
-    if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('169.254.')) return true;
-    if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
-    if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80:')) return true;
-    return false;
+    return isInternalOrNonRoutableIp(ip);
   }
 
   /**

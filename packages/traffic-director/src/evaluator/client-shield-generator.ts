@@ -1,4 +1,5 @@
 import JavaScriptObfuscator from 'javascript-obfuscator';
+import { safeJsonForScript } from '../utils/url-validator';
 
 /**
  * Client-Side Shield Probe & Dynamic Ad Tag Generator
@@ -32,8 +33,8 @@ export class ClientShieldGenerator {
    */
   static generateShieldHtml(config: ShieldConfig): string {
     const { targetUrl, fallbackUrl, timeoutMs = 800 } = config;
-    const safeTarget = JSON.stringify(targetUrl);
-    const safeFallback = JSON.stringify(fallbackUrl);
+    const safeTarget = safeJsonForScript(targetUrl);
+    const safeFallback = safeJsonForScript(fallbackUrl);
 
     return `<!DOCTYPE html>
 <html lang="en">

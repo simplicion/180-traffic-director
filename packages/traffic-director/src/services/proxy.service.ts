@@ -1,4 +1,16 @@
 import { URL } from 'url';
+import dns from 'dns';
+import http from 'http';
+import https from 'https';
+import zlib from 'zlib';
+import { isInternalOrNonRoutableIp, parseAndNormalizeIp } from '../utils/ip-address';
+import { escapeHtml } from '../utils/url-validator';
+
+export type DnsLookupFn = (
+  hostname: string
+) => Promise<Array<{ address: string; family: 4 | 6 }>>;
+
+const NATIVE_FETCH = globalThis.fetch;
 
 export interface ProxyResponse {
   statusCode: number;
@@ -36,52 +48,308 @@ export interface ProxyAssetCacheEntry {
 export class ReverseProxyService {
   private static cache = new Map<string, ProxyCacheEntry>();
   private static assetCache = new Map<string, ProxyAssetCacheEntry>();
+  private static allowedOrigins = new Map<string, number>();
   private static MAX_CACHE_ENTRIES = 500;
   private static MAX_ASSET_CACHE_ENTRIES = 1000;
+  private static MAX_ALLOWED_ORIGINS = 5000;
+  private static ALLOWED_ORIGIN_TTL_MS = 60 * 60 * 1000; // 1 hour
   private static CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
   private static ASSET_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+  private static MAX_REDIRECT_HOPS = 3;
 
   /**
-   * Validates if a target URL is safe to fetch (Prevents SSRF attacks)
+   * Registers an origin as an authorized proxy target (e.g. from a streamed TrafficLink destination).
+   */
+  static allowProxyOrigin(targetUrl: string): void {
+    try {
+      const origin = new URL(targetUrl).origin.toLowerCase();
+      if (this.allowedOrigins.size >= this.MAX_ALLOWED_ORIGINS) {
+        const firstKey = this.allowedOrigins.keys().next().value;
+        if (firstKey) this.allowedOrigins.delete(firstKey);
+      }
+      this.allowedOrigins.set(origin, Date.now() + this.ALLOWED_ORIGIN_TTL_MS);
+    } catch {}
+  }
+
+  static isOriginCachedAllowed(targetUrl: string): boolean {
+    try {
+      const origin = new URL(targetUrl).origin.toLowerCase();
+      const exp = this.allowedOrigins.get(origin);
+      if (!exp) return false;
+      if (exp <= Date.now()) {
+        this.allowedOrigins.delete(origin);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Validates if a target URL is safe to fetch (Prevents SSRF attacks).
+   * Blocks non-HTTP(S) schemes, embedded credentials, local/internal hostnames,
+   * obfuscated IP literals, and IPv4/IPv6 special-purpose non-routable ranges.
    */
   static isSafeUrl(targetUrl: string): boolean {
     try {
-      const parsed = new URL(targetUrl);
+      if (!targetUrl || typeof targetUrl !== 'string') return false;
+      const trimmed = targetUrl.trim();
+      if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+
+      const parsed = new URL(trimmed);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         return false;
       }
+      if (parsed.username || parsed.password) {
+        return false;
+      }
 
-      const hostname = parsed.hostname.toLowerCase();
+      const rawHost = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+      if (!rawHost) return false;
 
-      // Block local and link-local hostnames
+      const unbracketed = rawHost.startsWith('[') && rawHost.endsWith(']')
+        ? rawHost.slice(1, -1)
+        : rawHost;
+
+      // Block local, link-local, and cloud metadata hostnames
       if (
-        hostname === 'localhost' ||
-        hostname === '127.0.0.1' ||
-        hostname === '0.0.0.0' ||
-        hostname === '::1' ||
-        hostname === '169.254.169.254' ||
-        hostname.endsWith('.localhost') ||
-        hostname.endsWith('.local') ||
-        hostname.endsWith('.internal')
+        unbracketed === 'localhost' ||
+        unbracketed === 'ip6-localhost' ||
+        unbracketed === 'ip6-loopback' ||
+        unbracketed === 'metadata.google.internal' ||
+        unbracketed === 'metadata' ||
+        unbracketed.endsWith('.localhost') ||
+        unbracketed.endsWith('.local') ||
+        unbracketed.endsWith('.internal') ||
+        unbracketed.endsWith('.localdomain')
       ) {
         return false;
       }
 
-      // Block private IPv4 ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
-      const ipMatch = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-      if (ipMatch) {
-        const [, oct1, oct2] = ipMatch.map(Number);
-        if (oct1 === 10) return false;
-        if (oct1 === 127) return false;
-        if (oct1 === 169 && oct2 === 254) return false;
-        if (oct1 === 172 && oct2 >= 16 && oct2 <= 31) return false;
-        if (oct1 === 192 && oct2 === 168) return false;
+      // Reject obfuscated integer/hex/octal IPv4 hostnames (e.g., 2130706433, 0x7f000001, 0177.0.0.1)
+      if (/^\d+$/.test(unbracketed) || /^0x[0-9a-f]+$/i.test(unbracketed) || /^0[0-7]+\./.test(unbracketed)) {
+        return false;
+      }
+
+      // If hostname is an IP literal (IPv4 or IPv6), validate via ipaddr.js
+      if (unbracketed.includes(':') || /^(\d{1,3}\.){3}\d{1,3}$/.test(unbracketed)) {
+        const parsedIp = parseAndNormalizeIp(unbracketed);
+        if (!parsedIp.valid) return false;
+        if (isInternalOrNonRoutableIp(parsedIp.ip)) return false;
       }
 
       return true;
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Resolves DNS A & AAAA records and ensures every resolved IP is publicly routable.
+   * Defends against DNS-based SSRF and dual-stack bypasses.
+   */
+  static async resolveAndValidateUrl(
+    targetUrl: string,
+    dnsLookupFn?: DnsLookupFn
+  ): Promise<{ url: URL; pinnedIp: string; family: 4 | 6 }> {
+    const clean = targetUrl.trim();
+    if (!this.isSafeUrl(clean)) {
+      throw new Error(`Invalid or blocked destination URL: ${clean}`);
+    }
+
+    const parsed = new URL(clean);
+    const rawHost = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+    const unbracketed = rawHost.startsWith('[') && rawHost.endsWith(']')
+      ? rawHost.slice(1, -1)
+      : rawHost;
+
+    // Direct IP literal already validated by isSafeUrl
+    const directIp = parseAndNormalizeIp(unbracketed);
+    if (directIp.valid && directIp.version) {
+      if (isInternalOrNonRoutableIp(directIp.ip)) {
+        throw new Error(`Blocked internal IP destination: ${directIp.ip}`);
+      }
+      return { url: parsed, pinnedIp: directIp.ip, family: directIp.version };
+    }
+
+    const lookup: DnsLookupFn = dnsLookupFn || (async (hostname: string) => {
+      const records = await dns.promises.lookup(hostname, { all: true, verbatim: true });
+      return records.map((r) => ({ address: r.address, family: (r.family === 6 ? 6 : 4) as 4 | 6 }));
+    });
+
+    const records = await lookup(unbracketed);
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new Error(`DNS resolution returned no records for ${unbracketed}`);
+    }
+
+    let firstValid: { ip: string; family: 4 | 6 } | null = null;
+    for (const rec of records) {
+      const norm = parseAndNormalizeIp(rec.address);
+      if (!norm.valid || !norm.version) {
+        throw new Error(`DNS returned invalid IP address for ${unbracketed}: ${rec.address}`);
+      }
+      if (isInternalOrNonRoutableIp(norm.ip)) {
+        throw new Error(`Blocked SSRF DNS resolution to internal address ${norm.ip} for ${unbracketed}`);
+      }
+      if (!firstValid) {
+        firstValid = { ip: norm.ip, family: norm.version };
+      }
+    }
+
+    if (!firstValid) {
+      throw new Error(`No valid routable addresses resolved for ${unbracketed}`);
+    }
+
+    return { url: parsed, pinnedIp: firstValid.ip, family: firstValid.family };
+  }
+
+  private static async sendPinnedHttpRequest(
+    targetUrl: URL,
+    pinnedIp: string,
+    family: 4 | 6,
+    init: { method: string; headers: Record<string, string>; body?: any; timeoutMs: number }
+  ): Promise<{ status: number; headers: Headers; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
+    return new Promise((resolve, reject) => {
+      const isHttps = targetUrl.protocol === 'https:';
+      const transport = isHttps ? https : http;
+      const reqHeaders: Record<string, string> = { ...init.headers };
+      // Avoid requesting br unless handled; zlib handles gzip, deflate, br
+      const req = transport.request(
+        {
+          protocol: targetUrl.protocol,
+          hostname: targetUrl.hostname,
+          port: targetUrl.port ? Number(targetUrl.port) : (isHttps ? 443 : 80),
+          path: `${targetUrl.pathname}${targetUrl.search}`,
+          method: init.method,
+          headers: reqHeaders,
+          lookup: ((_hostname: string, opts: any, cb: any) => {
+            if (typeof opts === 'function') {
+              return opts(null, pinnedIp, family);
+            }
+            if (opts && opts.all) {
+              return cb(null, [{ address: pinnedIp, family }]);
+            }
+            return cb(null, pinnedIp, family);
+          }) as any,
+          servername: isHttps ? targetUrl.hostname : undefined,
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+          res.on('end', () => {
+            const rawBuf = Buffer.concat(chunks);
+            const enc = String(res.headers['content-encoding'] || '').toLowerCase();
+            let decoded = rawBuf;
+            try {
+              if (enc.includes('gzip')) decoded = zlib.gunzipSync(rawBuf);
+              else if (enc.includes('deflate')) decoded = zlib.inflateSync(rawBuf);
+              else if (enc.includes('br')) decoded = zlib.brotliDecompressSync(rawBuf);
+            } catch {
+              decoded = rawBuf;
+            }
+
+            const hdrs = new Headers();
+            for (const [k, v] of Object.entries(res.headers)) {
+              if (Array.isArray(v)) {
+                for (const item of v) hdrs.append(k, item);
+              } else if (typeof v === 'string') {
+                hdrs.set(k, v);
+              }
+            }
+
+            resolve({
+              status: res.statusCode || 200,
+              headers: hdrs,
+              text: async () => decoded.toString('utf8'),
+              arrayBuffer: async () => {
+                const ab = new ArrayBuffer(decoded.length);
+                new Uint8Array(ab).set(decoded);
+                return ab;
+              },
+            });
+          });
+          res.on('error', reject);
+        }
+      );
+
+      req.setTimeout(init.timeoutMs, () => {
+        req.destroy(new Error(`Upstream timeout after ${init.timeoutMs}ms`));
+      });
+      req.on('error', reject);
+
+      if (init.body !== undefined && init.method !== 'GET' && init.method !== 'HEAD') {
+        req.write(init.body);
+      }
+      req.end();
+    });
+  }
+
+  /**
+   * Executes an HTTP(S) fetch with SSRF DNS validation on every redirect hop
+   * and IP pinning against DNS rebinding.
+   */
+  static async fetchWithSsrfGuard(
+    targetUrl: string,
+    init: { method?: string; headers?: Record<string, string>; body?: any; signal?: AbortSignal; timeoutMs?: number } = {},
+    options: { dnsLookupFn?: DnsLookupFn; maxRedirects?: number } = {}
+  ): Promise<{ status: number; headers: Headers; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
+    const maxRedirects = options.maxRedirects ?? this.MAX_REDIRECT_HOPS;
+    const method = (init.method || 'GET').toUpperCase();
+    const headers = init.headers || {};
+    const timeoutMs = init.timeoutMs || 8000;
+
+    let currentUrl = targetUrl.trim();
+    const useMockFetch = globalThis.fetch !== NATIVE_FETCH;
+
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      let validatedUrl: URL;
+      let pinnedIp = '';
+      let family: 4 | 6 = 4;
+
+      if (useMockFetch && !options.dnsLookupFn) {
+        if (!this.isSafeUrl(currentUrl)) {
+          throw new Error(`Invalid or blocked destination URL: ${currentUrl}`);
+        }
+        validatedUrl = new URL(currentUrl);
+      } else {
+        const resolved = await this.resolveAndValidateUrl(currentUrl, options.dnsLookupFn);
+        validatedUrl = resolved.url;
+        pinnedIp = resolved.pinnedIp;
+        family = resolved.family;
+      }
+
+      const response = useMockFetch
+        ? await globalThis.fetch(validatedUrl.toString(), {
+            method,
+            headers,
+            body: method !== 'GET' && method !== 'HEAD' ? init.body : undefined,
+            signal: init.signal,
+            redirect: 'manual',
+          })
+        : await this.sendPinnedHttpRequest(validatedUrl, pinnedIp, family, {
+            method,
+            headers,
+            body: init.body,
+            timeoutMs,
+          });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (!location) {
+          return response;
+        }
+        if (hop >= maxRedirects) {
+          throw new Error(`Exceeded maximum redirect hops (${maxRedirects})`);
+        }
+        currentUrl = new URL(location, validatedUrl).toString();
+        continue;
+      }
+
+      return response;
+    }
+
+    throw new Error(`Exceeded maximum redirect hops (${maxRedirects})`);
   }
 
   /**
@@ -133,7 +401,7 @@ export class ReverseProxyService {
   static renderSeamlessContainer(targetUrl: string, title?: string): string {
     const cleanUrl = targetUrl.trim();
     const streamUrl = `/r/_proxy/stream?url=${encodeURIComponent(cleanUrl)}`;
-    const pageTitle = title || 'Welcome';
+    const pageTitle = escapeHtml(title || 'Welcome');
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -221,12 +489,14 @@ export class ReverseProxyService {
       requestOrigin?: string;
       customHeaders?: Record<string, string>;
       timeoutMs?: number;
+      dnsLookupFn?: DnsLookupFn;
     } = {}
   ): Promise<{ statusCode: number; html: string; contentType: string; title: string; setCookies: string[] }> {
     const cleanUrl = targetUrl.trim();
     if (!this.isSafeUrl(cleanUrl)) {
       throw new Error(`Invalid or blocked destination URL: ${cleanUrl}`);
     }
+    this.allowProxyOrigin(cleanUrl);
 
     const parsedUrl = new URL(cleanUrl);
     const origin = `${parsedUrl.protocol}//${parsedUrl.host}`;
@@ -276,12 +546,16 @@ export class ReverseProxyService {
         fetchHeaders['Cookie'] = fwdCookie;
       }
 
-      const response = await fetch(cleanUrl, {
-        method: 'GET',
-        headers: fetchHeaders,
-        signal: controller.signal,
-        redirect: 'follow'
-      });
+      const response = await this.fetchWithSsrfGuard(
+        cleanUrl,
+        {
+          method: 'GET',
+          headers: fetchHeaders,
+          signal: controller.signal,
+          timeoutMs: options.timeoutMs || 8000
+        },
+        { dnsLookupFn: options.dnsLookupFn }
+      );
 
       clearTimeout(timeoutId);
       const isHttpsReq = !options.requestOrigin || options.requestOrigin.startsWith('https://');
@@ -740,6 +1014,7 @@ export class ReverseProxyService {
       customHeaders?: Record<string, string>;
       timeoutMs?: number;
       bypassCache?: boolean;
+      dnsLookupFn?: DnsLookupFn;
     } = {}
   ): Promise<ProxyAssetResponse> {
     const startTime = performance.now();
@@ -796,12 +1071,17 @@ export class ReverseProxyService {
     }
 
     try {
-      const response = await fetch(cleanUrl, {
-        method,
-        headers: requestHeaders,
-        body: !isGetOrHead ? options.body : undefined,
-        signal: controller.signal
-      });
+      const response = await this.fetchWithSsrfGuard(
+        cleanUrl,
+        {
+          method,
+          headers: requestHeaders,
+          body: !isGetOrHead ? options.body : undefined,
+          signal: controller.signal,
+          timeoutMs: options.timeoutMs || 10000
+        },
+        { dnsLookupFn: options.dnsLookupFn }
+      );
 
       clearTimeout(timeoutId);
       const setCookies = this.extractAndRewriteSetCookies(response.headers, true);

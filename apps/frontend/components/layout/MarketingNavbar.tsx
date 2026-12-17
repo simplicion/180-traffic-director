@@ -38,20 +38,26 @@ export function MarketingNavbar({
         </Link>
 
         {/* Center: Dedicated Page Navigation */}
-        <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-zinc-600 dark:text-zinc-300">
-          <Link href="/capabilities" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+        <nav className="hidden md:flex items-center space-x-6 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+          <Link href="/capabilities" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Capabilities
           </Link>
-          <Link href="/docs" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+          <Link href="/utm-builder" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
+            UTM Builder
+          </Link>
+          <Link href="/metadata-remover" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
+            Metadata Remover
+          </Link>
+          <Link href="/docs" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Docs
           </Link>
-          <Link href="/pricing" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+          <Link href="/pricing" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Pricing
           </Link>
-          <Link href="/security" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+          <Link href="/security" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Security
           </Link>
-          <Link href="/contact" className="hover:text-primary-600 dark:hover:text-primary-400 transition">
+          <Link href="/contact" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Contact
           </Link>
         </nav>
@@ -88,6 +94,20 @@ export function MarketingNavbar({
             className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
             Capabilities
+          </Link>
+          <Link
+            href="/utm-builder"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+          >
+            UTM Builder
+          </Link>
+          <Link
+            href="/metadata-remover"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+          >
+            Metadata Remover
           </Link>
           <Link
             href="/docs"

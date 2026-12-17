@@ -5,11 +5,21 @@ import {
   TrafficAnalyticsService, 
   ThreatIntelligenceService,
   TorExitSyncService,
+  DatasetManagerService,
+  NetworkIntelligenceService,
+  IpIntelligenceService,
   TrafficDirectorBillingService,
   PixelManagerService,
   CapiDispatcherService,
   PixelPaymentWebhookService,
-  PixelPaymentWebhookError
+  PixelPaymentWebhookError,
+  ReverseProxyService,
+  DeveloperApiKeyService,
+  WordPressPluginBuilderService,
+  DestinationHealthMonitorService,
+  WorkspaceRbacService,
+  ReferenceCatalogService,
+  FilterListsService
 } from '@workspace/traffic-director';
 import { PublicRoutingController } from './public-routing.controller';
 
@@ -129,13 +139,14 @@ export class TrafficDirectorController {
         });
       }
 
-      // Fetch the landing page
+      // Fetch the landing page with SSRF DNS + IP guard
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
 
       try {
-        const pageRes = await fetch(targetUrl, {
+        const pageRes = await ReverseProxyService.fetchWithSsrfGuard(targetUrl, {
           signal: controller.signal,
+          timeoutMs: 6000,
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 180workspace-Tag-Verifier/1.0',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
@@ -303,10 +314,15 @@ export class TrafficDirectorController {
   static async createLink(req: Request, res: Response) {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
-      const { 
+      const {
         name, slug, description, fallbackUrl, customDomain, tags,
         warmupUntil, rampUpEnabled, rampUpDurationHours, shieldMode, datacenterBlocked,
-        safePageProxyMode, safePageSourceMode, safePageLocalPath, reviewMode, safePageHtml, threatFeeds, customThreatList
+        safePageProxyMode, safePageSourceMode, safePageLocalPath, reviewMode, safePageHtml, threatFeeds, customThreatList,
+        blockSpyServices, blockVpn, maxClicksPerIpMinute, maxClicksPerIpDay,
+        flowLabel, purposeDescription, trafficSourcePreset, defaultAction,
+        blockIpv6, blockWithoutIsp, blockBlankReferrer, blockUnknownBot,
+        timezoneMismatchFlag, underAttackMode, gracePeriodClicks, gracePeriodMode,
+        referrerFilterMode, referrerDomains, requiredUtmKeys, filterListIds
       } = req.body;
 
       const resolvedFallbackUrl = fallbackUrl || (safePageHtml || safePageSourceMode === 'local_file' ? 'https://safe-page.internal' : '');
@@ -333,7 +349,27 @@ export class TrafficDirectorController {
         reviewMode,
         safePageHtml,
         threatFeeds,
-        customThreatList
+        customThreatList,
+        blockSpyServices,
+        blockVpn,
+        maxClicksPerIpMinute,
+        maxClicksPerIpDay,
+        flowLabel,
+        purposeDescription,
+        trafficSourcePreset,
+        defaultAction,
+        blockIpv6,
+        blockWithoutIsp,
+        blockBlankReferrer,
+        blockUnknownBot,
+        timezoneMismatchFlag,
+        underAttackMode,
+        gracePeriodClicks,
+        gracePeriodMode,
+        referrerFilterMode,
+        referrerDomains,
+        requiredUtmKeys,
+        filterListIds
       });
 
       return res.status(201).json({ success: true, data: result });
@@ -415,9 +451,22 @@ export class TrafficDirectorController {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
       const linkId = String(req.params.linkId);
-      const { name, destinationUrl, actionType, conditions, weight, priority, isActive } = req.body;
+      const {
+        name,
+        destinationUrl,
+        actionType,
+        conditions,
+        weight,
+        priority,
+        isActive,
+        targetSourceMode,
+        targetLocalPath,
+        targetHtml,
+        splitGroup,
+      } = req.body;
 
-      if (!name || !destinationUrl) {
+      const resolvedTargetMode = targetSourceMode || 'url';
+      if (!name || (resolvedTargetMode === 'url' && !destinationUrl)) {
         return res.status(400).json({ success: false, error: 'Name and destinationUrl are required' });
       }
 
@@ -429,7 +478,11 @@ export class TrafficDirectorController {
         conditions: conditions || [],
         weight: weight !== undefined ? Number(weight) : 100,
         priority,
-        isActive
+        isActive,
+        targetSourceMode: resolvedTargetMode,
+        targetLocalPath,
+        targetHtml,
+        splitGroup,
       });
 
       return res.status(201).json({ success: true, data: result });
@@ -568,6 +621,7 @@ export class TrafficDirectorController {
   static async getThreatIntelligence(req: Request, res: Response) {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
+      await ThreatIntelligenceService.hydrateUserThreatState(userId);
       const feeds = ThreatIntelligenceService.getSystemFeeds(userId);
       const torStats = TorExitSyncService.getStats();
       const customEntries = ThreatIntelligenceService.getCustomEntries(userId);
@@ -589,6 +643,7 @@ export class TrafficDirectorController {
   static async toggleThreatFeed(req: Request, res: Response) {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
+      await ThreatIntelligenceService.hydrateUserThreatState(userId);
       const { feedKey, enabled } = req.body;
       if (!feedKey) {
         return res.status(400).json({ success: false, error: 'feedKey is required' });
@@ -599,6 +654,24 @@ export class TrafficDirectorController {
     } catch (error: any) {
       console.error('[TrafficDirectorController.toggleThreatFeed]', error);
       return res.status(400).json({ success: false, error: error.message || 'Failed to toggle threat feed' });
+    }
+  }
+
+  static async getIntelligenceHealth(_req: Request, res: Response) {
+    try {
+      ThreatIntelligenceService.getFeedDatasetVersion();
+      IpIntelligenceService.getDatasetVersion();
+      return res.json({
+        success: true,
+        data: {
+          torSync: TorExitSyncService.getStats(),
+          datasets: DatasetManagerService.getHealthReport(),
+          providers: NetworkIntelligenceService.getProviderHealth(),
+        },
+      });
+    } catch (error: any) {
+      console.error('[TrafficDirectorController.getIntelligenceHealth]', error);
+      return res.status(500).json({ success: false, error: error.message || 'Failed to fetch intelligence health' });
     }
   }
 
@@ -615,6 +688,7 @@ export class TrafficDirectorController {
   static async createCustomThreatEntry(req: Request, res: Response) {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
+      await ThreatIntelligenceService.hydrateUserThreatState(userId);
       const { name, type, value, mode, description } = req.body;
       if (!name || !type || !value) {
         return res.status(400).json({ success: false, error: 'Name, type, and value are required' });
@@ -638,6 +712,7 @@ export class TrafficDirectorController {
   static async deleteCustomThreatEntry(req: Request, res: Response) {
     try {
       const userId = await TrafficDirectorController.getUserId(req);
+      await ThreatIntelligenceService.hydrateUserThreatState(userId);
       const entryId = String(req.params.entryId);
 
       const success = ThreatIntelligenceService.deleteCustomEntry(userId, entryId);
@@ -906,6 +981,309 @@ export class TrafficDirectorController {
       const message = error instanceof Error ? error.message : 'Webhook processing failed';
       console.error('[TrafficDirectorController.handlePixel180PayWebhook]', message);
       return res.status(statusCode).json({ success: false, error: message });
+    }
+  }
+
+  // ─── Developer API Keys (`td_live_...`) ─────────────────────────────────
+  static async listDeveloperKeys(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const keys = await DeveloperApiKeyService.listKeys(userId);
+      return res.json({ success: true, data: { keys } });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Failed to list API keys' });
+    }
+  }
+
+  static async createDeveloperKey(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const { name, scopes } = req.body || {};
+      const result = await DeveloperApiKeyService.createKey(userId, { name, scopes });
+      return res.status(201).json({ success: true, data: result });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to create API key' });
+    }
+  }
+
+  static async revokeDeveloperKey(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      await DeveloperApiKeyService.revokeKey(userId, String(req.params.keyId));
+      return res.json({ success: true, message: 'API key revoked' });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to revoke API key' });
+    }
+  }
+
+  // ─── 1-Click Installable WordPress Plugin (.zip) ────────────────────────
+  static async downloadWordPressPluginZip(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const linkId = String(req.params.linkId);
+      const { link } = await TrafficLinksService.getLinkById(userId, linkId);
+      const apiKeyHint = typeof req.query.apiKey === 'string' ? req.query.apiKey.trim() : '';
+
+      const host = (req.get('x-forwarded-host') || req.get('host') || 'api.180trafficdirector.pro').split(',')[0].trim();
+      const proto = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+      const evaluateUrl = `${proto}://${host}/evaluate/${encodeURIComponent(link.slug)}`;
+
+      const { filename, buffer } = WordPressPluginBuilderService.buildPluginZip({
+        slug: link.slug,
+        linkName: link.name,
+        evaluateUrl,
+        apiKeyPlaceholder: apiKeyHint,
+      });
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).send(buffer);
+    } catch (error: any) {
+      const status = String(error?.message || '').includes('not found') ? 404 : 400;
+      return res.status(status).json({ success: false, error: error?.message || 'Failed to build WordPress plugin archive' });
+    }
+  }
+
+  // ─── Destination Health Monitor & Webhook Alerts ────────────────────────
+  static async getMonitorOverview(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const { links } = await TrafficLinksService.getLinks(userId, { page: 1, limit: 100 });
+      const webhooks = await DestinationHealthMonitorService.listWebhooks(userId);
+      const snapshots = (links || []).map((l: any) => ({
+        linkId: l.id,
+        slug: l.slug,
+        name: l.name,
+        fallbackUrl: l.fallbackUrl,
+        health: DestinationHealthMonitorService.getLinkHealthSnapshot(l.id),
+      }));
+      return res.json({ success: true, data: { links: snapshots, webhooks } });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Failed to load health monitor' });
+    }
+  }
+
+  static async checkLinkMonitorHealth(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const linkId = String(req.params.linkId);
+      const { link } = await TrafficLinksService.getLinkById(userId, linkId);
+      const targetUrl = String(req.body?.url || link.rules?.[0]?.destinationUrl || link.fallbackUrl || '');
+      const result = await DestinationHealthMonitorService.checkDestinationHealth(link.id, targetUrl, {
+        userId,
+        skipTls: Boolean(req.body?.skipTls),
+      });
+      return res.json({ success: true, data: result });
+    } catch (error: any) {
+      const status = String(error?.message || '').includes('not found') ? 404 : 400;
+      return res.status(status).json({ success: false, error: error?.message || 'Health check failed' });
+    }
+  }
+
+  static async listMonitorWebhooks(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const webhooks = await DestinationHealthMonitorService.listWebhooks(userId);
+      return res.json({ success: true, data: { webhooks } });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Failed to list webhooks' });
+    }
+  }
+
+  static async createMonitorWebhook(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const result = await DestinationHealthMonitorService.addWebhook(userId, req.body || {});
+      return res.status(201).json({ success: true, data: result });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to create alert webhook' });
+    }
+  }
+
+  static async deleteMonitorWebhook(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      await DestinationHealthMonitorService.deleteWebhook(userId, String(req.params.webhookId));
+      return res.json({ success: true, message: 'Webhook removed' });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to delete webhook' });
+    }
+  }
+
+  // ─── Agency Workspace RBAC & Team Seats ─────────────────────────────────
+  static async listTeamMembers(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const members = await WorkspaceRbacService.listMembers(userId);
+      return res.json({ success: true, data: { members } });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Failed to list workspace members' });
+    }
+  }
+
+  static async inviteTeamMember(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const member = await WorkspaceRbacService.inviteMember(userId, req.body || {});
+      return res.status(201).json({ success: true, data: { member } });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to invite team member' });
+    }
+  }
+
+  static async updateTeamMemberRole(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const member = await WorkspaceRbacService.updateMemberRole(userId, String(req.params.memberId), req.body?.role);
+      return res.json({ success: true, data: { member } });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to update member role' });
+    }
+  }
+
+  static async removeTeamMember(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      await WorkspaceRbacService.removeMember(userId, String(req.params.memberId));
+      return res.json({ success: true, message: 'Team member removed' });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to remove team member' });
+    }
+  }
+
+  // ─── Reference Catalogs & Geographic Search ─────────────────────────────────
+  static async getCatalogOptions(_req: Request, res: Response) {
+    try {
+      const data = ReferenceCatalogService.getCatalogBundle();
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.json({ success: true, data });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Failed to load catalog options' });
+    }
+  }
+
+  static async searchGeoCatalog(req: Request, res: Response) {
+    try {
+      const type = String(req.query.type || 'city').toLowerCase();
+      const country = req.query.country ? String(req.query.country) : undefined;
+      const state = req.query.state ? String(req.query.state) : undefined;
+      const q = req.query.q ? String(req.query.q) : undefined;
+      const limit = req.query.limit ? Number(req.query.limit) : 50;
+
+      const items = type === 'region' || type === 'state'
+        ? ReferenceCatalogService.searchRegions({ country, q, limit })
+        : ReferenceCatalogService.searchCities({ country, state, q, limit });
+
+      return res.json({ success: true, data: { items, count: items.length } });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Failed to search geo catalog' });
+    }
+  }
+
+  static async searchOsmPlaces(req: Request, res: Response) {
+    try {
+      const q = String(req.query.q || '');
+      const limit = req.query.limit ? Number(req.query.limit) : 10;
+      const items = await ReferenceCatalogService.searchOsmPlaces(q, limit);
+      return res.json({ success: true, data: { items, count: items.length } });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Failed to query places' });
+    }
+  }
+
+  // ─── 16-Dimension Statistics Aggregator ─────────────────────────────────────
+  static async getLinkDimensionAnalytics(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const { linkId } = req.params;
+      const { dim, timeRange, startDate, endDate, limit } = req.query;
+      const data = await TrafficAnalyticsService.getLinkDimensionAnalytics(
+        String(linkId),
+        userId,
+        String(dim || 'date'),
+        {
+          timeRange: (timeRange as any) || 'all',
+          startDate: startDate ? String(startDate) : undefined,
+          endDate: endDate ? String(endDate) : undefined,
+          limit: limit ? Number(limit) : undefined,
+        }
+      );
+      return res.json({ success: true, data });
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      const status = msg.includes('Unauthorized') ? 403 : msg.includes('not found') ? 404 : 500;
+      return res.status(status).json({ success: false, error: msg || 'Failed to compute dimension analytics' });
+    }
+  }
+
+  // ─── Reusable Global Filter Lists ───────────────────────────────────────────
+  static async listFilterLists(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const lists = await FilterListsService.listFilterLists(userId);
+      return res.json({ success: true, data: { lists } });
+    } catch (error: any) {
+      return res.status(401).json({ success: false, error: error?.message || 'Failed to load filter lists' });
+    }
+  }
+
+  static async getFilterListById(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const list = await FilterListsService.getFilterListById(String(req.params.listId), userId);
+      return res.json({ success: true, data: { list } });
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      return res.status(msg.includes('not found') ? 404 : 400).json({ success: false, error: msg });
+    }
+  }
+
+  static async createFilterList(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const list = await FilterListsService.createFilterList(req.body || {}, userId);
+      return res.status(201).json({ success: true, data: { list } });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || 'Failed to create filter list' });
+    }
+  }
+
+  static async updateFilterList(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const list = await FilterListsService.updateFilterList(String(req.params.listId), req.body || {}, userId);
+      TrafficLinksService.invalidateLinkCache();
+      return res.json({ success: true, data: { list } });
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      return res.status(msg.includes('not found') ? 404 : 400).json({ success: false, error: msg });
+    }
+  }
+
+  static async deleteFilterList(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      await FilterListsService.deleteFilterList(String(req.params.listId), userId);
+      TrafficLinksService.invalidateLinkCache();
+      return res.json({ success: true, message: 'Filter list deleted' });
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      return res.status(msg.includes('not found') ? 404 : 400).json({ success: false, error: msg });
+    }
+  }
+
+  static async attachFilterListsToLink(req: Request, res: Response) {
+    try {
+      const userId = await TrafficDirectorController.getUserId(req);
+      const { linkId } = req.params;
+      const filterListIds = Array.isArray(req.body?.filterListIds) ? req.body.filterListIds : [];
+      const result = await FilterListsService.attachFilterListsToLink(String(linkId), filterListIds, userId);
+      TrafficLinksService.invalidateLinkCache(result.link.slug, result.link.customDomain || undefined);
+      return res.json({ success: true, data: { attachedCount: result.attachedCount } });
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      return res.status(msg.includes('Unauthorized') ? 403 : 400).json({ success: false, error: msg });
     }
   }
 }

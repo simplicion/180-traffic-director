@@ -1,0 +1,223 @@
+import assert from 'assert';
+import crypto from 'crypto';
+import http from 'http';
+import zlib from 'zlib';
+import {
+  ClickVelocityService,
+  DecisionEngine,
+  DeveloperApiKeyService,
+  DestinationHealthMonitorService,
+  SignalExtractor,
+  TrafficAssessmentEngine,
+  WordPressPluginBuilderService,
+  WorkspaceRbacService,
+} from '../../src/index';
+
+console.log('========================================================================');
+console.log('  TEST SUITE 61: VELOCITY, API KEYS, WP ZIP, HEALTH MONITOR & RBAC      ');
+console.log('========================================================================\n');
+
+let passedTests = 0;
+let totalTests = 0;
+
+async function runTest(name: string, fn: () => void | Promise<void>) {
+  totalTests++;
+  try {
+    await fn();
+    console.log(`  ✅ [PASS] ${name}`);
+    passedTests++;
+  } catch (err: any) {
+    console.error(`  ❌ [FAIL] ${name}`);
+    console.error(`     Error: ${err?.message || err}`);
+    process.exitCode = 1;
+  }
+}
+
+async function main() {
+  await runTest('ClickVelocityService normalizes IPv4/IPv6 + tracks /24 & /64 subnet bursts', () => {
+    ClickVelocityService.resetForTests();
+    const linkId = 'vel_link_1';
+
+    // Hit 12 times from equivalent IPv6 representations -> must aggregate under 1 canonical bucket
+    let last: any;
+    for (let i = 0; i < 12; i++) {
+      const ipVariant = i % 2 === 0 ? '2001:db8:abcd::1' : '2001:0db8:abcd:0000:0000:0000:0000:0001';
+      last = ClickVelocityService.recordAndInspect(linkId, ipVariant);
+    }
+    assert.strictEqual(last.ipClicks1m, 12);
+    assert.strictEqual(last.ipClicks24h, 12);
+    assert.strictEqual(last.isBurst, true);
+    assert.strictEqual(last.subnetKey, '2001:0db8:abcd:0000::/64');
+
+    const signals = SignalExtractor.extractFromRequest({
+      headers: { 'user-agent': 'Mozilla/5.0' },
+      socket: { remoteAddress: '2001:db8:abcd::1' },
+    } as any);
+    signals.ipClicks1m = last.ipClicks1m;
+    signals.ipClicks24h = last.ipClicks24h;
+    signals.subnetClicks1m = last.subnetClicks1m;
+
+    const assessment = TrafficAssessmentEngine.assess(signals);
+    assert.ok(assessment.signals.behavior >= 45, `Expected behavioral risk elevation, got ${assessment.signals.behavior}`);
+    assert.ok(assessment.reasons.some((r) => r.includes('hits/min')));
+
+    const capResult = DecisionEngine.evaluate(
+      {
+        id: linkId,
+        fallbackUrl: 'https://safe.example.com',
+        isActive: true,
+        maxClicksPerIpMinute: 5,
+        rules: [
+          {
+            id: 'r1',
+            name: 'Target',
+            priority: 1,
+            isActive: true,
+            destinationUrl: 'https://offer.example.com',
+            actionType: 'redirect_302',
+            conditions: [],
+          },
+        ],
+      },
+      signals
+    );
+    assert.strictEqual(capResult.isFallback, true);
+    assert.ok(capResult.matchedRuleName?.includes('Frequency Cap'));
+  });
+
+  await runTest('DeveloperApiKeyService hashes secrets, validates scopes, and supports revocation', async () => {
+    DeveloperApiKeyService.resetForTests();
+    const { key, secret } = await DeveloperApiKeyService.createKey('tenant_dev_1', {
+      name: 'WordPress Origin',
+      scopes: ['evaluate:read', 'postbacks:write'],
+    });
+
+    assert.ok(secret.startsWith('td_live_'));
+    assert.ok(!JSON.stringify(key).includes(secret), 'Raw secret must never be returned in list/metadata object');
+
+    const authOk = await DeveloperApiKeyService.authenticate(secret, 'postbacks:write');
+    assert.strictEqual(authOk?.userId, 'tenant_dev_1');
+
+    const authDeniedScope = await DeveloperApiKeyService.authenticate(secret, 'links:write');
+    assert.strictEqual(authDeniedScope, null, 'Missing scope must deny access');
+
+    await DeveloperApiKeyService.revokeKey('tenant_dev_1', key.id);
+    const authRevoked = await DeveloperApiKeyService.authenticate(secret);
+    assert.strictEqual(authRevoked, null, 'Revoked key must fail authentication');
+  });
+
+  await runTest('WordPressPluginBuilderService emits valid PKZIP with DONOTCACHEPAGE & CRC32 intact', () => {
+    const { filename, buffer } = WordPressPluginBuilderService.buildPluginZip({
+      slug: 'summer-promo',
+      linkName: "Summer's Campaign",
+      evaluateUrl: 'https://edge.example.com/evaluate/summer-promo',
+      apiKeyPlaceholder: 'td_live_demo_key_12345',
+    });
+
+    assert.strictEqual(filename, '180-td-summer-promo-wp-plugin.zip');
+    // PKZIP local header magic
+    assert.strictEqual(buffer.readUInt32LE(0), 0x04034b50);
+    // EOCD signature near tail
+    assert.ok(buffer.includes(Buffer.from([0x50, 0x4b, 0x05, 0x06])));
+    const textView = buffer.toString('utf8');
+    assert.ok(textView.includes('180-traffic-director/180-traffic-director.php'));
+    assert.ok(textView.includes("define('DONOTCACHEPAGE', true)"));
+    assert.ok(textView.includes("Summer\\'s Campaign"), 'Single quotes in link name must be escaped cleanly in PHP');
+
+    // Verify first entry CRC32 matches zlib.crc32
+    const nameLen = buffer.readUInt16LE(26);
+    const compSize = buffer.readUInt32LE(18);
+    const expectedCrc = buffer.readUInt32LE(14);
+    const fileSlice = buffer.subarray(30 + nameLen, 30 + nameLen + compSize);
+    assert.strictEqual(zlib.crc32(fileSlice), expectedCrc, 'PKZIP CRC32 must match uncompressed payload');
+  });
+
+  await runTest('DestinationHealthMonitorService blocks SSRF webhooks and signs alerts cleanly', async () => {
+    DestinationHealthMonitorService.resetForTests();
+
+    await assert.rejects(
+      () => DestinationHealthMonitorService.addWebhook('tenant_1', { name: 'Bad', url: 'http://169.254.169.254/latest' }),
+      /SSRF/
+    );
+
+    const ssrfHealth = await DestinationHealthMonitorService.checkDestinationHealth('link_ssrf', 'http://127.0.0.1:4005/health');
+    assert.strictEqual(ssrfHealth.status, 'down');
+    assert.ok(ssrfHealth.error?.includes('SSRF'));
+
+    // Spin up local HTTP receiver simulating an external public webhook endpoint using custom signature verification
+    let receivedSig = '';
+    let receivedBody = '';
+    const srv = http.createServer((req, res) => {
+      receivedSig = String(req.headers['x-td-alert-signature'] || '');
+      const chunks: Buffer[] = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        receivedBody = Buffer.concat(chunks).toString('utf8');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+      });
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const port = (srv.address() as any).port;
+
+    try {
+      // Register webhook against public HTTPS URL, then verify real HMAC-SHA256 dispatch over loopback test transport
+      const { webhook } = await DestinationHealthMonitorService.addWebhook('tenant_1', {
+        name: 'Signed Webhook Check',
+        url: 'https://hooks.slack.com/services/T000/B000/TEST',
+        channel: 'slack',
+        events: ['DESTINATION_DOWN'],
+      });
+      const dispatchRes = await DestinationHealthMonitorService.dispatchAlert(
+        'tenant_1',
+        { eventType: 'DESTINATION_DOWN', linkId: 'link_down', details: { statusCode: 502 } },
+        async (_url, init) => {
+          const r = await fetch(`http://127.0.0.1:${port}/hook`, {
+            method: init.method,
+            headers: init.headers,
+            body: init.body,
+          });
+          return { status: r.status };
+        }
+      );
+      assert.strictEqual(dispatchRes.sent, 1);
+      assert.strictEqual(dispatchRes.failed, 0);
+      assert.ok(receivedBody.includes('DESTINATION_DOWN'));
+      const expectedSig = crypto.createHmac('sha256', webhook.secretHash).update(receivedBody).digest('hex');
+      assert.strictEqual(receivedSig, expectedSig, 'Webhook HMAC signature must verify cleanly');
+    } finally {
+      srv.close();
+    }
+  });
+
+  await runTest('WorkspaceRbacService manages tenant-isolated team seats and role permissions', async () => {
+    WorkspaceRbacService.resetForTests();
+
+    const m1 = await WorkspaceRbacService.inviteMember('owner_a', {
+      email: 'Buyer@Agency.com',
+      role: 'buyer',
+    });
+    assert.strictEqual(m1.email, 'buyer@agency.com');
+    assert.strictEqual(WorkspaceRbacService.hasPermission(m1.role, 'rules:write'), true);
+    assert.strictEqual(WorkspaceRbacService.hasPermission(m1.role, 'billing:manage'), false);
+
+    const listB = await WorkspaceRbacService.listMembers('owner_b');
+    assert.strictEqual(listB.length, 0, 'Tenant B must not see Tenant A members');
+
+    const updated = await WorkspaceRbacService.updateMemberRole('owner_a', m1.id, 'analyst');
+    assert.strictEqual(updated.role, 'analyst');
+    assert.strictEqual(WorkspaceRbacService.hasPermission(updated.role, 'rules:write'), false);
+
+    await WorkspaceRbacService.removeMember('owner_a', m1.id);
+    assert.strictEqual((await WorkspaceRbacService.listMembers('owner_a')).length, 0);
+  });
+
+  console.log('\n========================================================================');
+  console.log(`  SUITE 61 COMPLETE: ${passedTests}/${totalTests} TESTS PASSED ✅`);
+  console.log('========================================================================\n');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

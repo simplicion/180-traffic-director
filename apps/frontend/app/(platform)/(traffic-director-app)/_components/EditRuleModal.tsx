@@ -10,6 +10,7 @@ import InfoTooltip from '@/components/ui/InfoTooltip';
 import { LogoLoader } from '@workspace/ui';
 import { ensureExternalUrl } from '@/lib/url';
 import ConditionRow, { ConditionItem } from './ConditionRow';
+import RuleTargetDeliveryFields from './RuleTargetDeliveryFields';
 import { getDefaultValueForType } from './TargetingSignalPresets';
 
 interface EditRuleModalProps {
@@ -23,6 +24,10 @@ interface EditRuleModalProps {
 export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess }: EditRuleModalProps) {
   const [name, setName] = useState('');
   const [destinationUrl, setDestinationUrl] = useState('');
+  const [targetSourceMode, setTargetSourceMode] = useState<'url' | 'local_file' | 'hosted_html'>('url');
+  const [targetLocalPath, setTargetLocalPath] = useState('offer.html');
+  const [targetHtml, setTargetHtml] = useState('');
+  const [splitGroup, setSplitGroup] = useState('');
   const [actionType, setActionType] = useState('redirect_302');
   const [weight, setWeight] = useState(100);
   const [conditions, setConditions] = useState<ConditionItem[]>([]);
@@ -32,6 +37,10 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess
     if (rule) {
       setName(rule.name || '');
       setDestinationUrl(rule.destinationUrl || '');
+      setTargetSourceMode((rule.targetSourceMode as any) || 'url');
+      setTargetLocalPath(rule.targetLocalPath || 'offer.html');
+      setTargetHtml(rule.targetHtml || '');
+      setSplitGroup(rule.splitGroup || '');
       setActionType(rule.actionType || 'redirect_302');
       setWeight(rule.weight !== undefined ? rule.weight : 100);
 
@@ -82,18 +91,37 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !destinationUrl.trim()) {
-      toast.error('Name and Destination URL are required');
+    if (!name.trim()) {
+      toast.error('Rule name is required');
+      return;
+    }
+    if (targetSourceMode === 'url' && !destinationUrl.trim()) {
+      toast.error('Destination Target URL is required');
+      return;
+    }
+    if (targetSourceMode === 'local_file' && !targetLocalPath.trim()) {
+      toast.error('Local file path is required');
+      return;
+    }
+    if (targetSourceMode === 'hosted_html' && !targetHtml.trim()) {
+      toast.error('Hosted HTML content is required');
       return;
     }
 
     try {
       setLoading(true);
-      const cleanDestination = ensureExternalUrl(destinationUrl);
+      const cleanDestination =
+        targetSourceMode === 'url'
+          ? ensureExternalUrl(destinationUrl)
+          : (destinationUrl.trim() ? ensureExternalUrl(destinationUrl) : 'https://target-page.internal');
       const res = await api.put(`/api/v1/traffic-director/rules/${rule.id}`, {
         name,
         destinationUrl: cleanDestination,
         actionType,
+        targetSourceMode,
+        targetLocalPath: targetSourceMode === 'local_file' ? targetLocalPath.trim() : null,
+        targetHtml: targetSourceMode === 'hosted_html' ? targetHtml : null,
+        splitGroup: splitGroup.trim() || null,
         weight: Number(weight),
         conditions
       });
@@ -177,37 +205,20 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, onSuccess
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-            Destination Target Landing URL <span className="text-rose-500">*</span>
-          </label>
-          <input
-            type="url"
-            required
-            placeholder="https://app.example.com/us-mobile-offer"
-            value={destinationUrl}
-            onChange={(e) => setDestinationUrl(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              <span>Traffic Weight Split ({weight}%)</span>
-              <InfoTooltip content="Set less than 100% to A/B test between multiple target offer URLs or split traffic." />
-            </label>
-            <span className="text-xs text-gray-400">Percentage routed</span>
-          </div>
-          <input
-            type="range"
-            min="1"
-            max="100"
-            value={weight}
-            onChange={(e) => setWeight(Number(e.target.value))}
-            className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-600"
-          />
-        </div>
+        <RuleTargetDeliveryFields
+          targetSourceMode={targetSourceMode}
+          setTargetSourceMode={setTargetSourceMode}
+          destinationUrl={destinationUrl}
+          setDestinationUrl={setDestinationUrl}
+          targetLocalPath={targetLocalPath}
+          setTargetLocalPath={setTargetLocalPath}
+          targetHtml={targetHtml}
+          setTargetHtml={setTargetHtml}
+          splitGroup={splitGroup}
+          setSplitGroup={setSplitGroup}
+          weight={weight}
+          setWeight={setWeight}
+        />
 
         {/* Condition Matrix */}
         <div className="space-y-3 pt-2">

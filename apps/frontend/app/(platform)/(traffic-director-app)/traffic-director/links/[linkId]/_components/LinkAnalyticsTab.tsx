@@ -33,6 +33,11 @@ const ForensicLogDrawer = dynamic(() => import('./analytics/ForensicLogDrawer'),
   loading: () => <AdaptiveSkeleton variant="drawer" rows={6} />,
 });
 
+const StatisticsDimensionPanel = dynamic(() => import('./analytics/StatisticsDimensionPanel'), {
+  ssr: false,
+  loading: () => <AdaptiveSkeleton variant="card-grid" cards={3} />,
+});
+
 function getCountryFlag(code?: string | null): string {
   if (!code || typeof code !== 'string' || code.length !== 2) return '';
   const upper = code.toUpperCase();
@@ -59,6 +64,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   const [selectedGateway, setSelectedGateway] = useState<string>('');
   const [uniqueOnly, setUniqueOnly] = useState<boolean>(false);
   const [logSearch, setLogSearch] = useState<string>('');
+  const [logsLimit, setLogsLimit] = useState<number>(50);
   const [extraBlockedAsns, setExtraBlockedAsns] = useState<string[]>([]);
   
   // Data state
@@ -72,7 +78,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   // SWR Cache for sub-second reactive switching
   const cacheRef = useRef<Map<string, { data: any; ts: number }>>(new Map());
 
-  const cacheKey = `${linkId}:${timeRange}:${customStartDate}:${customEndDate}:${selectedCountry}:${routingAction}:${selectedChannel}:${selectedAsn}:${selectedGateway}:${uniqueOnly}:${logSearch}`;
+  const cacheKey = `${linkId}:${timeRange}:${customStartDate}:${customEndDate}:${selectedCountry}:${routingAction}:${selectedChannel}:${selectedAsn}:${selectedGateway}:${uniqueOnly}:${logSearch}:${logsLimit}`;
 
   const fetchAnalytics = async (isBackground = false) => {
     if (!isBackground && !cacheRef.current.has(cacheKey)) {
@@ -107,7 +113,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             integrationMethod: selectedGateway || undefined,
             uniqueOnly: uniqueOnly ? 'true' : undefined,
             search: logSearch.trim() || undefined,
-            limit: 50
+            limit: logsLimit
           }
         })
       ]);
@@ -210,6 +216,26 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
     link.click();
     document.body.removeChild(link);
     toast.success('Analytics CSV report downloaded!');
+  };
+
+  const handleExportJSON = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      link: { id: linkId, slug: linkData?.slug, name: linkData?.name },
+      timeRange,
+      kpis: analyticsData?.kpis || {},
+      logs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `traffic_forensics_${linkData?.slug || 'link'}_${timeRange}_${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success('Forensic JSON audit downloaded!');
   };
 
   const kpis = analyticsData?.kpis || {
@@ -348,6 +374,14 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
+            </button>
+            <button
+              onClick={handleExportJSON}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-zinc-800 text-xs font-semibold whitespace-nowrap transition cursor-pointer"
+              title="Download full JSON forensic log audit"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export JSON</span>
             </button>
           </div>
         </div>
@@ -995,6 +1029,16 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
         />
       )}
 
+      {/* ─── 16-Dimension Statistics Breakdown Matrix ──────────────────── */}
+      {hasAdvancedAnalytics && (
+        <StatisticsDimensionPanel
+          linkId={linkId}
+          timeRange={timeRange}
+          customStartDate={customStartDate}
+          customEndDate={customEndDate}
+        />
+      )}
+
       {/* ─── Real-Time Live Decision Log Feed ─────────────────────────────── */}
       {hasAdvancedAnalytics ? (
         <div className="p-6 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
@@ -1010,7 +1054,7 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                 Click any event row to inspect 30+ forensic signals, UTMs, Click IDs, ISP/ASN, and hardware probes
               </p>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -1021,6 +1065,16 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                   className="pl-8 pr-3 py-1.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500 w-52"
                 />
               </div>
+              <select
+                value={logsLimit}
+                onChange={(e) => setLogsLimit(Number(e.target.value))}
+                aria-label="Number of Records"
+                className="px-2.5 py-1.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-xs font-semibold text-gray-700 dark:text-gray-200 cursor-pointer"
+              >
+                {[10, 20, 50, 100, 200].map((n) => (
+                  <option key={n} value={n}>{n} records</option>
+                ))}
+              </select>
               <span className="text-xs text-gray-400 whitespace-nowrap">
                 {logs.length} rows
               </span>
@@ -1033,10 +1087,11 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                 <thead className="bg-gray-50 dark:bg-gray-800/60 text-gray-400 uppercase tracking-wider border-b border-gray-200/80 dark:border-white/10">
                   <tr>
                     <th className="py-3 px-3.5">Time</th>
-                    <th className="py-3 px-3.5">Channel &amp; ClickID</th>
-                    <th className="py-3 px-3.5">Visitor &amp; Geo</th>
-                    <th className="py-3 px-3.5">ISP / ASN</th>
-                    <th className="py-3 px-3.5">Decision &amp; Rule</th>
+                    <th className="py-3 px-3.5">Flow &amp; Channel</th>
+                    <th className="py-3 px-3.5">Visitor &amp; Geo / TZ</th>
+                    <th className="py-3 px-3.5">ISP / Connection</th>
+                    <th className="py-3 px-3.5">Request Type &amp; Filter</th>
+                    <th className="py-3 px-3.5">Page &amp; Rule</th>
                     <th className="py-3 px-3.5 text-right">Risk</th>
                     <th className="py-3 px-3.5 text-right">Latency</th>
                   </tr>
@@ -1056,12 +1111,12 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                         </td>
                         <td className="py-3 px-3.5">
                           <div className="font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                            {log.trafficChannel || 'Direct / Dark Social'}
+                            {linkData?.flowLabel || linkData?.name || 'Smart Link'} · {log.trafficChannel || 'Direct / Dark Social'}
                           </div>
                           <div className="text-[10.5px] text-gray-400 font-mono flex items-center gap-1">
                             {log.clickIdType && (
                               <span className="px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
-                                {log.clickIdType}
+                                {log.clickIdType}{log.clickId ? `:${String(log.clickId).slice(0, 10)}` : ''}
                               </span>
                             )}
                             {log.utmCampaign && <span className="truncate max-w-[110px]">{log.utmCampaign}</span>}
@@ -1075,8 +1130,8 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                               {log.isUnique !== false ? 'NEW' : 'RPT'}
                             </span>
                           </div>
-                          <div className="text-gray-400 font-mono text-[10.5px]">
-                            {log.ipAddress || '127.0.0.1'} · {log.deviceType || 'desktop'}
+                          <div className="text-gray-400 font-mono text-[10.5px] whitespace-nowrap">
+                            {log.ipAddress || '127.0.0.1'} · {log.language || 'en'} · {log.timezone || 'UTC'}
                           </div>
                         </td>
                         <td className="py-3 px-3.5 text-gray-600 dark:text-gray-300">
@@ -1084,14 +1139,22 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                             {log.isp || log.asnOrg || 'Residential'}
                           </div>
                           <div className="text-[10.5px] font-mono text-gray-400">
-                            {log.asn ? `AS${log.asn}` : (log.networkType || 'residential')}
+                            {log.connectionType || log.networkType || 'residential'}{log.asn ? ` · AS${log.asn}` : ''}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5">
+                          <div className="font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">
+                            {log.requestType || log.integrationMethod || 'Direct Edge'}
+                          </div>
+                          <div className="text-[10.5px] font-mono text-gray-500 dark:text-zinc-400 truncate max-w-[150px]">
+                            {log.filterSummary || (isTarget ? 'All Filters Passed' : 'Filtered')}
                           </div>
                         </td>
                         <td className="py-3 px-3.5">
                           <div className="flex items-center gap-1.5">
                             {isTarget ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 font-bold text-[10.5px] border border-emerald-200 dark:border-emerald-800">
-                                TARGET
+                                OFFER
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 font-bold text-[10.5px] border border-purple-200 dark:border-purple-800">

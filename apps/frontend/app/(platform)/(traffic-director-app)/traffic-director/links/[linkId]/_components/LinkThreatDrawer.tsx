@@ -139,8 +139,28 @@ export default function LinkThreatDrawer({
   const [warmupUntil, setWarmupUntil] = useState<string>('');
   const [rampUpEnabled, setRampUpEnabled] = useState(false);
   const [rampUpDurationHours, setRampUpDurationHours] = useState(12);
+  const [maxClicksPerIpMinute, setMaxClicksPerIpMinute] = useState<string>('');
+  const [maxClicksPerIpDay, setMaxClicksPerIpDay] = useState<string>('');
+  const [defaultAction, setDefaultAction] = useState<'route_safe' | 'route_target' | 'block_403'>('route_safe');
+  const [blockIpv6, setBlockIpv6] = useState(false);
+  const [blockWithoutIsp, setBlockWithoutIsp] = useState(false);
+  const [blockBlankReferrer, setBlockBlankReferrer] = useState(false);
+  const [blockUnknownBot, setBlockUnknownBot] = useState(false);
+  const [timezoneMismatchFlag, setTimezoneMismatchFlag] = useState(false);
+  const [underAttackMode, setUnderAttackMode] = useState(false);
+  const [gracePeriodClicks, setGracePeriodClicks] = useState<string>('0');
+  const [gracePeriodMode, setGracePeriodMode] = useState<'safe_first' | 'allow_before_filter'>('safe_first');
+  const [referrerFilterMode, setReferrerFilterMode] = useState<'disabled' | 'allow_only' | 'block_listed'>('disabled');
+  const [referrerDomainsText, setReferrerDomainsText] = useState('');
+  const [requiredUtmKeysText, setRequiredUtmKeysText] = useState('');
+  const [availableFilterLists, setAvailableFilterLists] = useState<any[]>([]);
+  const [attachedFilterListIds, setAttachedFilterListIds] = useState<string[]>([]);
   const [savingShield, setSavingShield] = useState(false);
   const [detectingIp, setDetectingIp] = useState(false);
+  const [intelHealth, setIntelHealth] = useState<{
+    torCount?: number;
+    datasetVersions?: string[];
+  } | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -188,6 +208,55 @@ export default function LinkThreatDrawer({
       setWarmupUntil(linkData.warmupUntil ? new Date(linkData.warmupUntil).toISOString() : '');
       setRampUpEnabled(linkData.rampUpEnabled !== undefined && linkData.rampUpEnabled !== null ? Boolean(linkData.rampUpEnabled) : false);
       setRampUpDurationHours(linkData.rampUpDurationHours ? Number(linkData.rampUpDurationHours) : 12);
+      setMaxClicksPerIpMinute(
+        linkData.maxClicksPerIpMinute ? String(linkData.maxClicksPerIpMinute) : ''
+      );
+      setMaxClicksPerIpDay(
+        linkData.maxClicksPerIpDay !== undefined && linkData.maxClicksPerIpDay !== null
+          ? String(linkData.maxClicksPerIpDay)
+          : ''
+      );
+      setDefaultAction((linkData.defaultAction as any) || 'route_safe');
+      setBlockIpv6(Boolean(linkData.blockIpv6));
+      setBlockWithoutIsp(Boolean(linkData.blockWithoutIsp));
+      setBlockBlankReferrer(Boolean(linkData.blockBlankReferrer));
+      setBlockUnknownBot(Boolean(linkData.blockUnknownBot));
+      setTimezoneMismatchFlag(Boolean(linkData.timezoneMismatchFlag));
+      setUnderAttackMode(Boolean(linkData.underAttackMode));
+      setGracePeriodClicks(String(linkData.gracePeriodClicks ?? 0));
+      setGracePeriodMode((linkData.gracePeriodMode as any) || 'safe_first');
+      setReferrerFilterMode((linkData.referrerFilterMode as any) || 'disabled');
+      setReferrerDomainsText(Array.isArray(linkData.referrerDomains) ? linkData.referrerDomains.join(', ') : '');
+      setRequiredUtmKeysText(Array.isArray(linkData.requiredUtmKeys) ? linkData.requiredUtmKeys.join(', ') : '');
+      setAttachedFilterListIds(
+        Array.isArray(linkData.attachedFilterLists)
+          ? linkData.attachedFilterLists.map((f: any) => f.id).filter(Boolean)
+          : Array.isArray(linkData.filterListLinks)
+            ? linkData.filterListLinks.map((rel: any) => rel.filterListId || rel.filterList?.id).filter(Boolean)
+            : []
+      );
+    }
+    if (isOpen) {
+      api
+        .get('/api/v1/traffic-director/filter-lists')
+        .then((res) => {
+          const lists = res.data?.data?.lists;
+          if (Array.isArray(lists)) setAvailableFilterLists(lists);
+        })
+        .catch(() => {});
+      api
+        .get('/api/v1/traffic-director/intelligence/health')
+        .then((res) => {
+          const data = res.data?.data;
+          if (data) {
+            const dsEntries = data.datasets ? Object.entries(data.datasets) : [];
+            setIntelHealth({
+              torCount: data.torSync?.count,
+              datasetVersions: dsEntries.map(([k, v]: [string, any]) => `${k}@${v?.version || 'active'}`),
+            });
+          }
+        })
+        .catch(() => {});
     }
   }, [linkData, isOpen]);
 
@@ -278,16 +347,51 @@ export default function LinkThreatDrawer({
     }
   };
 
+  const isValidIpOrCidrClient = (rawValue: string, kind: 'ip' | 'cidr'): boolean => {
+    const clean = rawValue.trim();
+    if (!clean) return false;
+    const isValidV4 = (addr: string) => {
+      const parts = addr.split('.');
+      if (parts.length !== 4) return false;
+      return parts.every((p) => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) <= 255);
+    };
+    const isValidV6 = (addr: string) => {
+      if (!addr.includes(':')) return false;
+      const stripped = addr.replace(/^\[|\]$/g, '').split('%')[0];
+      return /^[0-9a-fA-F:]+(\.\d{1,3}){0,3}$/.test(stripped) && stripped.split('::').length <= 2;
+    };
+    if (kind === 'ip') {
+      return isValidV4(clean) || isValidV6(clean);
+    }
+    const [addrPart, prefixPart, extra] = clean.split('/');
+    if (!addrPart || prefixPart === undefined || extra !== undefined || !/^\d+$/.test(prefixPart)) {
+      return false;
+    }
+    const prefix = Number(prefixPart);
+    if (isValidV4(addrPart)) return prefix >= 0 && prefix <= 32;
+    if (isValidV6(addrPart)) return prefix >= 0 && prefix <= 128;
+    return false;
+  };
+
   const handleAddCustomRule = () => {
-    if (!newRuleValue.trim()) {
+    const val = newRuleValue.trim();
+    if (!val) {
       toast.error('Rule value is required');
+      return;
+    }
+    if ((newRuleType === 'ip' || newRuleType === 'cidr') && !isValidIpOrCidrClient(val, newRuleType)) {
+      toast.error(
+        newRuleType === 'ip'
+          ? 'Enter a valid IPv4 (e.g. 192.0.2.10) or IPv6 (e.g. 2001:db8::1) address'
+          : 'Enter a valid IPv4 (/0–/32) or IPv6 (/0–/128) CIDR range'
+      );
       return;
     }
 
     const newEntry: CustomThreatEntry = {
       id: `threat_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
       type: newRuleType,
-      value: newRuleValue.trim(),
+      value: val,
       action: newRuleAction,
       note: newRuleNote.trim() || undefined,
       createdAt: new Date().toISOString()
@@ -342,7 +446,7 @@ export default function LinkThreatDrawer({
       if (blockSpyServices) updatedTags.push('block_spy');
       if (blockVpn) updatedTags.push('block_vpn');
 
-      await api.put(`/api/v1/traffic-director/links/${linkId}`, {
+      const buildFirewallPayload = () => ({
         threatFeeds,
         customThreatList,
         reviewMode,
@@ -351,7 +455,24 @@ export default function LinkThreatDrawer({
         warmupUntil: warmupUntil ? new Date(warmupUntil).toISOString() : null,
         rampUpEnabled,
         rampUpDurationHours: Number(rampUpDurationHours) || 12,
+        maxClicksPerIpMinute: maxClicksPerIpMinute.trim() ? Number(maxClicksPerIpMinute) : null,
+        maxClicksPerIpDay: maxClicksPerIpDay.trim() ? Number(maxClicksPerIpDay) : 0,
+        defaultAction,
+        blockIpv6,
+        blockWithoutIsp,
+        blockBlankReferrer,
+        blockUnknownBot,
+        timezoneMismatchFlag,
+        underAttackMode,
+        gracePeriodClicks: Number(gracePeriodClicks) > 0 ? Math.floor(Number(gracePeriodClicks)) : 0,
+        gracePeriodMode,
+        referrerFilterMode,
+        referrerDomains: referrerDomainsText.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+        requiredUtmKeys: requiredUtmKeysText.split(',').map((s) => s.trim()).filter(Boolean),
+        filterListIds: attachedFilterListIds,
       });
+
+      await api.put(`/api/v1/traffic-director/links/${linkId}`, buildFirewallPayload());
 
       toast.success('Security & Warmup controls saved successfully');
       if (onUpdated) onUpdated();
@@ -380,6 +501,21 @@ export default function LinkThreatDrawer({
         warmupUntil: warmupUntil ? new Date(warmupUntil).toISOString() : null,
         rampUpEnabled,
         rampUpDurationHours: Number(rampUpDurationHours) || 12,
+        maxClicksPerIpMinute: maxClicksPerIpMinute.trim() ? Number(maxClicksPerIpMinute) : null,
+        maxClicksPerIpDay: maxClicksPerIpDay.trim() ? Number(maxClicksPerIpDay) : 0,
+        defaultAction,
+        blockIpv6,
+        blockWithoutIsp,
+        blockBlankReferrer,
+        blockUnknownBot,
+        timezoneMismatchFlag,
+        underAttackMode,
+        gracePeriodClicks: Number(gracePeriodClicks) > 0 ? Math.floor(Number(gracePeriodClicks)) : 0,
+        gracePeriodMode,
+        referrerFilterMode,
+        referrerDomains: referrerDomainsText.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+        requiredUtmKeys: requiredUtmKeysText.split(',').map((s) => s.trim()).filter(Boolean),
+        filterListIds: attachedFilterListIds,
       });
       toast.success('Link Threat Shield matrix saved successfully');
       if (onUpdated) onUpdated();
@@ -455,6 +591,20 @@ export default function LinkThreatDrawer({
                 <p className="text-xs text-gray-600 dark:text-zinc-400 mt-1">
                   Traffic matching active feeds is automatically routed to your safe fallback URL with zero edge latency (&lt;0.5ms).
                 </p>
+                {intelHealth && (
+                  <div className="mt-2 pt-2 border-t border-violet-200/50 dark:border-violet-800/30 flex flex-wrap items-center gap-2 text-[10px] font-mono text-zinc-600 dark:text-zinc-400">
+                    {typeof intelHealth.torCount === 'number' && (
+                      <span className="px-2 py-0.5 rounded-md bg-white/70 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800">
+                        Tor DB: {intelHealth.torCount.toLocaleString()} nodes
+                      </span>
+                    )}
+                    {intelHealth.datasetVersions?.slice(0, 3).map((ds) => (
+                      <span key={ds} className="px-2 py-0.5 rounded-md bg-white/70 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800">
+                        {ds}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -682,6 +832,188 @@ export default function LinkThreatDrawer({
                     ]}
                   />
                 </div>
+
+                {/* 5. Click Velocity / Frequency Caps */}
+                <div className="p-2.5 px-3 rounded-xl bg-gray-50/80 dark:bg-zinc-800/50 border border-gray-200/80 dark:border-zinc-700/60 space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-gray-900 dark:text-white">Per-IP Click Velocity Caps</span>
+                    <InfoTooltip content="Automatically route repeated scraper/flood bursts exceeding these per-IP thresholds to your safe fallback page." />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={maxClicksPerIpMinute}
+                      onChange={(e) => setMaxClicksPerIpMinute(e.target.value)}
+                      placeholder="Max / min (e.g. 10)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={maxClicksPerIpDay}
+                      onChange={(e) => setMaxClicksPerIpDay(e.target.value)}
+                      placeholder="Max / 24h (0 = Unlimited)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                {/* 5b. Advanced Strict Firewall Matrix */}
+                <div className="p-3 rounded-xl bg-gray-50/80 dark:bg-zinc-800/50 border border-gray-200/80 dark:border-zinc-700/60 space-y-2.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-400 block">
+                    Strict Traffic Validation Matrix
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      { label: 'Block IPv6 Traffic', checked: blockIpv6, set: setBlockIpv6 },
+                      { label: 'Block without ISP', checked: blockWithoutIsp, set: setBlockWithoutIsp },
+                      { label: 'Block Blank Referrer', checked: blockBlankReferrer, set: setBlockBlankReferrer },
+                      { label: 'Block Unknown / Bots', checked: blockUnknownBot, set: setBlockUnknownBot },
+                      { label: 'Timezone Mismatch Flag', checked: timezoneMismatchFlag, set: setTimezoneMismatchFlag },
+                      { label: 'Under Attack Mode', checked: underAttackMode, set: setUnderAttackMode },
+                    ].map((item) => (
+                      <label key={item.label} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-700/60 cursor-pointer">
+                        <span className="text-[11px] font-medium text-gray-800 dark:text-gray-200">{item.label}</span>
+                        <input
+                          type="checkbox"
+                          checked={item.checked}
+                          onChange={(e) => item.set(e.target.checked)}
+                          className="w-3.5 h-3.5 rounded accent-purple-600 cursor-pointer"
+                        />
+                      </label>
+                    ))}
+                  </div>
+
+                  {/* Fallback / Default Action */}
+                  <div className="pt-1">
+                    <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 block mb-1">
+                      Fallback / Default Action (When Blocked or Unmatched)
+                    </label>
+                    <CustomSelect
+                      size="sm"
+                      searchable={false}
+                      value={defaultAction}
+                      onChange={(e: any) => setDefaultAction((e?.target?.value ?? e) as any)}
+                      options={[
+                        { value: 'route_safe', label: 'Route to Safe / Compliance Fallback' },
+                        { value: 'route_target', label: 'Route to Primary Offer Rule' },
+                        { value: 'block_403', label: 'Drop Connection (HTTP 403 Forbidden)' },
+                      ]}
+                    />
+                  </div>
+
+                  {/* Grace / Warmup Clicks */}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 block mb-1">
+                        Warmup / Grace Clicks
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={gracePeriodClicks}
+                        onChange={(e) => setGracePeriodClicks(e.target.value)}
+                        placeholder="0 (Disabled)"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 block mb-1">
+                        Grace Mode
+                      </label>
+                      <CustomSelect
+                        size="sm"
+                        searchable={false}
+                        value={gracePeriodMode}
+                        onChange={(e: any) => setGracePeriodMode((e?.target?.value ?? e) as any)}
+                        options={[
+                          { value: 'safe_first', label: 'Force Safe Page 1st N Clicks' },
+                          { value: 'allow_before_filter', label: 'Bypass Filters 1st N Clicks' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Referrer Filter & Required UTMs */}
+                  <div className="space-y-2 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 block mb-1">
+                          Referrer Policy
+                        </label>
+                        <CustomSelect
+                          size="sm"
+                          searchable={false}
+                          value={referrerFilterMode}
+                          onChange={(e: any) => setReferrerFilterMode((e?.target?.value ?? e) as any)}
+                          options={[
+                            { value: 'disabled', label: 'Disabled (Allow All)' },
+                            { value: 'allow_only', label: 'Allow Listed Domains Only' },
+                            { value: 'block_listed', label: 'Block Listed Domains' },
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 block mb-1">
+                          Referrer Domains
+                        </label>
+                        <input
+                          type="text"
+                          value={referrerDomainsText}
+                          onChange={(e) => setReferrerDomainsText(e.target.value)}
+                          placeholder="facebook.com, instagram.com"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs text-gray-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-gray-500 dark:text-zinc-400 block mb-1">
+                        Required UTM / Query Keys (Comma-separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={requiredUtmKeysText}
+                        onChange={(e) => setRequiredUtmKeysText(e.target.value)}
+                        placeholder="e.g. utm_source, fbclid"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 text-xs font-mono text-gray-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5c. Enforced Global Filter Lists */}
+                {availableFilterLists.length > 0 && (
+                  <div className="p-3 rounded-xl bg-violet-50/40 dark:bg-violet-950/20 border border-violet-200/70 dark:border-violet-800/40 space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 block">
+                      Enforced Datasets (Global Filter Lists: {attachedFilterListIds.length} Attached)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableFilterLists.map((fl: any) => {
+                        const checked = attachedFilterListIds.includes(fl.id);
+                        return (
+                          <button
+                            key={fl.id}
+                            type="button"
+                            onClick={() => {
+                              setAttachedFilterListIds((prev) =>
+                                prev.includes(fl.id) ? prev.filter((id) => id !== fl.id) : [...prev, fl.id]
+                              );
+                            }}
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+                              checked
+                                ? 'bg-violet-600 text-white border-violet-600'
+                                : 'bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-zinc-700'
+                            }`}
+                          >
+                            {fl.name} ({fl.listType === 'ALLOWLIST' ? 'Allow' : 'Block'})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* 5. Stealth Ramp-Up Settings */}
                 <div className="p-2.5 px-3 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/30 flex items-center justify-between gap-2">

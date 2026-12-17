@@ -1,3 +1,6 @@
+import { parseAndNormalizeIp } from '../utils/ip-address';
+import { DatasetManagerService } from './dataset-manager.service';
+
 /**
  * TorExitSyncService
  * 
@@ -49,9 +52,14 @@ export class TorExitSyncService {
 
   static {
     // Seed initial list immediately
-    for (const ip of this.INITIAL_SEED_NODES) {
-      this.torExitNodes.add(ip);
-    }
+    const seeded = DatasetManagerService.loadIpSetDataset({
+      datasetKey: 'tor_exit_nodes',
+      version: 'seed-initial',
+      source: 'internal_seed',
+      ips: this.INITIAL_SEED_NODES,
+      minRequiredCount: 1,
+    });
+    this.torExitNodes = seeded.snapshot.data;
     this.status = 'active';
     this.lastSyncTime = new Date();
 
@@ -89,26 +97,27 @@ export class TorExitSyncService {
       }
 
       const text = await response.text();
-      const lines = text.split('\n');
-      const newNodes = new Set<string>();
+      const lines = text.split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith('#'));
 
-      for (const rawLine of lines) {
-        const ip = rawLine.trim();
-        // Basic IPv4 validation
-        if (/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) {
-          newNodes.add(ip);
-        }
-      }
+      const loaded = DatasetManagerService.loadIpSetDataset({
+        datasetKey: 'tor_exit_nodes',
+        version: `tor-${new Date().toISOString().slice(0, 13)}`,
+        source: 'https://check.torproject.org/torbulkexitlist',
+        ips: lines,
+        minRequiredCount: 51,
+      });
 
-      if (newNodes.size > 50) {
-        // Swap in the freshly synchronized set atomically
-        this.torExitNodes = newNodes;
+      if (loaded.success) {
+        this.torExitNodes = loaded.snapshot.data;
         this.lastSyncTime = new Date();
         this.status = 'active';
         this.lastError = undefined;
       } else {
-        // Keep existing set if response was truncated
+        // Keep last-known-good set if response was truncated
         this.status = 'active';
+        this.lastError = loaded.error;
       }
     } catch (err: any) {
       clearTimeout(timeout);
@@ -130,8 +139,9 @@ export class TorExitSyncService {
    */
   static isTorExitNode(ip: string): boolean {
     if (!ip) return false;
-    const cleanIp = ip.split(':')[0].trim();
-    return this.torExitNodes.has(cleanIp);
+    const parsed = parseAndNormalizeIp(ip);
+    if (!parsed.valid) return false;
+    return this.torExitNodes.has(parsed.ip);
   }
 
   /**
@@ -150,6 +160,7 @@ export class TorExitSyncService {
    * Add custom Tor IP for testing or manual overrides
    */
   static addNode(ip: string) {
-    if (ip) this.torExitNodes.add(ip.trim());
+    const parsed = parseAndNormalizeIp(ip);
+    if (parsed.valid) this.torExitNodes.add(parsed.ip);
   }
 }

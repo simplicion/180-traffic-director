@@ -495,6 +495,7 @@ export default function SmartLinkRuleCanvasPage() {
             setDeleteRuleConfirm={setDeleteRuleConfirm}
             setIsRuleModalOpen={setIsRuleModalOpen}
             setIsEmbedModalOpen={setIsEmbedModalOpen}
+            onRefreshRules={() => fetchLinkDetails(undefined, true)}
           />
         )}
 

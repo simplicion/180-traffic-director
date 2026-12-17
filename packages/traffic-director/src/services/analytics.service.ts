@@ -1,6 +1,7 @@
 import { prisma, requestContext } from '@workspace/db';
 import { paginateWithCursor } from '@workspace/backend-infra';
 import { AttributionClassifier } from '../evaluator/attribution-classifier';
+import { StructuredLogger } from '../utils/structured-logger';
 import { 
   EvaluationResult, 
   ExtractedSignals, 
@@ -172,7 +173,16 @@ function computeDateRange(timeRange: AnalyticsTimeRange = 'today', customStart?:
 
 export class TrafficAnalyticsService {
   private static resolveUserId(providedUserId?: string): string | undefined {
-    return providedUserId || requestContext.getStore()?.userId;
+    const id = providedUserId || requestContext.getStore()?.userId;
+    return typeof id === 'string' && id.trim() ? id.trim() : undefined;
+  }
+
+  private static requireUserId(providedUserId?: string): string {
+    const userId = this.resolveUserId(providedUserId);
+    if (!userId) {
+      throw new Error('Unauthorized: userId is required');
+    }
+    return userId;
   }
 
   static async recordTrafficLog(linkId: string, result: EvaluationResult, signals: ExtractedSignals, userId?: string) {
@@ -267,8 +277,15 @@ export class TrafficAnalyticsService {
           visitorHash,
           isUnique,
           fraudScore,
+          deviceBrand: signals.deviceBrand || null,
+          connectionType: signals.connectionType || signals.networkType || null,
+          requestType: signals.requestType || null,
+          filterPassedCount: result.filterPassedCount ?? null,
+          filterTotalCount: result.filterTotalCount ?? null,
+          filterSummary: result.filterSummary || null,
+          filterEvaluations: result.filterEvaluations ?? undefined,
           destinationUrl: result.destinationUrl,
-          responseStatus: result.actionType === 'redirect_301' ? 301 : (result.actionType === 'redirect_307' ? 307 : 302),
+          responseStatus: result.responseStatus || (result.actionType === 'redirect_301' ? 301 : (result.actionType === 'redirect_307' ? 307 : 302)),
           latencyMs: result.evaluationLatencyMs
         }
       });
@@ -287,8 +304,19 @@ export class TrafficAnalyticsService {
       }
 
       return log;
-    } catch (error) {
-      console.error('[TrafficAnalyticsService] Error recording traffic log:', error);
+    } catch (error: any) {
+      StructuredLogger.error(
+        'analytics.record_traffic_log_error',
+        {
+          linkId,
+          tenantId: userId,
+          decisionId: result?.matchedRuleId || undefined,
+          classification: result?.assessment?.classification,
+          datasetVersion: result?.assessment?.datasetVersion,
+          errorCategory: 'DATABASE_FAILURE',
+        },
+        error?.message || 'Error recording traffic log'
+      );
       return null;
     }
   }
@@ -301,13 +329,10 @@ export class TrafficAnalyticsService {
     linkId: string,
     options: TrafficAnalyticsQueryOptions = {}
   ): Promise<LinkAnalyticsResponse> {
-    const effectiveUserId = this.resolveUserId(userId);
+    const effectiveUserId = this.requireUserId(userId);
     
     // 1. Validate Link Existence & Ownership
-    const linkWhere: any = { id: linkId };
-    if (effectiveUserId) {
-      linkWhere.userId = effectiveUserId;
-    }
+    const linkWhere: any = { id: linkId, userId: effectiveUserId };
 
     // Only scalar fields of the link are used below (id/name/slug/fallbackUrl),
     // so we intentionally do not include the related rules here. Loading every
@@ -1060,11 +1085,8 @@ export class TrafficAnalyticsService {
    * Cross-Link Global Overview Analytics
    */
   static async getOverviewStats(userId?: string, options: TrafficAnalyticsQueryOptions = {}) {
-    const effectiveUserId = this.resolveUserId(userId);
-    const whereLink: any = {};
-    if (effectiveUserId) {
-      whereLink.userId = effectiveUserId;
-    }
+    const effectiveUserId = this.requireUserId(userId);
+    const whereLink: any = { userId: effectiveUserId };
 
     // These three reads are independent, so run them in a single round-trip
     // instead of three sequential awaits.
@@ -1217,7 +1239,11 @@ export class TrafficAnalyticsService {
       }
 
       for (const log of logs) {
-        const hourStr = new Date(log.timestamp).toISOString().substring(0, 13);
+        const tsVal = log.timestamp || log.createdAt;
+        if (!tsVal) continue;
+        const parsedTs = new Date(tsVal);
+        if (Number.isNaN(parsedTs.getTime())) continue;
+        const hourStr = parsedTs.toISOString().substring(0, 13);
         const bucket = timeseriesMap.get(hourStr);
         if (bucket) {
           bucket.total++;
@@ -1346,12 +1372,8 @@ export class TrafficAnalyticsService {
     const limit = Math.min(Math.max(options.limit || 50, 1), 500);
     const skip = (page - 1) * limit;
 
-    const effectiveUserId = this.resolveUserId(userId);
-    const where: any = {};
-
-    if (effectiveUserId) {
-      where.link = { userId: effectiveUserId };
-    }
+    const effectiveUserId = this.requireUserId(userId);
+    const where: any = { link: { userId: effectiveUserId } };
 
     if (options.linkId) {
       where.linkId = options.linkId;
@@ -1481,6 +1503,94 @@ export class TrafficAnalyticsService {
         total,
         totalPages: Math.ceil(total / limit)
       }
+    };
+  }
+
+  private static readonly DIMENSION_EXPRESSION_MAP: Record<string, { sqlExpr: string; orderBy: string }> = {
+    date: { sqlExpr: `TO_CHAR("timestamp", 'YYYY-MM-DD')`, orderBy: `dimension_key DESC` },
+    time: { sqlExpr: `TO_CHAR("timestamp", 'HH24') || ':00'`, orderBy: `dimension_key ASC` },
+    days: { sqlExpr: `TRIM(TO_CHAR("timestamp", 'Day'))`, orderBy: `hits DESC` },
+    flows: { sqlExpr: `COALESCE(NULLIF("matchedRuleName", ''), 'Default Safe Fallback')`, orderBy: `hits DESC` },
+    countries: { sqlExpr: `COALESCE(NULLIF("country", ''), 'XX')`, orderBy: `hits DESC` },
+    cities: { sqlExpr: `COALESCE(NULLIF("city", ''), 'Unknown')`, orderBy: `hits DESC` },
+    devices: { sqlExpr: `COALESCE(NULLIF("deviceType", ''), 'desktop')`, orderBy: `hits DESC` },
+    os: { sqlExpr: `COALESCE(NULLIF("os", ''), 'Unknown OS')`, orderBy: `hits DESC` },
+    browsers: { sqlExpr: `COALESCE(NULLIF("browser", ''), 'Unknown Browser')`, orderBy: `hits DESC` },
+    brands: { sqlExpr: `COALESCE(NULLIF("deviceBrand", ''), 'Unknown')`, orderBy: `hits DESC` },
+    languages: { sqlExpr: `COALESCE(NULLIF("language", ''), 'en')`, orderBy: `hits DESC` },
+    timezones: { sqlExpr: `COALESCE(NULLIF("timezone", ''), 'UTC')`, orderBy: `hits DESC` },
+    connection_type: { sqlExpr: `COALESCE(NULLIF("connectionType", ''), COALESCE("networkType", 'residential'))`, orderBy: `hits DESC` },
+    request_type: { sqlExpr: `COALESCE(NULLIF("requestType", ''), COALESCE("integrationMethod", 'Direct Edge'))`, orderBy: `hits DESC` },
+    filters: { sqlExpr: `COALESCE(NULLIF("filterSummary", ''), 'Evaluated')`, orderBy: `hits DESC` },
+    domains: { sqlExpr: `COALESCE(NULLIF("entryDomain", ''), 'Direct Host')`, orderBy: `hits DESC` },
+  };
+
+  /**
+   * 16-Dimension Statistics Aggregator returning Hosts (Unique), Hits (Total),
+   * Filtered (Safe/Blocked), Passed (Target), and Filter Ratio %.
+   */
+  static async getLinkDimensionAnalytics(
+    linkId: string,
+    userId: string | undefined,
+    dimension: string,
+    options: TrafficAnalyticsQueryOptions = {}
+  ) {
+    const effectiveUserId = this.requireUserId(userId);
+    const link = await db.trafficLink.findFirst({
+      where: { id: linkId, userId: effectiveUserId },
+      select: { id: true, fallbackUrl: true },
+    });
+    if (!link) throw new Error('Link not found or unauthorized');
+
+    const dimKey = String(dimension || 'date').toLowerCase().trim();
+    const spec = this.DIMENSION_EXPRESSION_MAP[dimKey] || this.DIMENSION_EXPRESSION_MAP.date;
+    const timeRange = options.timeRange || 'all';
+    const { start, end } = computeDateRange(timeRange, options.startDate, options.endDate);
+    const fallbackUrl = link.fallbackUrl || '';
+    const targetCond = `("decision" = 'target' OR ("actionType" IS NULL AND "destinationUrl" != $2 AND "isBot" = false))`;
+
+    const sqlParams: any[] = [linkId, fallbackUrl];
+    let whereSql = `WHERE "linkId" = $1`;
+    if (timeRange !== 'all') {
+      sqlParams.push(start, end);
+      whereSql += ` AND "timestamp" >= $${sqlParams.length - 1} AND "timestamp" <= $${sqlParams.length}`;
+    }
+
+    const limit = Math.min(Math.max(Number(options.limit || 100), 1), 500);
+    const rows = (await db.$queryRawUnsafe(
+      `
+      SELECT
+        ${spec.sqlExpr} as dimension_key,
+        COUNT(DISTINCT COALESCE("visitorHash", "ipAddress"))::int as hosts,
+        COUNT(*)::int as hits,
+        COUNT(*) FILTER (WHERE NOT ${targetCond})::int as filtered,
+        COUNT(*) FILTER (WHERE ${targetCond})::int as passed
+      FROM "TrafficLog"
+      ${whereSql}
+      GROUP BY 1
+      ORDER BY ${spec.orderBy}
+      LIMIT ${limit}
+      `,
+      ...sqlParams
+    )) as any[];
+
+    return {
+      dimension: dimKey,
+      availableDimensions: Object.keys(this.DIMENSION_EXPRESSION_MAP),
+      rows: (rows || []).map((r: any) => {
+        const hits = Number(r.hits || 0);
+        const hosts = Number(r.hosts || 0);
+        const filtered = Number(r.filtered || 0);
+        const passed = Number(r.passed || 0);
+        return {
+          key: String(r.dimension_key ?? 'Unknown'),
+          hosts,
+          hits,
+          filtered,
+          passed,
+          ratio: hits > 0 ? Math.round((filtered / hits) * 1000) / 10 : 0,
+        };
+      }),
     };
   }
 }

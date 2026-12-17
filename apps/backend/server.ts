@@ -9,6 +9,7 @@ import { protect } from './src/middleware/auth';
 import { getJwtSecret } from './src/config/secrets';
 import trafficDirectorRoutes from './src/routes/traffic-director.routes';
 import publicRoutingRoutes from './src/routes/public-routing.routes';
+import creativeSanitizerRoutes from './src/routes/creative-sanitizer.routes';
 import { PublicRoutingController } from './src/controllers/public-routing.controller';
 import {
   advertisingProtectedRoutes,
@@ -19,7 +20,7 @@ import {
   domainsRoutes,
   uploadDir,
 } from './src/advertising';
-import { TorExitSyncService, CapiTokenHealthService } from '@workspace/traffic-director';
+import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId } from '@workspace/traffic-director';
 import { FormCapiService } from '@workspace/advertising';
 import { ImageFrameService, frameRealtimeManager } from '@workspace/image-manipulation';
 import { imageProtectedRoutes, imagePublicRoutes } from './src/image-manipulation/image-manipulation.routes';
@@ -32,6 +33,12 @@ dotenv.config();
 // Dedicated Traffic Director Backend Server (User Scoped)
 const app = express();
 app.set('trust proxy', 1);
+app.use((req, res, next) => {
+  const requestId = generateRequestId(req.headers['x-request-id']);
+  (req as any).requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+  next();
+});
 const PORT = process.env.PORT || process.env.TD_PORT || process.env.TRAFFIC_DIRECTOR_PORT || 4005;
 
 function isPlatformHostname(hostHeader: string): boolean {
@@ -427,6 +434,8 @@ app.all('/api/v1/traffic-director/tag/:slug', PublicRoutingController.handleDyna
 app.options('/pixel/event', (_req, res) => res.status(200).end());
 app.post('/pixel/event', PublicRoutingController.handlePixelEvent);
 app.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
+app.all('/postback/:slug', PublicRoutingController.handleS2SPostback);
+app.all('/api/v1/traffic-director/postback/:slug', PublicRoutingController.handleS2SPostback);
 
 app.options('/api/v1/traffic-director/pixel/event', (_req, res) => res.status(200).end());
 app.post('/api/v1/traffic-director/pixel/event', PublicRoutingController.handlePixelEvent);
@@ -456,11 +465,13 @@ const publicApiLimiter = rateLimit({
   max: 60, // 60 requests per IP per minute
   standardHeaders: true,
   legacyHeaders: false,
+  store: new RedisRateLimitStore('td:rl:public:'),
   message: { success: false, error: 'Too many requests, please try again shortly.' },
 });
 // Public Image Frame Edge Delivery & Viewer APIs
 app.get('/i/:frameCode', ImageManipulationController.edgeServeImage);
 app.use('/api/public/frames', imagePublicRoutes);
+app.use('/api/v1/public/creative-sanitizer', publicApiLimiter, creativeSanitizerRoutes);
 
 app.use(
   '/api/public',
@@ -571,11 +582,23 @@ app.use((req, res) => {
 });
 
 // Global Error Handler
-app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error('[TrafficDirectorBackend] Unhandled Error:', err);
-  res.status(err.status || 500).json({
+app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const statusCode = err?.status || 500;
+  StructuredLogger.error(
+    'http.unhandled_error',
+    {
+      requestId: (req as any)?.requestId,
+      statusCode,
+      errorCategory: statusCode >= 400 && statusCode < 500 ? 'INVALID_REQUEST' : 'INTERNAL_ERROR',
+      method: req?.method,
+      path: req?.path,
+    },
+    err?.message || 'Internal Server Error'
+  );
+  res.status(statusCode).json({
     success: false,
-    error: err.message || 'Internal Server Error'
+    error: err?.message || 'Internal Server Error',
+    requestId: (req as any)?.requestId,
   });
 });
 
@@ -609,6 +632,7 @@ const httpServer = app.listen(PORT, () => {
 
   // Start daily CAPI access-token health sweep (expiry alerting)
   CapiTokenHealthService.startScheduledSweep();
-  console.log(' 🩺 CAPI token-health sweep scheduled (daily)');
+  DestinationHealthMonitorService.startScheduledSweep();
+  console.log(' 🩺 CAPI token-health & destination uptime sweeps scheduled');
 });
 frameRealtimeManager.attachToServer(httpServer);

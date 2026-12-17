@@ -26,14 +26,30 @@ export class PixelManagerService {
    * Resolves the encryption key dynamically from environment.
    * Derives a strict 32-byte key via SHA-256 to ensure cryptographic compatibility.
    */
+  private static warnedJwtFallback = false;
+
   private static getMasterKey(customKey?: string): Buffer {
-    const rawKey = customKey || 
-      process.env.TRAFFIC_DIRECTOR_SECRET_KEY || 
-      process.env.JWT_SECRET;
+    const dedicated = process.env.TRAFFIC_DIRECTOR_SECRET_KEY?.trim();
+    const jwtFallback = process.env.JWT_SECRET?.trim();
+    const rawKey = customKey || dedicated || jwtFallback;
     if (!rawKey) {
       throw new Error('TRAFFIC_DIRECTOR_SECRET_KEY (or JWT_SECRET) is not configured in environment');
     }
+    if (!customKey && !dedicated && jwtFallback && !this.warnedJwtFallback && process.env.NODE_ENV === 'production') {
+      this.warnedJwtFallback = true;
+      console.warn('[PixelManagerService] TRAFFIC_DIRECTOR_SECRET_KEY is unset; falling back to JWT_SECRET. Configure a dedicated TRAFFIC_DIRECTOR_SECRET_KEY to isolate token vault keys.');
+    }
     return crypto.createHash('sha256').update(rawKey).digest();
+  }
+
+  private static getLegacyFallbackKey(customKey?: string): Buffer | null {
+    if (customKey) return null;
+    const dedicated = process.env.TRAFFIC_DIRECTOR_SECRET_KEY?.trim();
+    const jwtFallback = process.env.JWT_SECRET?.trim();
+    if (dedicated && jwtFallback && dedicated !== jwtFallback) {
+      return crypto.createHash('sha256').update(jwtFallback).digest();
+    }
+    return null;
   }
 
   // ==========================================
@@ -69,26 +85,32 @@ export class PixelManagerService {
       return '';
     }
 
-    try {
+    const tryDecryptWithKey = (key: Buffer): string => {
       const parts = cipherPackage.split(':');
       if (parts.length !== 3) return '';
-
       const [ivHex, authTagHex, encryptedHex] = parts;
-      const key = this.getMasterKey(customKey);
       const iv = Buffer.from(ivHex, 'hex');
       const authTag = Buffer.from(authTagHex, 'hex');
-
       const decipher = crypto.createDecipheriv(this.ALGORITHM, key, iv, {
         authTagLength: this.AUTH_TAG_LENGTH
       });
-
       decipher.setAuthTag(authTag);
-
       let decrypted = decipher.update(encryptedHex, 'hex', 'utf8');
       decrypted += decipher.final('utf8');
       return decrypted;
-    } catch (err) {
-      // In case of tampering or key mismatch, fail securely
+    };
+
+    try {
+      return tryDecryptWithKey(this.getMasterKey(customKey));
+    } catch (_err) {
+      const legacyKey = this.getLegacyFallbackKey(customKey);
+      if (legacyKey) {
+        try {
+          return tryDecryptWithKey(legacyKey);
+        } catch {
+          return '';
+        }
+      }
       return '';
     }
   }

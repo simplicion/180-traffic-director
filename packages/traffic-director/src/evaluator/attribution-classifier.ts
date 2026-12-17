@@ -11,6 +11,7 @@ export interface AttributionSummary {
   utmCampaign: string | null;
   utmContent: string | null;
   utmTerm: string | null;
+  utmId: string | null;
   adId: string | null;
   adsetId: string | null;
   campaignId: string | null;
@@ -59,6 +60,10 @@ export class AttributionClassifier {
     const wbraid = getParamCaseInsensitive(q, ['wbraid']);
     const gbraid = getParamCaseInsensitive(q, ['gbraid']);
     const ttclid = getParamCaseInsensitive(q, ['ttclid']);
+    const msclkid = getParamCaseInsensitive(q, ['msclkid']);
+    const liFatId = getParamCaseInsensitive(q, ['li_fat_id']);
+    const twclid = getParamCaseInsensitive(q, ['twclid']);
+    const scid = getParamCaseInsensitive(q, ['scid', 'sccid']);
 
     let clickId: string | null = null;
     let clickIdType: string | null = null;
@@ -77,6 +82,18 @@ export class AttributionClassifier {
     } else if (ttclid) {
       clickId = ttclid;
       clickIdType = 'ttclid';
+    } else if (msclkid) {
+      clickId = msclkid;
+      clickIdType = 'msclkid';
+    } else if (liFatId) {
+      clickId = liFatId;
+      clickIdType = 'li_fat_id';
+    } else if (twclid) {
+      clickId = twclid;
+      clickIdType = 'twclid';
+    } else if (scid) {
+      clickId = scid;
+      clickIdType = 'scid';
     }
 
     const utmSource = getParamCaseInsensitive(q, ['utm_source', 'source']);
@@ -84,6 +101,7 @@ export class AttributionClassifier {
     const utmCampaign = getParamCaseInsensitive(q, ['utm_campaign', 'campaign']);
     const utmContent = getParamCaseInsensitive(q, ['utm_content', 'content']);
     const utmTerm = getParamCaseInsensitive(q, ['utm_term', 'term']);
+    const utmId = getParamCaseInsensitive(q, ['utm_id', 'campaign_id']);
 
     const adId = getParamCaseInsensitive(q, ['ad_id', 'fb_ad_id', 'hsa_ad', 'adid', 'sub1']);
     const adsetId = getParamCaseInsensitive(q, ['adset_id', 'adgroup_id', 'hsa_grp', 'adsetid', 'sub2']);
@@ -169,6 +187,7 @@ export class AttributionClassifier {
       utmCampaign,
       utmContent,
       utmTerm,
+      utmId,
       adId,
       adsetId,
       campaignId,

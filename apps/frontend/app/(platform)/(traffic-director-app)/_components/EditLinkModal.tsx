@@ -27,6 +27,9 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
   const [safePageHtml, setSafePageHtml] = useState('');
   const [safePageProxyMode, setSafePageProxyMode] = useState(false);
   const [description, setDescription] = useState('');
+  const [flowLabel, setFlowLabel] = useState('');
+  const [purposeDescription, setPurposeDescription] = useState('');
+  const [trafficSourcePreset, setTrafficSourcePreset] = useState('other');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -40,6 +43,9 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
       setSafePageHtml(link.safePageHtml || '');
       setSafePageProxyMode(Boolean(link.safePageProxyMode));
       setDescription(link.description || '');
+      setFlowLabel(link.flowLabel || '');
+      setPurposeDescription(link.purposeDescription || '');
+      setTrafficSourcePreset(link.trafficSourcePreset || 'other');
       setSlugStatus('available');
       setSlugMessage('');
     }
@@ -144,7 +150,10 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
         safePageLocalPath: safePageSourceMode === 'local_file' ? (safePageLocalPath.trim() || 'safe.html') : (safePageLocalPath.trim() || null),
         safePageHtml: safePageSourceMode === 'hosted_html' && safePageHtml.trim() ? safePageHtml : null,
         safePageProxyMode,
-        description: description.trim() || undefined
+        description: description.trim() || undefined,
+        flowLabel: flowLabel.trim() || null,
+        purposeDescription: purposeDescription.trim().slice(0, 280) || null,
+        trafficSourcePreset,
       });
 
       toast.success('Smart Link details updated!');
@@ -467,6 +476,54 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
             </div>
           </div>
         )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+              Flow Label / Tag
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Nutra US Q4"
+              value={flowLabel}
+              onChange={(e) => setFlowLabel(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+              Primary Traffic Source
+            </label>
+            <select
+              value={trafficSourcePreset}
+              onChange={(e) => setTrafficSourcePreset(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+            >
+              <option value="other">Other / Multi-Channel</option>
+              <option value="meta_ads">Meta / Facebook Ads</option>
+              <option value="google_ads">Google Ads</option>
+              <option value="tiktok_ads">TikTok Ads</option>
+              <option value="snapchat_ads">Snapchat Ads</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              Purpose / Objective (Optional)
+            </label>
+            <span className="text-[11px] font-mono text-gray-400">{purposeDescription.length} / 280</span>
+          </div>
+          <textarea
+            rows={2}
+            maxLength={280}
+            placeholder="Helps teammates understand why this routing flow exists..."
+            value={purposeDescription}
+            onChange={(e) => setPurposeDescription(e.target.value.slice(0, 280))}
+            className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+          />
+        </div>
 
         <div>
           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">

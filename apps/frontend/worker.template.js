@@ -18,6 +18,7 @@ const PROXY_PREFIXES = [
   '/tag/',
   '/evaluate/',
   '/pixel/',
+  '/postback/',
   '/shield/',
   '/stream-proxy/',
   '/asset-proxy/',
@@ -81,6 +82,25 @@ export default {
           'x-forwarded-for',
           existingXff ? `${existingXff}, ${visitorIp}` : visitorIp
         );
+
+        // Cryptographically sign edge-forwarded visitor IP when EDGE_PROXY_SECRET is configured
+        if (env && env.EDGE_PROXY_SECRET && typeof crypto !== 'undefined' && crypto.subtle) {
+          const ts = String(Date.now());
+          const enc = new TextEncoder();
+          const key = await crypto.subtle.importKey(
+            'raw',
+            enc.encode(env.EDGE_PROXY_SECRET),
+            { name: 'HMAC', hash: 'SHA-256' },
+            false,
+            ['sign']
+          );
+          const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(`${visitorIp}|${url.host}|${ts}`));
+          const sigHex = Array.from(new Uint8Array(sigBuf))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+          headers.set('x-td-edge-ts', ts);
+          headers.set('x-td-edge-auth', sigHex);
+        }
       }
 
       const cf = request.cf || {};
@@ -96,19 +116,75 @@ export default {
 
       const method = request.method.toUpperCase();
       const hasBody = method !== 'GET' && method !== 'HEAD';
+      const isEdgeScriptCacheable =
+        method === 'GET' &&
+        (pathname.startsWith('/tag/') || pathname.startsWith('/pixel/')) &&
+        !headers.has('authorization');
 
-      const upstreamRes = await fetch(targetUrl.toString(), {
-        method: request.method,
-        headers,
-        body: hasBody ? request.body : undefined,
-        redirect: 'manual',
-      });
+      // Edge Cache API lookup for high-throughput static/tag bundles (30s TTL)
+      const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+      const cacheKeyReq = isEdgeScriptCacheable
+        ? new Request(`https://${url.host}/__td_edge_cache__${pathname}${url.search}`, { method: 'GET' })
+        : null;
 
-      return new Response(upstreamRes.body, {
-        status: upstreamRes.status,
-        statusText: upstreamRes.statusText,
-        headers: upstreamRes.headers,
-      });
+      if (edgeCache && cacheKeyReq) {
+        try {
+          const hit = await edgeCache.match(cacheKeyReq);
+          if (hit) {
+            const cachedHeaders = new Headers(hit.headers);
+            cachedHeaders.set('X-TD-Edge-Cache', 'HIT');
+            return new Response(hit.body, {
+              status: hit.status,
+              statusText: hit.statusText,
+              headers: cachedHeaders,
+            });
+          }
+        } catch {}
+      }
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+
+      try {
+        const upstreamRes = await fetch(targetUrl.toString(), {
+          method: request.method,
+          headers,
+          body: hasBody ? request.body : undefined,
+          redirect: 'manual',
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        if (timeoutId) clearTimeout(timeoutId);
+
+        const respHeaders = new Headers(upstreamRes.headers);
+        respHeaders.set('X-TD-Edge-Cache', isEdgeScriptCacheable ? 'MISS' : 'BYPASS');
+
+        if (edgeCache && cacheKeyReq && upstreamRes.status === 200) {
+          const clonedForCache = new Response(upstreamRes.clone().body, {
+            status: 200,
+            headers: {
+              'Content-Type': upstreamRes.headers.get('Content-Type') || 'application/javascript; charset=utf-8',
+              'Cache-Control': 'public, max-age=30',
+            },
+          });
+          edgeCache.put(cacheKeyReq, clonedForCache).catch(() => {});
+        }
+
+        return new Response(upstreamRes.body, {
+          status: upstreamRes.status,
+          statusText: upstreamRes.statusText,
+          headers: respHeaders,
+        });
+      } catch (upstreamErr) {
+        if (timeoutId) clearTimeout(timeoutId);
+        // Fail-open JSON response for /evaluate so WordPress/PHP origins keep rendering normally if backend restarts
+        if (pathname.startsWith('/evaluate/')) {
+          return new Response(
+            JSON.stringify({ success: false, route: 'fallback', failOpen: true, error: 'Edge upstream timeout' }),
+            { status: 200, headers: { 'Content-Type': 'application/json', 'X-TD-Edge-Cache': 'FAILOPEN' } }
+          );
+        }
+        return new Response('Edge upstream temporarily unavailable', { status: 502 });
+      }
     }
 
     // 2. SPA rewrites for dynamic routes (Smart Links, 180 Forms, Website Builder, Public Forms & Sites)

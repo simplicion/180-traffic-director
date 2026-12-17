@@ -123,12 +123,28 @@ model TrafficLink {
   safePageProxyMode   Boolean            @default(false)
   safePageSourceMode  String             @default("url") // url, local_file, hosted_html
   safePageLocalPath   String?            // e.g. safe.html, /landing/white.html
-  reviewMode          Boolean            @default(false)
-  safePageHtml        String?
-  threatFeeds         Json?
-  customThreatList    Json?
-  rules               TrafficRule[]
-  logs                TrafficLog[]
+  reviewMode           Boolean                 @default(false)
+  safePageHtml         String?
+  flowLabel            String?
+  purposeDescription   String?
+  trafficSourcePreset  String                  @default("other") // other | google_ads | meta_ads | tiktok_ads | snapchat_ads
+  defaultAction        String                  @default("route_safe") // route_safe | route_target | block_403
+  blockIpv6            Boolean                 @default(false)
+  blockWithoutIsp      Boolean                 @default(false)
+  blockBlankReferrer   Boolean                 @default(false)
+  blockUnknownBot      Boolean                 @default(false)
+  timezoneMismatchFlag Boolean                 @default(false)
+  underAttackMode      Boolean                 @default(false)
+  gracePeriodClicks    Int                     @default(0)
+  gracePeriodMode      String                  @default("safe_first") // safe_first | allow_before_filter
+  referrerFilterMode   String                  @default("disabled") // disabled | allow_only | block_listed
+  referrerDomains      String[]                @default([])
+  requiredUtmKeys      String[]                @default([])
+  threatFeeds          Json?
+  customThreatList     Json?
+  rules                TrafficRule[]
+  logs                 TrafficLog[]
+  filterListLinks      TrafficLinkFilterList[]
   pixelConfig         TrafficPixelConfig?
   pixelLogs           TrafficPixelLog[]
   pixelEventReceipts  TrafficPixelEventReceipt[]
@@ -167,19 +183,23 @@ model TrafficDirectorSubscription {
 }
 
 model TrafficRule {
-  id             String      @id @default(uuid())
-  linkId         String
-  userId         String?
-  name           String
-  priority       Int         @default(0)
-  isActive       Boolean     @default(true)
-  destinationUrl String
-  actionType     String      @default("redirect_302") // redirect_302, redirect_301, redirect_307, rewrite
-  conditions     Json        // Array of condition criteria: { type: 'geo'|'device'|'header'|'query'|'bot'|'time'|'network_type'|'asn_provider'|'touch_support'|'gpu_renderer'|'battery_valid', operator: 'equals'|'not_equals'|'contains'|'in', value: any }
-  weight         Int         @default(100)
-  matchCount     Int         @default(0)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  id               String      @id @default(uuid())
+  linkId           String
+  userId           String?
+  name             String
+  priority         Int         @default(0)
+  isActive         Boolean     @default(true)
+  destinationUrl   String
+  actionType       String      @default("redirect_302") // redirect_302, redirect_301, redirect_307, rewrite
+  targetSourceMode String      @default("url") // url, local_file, hosted_html
+  targetLocalPath  String?     // e.g. offer.html, promo.php
+  targetHtml       String?
+  splitGroup       String?
+  conditions       Json        // Array of condition criteria: { type: 'geo'|'device'|'header'|'query'|'bot'|'time'|'network_type'|'asn_provider'|'touch_support'|'gpu_renderer'|'battery_valid', operator: 'equals'|'not_equals'|'contains'|'in', value: any }
+  weight           Int         @default(100)
+  matchCount       Int         @default(0)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   link           TrafficLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
 
@@ -246,13 +266,20 @@ model TrafficLog {
   matchedRuleName   String?
   threatReason      String?
   threatFeedMatched String?
-  integrationMethod String?
-  entryDomain       String?
-  requestPath       String?
-  visitorHash       String?
-  isUnique          Boolean     @default(true)
-  fraudScore        Int         @default(0)
-  destinationUrl    String
+  integrationMethod   String?
+  entryDomain         String?
+  requestPath         String?
+  visitorHash         String?
+  isUnique            Boolean     @default(true)
+  fraudScore          Int         @default(0)
+  deviceBrand         String?
+  connectionType      String?
+  requestType         String?
+  filterPassedCount   Int?
+  filterTotalCount    Int?
+  filterSummary       String?
+  filterEvaluations   Json?
+  destinationUrl      String
   responseStatus    Int         @default(302)
   latencyMs         Int         @default(0)
   timestamp         DateTime    @default(now())
@@ -637,4 +664,41 @@ model ImageFrameAuditLog {
 
   @@index([frameId, createdAt])
   @@index([eventType])
+}
+
+model TrafficFilterList {
+  id          String                  @id @default(uuid())
+  userId      String
+  name        String
+  label       String?
+  listType    String                  @default("BLACKLIST") // BLACKLIST | ALLOWLIST
+  ips         String[]                @default([])
+  isps        String[]                @default([])
+  asns        String[]                @default([])
+  userAgents  String[]                @default([])
+  countries   String[]                @default([])
+  referrers   String[]                @default([])
+  isActive    Boolean                 @default(true)
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  links       TrafficLinkFilterList[]
+
+  @@index([userId, listType])
+  @@index([userId, createdAt])
+}
+
+model TrafficLinkFilterList {
+  id           String            @id @default(uuid())
+  linkId       String
+  filterListId String
+  priority     Int               @default(0)
+  createdAt    DateTime          @default(now())
+
+  link         TrafficLink       @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  filterList   TrafficFilterList @relation(fields: [filterListId], references: [id], onDelete: Cascade)
+
+  @@unique([linkId, filterListId])
+  @@index([linkId])
+  @@index([filterListId])
 }

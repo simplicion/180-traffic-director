@@ -1,6 +1,61 @@
 import { ExtractedSignals } from '../types';
 import { TorExitSyncService } from '../services/tor-exit-sync.service';
 import { IpIntelligenceService } from '../services/ip-intelligence.service';
+import { NetworkIntelligenceService } from '../services/network-intelligence.service';
+import { isIpInCidr } from '../utils/ip-address';
+import { TrustedIpResolver } from './trusted-ip-resolver';
+
+const TOR_HEURISTIC_CIDRS = ['185.220.0.0/16', '185.246.0.0/16'];
+const CLOUD_DATACENTER_HEURISTIC_CIDRS: Array<{ cidr: string; org: string }> = [
+  { cidr: '54.0.0.0/8', org: 'CLOUD_PROVIDER' },
+  { cidr: '52.0.0.0/8', org: 'CLOUD_PROVIDER' },
+  { cidr: '34.0.0.0/8', org: 'CLOUD_PROVIDER' },
+  { cidr: '35.0.0.0/8', org: 'CLOUD_PROVIDER' },
+  { cidr: '104.196.0.0/14', org: 'CLOUD_PROVIDER' },
+  { cidr: '157.240.0.0/16', org: 'META' },
+  { cidr: '31.13.0.0/16', org: 'META' },
+  { cidr: '69.63.176.0/20', org: 'META' },
+  { cidr: '69.171.224.0/19', org: 'META' },
+  { cidr: '66.220.144.0/20', org: 'META' },
+  { cidr: '2a03:2880::/32', org: 'META' },
+];
+
+const PROTECTED_NETWORK_HEADERS = new Set([
+  'x-td-visitor-ip',
+  'x-td-visitor-country',
+  'x-td-visitor-city',
+  'x-td-visitor-postal',
+  'x-td-visitor-region',
+  'x-td-visitor-timezone',
+  'x-td-visitor-asn',
+  'x-td-visitor-as-org',
+  'x-td-edge-auth',
+  'x-td-edge-ts',
+  'cf-connecting-ip',
+  'cf-ipcountry',
+  'cf-ipcity',
+  'cf-postal-code',
+  'cf-region',
+  'cf-region-code',
+  'cf-timezone',
+  'cf-ipasn',
+  'cf-as-organization',
+  'cf-iporganization',
+  'cf-threat-score',
+  'true-client-ip',
+  'x-client-ip',
+  'x-real-ip',
+  'x-forwarded-for',
+  'x-asn',
+  'x-asn-org',
+  'x-ip-org',
+  'x-organization',
+  'x-country-code',
+  'x-geo-country',
+  'x-geo-city',
+  'x-geo-postal-code',
+  'x-geo-region',
+]);
 
 const BOT_PATTERNS = [
   { name: 'Googlebot', regex: /googlebot/i },
@@ -92,18 +147,20 @@ const ISP_PATTERNS = [
 ];
 
 export class SignalExtractor {
-  static extract(req: any): ExtractedSignals {
-    return this.extractFromRequest(req);
+  static extract(req: any, options?: { allowBodyIp?: boolean }): ExtractedSignals {
+    return this.extractFromRequest(req, options);
   }
 
-  static extractFromRequest(req: any): ExtractedSignals {
+  static extractFromRequest(req: any, options: { allowBodyIp?: boolean } = {}): ExtractedSignals {
     const rawHeaders = req.headers || {};
     const body = req.body || {};
     const bodyHeaders = body.headers && typeof body.headers === 'object' ? body.headers : {};
     const headers: Record<string, any> = { ...rawHeaders };
     for (const [k, v] of Object.entries(bodyHeaders)) {
+      const lowerKey = k.toLowerCase();
+      if (PROTECTED_NETWORK_HEADERS.has(lowerKey)) continue;
       if (v !== undefined && v !== null && v !== '') {
-        headers[k.toLowerCase()] = v;
+        headers[lowerKey] = v;
       }
     }
 
@@ -123,20 +180,11 @@ export class SignalExtractor {
       ...(req.query || {}),
     };
 
-    const candidateIp =
-      (typeof body.clientIp === 'string' && body.clientIp.trim() ? body.clientIp.trim() : '') ||
-      (typeof body.ip === 'string' && body.ip.trim() ? body.ip.trim() : '') ||
-      (typeof headers['x-td-visitor-ip'] === 'string' ? headers['x-td-visitor-ip'] : '') ||
-      (typeof headers['cf-connecting-ip'] === 'string' ? headers['cf-connecting-ip'] : '') ||
-      (typeof headers['true-client-ip'] === 'string' ? headers['true-client-ip'] : '') ||
-      (typeof headers['x-client-ip'] === 'string' ? headers['x-client-ip'] : '') ||
-      (typeof headers['x-real-ip'] === 'string' ? headers['x-real-ip'] : '') ||
-      (typeof headers['x-forwarded-for'] === 'string' ? headers['x-forwarded-for'].split(',')[0].trim() : '') ||
-      req.ip ||
-      req.socket?.remoteAddress ||
-      '127.0.0.1';
-
-    const rawIp = IpIntelligenceService.normalizeIp(candidateIp) || candidateIp;
+    const hasRealSocket = Boolean(req?.socket && typeof req.socket.remoteAddress === 'string' && req.socket.remoteAddress.trim());
+    const allowBodyIp = options.allowBodyIp !== undefined ? options.allowBodyIp : !hasRealSocket;
+    const ipResolution = TrustedIpResolver.resolve(req, { allowBodyIp });
+    const rawIp = ipResolution.ip;
+    const trustNetworkHeaders = ipResolution.trustedProxyHeaders;
     const ipIntel = IpIntelligenceService.lookup(rawIp);
 
     const userAgent =
@@ -146,42 +194,50 @@ export class SignalExtractor {
       (typeof body.referrer === 'string' && body.referrer.trim() ? body.referrer : '') ||
       (typeof headers['referer'] === 'string' ? headers['referer'] : (typeof headers['referrer'] === 'string' ? headers['referrer'] : ''));
 
-    // Country detection (Edge headers -> Offline MMDB lookup -> Fallback)
-    const headerCountry =
-      (typeof headers['x-td-visitor-country'] === 'string' ? headers['x-td-visitor-country'] : '') ||
-      (typeof headers['cf-ipcountry'] === 'string' ? headers['cf-ipcountry'] : '') ||
-      (typeof headers['x-country-code'] === 'string' ? headers['x-country-code'] : '') ||
-      (typeof headers['x-geo-country'] === 'string' ? headers['x-geo-country'] : '') ||
-      (typeof query.country === 'string' ? query.country : '');
+    // Country detection (Trusted Edge headers -> Offline MMDB lookup -> Fallback)
+    const headerCountry = trustNetworkHeaders
+      ? ((typeof headers['x-td-visitor-country'] === 'string' ? headers['x-td-visitor-country'] : '') ||
+        (typeof headers['cf-ipcountry'] === 'string' ? headers['cf-ipcountry'] : '') ||
+        (typeof headers['x-country-code'] === 'string' ? headers['x-country-code'] : '') ||
+        (typeof headers['x-geo-country'] === 'string' ? headers['x-geo-country'] : '') ||
+        (typeof query.country === 'string' ? query.country : ''))
+      : (typeof query.country === 'string' ? query.country : '');
     const country = headerCountry && headerCountry.toUpperCase() !== 'XX'
       ? headerCountry
       : (ipIntel.country || 'US');
 
-    const city =
-      (typeof headers['x-td-visitor-city'] === 'string' ? headers['x-td-visitor-city'] : '') ||
-      (typeof headers['cf-ipcity'] === 'string' ? headers['cf-ipcity'] : '') ||
-      (typeof headers['x-geo-city'] === 'string' ? headers['x-geo-city'] : '') ||
-      'Unknown';
+    const city = trustNetworkHeaders
+      ? ((typeof headers['x-td-visitor-city'] === 'string' ? headers['x-td-visitor-city'] : '') ||
+        (typeof headers['cf-ipcity'] === 'string' ? headers['cf-ipcity'] : '') ||
+        (typeof headers['x-geo-city'] === 'string' ? headers['x-geo-city'] : '') ||
+        'Unknown')
+      : 'Unknown';
     const postalCode =
-      (typeof headers['x-td-visitor-postal'] === 'string' ? headers['x-td-visitor-postal'] : '') ||
-      (typeof headers['cf-postal-code'] === 'string' ? headers['cf-postal-code'] : '') ||
-      (typeof headers['x-geo-postal-code'] === 'string' ? headers['x-geo-postal-code'] : '') ||
-      (typeof headers['x-postal-code'] === 'string' ? headers['x-postal-code'] : '') ||
-      (typeof headers['x-zip-code'] === 'string' ? headers['x-zip-code'] : '') ||
+      (trustNetworkHeaders
+        ? ((typeof headers['x-td-visitor-postal'] === 'string' ? headers['x-td-visitor-postal'] : '') ||
+          (typeof headers['cf-postal-code'] === 'string' ? headers['cf-postal-code'] : '') ||
+          (typeof headers['x-geo-postal-code'] === 'string' ? headers['x-geo-postal-code'] : '') ||
+          (typeof headers['x-postal-code'] === 'string' ? headers['x-postal-code'] : '') ||
+          (typeof headers['x-zip-code'] === 'string' ? headers['x-zip-code'] : ''))
+        : '') ||
       (typeof query.zip === 'string' ? query.zip : undefined) ||
       (typeof query.postal_code === 'string' ? query.postal_code : undefined);
     const region =
-      (typeof headers['x-td-visitor-region'] === 'string' ? headers['x-td-visitor-region'] : '') ||
-      (typeof headers['cf-region'] === 'string' ? headers['cf-region'] : '') ||
-      (typeof headers['cf-region-code'] === 'string' ? headers['cf-region-code'] : '') ||
-      (typeof headers['x-geo-region'] === 'string' ? headers['x-geo-region'] : '') ||
+      (trustNetworkHeaders
+        ? ((typeof headers['x-td-visitor-region'] === 'string' ? headers['x-td-visitor-region'] : '') ||
+          (typeof headers['cf-region'] === 'string' ? headers['cf-region'] : '') ||
+          (typeof headers['cf-region-code'] === 'string' ? headers['cf-region-code'] : '') ||
+          (typeof headers['x-geo-region'] === 'string' ? headers['x-geo-region'] : ''))
+        : '') ||
       (typeof query.region === 'string' ? query.region : undefined) ||
       (typeof query.state === 'string' ? query.state : undefined) ||
       undefined;
     const timezone =
-      (typeof headers['x-td-visitor-timezone'] === 'string' ? headers['x-td-visitor-timezone'] : '') ||
-      (typeof headers['cf-timezone'] === 'string' ? headers['cf-timezone'] : '') ||
-      (typeof headers['x-timezone'] === 'string' ? headers['x-timezone'] : '') ||
+      (trustNetworkHeaders
+        ? ((typeof headers['x-td-visitor-timezone'] === 'string' ? headers['x-td-visitor-timezone'] : '') ||
+          (typeof headers['cf-timezone'] === 'string' ? headers['cf-timezone'] : '') ||
+          (typeof headers['x-timezone'] === 'string' ? headers['x-timezone'] : ''))
+        : '') ||
       (typeof query.tz === 'string' ? query.tz : undefined);
     const language = typeof headers['accept-language'] === 'string' ? headers['accept-language'].split(',')[0]?.split(';')[0]?.trim() || 'en' : 'en';
 
@@ -216,20 +272,24 @@ export class SignalExtractor {
       }
     }
 
-    // Datacenter & ASN classification (Edge headers -> Offline MMDB ASN fallback)
+    // Datacenter & ASN classification (Trusted Edge headers -> Offline MMDB ASN fallback)
     const rawAsn =
-      (headers['x-td-visitor-asn'] as string) ||
-      (headers['cf-ipasn'] as string) ||
-      (headers['x-asn'] as string) ||
+      (trustNetworkHeaders
+        ? ((headers['x-td-visitor-asn'] as string) ||
+          (headers['cf-ipasn'] as string) ||
+          (headers['x-asn'] as string))
+        : '') ||
       ipIntel.asn ||
       '';
-    const rawAsnOrg = 
-      (headers['x-td-visitor-as-org'] as string) ||
-      (headers['cf-as-organization'] as string) || 
-      (headers['cf-iporganization'] as string) ||
-      (headers['x-asn-org'] as string) || 
-      (headers['x-ip-org'] as string) ||
-      (headers['x-organization'] as string) ||
+    const rawAsnOrg =
+      (trustNetworkHeaders
+        ? ((headers['x-td-visitor-as-org'] as string) ||
+          (headers['cf-as-organization'] as string) ||
+          (headers['cf-iporganization'] as string) ||
+          (headers['x-asn-org'] as string) ||
+          (headers['x-ip-org'] as string) ||
+          (headers['x-organization'] as string))
+        : '') ||
       ipIntel.asnOrg ||
       '';
     
@@ -256,40 +316,28 @@ export class SignalExtractor {
     // Normalize Consumer ISP name
     const isp = rawAsnOrg ? SignalExtractor.normalizeIspName(rawAsnOrg) : undefined;
 
-    // Tor Network detection (Cloudflare marks Tor with country T1 or via Tor Project exit directory)
+    // Tor Network detection (Trusted Cloudflare T1 / threat-score or Tor Project exit directory)
     let isTor = false;
     if (
-      country === 'T1' || 
-      headers['cf-threat-score'] === '100' || 
+      (trustNetworkHeaders && (country === 'T1' || headers['cf-threat-score'] === '100')) ||
       TorExitSyncService.isTorExitNode(rawIp) ||
-      rawIp.startsWith('185.220.') || 
-      rawIp.startsWith('185.246.')
+      TOR_HEURISTIC_CIDRS.some((cidr) => isIpInCidr(rawIp, cidr))
     ) {
       isTor = true;
       networkType = 'vpn';
       isBot = true;
     }
 
-    // Heuristic datacenter detection for common cloud hosting IP ranges
-    if (
-      rawIp.startsWith('54.') || 
-      rawIp.startsWith('52.') || 
-      rawIp.startsWith('34.') || 
-      rawIp.startsWith('35.') || 
-      rawIp.startsWith('104.196.') ||
-      rawIp.startsWith('157.240.') ||
-      rawIp.startsWith('31.13.') ||
-      rawIp.startsWith('69.63.') ||
-      rawIp.startsWith('69.171.') ||
-      rawIp.startsWith('66.220.')
-    ) {
+    // Heuristic datacenter/crawler IPv4 & IPv6 CIDR detection when ASN headers/MMDB are unavailable
+    const matchedCloudCidr = CLOUD_DATACENTER_HEURISTIC_CIDRS.find((entry) => isIpInCidr(rawIp, entry.cidr));
+    if (matchedCloudCidr) {
       networkType = 'datacenter';
-      if (!asnOrg) asnOrg = 'CLOUD_PROVIDER';
+      if (!asnOrg) asnOrg = matchedCloudCidr.org;
       isBot = true;
     }
 
-    // Device & OS detection
-    const { deviceType, os, browser } = this.parseClientCharacteristics(userAgent);
+    // Device, OS, Browser & Brand detection
+    const { deviceType, deviceBrand, os, browser } = this.parseClientCharacteristics(userAgent);
 
     // Optional telemetry parameters passed from client probe (query or JSON body)
     const finalPostal = postalCode || (body.postalCode as string) || (body.zip as string) || undefined;
@@ -380,6 +428,21 @@ export class SignalExtractor {
       (typeof query._td_src === 'string' && query._td_src.trim()) ||
       (entryDomain && entryDomain.endsWith('.180trafficdirector.pro') ? 'subdomain' : 'direct_route');
 
+    const networkIntelligence = NetworkIntelligenceService.classifySync(rawIp, {
+      asn: rawAsn,
+      asnOrg: rawAsnOrg || asnOrg,
+      isp,
+      isTor,
+      isVpn,
+    });
+
+    const requestType = SignalExtractor.resolveRequestType(integrationMethod);
+    const connectionType = SignalExtractor.resolveConnectionType(
+      networkType,
+      networkIntelligence?.connectionType,
+      rawAsnOrg || asnOrg || ''
+    );
+
     return {
       ipAddress: rawIp,
       country: country.toUpperCase(),
@@ -390,6 +453,7 @@ export class SignalExtractor {
       clientTimezone,
       hasTimezoneDelta,
       deviceType,
+      deviceBrand,
       os,
       browser,
       userAgent,
@@ -404,6 +468,7 @@ export class SignalExtractor {
       isp,
       language,
       networkType,
+      connectionType,
       asn: rawAsn,
       asnOrg,
       touchPoints,
@@ -419,6 +484,8 @@ export class SignalExtractor {
       entryDomain,
       requestPath,
       integrationMethod,
+      requestType,
+      networkIntelligence,
       headers,
       queryParams: query,
       timestamp: new Date()
@@ -435,9 +502,45 @@ export class SignalExtractor {
     return rawAsnOrg;
   }
 
-  static parseClientCharacteristics(ua: string): { deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown'; os: string; browser: string } {
+  static resolveRequestType(integrationMethod?: string): string {
+    const m = (integrationMethod || '').toLowerCase();
+    if (m.includes('php')) return 'PHP Gateway';
+    if (m.includes('wordpress') || m.includes('wp')) return 'WordPress Plugin';
+    if (m.includes('cloudflare') || m.includes('worker')) return 'Cloudflare Worker';
+    if (m.includes('vercel') || m.includes('edge')) return 'Edge Middleware';
+    if (m.includes('js') || m.includes('tag') || m.includes('shield')) return 'JS Client';
+    if (m.includes('evaluate') || m.includes('api')) return 'API Eval';
+    if (m.includes('subdomain')) return 'Subdomain Edge';
+    return 'Direct Edge';
+  }
+
+  static resolveConnectionType(
+    networkType: string,
+    intelConnection?: string,
+    org: string = ''
+  ): string {
+    const lowerOrg = org.toLowerCase();
+    if (networkType === 'tor' || intelConnection === 'tor') return 'tor';
+    if (networkType === 'vpn' || intelConnection === 'vpn') return 'vpn';
+    if (networkType === 'datacenter' || intelConnection === 'hosting') return 'datacenter';
+    if (/starlink|hughes|viasat|kuiper|satellite/i.test(lowerOrg)) return 'satellite';
+    if (/university|college|edu\b|academic|institute|school/i.test(lowerOrg)) return 'education';
+    if (/jio|airtel|vodafone|verizon wireless|t-mobile|cellular|mobile|lte|5g|att mobility/i.test(lowerOrg) || networkType === 'cellular') return 'cellular';
+    if (/fiber|ftth|fios|gpon/i.test(lowerOrg)) return 'fiber';
+    if (/comcast|charter|spectrum|cox|cable|virgin media|rogers/i.test(lowerOrg)) return 'cable';
+    if (/corp|enterprise|llc|inc\.|gmbh|bank|technologies/i.test(lowerOrg)) return 'corporate';
+    if (intelConnection && intelConnection !== 'unknown') return intelConnection;
+    return networkType || 'residential';
+  }
+
+  static parseClientCharacteristics(ua: string): {
+    deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown';
+    deviceBrand: string;
+    os: string;
+    browser: string;
+  } {
     const lower = ua.toLowerCase();
-    
+
     let deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown' = 'desktop';
     if (/tablet|ipad|playbook|silk/i.test(lower)) {
       deviceType = 'tablet';
@@ -447,27 +550,89 @@ export class SignalExtractor {
       deviceType = 'unknown';
     }
 
+    let deviceBrand = 'Unknown';
+    if (/iphone|ipad|ipod|macintosh|mac os x/i.test(lower)) deviceBrand = 'Apple';
+    else if (/samsung|sm-[a-z0-9]+|gt-[a-z0-9]+|galaxy/i.test(lower)) deviceBrand = 'Samsung';
+    else if (/redmi/i.test(lower)) deviceBrand = 'Redmi';
+    else if (/poco/i.test(lower)) deviceBrand = 'POCO';
+    else if (/xiaomi|miui|\bmi\s+[0-9]/i.test(lower)) deviceBrand = 'Xiaomi';
+    else if (/oneplus|in20[0-9]{2}|le21[0-9]{2}|ne22[0-9]{2}/i.test(lower)) deviceBrand = 'OnePlus';
+    else if (/iqoo/i.test(lower)) deviceBrand = 'iQOO';
+    else if (/vivo|v2[0-9]{3}/i.test(lower)) deviceBrand = 'Vivo';
+    else if (/realme|rmx[0-9]{4}/i.test(lower)) deviceBrand = 'Realme';
+    else if (/oppo|cph[0-9]{4}/i.test(lower)) deviceBrand = 'Oppo';
+    else if (/pixel/i.test(lower)) deviceBrand = 'Google';
+    else if (/honor/i.test(lower)) deviceBrand = 'Honor';
+    else if (/huawei|harmonyos/i.test(lower)) deviceBrand = 'Huawei';
+    else if (/moto|motorola/i.test(lower)) deviceBrand = 'Motorola';
+    else if (/nothing/i.test(lower)) deviceBrand = 'Nothing';
+    else if (/infinix/i.test(lower)) deviceBrand = 'Infinix';
+    else if (/tecno/i.test(lower)) deviceBrand = 'Tecno';
+    else if (/asus|rog/i.test(lower)) deviceBrand = 'Asus';
+    else if (/lenovo/i.test(lower)) deviceBrand = 'Lenovo';
+    else if (/nokia/i.test(lower)) deviceBrand = 'Nokia';
+    else if (/sony|xperia/i.test(lower)) deviceBrand = 'Sony';
+    else if (/windows/i.test(lower)) deviceBrand = 'Microsoft / PC';
+
     let os = 'Unknown OS';
-    if (/windows nt 10.0/i.test(lower)) os = 'Windows 10/11';
+    if (/windows nt 10\.0/i.test(lower)) os = 'Windows 10/11';
+    else if (/windows nt 6\.3/i.test(lower)) os = 'Windows 8.1';
+    else if (/windows nt 6\.1/i.test(lower)) os = 'Windows 7';
     else if (/windows nt/i.test(lower)) os = 'Windows';
     else if (/iphone|ipad|ipod|os\s+[0-9_]+.*like\s+mac\s+os\s+x/i.test(lower)) os = 'iOS';
+    else if (/harmonyos/i.test(lower)) os = 'HarmonyOS';
+    else if (/hyperos/i.test(lower)) os = 'HyperOS';
+    else if (/aftt|aftm|afts|fireos|silk/i.test(lower)) os = 'Fire OS';
+    else if (/android\s*tv|googletv/i.test(lower)) os = 'Android TV';
     else if (/android/i.test(lower)) os = 'Android';
+    else if (/cros/i.test(lower)) os = 'ChromeOS';
     else if (/macintosh|mac os x/i.test(lower)) os = 'macOS';
+    else if (/ubuntu/i.test(lower)) os = 'Ubuntu';
+    else if (/debian/i.test(lower)) os = 'Debian';
+    else if (/fedora/i.test(lower)) os = 'Fedora';
+    else if (/amzn|amazon linux/i.test(lower)) os = 'Amazon Linux';
+    else if (/tizen/i.test(lower)) os = 'Tizen';
+    else if (/kaios/i.test(lower)) os = 'KaiOS';
     else if (/linux/i.test(lower)) os = 'Linux';
 
     let browser = 'Unknown Browser';
     if (/instagram/i.test(lower)) browser = 'Instagram In-App';
-    else if (/tiktok|bytedance|musical_ly/i.test(lower)) browser = 'TikTok In-App';
+    else if (/tiktok|bytedance|musical_ly|trill/i.test(lower)) browser = 'TikTok In-App';
     else if (/fban|fbav|fb_iab/i.test(lower)) browser = 'Facebook In-App';
+    else if (/messenger/i.test(lower)) browser = 'Messenger In-App';
     else if (/snapchat/i.test(lower)) browser = 'Snapchat In-App';
+    else if (/whatsapp/i.test(lower)) browser = 'WhatsApp In-App';
+    else if (/telegram/i.test(lower)) browser = 'Telegram In-App';
+    else if (/micromessenger/i.test(lower)) browser = 'WeChat Browser';
+    else if (/\bline\//i.test(lower)) browser = 'LINE In-App';
+    else if (/kakaotalk/i.test(lower)) browser = 'KakaoTalk In-App';
+    else if (/alipay/i.test(lower)) browser = 'Alipay In-App';
+    else if (/aliexpress/i.test(lower)) browser = 'AliExpress In-App';
+    else if (/pinterest/i.test(lower)) browser = 'Pinterest In-App';
+    else if (/linkedinapp/i.test(lower)) browser = 'LinkedIn In-App';
+    else if (/headlesschrome/i.test(lower)) browser = 'HeadlessChrome';
+    else if (/playwright/i.test(lower)) browser = 'Playwright';
+    else if (/puppeteer/i.test(lower)) browser = 'Puppeteer';
+    else if (/phantomjs/i.test(lower)) browser = 'PhantomJS';
+    else if (/aloha/i.test(lower)) browser = 'Aloha Browser';
+    else if (/ucbrowser|ucweb/i.test(lower)) browser = 'UC Browser';
+    else if (/miui|xiaomi/i.test(lower)) browser = 'Miui Browser';
+    else if (/vivobrowser/i.test(lower)) browser = 'Vivo Browser';
+    else if (/heytapbrowser|oppobrowser/i.test(lower)) browser = 'Oppo Browser';
     else if (/samsungbrowser/i.test(lower)) browser = 'Samsung Browser';
+    else if (/yabrowser|yandex/i.test(lower)) browser = 'Yandex Browser';
+    else if (/duckduckgo/i.test(lower)) browser = 'DuckDuckGo';
+    else if (/vivaldi/i.test(lower)) browser = 'Vivaldi';
     else if (/brave/i.test(lower)) browser = 'Brave';
-    else if (/edg\//i.test(lower)) browser = 'Microsoft Edge';
+    else if (/edg\//i.test(lower) || /edgios|edga/i.test(lower)) browser = 'Microsoft Edge';
+    else if (/opr\//i.test(lower) || /opera/i.test(lower)) browser = 'Opera';
     else if (/chrome|crios/i.test(lower)) browser = 'Chrome';
     else if (/firefox|fxios/i.test(lower)) browser = 'Firefox';
     else if (/safari/i.test(lower) && !/chrome/i.test(lower)) browser = 'Safari';
-    else if (/opera|opr\//i.test(lower)) browser = 'Opera';
+    else if (/curl\//i.test(lower)) browser = 'cURL';
+    else if (/wget\//i.test(lower)) browser = 'Wget';
+    else if (/python-requests|python-httpx/i.test(lower)) browser = 'Python HTTP';
 
-    return { deviceType, os, browser };
+    return { deviceType, deviceBrand, os, browser };
   }
 }

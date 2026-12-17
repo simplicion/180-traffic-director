@@ -1,4 +1,5 @@
 import assert from 'assert';
+import vm from 'vm';
 import { ClientShieldGenerator } from '../../src/evaluator/client-shield-generator';
 
 console.log('========================================================================');
@@ -90,8 +91,12 @@ runTest('Integrates bot shield hardware telemetry probes', () => {
   // Software renderer probe
   assert(scriptJs.includes('swiftshader'), 'Must check against cloud datacenter SwiftShader GPU emulators');
 
-  // Bot-suppression logic
-  assert(scriptJs.includes('if (isBot && !_fireOnBots)'), 'Must suppress conversion firing on bot detected');
+  // Bot-suppression logic (suppressAds gate preserves analytics while blocking ad conversion firing)
+  assert(
+    scriptJs.includes('var suppressAds = (isBot && !_fireOnBots)') &&
+    scriptJs.includes('if (!suppressAds)'),
+    'Must suppress ad conversion firing via suppressAds gate when bot is detected and fireOnBots is false'
+  );
 });
 
 runTest('Generates unique deterministic eventID for deduplication', () => {
@@ -100,6 +105,78 @@ runTest('Generates unique deterministic eventID for deduplication', () => {
   assert(scriptJs.includes('genEventId'), 'Must define event ID generator');
   assert(scriptJs.includes("w.fbq('trackSingle', _pixels[pi], eventName, customData, { eventID: eventId })"), 'Must pass eventID to browser fbq via trackSingle');
   assert(scriptJs.includes("fetch(_bUrl + '/pixel/event'"), 'Must forward eventId to server CAPI');
+});
+
+runTest('Semantic VM execution: suppresses fbq when navigator.webdriver=true and fires for normal human browser', () => {
+  const runCompiledTagInVm = (webdriverFlag: boolean, fireOnBots: boolean) => {
+    const scriptJs = ClientShieldGenerator.generateUniversalPixelTag({
+      ...mockConfig,
+      fireOnBots,
+    });
+    const fbqCalls: any[][] = [];
+    const fetchCalls: any[] = [];
+    const noop = () => {};
+    const docEl = { tagName: 'SCRIPT', parentNode: { insertBefore: noop }, appendChild: noop, src: '', async: false };
+    const win: any = {
+      fbq: (...args: any[]) => { fbqCalls.push(args); },
+      location: { href: 'https://shop.example.com/offer?fbclid=fb.1.123', pathname: '/offer', search: '?fbclid=fb.1.123', hostname: 'shop.example.com' },
+      history: { pushState: noop, replaceState: noop },
+      addEventListener: noop,
+      sessionStorage: { getItem: () => null, setItem: noop },
+      localStorage: { getItem: () => null, setItem: noop },
+    };
+    win.window = win;
+    const ctx: any = {
+      window: win,
+      document: {
+        cookie: '',
+        referrer: '',
+        title: 'Offer',
+        addEventListener: noop,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getElementsByTagName: () => [docEl],
+        createElement: () => ({ ...docEl }),
+      },
+      navigator: {
+        userAgent: webdriverFlag
+          ? 'Mozilla/5.0 HeadlessChrome/120.0.0.0'
+          : 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+        webdriver: webdriverFlag,
+        maxTouchPoints: webdriverFlag ? 0 : 5,
+        sendBeacon: undefined,
+      },
+      fetch: (url: string, opts: any) => {
+        fetchCalls.push({ url, opts });
+        return Promise.resolve({ ok: true });
+      },
+      setTimeout,
+      clearTimeout,
+      Date,
+      Math,
+      JSON,
+      encodeURIComponent,
+      decodeURIComponent,
+      URLSearchParams,
+      RegExp,
+      Array,
+      Object,
+      String,
+      Number,
+      Boolean,
+    };
+    ctx.self = ctx;
+    new vm.Script(scriptJs).runInNewContext(ctx);
+    return { fbqCalls, fetchCalls };
+  };
+
+  const botRun = runCompiledTagInVm(true, false);
+  const botTrackCalls = botRun.fbqCalls.filter((c) => c[0] === 'trackSingle' || c[0] === 'track');
+  assert.strictEqual(botTrackCalls.length, 0, 'Bot (webdriver=true, fireOnBots=false) must NOT trigger fbq trackSingle/track events');
+
+  const humanRun = runCompiledTagInVm(false, false);
+  const humanTrackCalls = humanRun.fbqCalls.filter((c) => c[0] === 'trackSingle' || c[0] === 'track');
+  assert.ok(humanTrackCalls.length >= 1, 'Normal human visitor must fire PageView via fbq trackSingle');
 });
 
 console.log('\n========================================================================');

@@ -1,6 +1,17 @@
 import { ExtractedSignals, DEFAULT_LINK_THREAT_FEEDS, LinkThreatFeedsConfig, CustomThreatEntry } from '../types';
+import { getCache, setCache } from '@workspace/backend-infra';
 import { TorExitSyncService } from './tor-exit-sync.service';
 import { BloomFilter } from '../utils/bloom-filter';
+import {
+  isIpInCidr,
+  parseAndNormalizeIp,
+  validateCidr,
+  compileIp,
+  compileCidr,
+  matchCompiledCidr,
+  CompiledCidr,
+} from '../utils/ip-address';
+import { DatasetManagerService } from './dataset-manager.service';
 
 export interface SystemThreatFeed {
   key: string;
@@ -13,36 +24,20 @@ export interface SystemThreatFeed {
   signatureCount: number;
 }
 
-export { CustomThreatEntry, DEFAULT_LINK_THREAT_FEEDS };
-
-function ipToLong(ip: string): number {
-  const parts = ip.split('.');
-  if (parts.length !== 4) return 0;
-  return (
-    ((parseInt(parts[0], 10) << 24) |
-      (parseInt(parts[1], 10) << 16) |
-      (parseInt(parts[2], 10) << 8) |
-      parseInt(parts[3], 10)) >>>
-    0
-  );
-}
-
-export function isIpInCidr(ip: string, cidr: string): boolean {
-  if (!ip) return false;
-  if (!cidr.includes('/')) {
-    return ip === cidr;
-  }
-  const [range, bitsStr] = cidr.split('/');
-  const bits = parseInt(bitsStr, 10);
-  if (isNaN(bits) || bits < 0 || bits > 32) return false;
-  const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
-  const ipLong = ipToLong(ip);
-  const rangeLong = ipToLong(range);
-  return (ipLong & mask) === (rangeLong & mask);
-}
+export { CustomThreatEntry, DEFAULT_LINK_THREAT_FEEDS, isIpInCidr };
 
 export class ThreatIntelligenceService {
   private static asnBloom: BloomFilter | null = null;
+  private static compiledFeedCidrs = new Map<string, CompiledCidr[]>();
+
+  private static getCompiledFeedCidrs(feedKey: string, cidrs: string[]): CompiledCidr[] {
+    let list = this.compiledFeedCidrs.get(feedKey);
+    if (!list) {
+      list = cidrs.map((c) => compileCidr(c)).filter((c) => c.valid);
+      this.compiledFeedCidrs.set(feedKey, list);
+    }
+    return list;
+  }
 
   private static getAsnBloom(): BloomFilter {
     if (this.asnBloom) return this.asnBloom;
@@ -77,7 +72,8 @@ export class ThreatIntelligenceService {
         '69.63.176.0/20',
         '69.171.224.0/19',
         '173.252.64.0/18',
-        '204.15.20.0/22'
+        '204.15.20.0/22',
+        '2a03:2880::/32'
       ],
       userAgents: [
         'facebookexternalhit',
@@ -200,6 +196,38 @@ export class ThreatIntelligenceService {
 
   // Custom threat lists per user: userId -> CustomThreatEntry[]
   private static userCustomEntries: Map<string, CustomThreatEntry[]> = new Map();
+  private static hydratedUsers = new Set<string>();
+
+  private static persistUserThreatState(userId: string): void {
+    if (!userId || !process.env.REDIS_URL?.trim()) return;
+    const enabledFeeds = this.userEnabledFeeds.has(userId)
+      ? Array.from(this.userEnabledFeeds.get(userId)!)
+      : null;
+    const customEntries = this.userCustomEntries.get(userId) || [];
+    setCache(
+      `td:threats:user:${userId}`,
+      { enabledFeeds, customEntries },
+      86400 * 30
+    ).catch(() => {});
+  }
+
+  static async hydrateUserThreatState(userId: string): Promise<void> {
+    if (!userId || this.hydratedUsers.has(userId) || !process.env.REDIS_URL?.trim()) return;
+    this.hydratedUsers.add(userId);
+    try {
+      const saved = await getCache(`td:threats:user:${userId}`);
+      if (saved && typeof saved === 'object') {
+        if (Array.isArray(saved.enabledFeeds) && !this.userEnabledFeeds.has(userId)) {
+          this.userEnabledFeeds.set(userId, new Set(saved.enabledFeeds.map(String)));
+        }
+        if (Array.isArray(saved.customEntries) && !this.userCustomEntries.has(userId)) {
+          this.userCustomEntries.set(userId, saved.customEntries);
+        }
+      }
+    } catch {
+      // Non-fatal fallback to in-memory defaults
+    }
+  }
 
   /**
    * Get all system feeds with status for a user
@@ -240,6 +268,7 @@ export class ThreatIntelligenceService {
     } else {
       set.delete(normalizedKey);
     }
+    this.persistUserThreatState(userId);
 
     return { success: true, feedKey: normalizedKey, isEnabled: enabled };
   }
@@ -258,13 +287,25 @@ export class ThreatIntelligenceService {
     if (!entry.name || !entry.value || !entry.type) {
       throw new Error('Name, type, and value are required');
     }
+    const cleanVal = entry.value.trim();
+    if (entry.type === 'ip') {
+      const parsed = parseAndNormalizeIp(cleanVal);
+      if (!parsed.valid) {
+        throw new Error(`Invalid IP address for custom threat entry: ${cleanVal}`);
+      }
+    } else if (entry.type === 'cidr') {
+      const checked = validateCidr(cleanVal);
+      if (!checked.valid) {
+        throw new Error(`Invalid CIDR range for custom threat entry: ${cleanVal}`);
+      }
+    }
 
     const newEntry: CustomThreatEntry = {
       id: `threat_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
       userId,
       name: entry.name.trim(),
       type: entry.type,
-      value: entry.value.trim(),
+      value: entry.type === 'ip' ? parseAndNormalizeIp(cleanVal).ip : (entry.type === 'cidr' ? validateCidr(cleanVal).normalized! : cleanVal),
       mode: entry.mode || 'blacklist',
       description: entry.description?.trim(),
       createdAt: new Date().toISOString()
@@ -273,8 +314,28 @@ export class ThreatIntelligenceService {
     const list = this.userCustomEntries.get(userId) || [];
     list.unshift(newEntry);
     this.userCustomEntries.set(userId, list);
+    this.persistUserThreatState(userId);
 
     return newEntry;
+  }
+
+  static getFeedDatasetVersion(): string {
+    if (!DatasetManagerService.getSnapshot('system_threat_feeds')) {
+      const allCidrs: string[] = [];
+      const allAsns: number[] = [];
+      for (const feed of Object.values(this.SYSTEM_FEEDS)) {
+        allCidrs.push(...feed.cidrs);
+        allAsns.push(...feed.asns);
+      }
+      DatasetManagerService.loadPrefixDataset({
+        datasetKey: 'system_threat_feeds',
+        version: '2026-12-17.1',
+        source: 'internal_system_feeds',
+        cidrs: allCidrs,
+        asns: allAsns,
+      });
+    }
+    return DatasetManagerService.getSnapshot('system_threat_feeds')?.version || '2026-12-17.1';
   }
 
   /**
@@ -284,6 +345,9 @@ export class ThreatIntelligenceService {
     const list = this.userCustomEntries.get(userId) || [];
     const filtered = list.filter(e => e.id !== entryId);
     this.userCustomEntries.set(userId, filtered);
+    if (filtered.length < list.length) {
+      this.persistUserThreatState(userId);
+    }
     return filtered.length < list.length;
   }
 
@@ -295,7 +359,19 @@ export class ThreatIntelligenceService {
   static checkThreat(
     signals: ExtractedSignals,
     threatFeedsOrUserId?: Record<string, boolean> | string | null,
-    customThreatList?: CustomThreatEntry[] | null
+    customThreatList?: CustomThreatEntry[] | null,
+    attachedFilterLists?: Array<{
+      id?: string;
+      name: string;
+      listType: string;
+      isActive?: boolean;
+      ips?: string[];
+      isps?: string[];
+      asns?: string[];
+      userAgents?: string[];
+      countries?: string[];
+      referrers?: string[];
+    }> | null
   ): { isThreat: boolean; isWhitelisted?: boolean; matchedFeed?: string; reason?: string } {
     let isFeedEnabled: (key: string) => boolean;
     let customEntries: CustomThreatEntry[] = [];
@@ -314,7 +390,8 @@ export class ThreatIntelligenceService {
     }
 
     const rawIp = signals.ipAddress || '';
-    const ip = rawIp.includes('::ffff:') ? rawIp.split('::ffff:')[1].trim() : rawIp.split(':')[0].trim();
+    const compiledIp = compileIp(rawIp);
+    const ip = compiledIp.valid ? compiledIp.ip : '';
     const ua = signals.userAgent || '';
     const parsedNumericAsn = signals.asn ? parseInt(String(signals.asn).replace(/\D/g, ''), 10) : NaN;
     const parsedOrgDigits = signals.asnOrg ? parseInt(String(signals.asnOrg).replace(/\D/g, ''), 10) : NaN;
@@ -322,16 +399,84 @@ export class ThreatIntelligenceService {
       ? parsedNumericAsn
       : (!Number.isNaN(parsedOrgDigits) ? parsedOrgDigits : undefined);
     const normSigAsn = String(signals.asn || '').toLowerCase().replace(/^as/i, '').trim();
+    const normIsp = String(signals.isp || signals.asnOrg || '').toLowerCase();
+    const normCountry = String(signals.country || '').toUpperCase().trim();
+    const normRef = String(signals.referrer || '').toLowerCase();
 
-    // 1. Check Custom Whitelists first (Whitelist bypasses all firewalls & cloaks)
+    const matchesFilterList = (fl: NonNullable<typeof attachedFilterLists>[number]): string | null => {
+      if (fl.isActive === false) return null;
+      if (compiledIp.valid && Array.isArray(fl.ips)) {
+        for (const ipOrCidr of fl.ips) {
+          if (matchCompiledCidr(compiledIp, compileCidr(ipOrCidr))) {
+            return `IP/CIDR ${ipOrCidr}`;
+          }
+        }
+      }
+      if (normIsp && Array.isArray(fl.isps)) {
+        for (const ispPat of fl.isps) {
+          if (ispPat && normIsp.includes(ispPat.toLowerCase())) {
+            return `ISP ${ispPat}`;
+          }
+        }
+      }
+      if (Array.isArray(fl.asns) && fl.asns.length > 0) {
+        for (const rawA of fl.asns) {
+          const cleanA = String(rawA).toLowerCase().replace(/^as/i, '').trim();
+          if (cleanA && ((normSigAsn && normSigAsn === cleanA) || (asn !== undefined && String(asn) === cleanA))) {
+            return `ASN AS${cleanA}`;
+          }
+        }
+      }
+      if (ua && Array.isArray(fl.userAgents)) {
+        const lowerUa = ua.toLowerCase();
+        for (const uaPat of fl.userAgents) {
+          if (uaPat && lowerUa.includes(uaPat.toLowerCase())) {
+            return `User-Agent ${uaPat}`;
+          }
+        }
+      }
+      if (normCountry && Array.isArray(fl.countries) && fl.countries.length > 0) {
+        if (fl.countries.some((c) => c.toUpperCase().trim() === normCountry)) {
+          return `Country ${normCountry}`;
+        }
+      }
+      if (normRef && Array.isArray(fl.referrers)) {
+        for (const rPat of fl.referrers) {
+          if (rPat && normRef.includes(rPat.toLowerCase())) {
+            return `Referrer ${rPat}`;
+          }
+        }
+      }
+      return null;
+    };
+
+    const filterLists = Array.isArray(attachedFilterLists) ? attachedFilterLists : [];
+
+    // 1. Check Custom Whitelists & Attached ALLOWLIST datasets first (Bypass firewalls)
+    for (const fl of filterLists) {
+      if (String(fl.listType).toUpperCase() === 'ALLOWLIST') {
+        const matchDetail = matchesFilterList(fl);
+        if (matchDetail) {
+          return {
+            isThreat: false,
+            isWhitelisted: true,
+            matchedFeed: `Allowlist: ${fl.name}`,
+            reason: `${matchDetail} matched attached Allowlist "${fl.name}"`,
+          };
+        }
+      }
+    }
+
     for (const item of customEntries) {
       const isWhitelist = item.mode === 'whitelist' || item.action === 'allow';
       if (isWhitelist) {
-        if (item.type === 'ip' && item.value === ip) {
-          return { isThreat: false, isWhitelisted: true, matchedFeed: 'Custom Whitelist', reason: `IP matched custom whitelist: ${item.name || item.value}` };
-        }
-        if (item.type === 'cidr' && isIpInCidr(ip, item.value)) {
-          return { isThreat: false, isWhitelisted: true, matchedFeed: 'Custom Whitelist', reason: `Subnet matched custom whitelist: ${item.name || item.value}` };
+        if ((item.type === 'ip' || item.type === 'cidr') && compiledIp.valid && matchCompiledCidr(compiledIp, compileCidr(item.value))) {
+          return {
+            isThreat: false,
+            isWhitelisted: true,
+            matchedFeed: 'Custom Whitelist',
+            reason: `${item.type === 'ip' ? 'IP' : 'Subnet'} matched custom whitelist: ${item.name || item.value}`,
+          };
         }
         if (item.type === 'user_agent' && ua.toLowerCase().includes(item.value.toLowerCase())) {
           return { isThreat: false, isWhitelisted: true, matchedFeed: 'Custom Whitelist', reason: `User-Agent matched custom whitelist: ${item.name || item.value}` };
@@ -345,15 +490,29 @@ export class ThreatIntelligenceService {
       }
     }
 
-    // 2. Check Custom Blacklists
+    // 2. Check Attached BLACKLIST datasets & Custom Blacklists
+    for (const fl of filterLists) {
+      if (String(fl.listType).toUpperCase() === 'BLACKLIST') {
+        const matchDetail = matchesFilterList(fl);
+        if (matchDetail) {
+          return {
+            isThreat: true,
+            matchedFeed: `Filter List: ${fl.name}`,
+            reason: `${matchDetail} matched attached Blacklist "${fl.name}"`,
+          };
+        }
+      }
+    }
+
     for (const item of customEntries) {
       const isBlacklist = item.mode === 'blacklist' || item.action === 'block' || (!item.mode && !item.action);
       if (isBlacklist) {
-        if (item.type === 'ip' && item.value === ip) {
-          return { isThreat: true, matchedFeed: 'Custom Blacklist', reason: `IP matched custom blacklist: ${item.name || item.value} (${item.value})` };
-        }
-        if (item.type === 'cidr' && isIpInCidr(ip, item.value)) {
-          return { isThreat: true, matchedFeed: 'Custom Blacklist', reason: `IP in blacklisted subnet: ${item.name || item.value} (${item.value})` };
+        if ((item.type === 'ip' || item.type === 'cidr') && compiledIp.valid && matchCompiledCidr(compiledIp, compileCidr(item.value))) {
+          return {
+            isThreat: true,
+            matchedFeed: 'Custom Blacklist',
+            reason: `${item.type === 'ip' ? 'IP matched custom blacklist' : 'IP in blacklisted subnet'}: ${item.name || item.value} (${item.value})`,
+          };
         }
         if (item.type === 'user_agent' && ua.toLowerCase().includes(item.value.toLowerCase())) {
           return { isThreat: true, matchedFeed: 'Custom Blacklist', reason: `Blacklisted User-Agent signature: ${item.name || item.value}` };
@@ -377,9 +536,11 @@ export class ThreatIntelligenceService {
     // 4. Meta Reviewers Feed
     if (isFeedEnabled('meta_reviewers')) {
       const feed = this.SYSTEM_FEEDS.meta_reviewers;
-      for (const cidr of feed.cidrs) {
-        if (isIpInCidr(ip, cidr)) {
-          return { isThreat: true, matchedFeed: feed.name, reason: `IP belongs to Meta Dublin review / compliance subnet (${cidr})` };
+      if (compiledIp.valid) {
+        for (const cidrObj of this.getCompiledFeedCidrs('meta_reviewers', feed.cidrs)) {
+          if (matchCompiledCidr(compiledIp, cidrObj)) {
+            return { isThreat: true, matchedFeed: feed.name, reason: `IP belongs to Meta Dublin review / compliance subnet (${cidrObj.raw})` };
+          }
         }
       }
       for (const uaPat of feed.userAgents) {
@@ -395,9 +556,11 @@ export class ThreatIntelligenceService {
     // 5. Google Ads Compliance Feed
     if (isFeedEnabled('google_compliance')) {
       const feed = this.SYSTEM_FEEDS.google_compliance;
-      for (const cidr of feed.cidrs) {
-        if (isIpInCidr(ip, cidr)) {
-          return { isThreat: true, matchedFeed: feed.name, reason: `IP belongs to Google AdsBot inspection subnet (${cidr})` };
+      if (compiledIp.valid) {
+        for (const cidrObj of this.getCompiledFeedCidrs('google_compliance', feed.cidrs)) {
+          if (matchCompiledCidr(compiledIp, cidrObj)) {
+            return { isThreat: true, matchedFeed: feed.name, reason: `IP belongs to Google AdsBot inspection subnet (${cidrObj.raw})` };
+          }
         }
       }
       for (const uaPat of feed.userAgents) {
@@ -413,9 +576,11 @@ export class ThreatIntelligenceService {
     // 6. TikTok QA Feed
     if (isFeedEnabled('tiktok_qa')) {
       const feed = this.SYSTEM_FEEDS.tiktok_qa;
-      for (const cidr of feed.cidrs) {
-        if (isIpInCidr(ip, cidr)) {
-          return { isThreat: true, matchedFeed: feed.name, reason: `IP belongs to ByteDance / TikTok QA review cluster (${cidr})` };
+      if (compiledIp.valid) {
+        for (const cidrObj of this.getCompiledFeedCidrs('tiktok_qa', feed.cidrs)) {
+          if (matchCompiledCidr(compiledIp, cidrObj)) {
+            return { isThreat: true, matchedFeed: feed.name, reason: `IP belongs to ByteDance / TikTok QA review cluster (${cidrObj.raw})` };
+          }
         }
       }
       for (const uaPat of feed.userAgents) {

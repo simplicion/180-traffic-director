@@ -6,7 +6,7 @@ import {
   Code, Code2, ChevronDown, Zap, Server, Download, Lock, Plus
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api, { getApiBase } from '@/lib/api';
+import api, { getApiBase, getAuthToken } from '@/lib/api';
 import { 
   getDefaultEdgeDomain, 
   getAvailableEdgeDomains, 
@@ -491,7 +491,10 @@ function sanitize_local_file($rel_path) {
 
 function output_local_file($file_path) {
     http_response_code(200);
-    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+    if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
     if (strtolower(pathinfo($file_path, PATHINFO_EXTENSION)) === 'php') {
         include $file_path;
     } else {
@@ -622,21 +625,61 @@ $response = curl_exec($ch);
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
-if ($http_code === 200 && $response) {
-    $data = json_decode($response, true);
-    if (!empty($data['success']) && !empty($data['route']) && $data['route'] === 'target' && !empty($data['destinationUrl'])) {
-        $dest = $data['destinationUrl'];
-        $action = strtolower(trim($data['actionType'] ?? 'redirect_302'));
+// 2b. Symmetric Multi-Mode Target Offer Handler (url | local_file | hosted_html)
+function serve_target_page($config, $data = []) {
+    $t_mode = $data['targetSourceMode'] ?? 'url';
+    $t_local = $data['targetLocalPath'] ?? 'offer.html';
+    $dest = $data['destinationUrl'] ?? '';
+    $action = strtolower(trim($data['actionType'] ?? 'redirect_302'));
 
-        // Transparent Reverse-Proxy Mode
+    if ($t_mode === 'local_file') {
+        $chosen = sanitize_local_file($t_local);
+        if ($chosen) {
+            output_local_file($chosen);
+        }
+    }
+
+    if ($t_mode === 'hosted_html' && !empty($data['targetHostedUrl']) && function_exists('curl_init')) {
+        $ch = curl_init($data['targetHostedUrl']);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        $html = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($code === 200 && !empty($html)) {
+            http_response_code(200);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('X-LiteSpeed-Cache-Control: no-cache');
+            echo $html;
+            exit;
+        }
+    }
+
+    if (!empty($dest)) {
         if ($action === 'proxy_target_offer' || $action === 'rewrite' || strpos($action, 'proxy') !== false) {
             serve_remote_url_200($dest, $config);
         }
-
-        // Standard 302 Redirect
-        if ($current_url !== $dest && strpos($current_url, $dest) !== 0) {
-            header("Location: " . $dest, true, 302);
+        $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $curr = ($is_https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
+        if ($curr !== $dest && strpos($curr, $dest) !== 0) {
+            $code = ($action === 'redirect_301') ? 301 : (($action === 'redirect_307') ? 307 : 302);
+            header("Location: " . $dest, true, $code);
             exit;
+        }
+    }
+}
+
+if ($http_code === 200 && $response) {
+    $data = json_decode($response, true);
+    if (!empty($data['success'])) {
+        if (($data['responseStatus'] ?? 200) === 403 || ($data['defaultAction'] ?? '') === 'block_403' && ($data['route'] ?? '') === 'fallback') {
+            http_response_code(403);
+            exit('Forbidden');
+        }
+        if (!empty($data['route']) && $data['route'] === 'target') {
+            serve_target_page($config, $data);
         }
     }
     serve_safe_page($config, $data ?? []);
@@ -979,6 +1022,35 @@ serve_safe_page($config);
     element.click();
     document.body.removeChild(element);
     toast.success('Downloaded index.php for your server!');
+  };
+
+  const downloadWordPressPlugin = async () => {
+    if (!linkId) {
+      toast.error('Link ID required to build WordPress plugin package');
+      return;
+    }
+    try {
+      const token = getAuthToken();
+      const base = getApiBase().replace(/\/+$/, '');
+      const res = await fetch(`${base}/api/v1/traffic-director/links/${linkId}/wordpress-plugin.zip`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `180-td-${slug}-wp-plugin.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success('Downloaded WordPress plugin .zip package!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to download WordPress plugin archive');
+    }
   };
 
   const verifyInstallation = async () => {
@@ -1411,6 +1483,17 @@ serve_safe_page($config);
                       >
                         <Download className="w-3 h-3" />
                         Download index.php
+                      </button>
+                    )}
+                    {snippetType === 'wordpress_php' && linkId && (
+                      <button
+                        type="button"
+                        disabled={isDeploymentLocked}
+                        onClick={downloadWordPressPlugin}
+                        className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        Download Plugin .zip
                       </button>
                     )}
                     <button

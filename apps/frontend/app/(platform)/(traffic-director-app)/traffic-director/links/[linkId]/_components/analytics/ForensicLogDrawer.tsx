@@ -168,33 +168,39 @@ export default function ForensicLogDrawer({
 
             <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
               <span className="text-[10px] font-bold text-gray-400 uppercase flex items-center gap-1">
-                <Cpu className="w-3 h-3" /> ISP / ASN / Network
+                <Cpu className="w-3 h-3" /> ISP / ASN / Connection
               </span>
               <p className="font-bold text-gray-900 dark:text-white">
                 {selectedLog.isp || selectedLog.asnOrg || 'Residential'}
               </p>
               <p className="font-mono text-[11px] text-gray-500">
-                {selectedLog.asn ? `AS${selectedLog.asn} · ` : ''}{selectedLog.networkType || 'residential'}
+                {selectedLog.asn ? `AS${selectedLog.asn} · ` : ''}{selectedLog.connectionType || selectedLog.networkType || 'residential'}
                 {selectedLog.isVpn ? ' · VPN' : ''}{selectedLog.isTor ? ' · TOR' : ''}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-              <span className="text-[10px] font-bold text-gray-400 uppercase">Device, OS &amp; Browser</span>
+              <span className="text-[10px] font-bold text-gray-400 uppercase">Device, Brand, OS &amp; Browser</span>
               <p className="font-bold text-gray-900 dark:text-white">
-                {selectedLog.deviceType || 'Desktop'} · {selectedLog.os || 'OS'}
+                {selectedLog.deviceBrand ? `${selectedLog.deviceBrand} · ` : ''}{selectedLog.deviceType || 'Desktop'} · {selectedLog.os || 'OS'}
               </p>
               <p className="text-[11px] text-gray-500">
                 {selectedLog.browser || 'Browser'}
                 {selectedLog.language ? ` · ${selectedLog.language}` : ''}
+                {selectedLog.requestType ? ` · ${selectedLog.requestType}` : ''}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
-              <span className="text-[10px] font-bold text-gray-400 uppercase">Rule / Threat Trigger</span>
+              <span className="text-[10px] font-bold text-gray-400 uppercase">Rule &amp; Filter Gate Summary</span>
               <p className="font-bold text-violet-600 dark:text-violet-400">
                 {selectedLog.matchedRuleName || selectedLog.botName || (isTarget ? 'Rule Matched' : 'Default Fallback')}
               </p>
+              {selectedLog.filterSummary && (
+                <p className="font-mono text-[11px] text-gray-600 dark:text-gray-300">
+                  Filters: {selectedLog.filterSummary}
+                </p>
+              )}
               {selectedLog.threatReason && (
                 <p className="text-[11px] text-rose-500">{selectedLog.threatReason}</p>
               )}
@@ -221,6 +227,30 @@ export default function ForensicLogDrawer({
               )}
             </div>
           </div>
+
+          {/* Per-Rule Filter Evaluations Breakdown */}
+          {Array.isArray(selectedLog.filterEvaluations) && selectedLog.filterEvaluations.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="font-bold text-gray-400 uppercase text-[10px]">
+                Firewall Gate Breakdown ({selectedLog.filterSummary || `${selectedLog.filterPassedCount ?? 0}/${selectedLog.filterTotalCount ?? selectedLog.filterEvaluations.length}`})
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {selectedLog.filterEvaluations.map((chk: any, i: number) => (
+                  <span
+                    key={i}
+                    className={`px-2 py-1 rounded-lg border font-mono text-[10.5px] font-semibold ${
+                      chk.status === 'fail'
+                        ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                    }`}
+                    title={chk.detail || chk.status}
+                  >
+                    {chk.name}: {chk.status.toUpperCase()}{chk.detail ? ` (${chk.detail})` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* User-Agent String */}
           {selectedLog.userAgent && (

@@ -1,7 +1,9 @@
 import { prisma, requestContext } from '@workspace/db';
+import { getCache, setCache, delCache } from '@workspace/backend-infra';
 import { CreateTrafficLinkDTO, UpdateTrafficLinkDTO, DEFAULT_LINK_THREAT_FEEDS } from '../types';
 import { TrafficDirectorBillingService } from './billing.service';
 import { BloomFilter } from '../utils/bloom-filter';
+import { validateHttpDestinationUrl } from '../utils/url-validator';
 
 const db = prisma as any;
 
@@ -11,7 +13,74 @@ export class TrafficLinksService {
   private static bloomWarmed = false;
   private static bloomWarmPromise: Promise<void> | null = null;
   private static linkLookupCache = new Map<string, { link: any; expiresAt: number }>();
+  private static readonly MAX_LINK_CACHE_ENTRIES = 5000;
   private static readonly LINK_CACHE_TTL_MS = 15_000;
+  private static localCacheEpoch = 0;
+
+  private static setLinkCacheEntry(key: string, link: any): void {
+    if (this.linkLookupCache.size >= this.MAX_LINK_CACHE_ENTRIES) {
+      const firstKey = this.linkLookupCache.keys().next().value;
+      if (firstKey !== undefined) this.linkLookupCache.delete(firstKey);
+    }
+    this.linkLookupCache.set(key, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
+  }
+
+  private static normalizeSafePageFields(link: any): void {
+    if (!link) return;
+    link.safePageProxyMode = Boolean(link.safePageProxyMode);
+    link.reviewMode = Boolean(link.reviewMode);
+    link.safePageHtml = link.safePageHtml ?? null;
+    link.safePageSourceMode = link.safePageSourceMode || 'url';
+    link.safePageLocalPath = link.safePageLocalPath ?? null;
+    const tf = link.threatFeeds && typeof link.threatFeeds === 'object' ? link.threatFeeds : {};
+    link.maxClicksPerIpMinute =
+      typeof tf._maxClicksPerIpMinute === 'number' && tf._maxClicksPerIpMinute > 0
+        ? tf._maxClicksPerIpMinute
+        : null;
+    link.maxClicksPerIpDay =
+      typeof tf._maxClicksPerIpDay === 'number' && tf._maxClicksPerIpDay > 0
+        ? tf._maxClicksPerIpDay
+        : null;
+    link.trafficSourcePreset = link.trafficSourcePreset || 'other';
+    link.defaultAction = link.defaultAction || 'route_safe';
+    link.blockIpv6 = Boolean(link.blockIpv6);
+    link.blockWithoutIsp = Boolean(link.blockWithoutIsp);
+    link.blockBlankReferrer = Boolean(link.blockBlankReferrer);
+    link.blockUnknownBot = Boolean(link.blockUnknownBot);
+    link.timezoneMismatchFlag = Boolean(link.timezoneMismatchFlag);
+    link.underAttackMode = Boolean(link.underAttackMode);
+    link.gracePeriodClicks = typeof link.gracePeriodClicks === 'number' ? link.gracePeriodClicks : 0;
+    link.gracePeriodMode = link.gracePeriodMode || 'safe_first';
+    link.referrerFilterMode = link.referrerFilterMode || 'disabled';
+    link.referrerDomains = Array.isArray(link.referrerDomains) ? link.referrerDomains : [];
+    link.requiredUtmKeys = Array.isArray(link.requiredUtmKeys) ? link.requiredUtmKeys : [];
+    if (Array.isArray(link.filterListLinks)) {
+      link.attachedFilterLists = link.filterListLinks
+        .map((rel: any) => rel?.filterList)
+        .filter((fl: any) => Boolean(fl && fl.isActive !== false));
+    } else if (!Array.isArray(link.attachedFilterLists)) {
+      link.attachedFilterLists = [];
+    }
+    if (Array.isArray(link.rules)) {
+      for (const rule of link.rules) {
+        if (rule) {
+          rule.targetSourceMode = rule.targetSourceMode || 'url';
+          rule.targetLocalPath = rule.targetLocalPath ?? null;
+          rule.targetHtml = rule.targetHtml ?? null;
+        }
+        if (rule && typeof rule.conditions === 'string') {
+          try {
+            const parsed = JSON.parse(rule.conditions);
+            if (Array.isArray(parsed)) {
+              rule.conditions = parsed;
+            }
+          } catch {
+            // Preserve invalid JSON string so DecisionEngine safely skips and logs a warning
+          }
+        }
+      }
+    }
+  }
 
   static async ensureBloomWarmed(): Promise<void> {
     if (this.bloomWarmed) return;
@@ -59,12 +128,74 @@ export class TrafficLinksService {
   }
 
   static invalidateLinkCache(slug?: string, customDomain?: string) {
+    this.localCacheEpoch++;
     if (!slug && !customDomain) {
       this.linkLookupCache.clear();
-      return;
+    } else {
+      if (slug) this.linkLookupCache.delete(`slug:${slug.toLowerCase()}`);
+      if (customDomain) this.linkLookupCache.clear();
     }
-    if (slug) this.linkLookupCache.delete(`slug:${slug.toLowerCase()}`);
-    if (customDomain) this.linkLookupCache.clear();
+    if (process.env.REDIS_URL?.trim()) {
+      const redisOps = slug ? delCache(`td:link:slug:${slug.toLowerCase()}`) : Promise.resolve();
+      redisOps.catch(() => {});
+      setCache('td:link:epoch', this.localCacheEpoch, 86400).catch(() => {});
+    }
+  }
+
+  /**
+   * Checks whether a given URL's origin matches any active TrafficLink fallbackUrl
+   * or TrafficRule destinationUrl. Used to prevent unauthenticated open proxy abuse.
+   */
+  static async isRegisteredDestinationOrigin(targetUrl: string): Promise<boolean> {
+    let targetOrigin: string;
+    try {
+      targetOrigin = new URL(targetUrl).origin.toLowerCase();
+    } catch {
+      return false;
+    }
+
+    // Fast path: check already-cached links in memory
+    for (const entry of this.linkLookupCache.values()) {
+      const link = entry.link;
+      if (!link) continue;
+      try {
+        if (link.fallbackUrl && new URL(link.fallbackUrl).origin.toLowerCase() === targetOrigin) {
+          return true;
+        }
+        for (const r of link.rules || []) {
+          if (r.destinationUrl && new URL(r.destinationUrl).origin.toLowerCase() === targetOrigin) {
+            return true;
+          }
+        }
+      } catch {}
+    }
+
+    try {
+      const host = new URL(targetUrl).hostname.toLowerCase();
+      const [matchingLink, matchingRule] = await Promise.all([
+        db.trafficLink.findFirst({
+          where: { isActive: true, fallbackUrl: { contains: host, mode: 'insensitive' } },
+          select: { fallbackUrl: true },
+        }),
+        db.trafficRule.findFirst({
+          where: { isActive: true, destinationUrl: { contains: host, mode: 'insensitive' } },
+          select: { destinationUrl: true },
+        }),
+      ]);
+      if (matchingLink?.fallbackUrl) {
+        try {
+          if (new URL(matchingLink.fallbackUrl).origin.toLowerCase() === targetOrigin) return true;
+        } catch {}
+      }
+      if (matchingRule?.destinationUrl) {
+        try {
+          if (new URL(matchingRule.destinationUrl).origin.toLowerCase() === targetOrigin) return true;
+        } catch {}
+      }
+    } catch {
+      // Non-fatal DB unavailability fallback: caller checks ReverseProxyService cache
+    }
+    return false;
   }
 
   static getBloomStats() {
@@ -76,19 +207,25 @@ export class TrafficLinksService {
     };
   }
   private static resolveUserId(providedUserId?: string): string | undefined {
-    return providedUserId || requestContext.getStore()?.userId;
+    const id = providedUserId || requestContext.getStore()?.userId;
+    return typeof id === 'string' && id.trim() ? id.trim() : undefined;
+  }
+
+  private static requireUserId(providedUserId?: string): string {
+    const userId = this.resolveUserId(providedUserId);
+    if (!userId) {
+      throw new Error('Unauthorized: userId is required');
+    }
+    return userId;
   }
 
   static async getLinks(userId?: string, options: { page?: number; limit?: number; search?: string; isActive?: boolean } = {}) {
     const page = options.page || 1;
-    const limit = options.limit || 20;
+    const limit = Math.min(Math.max(options.limit || 20, 1), 200);
     const skip = (page - 1) * limit;
 
-    const where: any = {};
-    const effectiveUserId = this.resolveUserId(userId);
-    if (effectiveUserId) {
-      where.userId = effectiveUserId;
-    }
+    const effectiveUserId = this.requireUserId(userId);
+    const where: any = { userId: effectiveUserId };
 
     if (options.search) {
       where.OR = [
@@ -113,6 +250,12 @@ export class TrafficLinksService {
               events: true
             }
           },
+          filterListLinks: {
+            orderBy: { priority: 'asc' },
+            include: {
+              filterList: true
+            }
+          },
           _count: {
             select: { logs: true }
           }
@@ -125,24 +268,9 @@ export class TrafficLinksService {
     ]);
 
     if (links && links.length > 0) {
-      try {
-        const ids = links.map((l: any) => l.id);
-        const rawModes = await db.$queryRawUnsafe(
-          `SELECT "id", "safePageProxyMode", "reviewMode", "safePageHtml", "safePageSourceMode", "safePageLocalPath" FROM "TrafficLink" WHERE "id" = ANY($1::text[])`,
-          ids
-        );
-        const modeMap = new Map((rawModes as any[]).map((r: any) => [r.id, r]));
-        for (const l of links) {
-          const r = modeMap.get(l.id);
-          if (r) {
-            l.safePageProxyMode = Boolean(r.safePageProxyMode);
-            (l as any).reviewMode = Boolean(r.reviewMode);
-            (l as any).safePageHtml = r.safePageHtml ?? null;
-            (l as any).safePageSourceMode = r.safePageSourceMode || 'url';
-            (l as any).safePageLocalPath = r.safePageLocalPath ?? null;
-          }
-        }
-      } catch (e) {}
+      for (const l of links) {
+        this.normalizeSafePageFields(l);
+      }
     }
 
     return {
@@ -157,11 +285,8 @@ export class TrafficLinksService {
   }
 
   static async getLinkById(userId: string | undefined, linkId: string) {
-    const effectiveUserId = this.resolveUserId(userId);
-    const where: any = { id: linkId };
-    if (effectiveUserId) {
-      where.userId = effectiveUserId;
-    }
+    const effectiveUserId = this.requireUserId(userId);
+    const where: any = { id: linkId, userId: effectiveUserId };
 
     const link = await db.trafficLink.findFirst({
       where,
@@ -174,6 +299,12 @@ export class TrafficLinksService {
             events: true
           }
         },
+        filterListLinks: {
+          orderBy: { priority: 'asc' },
+          include: {
+            filterList: true
+          }
+        },
         _count: {
           select: { logs: true }
         }
@@ -184,19 +315,7 @@ export class TrafficLinksService {
       throw new Error('Traffic link not found or unauthorized');
     }
 
-    try {
-      const raw = await db.$queryRawUnsafe(
-        `SELECT "safePageProxyMode", "reviewMode", "safePageHtml", "safePageSourceMode", "safePageLocalPath" FROM "TrafficLink" WHERE "id" = $1`,
-        link.id
-      );
-      if (raw && raw[0]) {
-        link.safePageProxyMode = Boolean(raw[0].safePageProxyMode);
-        (link as any).reviewMode = Boolean(raw[0].reviewMode);
-        (link as any).safePageHtml = raw[0].safePageHtml ?? null;
-        (link as any).safePageSourceMode = raw[0].safePageSourceMode || 'url';
-        (link as any).safePageLocalPath = raw[0].safePageLocalPath ?? null;
-      }
-    } catch (e) {}
+    this.normalizeSafePageFields(link);
 
     const tags = Array.isArray(link.tags) ? link.tags : [];
     (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
@@ -217,6 +336,13 @@ export class TrafficLinksService {
     if (cached && cached.expiresAt > Date.now()) {
       return cached.link;
     }
+    if (process.env.REDIS_URL?.trim()) {
+      const redisCached = await getCache(`td:link:slug:${cleanSlug}`).catch(() => null);
+      if (redisCached) {
+        this.setLinkCacheEntry(`slug:${cleanSlug}`, redisCached);
+        return redisCached;
+      }
+    }
 
     await this.ensureBloomWarmed();
     if (this.bloomWarmed && !this.slugBloom.mightContain(cleanSlug)) {
@@ -225,39 +351,14 @@ export class TrafficLinksService {
 
     const link = await db.trafficLink.findUnique({
       where: { slug },
-      include: {
-        rules: {
-          where: { isActive: true },
-          orderBy: { priority: 'asc' }
-        },
-        pixelConfig: {
-          include: {
-            events: {
-              where: { isEnabled: true },
-              orderBy: { createdAt: 'asc' }
-            }
-          }
-        }
-      }
+      include: this.ROUTING_LINK_INCLUDE,
     });
 
     if (link) {
       const tags = Array.isArray(link.tags) ? link.tags : [];
       (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
       (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
-      try {
-        const raw = await db.$queryRawUnsafe(
-          `SELECT "safePageProxyMode", "reviewMode", "safePageHtml", "safePageSourceMode", "safePageLocalPath" FROM "TrafficLink" WHERE "id" = $1`,
-          link.id
-        );
-        if (raw && raw[0]) {
-          link.safePageProxyMode = Boolean(raw[0].safePageProxyMode);
-          (link as any).reviewMode = Boolean(raw[0].reviewMode);
-          (link as any).safePageHtml = raw[0].safePageHtml ?? null;
-          (link as any).safePageSourceMode = raw[0].safePageSourceMode || 'url';
-          (link as any).safePageLocalPath = raw[0].safePageLocalPath ?? null;
-        }
-      } catch (e) {}
+      this.normalizeSafePageFields(link);
     }
 
     if (link) {
@@ -265,7 +366,10 @@ export class TrafficLinksService {
       if (!link.customThreatList) link.customThreatList = [];
       this.slugBloom.add(cleanSlug);
       this.slugBloom.add(cleanSlug.replace(/[-_]/g, ''));
-      this.linkLookupCache.set(`slug:${cleanSlug}`, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
+      this.setLinkCacheEntry(`slug:${cleanSlug}`, link);
+      if (process.env.REDIS_URL?.trim()) {
+        setCache(`td:link:slug:${cleanSlug}`, link, Math.ceil(this.LINK_CACHE_TTL_MS / 1000)).catch(() => {});
+      }
     }
 
     return link;
@@ -282,6 +386,12 @@ export class TrafficLinksService {
           where: { isEnabled: true },
           orderBy: { createdAt: 'asc' },
         },
+      },
+    },
+    filterListLinks: {
+      orderBy: { priority: 'asc' },
+      include: {
+        filterList: true,
       },
     },
   };
@@ -418,19 +528,7 @@ export class TrafficLinksService {
       const tags = Array.isArray(link.tags) ? link.tags : [];
       (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
       (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
-      try {
-        const raw = await db.$queryRawUnsafe(
-          `SELECT "safePageProxyMode", "reviewMode", "safePageHtml", "safePageSourceMode", "safePageLocalPath" FROM "TrafficLink" WHERE "id" = $1`,
-          link.id
-        );
-        if (raw && raw[0]) {
-          link.safePageProxyMode = Boolean(raw[0].safePageProxyMode);
-          (link as any).reviewMode = Boolean(raw[0].reviewMode);
-          (link as any).safePageHtml = raw[0].safePageHtml ?? null;
-          (link as any).safePageSourceMode = raw[0].safePageSourceMode || 'url';
-          (link as any).safePageLocalPath = raw[0].safePageLocalPath ?? null;
-        }
-      } catch (e) {}
+      this.normalizeSafePageFields(link);
     }
 
     if (link) {
@@ -441,7 +539,7 @@ export class TrafficLinksService {
         this.domainBloom.add(subdomainPrefix);
         this.domainBloom.add(subdomainPrefix.replace(/[-_]/g, ''));
       }
-      this.linkLookupCache.set(`domain:${cleanDomain}`, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
+      this.setLinkCacheEntry(`domain:${cleanDomain}`, link);
     }
 
     return link;
@@ -453,84 +551,91 @@ export class TrafficLinksService {
     return cleaned.length > 0 ? cleaned : null;
   }
 
-  private static async persistSafePageExtensions(linkObj: any, data: any) {
-    if (data.safePageProxyMode !== undefined) {
-      try {
-        await db.$executeRawUnsafe(
-          `UPDATE "TrafficLink" SET "safePageProxyMode" = $1 WHERE "id" = $2`,
-          Boolean(data.safePageProxyMode),
-          linkObj.id
-        );
-        linkObj.safePageProxyMode = Boolean(data.safePageProxyMode);
-      } catch (e) {}
-    }
-
-    if (data.reviewMode !== undefined) {
-      try {
-        await db.$executeRawUnsafe(
-          `UPDATE "TrafficLink" SET "reviewMode" = $1 WHERE "id" = $2`,
-          Boolean(data.reviewMode),
-          linkObj.id
-        );
-        linkObj.reviewMode = Boolean(data.reviewMode);
-      } catch (e) {}
-    }
-
+  private static extractSafePageWriteFields(data: any): Record<string, any> {
+    const out: Record<string, any> = {};
+    if (data.safePageProxyMode !== undefined) out.safePageProxyMode = Boolean(data.safePageProxyMode);
+    if (data.reviewMode !== undefined) out.reviewMode = Boolean(data.reviewMode);
     if (data.safePageHtml !== undefined) {
-      try {
-        const htmlVal = data.safePageHtml && String(data.safePageHtml).trim().length > 0 ? String(data.safePageHtml) : null;
-        await db.$executeRawUnsafe(
-          `UPDATE "TrafficLink" SET "safePageHtml" = $1 WHERE "id" = $2`,
-          htmlVal,
-          linkObj.id
-        );
-        linkObj.safePageHtml = htmlVal;
-      } catch (e) {}
+      out.safePageHtml = data.safePageHtml && String(data.safePageHtml).trim().length > 0 ? String(data.safePageHtml) : null;
     }
-
     if (data.safePageSourceMode !== undefined) {
-      try {
-        const validMode = ['url', 'local_file', 'hosted_html'].includes(data.safePageSourceMode) ? data.safePageSourceMode : 'url';
-        await db.$executeRawUnsafe(
-          `UPDATE "TrafficLink" SET "safePageSourceMode" = $1 WHERE "id" = $2`,
-          validMode,
-          linkObj.id
-        );
-        linkObj.safePageSourceMode = validMode;
-      } catch (e) {}
+      out.safePageSourceMode = ['url', 'local_file', 'hosted_html'].includes(data.safePageSourceMode)
+        ? data.safePageSourceMode
+        : 'url';
     }
-
     if (data.safePageLocalPath !== undefined) {
-      try {
-        const pathVal = this.sanitizeLocalSafePath(data.safePageLocalPath);
-        await db.$executeRawUnsafe(
-          `UPDATE "TrafficLink" SET "safePageLocalPath" = $1 WHERE "id" = $2`,
-          pathVal,
-          linkObj.id
-        );
-        linkObj.safePageLocalPath = pathVal;
-      } catch (e) {}
+      out.safePageLocalPath = this.sanitizeLocalSafePath(data.safePageLocalPath);
     }
+    if (data.flowLabel !== undefined) {
+      out.flowLabel = data.flowLabel ? String(data.flowLabel).trim().slice(0, 80) : null;
+    }
+    if (data.purposeDescription !== undefined) {
+      out.purposeDescription = data.purposeDescription ? String(data.purposeDescription).trim().slice(0, 280) : null;
+    }
+    if (data.trafficSourcePreset !== undefined) {
+      const allowedPresets = ['other', 'google_ads', 'meta_ads', 'tiktok_ads', 'snapchat_ads'];
+      out.trafficSourcePreset = allowedPresets.includes(String(data.trafficSourcePreset))
+        ? String(data.trafficSourcePreset)
+        : 'other';
+    }
+    if (data.defaultAction !== undefined) {
+      const allowedDefault = ['route_safe', 'route_target', 'block_403'];
+      out.defaultAction = allowedDefault.includes(String(data.defaultAction))
+        ? String(data.defaultAction)
+        : 'route_safe';
+    }
+    if (data.blockIpv6 !== undefined) out.blockIpv6 = Boolean(data.blockIpv6);
+    if (data.blockWithoutIsp !== undefined) out.blockWithoutIsp = Boolean(data.blockWithoutIsp);
+    if (data.blockBlankReferrer !== undefined) out.blockBlankReferrer = Boolean(data.blockBlankReferrer);
+    if (data.blockUnknownBot !== undefined) out.blockUnknownBot = Boolean(data.blockUnknownBot);
+    if (data.timezoneMismatchFlag !== undefined) out.timezoneMismatchFlag = Boolean(data.timezoneMismatchFlag);
+    if (data.underAttackMode !== undefined) out.underAttackMode = Boolean(data.underAttackMode);
+    if (data.gracePeriodClicks !== undefined) {
+      const gp = Number(data.gracePeriodClicks);
+      out.gracePeriodClicks = Number.isFinite(gp) && gp > 0 ? Math.floor(gp) : 0;
+    }
+    if (data.gracePeriodMode !== undefined) {
+      out.gracePeriodMode = data.gracePeriodMode === 'allow_before_filter' ? 'allow_before_filter' : 'safe_first';
+    }
+    if (data.referrerFilterMode !== undefined) {
+      out.referrerFilterMode = ['disabled', 'allow_only', 'block_listed'].includes(String(data.referrerFilterMode))
+        ? String(data.referrerFilterMode)
+        : 'disabled';
+    }
+    if (data.referrerDomains !== undefined) {
+      const rawArr = Array.isArray(data.referrerDomains)
+        ? data.referrerDomains
+        : String(data.referrerDomains || '').split(/[\r\n,]+/);
+      out.referrerDomains = Array.from(
+        new Set(rawArr.map((s: any) => String(s ?? '').trim().toLowerCase()).filter(Boolean))
+      );
+    }
+    if (data.requiredUtmKeys !== undefined) {
+      const rawArr = Array.isArray(data.requiredUtmKeys)
+        ? data.requiredUtmKeys
+        : String(data.requiredUtmKeys || '').split(/[\r\n,]+/);
+      out.requiredUtmKeys = Array.from(
+        new Set(rawArr.map((s: any) => String(s ?? '').trim()).filter(Boolean))
+      );
+    }
+    return out;
   }
 
   static async createLink(userId: string | undefined, data: any) {
-    let effectiveUserId = this.resolveUserId(userId) || data.userId;
-    if (!effectiveUserId) {
-      const fallbackUser = await db.user.findFirst().catch(() => null);
-      if (fallbackUser) {
-        effectiveUserId = fallbackUser.id;
-      } else {
-        throw new Error('User context is required to create a traffic link');
-      }
-    }
+    const effectiveUserId = this.requireUserId(userId || data?.userId);
 
     const linkName = data.name || data.title || 'Untitled Link';
     const rawSlug = data.slug || linkName.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Math.random().toString(36).substring(2, 7);
     const cleanedSlug = rawSlug.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-    const finalFallbackUrl = data.fallbackUrl || data.destinationUrl || data.targetUrl || ((data.safePageHtml || data.safePageSourceMode === 'local_file') ? 'https://safe-page.internal' : '');
-    if (!finalFallbackUrl) {
+    const rawFallbackUrl = data.fallbackUrl || data.destinationUrl || data.targetUrl || ((data.safePageHtml || data.safePageSourceMode === 'local_file') ? 'https://safe-page.internal' : '');
+    if (!rawFallbackUrl) {
       throw new Error('A destination or fallback URL is required to create a traffic link');
     }
+    const validatedFallback = validateHttpDestinationUrl(rawFallbackUrl);
+    if (!validatedFallback.valid || !validatedFallback.normalized) {
+      throw new Error(validatedFallback.error || 'Invalid fallback URL');
+    }
+    const finalFallbackUrl = validatedFallback.normalized;
 
     // Validate slug format
     const availability = await this.checkSlugAvailability(cleanedSlug);
@@ -546,6 +651,19 @@ export class TrafficLinksService {
         ? String(data.customDomain).trim().toLowerCase()
         : await this.allocateUniqueSubdomain(cleanedSlug);
 
+    const baseCreateFeeds =
+      data.threatFeeds !== undefined && typeof data.threatFeeds === 'object' && data.threatFeeds !== null
+        ? { ...data.threatFeeds }
+        : { ...DEFAULT_LINK_THREAT_FEEDS };
+    if ((data as any).maxClicksPerIpMinute !== undefined) {
+      const n = Number((data as any).maxClicksPerIpMinute);
+      baseCreateFeeds._maxClicksPerIpMinute = Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+    }
+    if ((data as any).maxClicksPerIpDay !== undefined) {
+      const n = Number((data as any).maxClicksPerIpDay);
+      baseCreateFeeds._maxClicksPerIpDay = Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+    }
+
     const link = await db.trafficLink.create({
       data: {
         userId: effectiveUserId,
@@ -560,8 +678,9 @@ export class TrafficLinksService {
         rampUpDurationHours: data.rampUpDurationHours !== undefined ? Number(data.rampUpDurationHours) : 12,
         shieldMode: data.shieldMode || 'server',
         datacenterBlocked: data.datacenterBlocked ?? true,
-        threatFeeds: data.threatFeeds !== undefined ? data.threatFeeds : DEFAULT_LINK_THREAT_FEEDS,
-        customThreatList: data.customThreatList !== undefined ? data.customThreatList : []
+        threatFeeds: baseCreateFeeds,
+        customThreatList: data.customThreatList !== undefined ? data.customThreatList : [],
+        ...this.extractSafePageWriteFields(data)
       },
       include: {
         rules: true
@@ -621,8 +740,25 @@ export class TrafficLinksService {
       } catch (e) {}
     }
 
-    await this.persistSafePageExtensions(link, data);
-
+    this.normalizeSafePageFields(link);
+    if (Array.isArray((data as any).filterListIds) && (data as any).filterListIds.length > 0) {
+      try {
+        const ids = Array.from(new Set((data as any).filterListIds.map((id: any) => String(id).trim()).filter(Boolean)));
+        const owned = await db.trafficFilterList.findMany({
+          where: { id: { in: ids }, userId: effectiveUserId },
+          select: { id: true },
+        });
+        if (owned.length > 0) {
+          await db.trafficLinkFilterList.createMany({
+            data: owned.map((o: any, idx: number) => ({
+              linkId: link.id,
+              filterListId: o.id,
+              priority: idx,
+            })),
+          });
+        }
+      } catch {}
+    }
     return { link };
   }
 
@@ -638,17 +774,14 @@ export class TrafficLinksService {
     if (typeof linkIdOrData === 'object' && linkIdOrData !== null && maybeData === undefined) {
       linkId = userIdOrLinkId as string;
       data = linkIdOrData as UpdateTrafficLinkDTO;
-      effectiveUserId = this.resolveUserId(undefined);
+      effectiveUserId = this.requireUserId(undefined);
     } else {
-      effectiveUserId = this.resolveUserId(userIdOrLinkId);
+      effectiveUserId = this.requireUserId(userIdOrLinkId);
       linkId = linkIdOrData as string;
       data = maybeData as UpdateTrafficLinkDTO;
     }
 
-    const where: any = { id: linkId };
-    if (effectiveUserId) {
-      where.userId = effectiveUserId;
-    }
+    const where: any = { id: linkId, userId: effectiveUserId };
 
     const existing = await db.trafficLink.findFirst({ where });
 
@@ -669,7 +802,13 @@ export class TrafficLinksService {
     if (data.name !== undefined) updateData.name = data.name;
     if (data.slug !== undefined) updateData.slug = data.slug;
     if (data.description !== undefined) updateData.description = data.description;
-    if (data.fallbackUrl !== undefined) updateData.fallbackUrl = data.fallbackUrl;
+    if (data.fallbackUrl !== undefined) {
+      const validatedFallback = validateHttpDestinationUrl(data.fallbackUrl);
+      if (!validatedFallback.valid || !validatedFallback.normalized) {
+        throw new Error(validatedFallback.error || 'Invalid fallback URL');
+      }
+      updateData.fallbackUrl = validatedFallback.normalized;
+    }
     if (data.customDomain !== undefined) updateData.customDomain = data.customDomain;
     if (data.tags !== undefined) updateData.tags = data.tags;
     if (data.isActive !== undefined) {
@@ -690,8 +829,27 @@ export class TrafficLinksService {
     if (data.rampUpDurationHours !== undefined) updateData.rampUpDurationHours = Number(data.rampUpDurationHours);
     if (data.shieldMode !== undefined) updateData.shieldMode = data.shieldMode;
     if (data.datacenterBlocked !== undefined) updateData.datacenterBlocked = data.datacenterBlocked;
-    if (data.threatFeeds !== undefined) updateData.threatFeeds = data.threatFeeds;
+    if (
+      data.threatFeeds !== undefined ||
+      (data as any).maxClicksPerIpMinute !== undefined ||
+      (data as any).maxClicksPerIpDay !== undefined
+    ) {
+      const mergedFeeds: Record<string, any> = {
+        ...(existing.threatFeeds && typeof existing.threatFeeds === 'object' ? existing.threatFeeds : {}),
+        ...(data.threatFeeds && typeof data.threatFeeds === 'object' ? data.threatFeeds : {}),
+      };
+      if ((data as any).maxClicksPerIpMinute !== undefined) {
+        const n = Number((data as any).maxClicksPerIpMinute);
+        mergedFeeds._maxClicksPerIpMinute = Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+      }
+      if ((data as any).maxClicksPerIpDay !== undefined) {
+        const n = Number((data as any).maxClicksPerIpDay);
+        mergedFeeds._maxClicksPerIpDay = Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+      }
+      updateData.threatFeeds = mergedFeeds;
+    }
     if (data.customThreatList !== undefined) updateData.customThreatList = data.customThreatList;
+    Object.assign(updateData, this.extractSafePageWriteFields(data));
 
     const updated = await db.trafficLink.update({
       where: { id: linkId },
@@ -703,7 +861,39 @@ export class TrafficLinksService {
       }
     });
 
-    await this.persistSafePageExtensions(updated, data);
+    this.normalizeSafePageFields(updated);
+    if (Array.isArray((data as any).filterListIds)) {
+      try {
+        const ids = Array.from(new Set((data as any).filterListIds.map((id: any) => String(id).trim()).filter(Boolean)));
+        await db.trafficLinkFilterList.deleteMany({ where: { linkId } });
+        if (ids.length > 0) {
+          const owned = await db.trafficFilterList.findMany({
+            where: { id: { in: ids }, userId: effectiveUserId },
+            select: { id: true },
+          });
+          if (owned.length > 0) {
+            await db.trafficLinkFilterList.createMany({
+              data: owned.map((o: any, idx: number) => ({
+                linkId,
+                filterListId: o.id,
+                priority: idx,
+              })),
+            });
+          }
+        }
+      } catch {}
+    }
+    try {
+      if (typeof db.trafficLinkFilterList?.findMany === 'function') {
+        const latestRels = await db.trafficLinkFilterList.findMany({
+          where: { linkId },
+          orderBy: { priority: 'asc' },
+          include: { filterList: true },
+        });
+        (updated as any).filterListLinks = latestRels;
+        this.normalizeSafePageFields(updated);
+      }
+    } catch {}
     this.slugBloom.add(updated.slug);
     this.slugBloom.add(String(updated.slug).replace(/[-_]/g, ''));
     if (updated.customDomain) {
@@ -720,11 +910,8 @@ export class TrafficLinksService {
   }
 
   static async deleteLink(userId: string | undefined, linkId: string) {
-    const effectiveUserId = this.resolveUserId(userId);
-    const where: any = { id: linkId };
-    if (effectiveUserId) {
-      where.userId = effectiveUserId;
-    }
+    const effectiveUserId = this.requireUserId(userId);
+    const where: any = { id: linkId, userId: effectiveUserId };
 
     const existing = await db.trafficLink.findFirst({ where });
 

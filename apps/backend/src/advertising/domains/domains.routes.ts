@@ -3,6 +3,7 @@ import * as domainsController from './domains.controller';
 
 const router = Router();
 
+router.get('/', domainsController.listCustomDomains);
 router.get('/check-availability', domainsController.checkSubdomainAvailability);
 router.post('/', domainsController.addCustomDomain);
 router.get('/:domain/status', domainsController.getCustomDomainStatus);

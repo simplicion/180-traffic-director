@@ -142,6 +142,9 @@ export class DomainsService {
       targetId: string;
     }
   ): Promise<{ success: boolean; data: DomainConfig; message: string }> {
+    if (!companyId || !companyId.trim()) {
+      throw new Error('Unauthorized: userId is required.');
+    }
     const cleanDomain = this.normalizeDomain(params.domain);
     if (!cleanDomain || cleanDomain.length < 4 || !cleanDomain.includes('.')) {
       throw new Error('Invalid domain name provided.');
@@ -299,6 +302,9 @@ export class DomainsService {
       details?: any;
     };
   }> {
+    if (!companyId || !companyId.trim()) {
+      throw new Error('Unauthorized: userId is required.');
+    }
     const cleanDomain = this.normalizeDomain(domain);
     const registry = await (prisma as any).domainRegistry.findUnique({
       where: { domain: cleanDomain },
@@ -315,6 +321,9 @@ export class DomainsService {
 
     if (!registry) {
       throw new Error(`Domain "${cleanDomain}" is not registered.`);
+    }
+    if (registry.userId && registry.userId !== companyId) {
+      throw new Error('Unauthorized: this domain belongs to another account.');
     }
 
     const isApex = this.isApexDomain(cleanDomain);
@@ -459,6 +468,9 @@ export class DomainsService {
    * Retrieves domain details and current verification status
    */
   static async getDomainStatus(companyId: string, domain: string): Promise<DomainConfig | null> {
+    if (!companyId || !companyId.trim()) {
+      throw new Error('Unauthorized: userId is required.');
+    }
     const cleanDomain = this.normalizeDomain(domain);
     const registry = await (prisma as any).domainRegistry.findUnique({
       where: { domain: cleanDomain },
@@ -474,6 +486,9 @@ export class DomainsService {
     });
 
     if (!registry) return null;
+    if (registry.userId && registry.userId !== companyId) {
+      throw new Error('Unauthorized: this domain belongs to another account.');
+    }
 
     const records = this.calculateRequiredRecords(cleanDomain);
 
@@ -495,6 +510,9 @@ export class DomainsService {
    * Removes a connected domain
    */
   static async removeDomain(companyId: string, domain: string): Promise<{ success: boolean; message: string }> {
+    if (!companyId || !companyId.trim()) {
+      throw new Error('Unauthorized: userId is required.');
+    }
     const cleanDomain = this.normalizeDomain(domain);
     const registry = await (prisma as any).domainRegistry.findUnique({
       where: { domain: cleanDomain },
@@ -511,6 +529,9 @@ export class DomainsService {
 
     if (!registry) {
       return { success: true, message: 'Domain already removed.' };
+    }
+    if (registry.userId && registry.userId !== companyId) {
+      throw new Error('Unauthorized: this domain belongs to another account.');
     }
 
     // Call Vercel API to remove domain from project if configured

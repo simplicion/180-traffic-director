@@ -3,13 +3,22 @@ import crypto from 'crypto';
 import { getJwtSecret } from '../config/secrets';
 import {
   SignalExtractor,
+  TrustedIpResolver,
   DecisionEngine,
   TrafficLinksService,
   TrafficAnalyticsService,
   ClientShieldGenerator,
   ReverseProxyService,
   TrafficDirectorBillingService,
-  CapiDispatcherService
+  CapiDispatcherService,
+  validateHttpDestinationUrl,
+  escapeHtml,
+  safeJsonForScript,
+  StructuredLogger,
+  generateRequestId,
+  ClickVelocityService,
+  DeveloperApiKeyService,
+  DestinationHealthMonitorService
 } from '@workspace/traffic-director';
 
 interface StickyRoutePayload {
@@ -42,7 +51,7 @@ export class PublicRoutingController {
 
   private static verifyStickyRoute(cookieHeader: string | undefined, expectedLinkId: string): StickyRoutePayload | null {
     try {
-      const raw = this.getCookieValue(cookieHeader, '__td_route');
+      const raw = PublicRoutingController.getCookieValue(cookieHeader, '__td_route');
       if (!raw || !raw.includes('.')) return null;
       const [data, sig] = raw.split('.');
       if (!data || !sig) return null;
@@ -58,6 +67,53 @@ export class PublicRoutingController {
     } catch {
       return null;
     }
+  }
+
+  private static getRequestId(req: Request): string {
+    return (req as any)?.requestId || generateRequestId(req.headers['x-request-id']);
+  }
+
+  private static toEvaluatableLink(link: any, effectiveIsActive?: boolean) {
+    return {
+      id: link.id,
+      fallbackUrl: link.fallbackUrl,
+      isActive: effectiveIsActive !== undefined ? effectiveIsActive : Boolean(link.isActive),
+      warmupUntil: link.warmupUntil,
+      rampUpEnabled: link.rampUpEnabled,
+      rampUpDurationHours: link.rampUpDurationHours,
+      datacenterBlocked: link.datacenterBlocked,
+      blockSpyServices: link.blockSpyServices,
+      blockVpn: link.blockVpn,
+      safePageProxyMode: link.safePageProxyMode,
+      reviewMode: Boolean(link.reviewMode),
+      safePageHtml: link.safePageHtml,
+      defaultAction: link.defaultAction || 'route_safe',
+      blockIpv6: Boolean(link.blockIpv6),
+      blockWithoutIsp: Boolean(link.blockWithoutIsp),
+      blockBlankReferrer: Boolean(link.blockBlankReferrer),
+      blockUnknownBot: Boolean(link.blockUnknownBot),
+      timezoneMismatchFlag: Boolean(link.timezoneMismatchFlag),
+      underAttackMode: Boolean(link.underAttackMode),
+      gracePeriodClicks: typeof link.gracePeriodClicks === 'number' ? link.gracePeriodClicks : 0,
+      gracePeriodMode: link.gracePeriodMode || 'safe_first',
+      referrerFilterMode: link.referrerFilterMode || 'disabled',
+      referrerDomains: Array.isArray(link.referrerDomains) ? link.referrerDomains : [],
+      requiredUtmKeys: Array.isArray(link.requiredUtmKeys) ? link.requiredUtmKeys : [],
+      attachedFilterLists: Array.isArray(link.attachedFilterLists) ? link.attachedFilterLists : [],
+      threatFeeds: link.threatFeeds,
+      customThreatList: link.customThreatList,
+      createdAt: link.createdAt,
+      maxClicksPerIpMinute: link.maxClicksPerIpMinute,
+      maxClicksPerIpDay: link.maxClicksPerIpDay,
+      rules: link.rules,
+    };
+  }
+
+  private static signHostedRuleUrl(proto: string, host: string, slug: string, ruleId: string): string {
+    const exp = Date.now() + 5 * 60_000;
+    const payload = `${slug}:${ruleId}:${exp}`;
+    const sig = crypto.createHmac('sha256', getJwtSecret()).update(payload).digest('base64url');
+    return `${proto}://${host}/r/_proxy/rule/${encodeURIComponent(slug)}/${encodeURIComponent(ruleId)}?exp=${exp}&sig=${encodeURIComponent(sig)}`;
   }
 
   private static appendSetCookies(res: Response, cookies: string[]) {
@@ -105,6 +161,23 @@ export class PublicRoutingController {
 
       // 2. Extract Signals from Client Request
       const signals = SignalExtractor.extractFromRequest(req);
+      const subpathPrecheck = req.query.subpath || pathFromParams;
+      if (!subpathPrecheck) {
+        const vel = ClickVelocityService.recordAndInspect(link.id, signals.ipAddress);
+        signals.ipClicks1m = vel.ipClicks1m;
+        signals.ipClicks24h = vel.ipClicks24h;
+        signals.subnetClicks1m = vel.subnetClicks1m;
+        signals.velocityBurst = vel.isBurst;
+        signals.linkGraceCount = ClickVelocityService.recordLinkHit(link.id);
+        if (vel.ipClicks1m >= 50 && link.userId) {
+          DestinationHealthMonitorService.dispatchAlert(link.userId, {
+            eventType: 'BOT_SURGE',
+            linkId: link.id,
+            targetUrl: link.fallbackUrl,
+            details: vel,
+          }).catch(() => {});
+        }
+      }
 
       // Verify active subscription / 7-day free trial status
       const isSubActive = link.userId
@@ -113,10 +186,14 @@ export class PublicRoutingController {
       const effectiveIsActive = Boolean(link.isActive && isSubActive);
 
       // 3. Evaluate Rule Matrix (or honor signed sticky route on subpaths/API calls from an already-evaluated session)
-      const subpath = req.query.subpath
-        ? String(req.query.subpath).replace(/^\/+/, '')
-        : (pathFromParams ? String(pathFromParams).replace(/^\/+/, '') : '');
-      const sticky = subpath ? this.verifyStickyRoute(req.headers.cookie, link.id) : null;
+      const rawSubpath = req.query.subpath
+        ? String(req.query.subpath).trim()
+        : (pathFromParams ? String(pathFromParams).trim() : '');
+      if (rawSubpath && (rawSubpath.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawSubpath))) {
+        return res.status(400).send('Invalid subpath asset target');
+      }
+      const subpath = rawSubpath ? rawSubpath.replace(/^\/+/, '') : '';
+      const sticky = subpath ? PublicRoutingController.verifyStickyRoute(req.headers.cookie, link.id) : null;
 
       const result = sticky
         ? {
@@ -129,24 +206,7 @@ export class PublicRoutingController {
             evaluationLatencyMs: 0,
           }
         : DecisionEngine.evaluate(
-            {
-              id: link.id,
-              fallbackUrl: link.fallbackUrl,
-              isActive: effectiveIsActive,
-              warmupUntil: link.warmupUntil,
-              rampUpEnabled: link.rampUpEnabled,
-              rampUpDurationHours: link.rampUpDurationHours,
-              datacenterBlocked: link.datacenterBlocked,
-              blockSpyServices: (link as any).blockSpyServices,
-              blockVpn: (link as any).blockVpn,
-              safePageProxyMode: (link as any).safePageProxyMode,
-              reviewMode: Boolean((link as any).reviewMode),
-              safePageHtml: (link as any).safePageHtml,
-              threatFeeds: link.threatFeeds,
-              customThreatList: link.customThreatList,
-              createdAt: (link as any).createdAt,
-              rules: link.rules
-            },
+            PublicRoutingController.toEvaluatableLink(link, effectiveIsActive),
             signals
           );
 
@@ -173,9 +233,18 @@ export class PublicRoutingController {
           const isApiSubpath = cleanSubpathNoQuery.startsWith('api/') || cleanSubpathNoQuery === 'api';
 
           if (isStaticAsset || isNonGet || isApiSubpath) {
+            // Reject protocol-relative or cross-origin subpath SSRF overrides (e.g. //evil.com or http://127.0.0.1)
+            const trimmedSubpath = subpath.trim();
+            if (trimmedSubpath.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmedSubpath)) {
+              return res.status(400).send('Invalid subpath asset target');
+            }
+
             // Direct static asset, media, or backend API streaming proxy (e.g. /api/create-order, /logo.png, /audio.mp3)
             const extraQ = req.url.includes('?') ? req.url.split('?')[1] : '';
-            const assetUrlObj = new URL(subpath, parsedDest.href);
+            const assetUrlObj = new URL(trimmedSubpath, parsedDest.href);
+            if (assetUrlObj.origin.toLowerCase() !== parsedDest.origin.toLowerCase() || !ReverseProxyService.isSafeUrl(assetUrlObj.toString())) {
+              return res.status(403).send('Subpath asset must remain within authorized destination origin');
+            }
             if (extraQ && !assetUrlObj.search) {
               assetUrlObj.search = extraQ;
             }
@@ -221,7 +290,7 @@ export class PublicRoutingController {
             res.removeHeader('X-Frame-Options');
 
             if (assetResult.setCookies && assetResult.setCookies.length > 0) {
-              this.appendSetCookies(res, assetResult.setCookies);
+              PublicRoutingController.appendSetCookies(res, assetResult.setCookies);
             }
 
             res.setHeader('Content-Type', assetResult.contentType);
@@ -252,7 +321,13 @@ export class PublicRoutingController {
         finalDestination = `${finalDestination}${separator}${extraQuery}`;
       }
 
-      // 5b. Built-in Static Safe Page Hosting (HTTP 200 OK direct HTML response on fallback)
+      // 5a. Explicit 403 Connection Drop Policy when fallback action is block_403
+      if (result.isFallback && (result as any).responseStatus === 403) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        return res.status(403).send('Forbidden');
+      }
+
+      // 5b. Built-in Static Safe / Target HTML Hosting (HTTP 200 OK direct HTML response)
       const effectiveSafeSourceMode = (link as any).safePageSourceMode || ((link as any).safePageHtml ? 'hosted_html' : 'url');
       if (result.isFallback && !subpath && (link as any).safePageHtml && effectiveSafeSourceMode === 'hosted_html') {
         res.removeHeader('Cross-Origin-Opener-Policy');
@@ -263,6 +338,70 @@ export class PublicRoutingController {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.setHeader('Access-Control-Allow-Origin', '*');
         return res.status(200).send((link as any).safePageHtml);
+      }
+
+      if (!result.isFallback && !subpath && (result as any).targetSourceMode === 'hosted_html' && (result as any).targetHtml) {
+        res.removeHeader('Cross-Origin-Opener-Policy');
+        res.removeHeader('Cross-Origin-Resource-Policy');
+        res.removeHeader('Content-Security-Policy');
+        res.removeHeader('X-Frame-Options');
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.status(200).send((result as any).targetHtml);
+      }
+
+      // Validate destination URL scheme & syntax before proxy or redirect execution
+      const requestId = PublicRoutingController.getRequestId(req);
+      const destCheck = validateHttpDestinationUrl(finalDestination);
+      if (!destCheck.valid || !destCheck.normalized) {
+        StructuredLogger.warn('routing.invalid_destination', {
+          requestId,
+          linkId: link.id,
+          slug: link.slug,
+          tenantId: link.userId || undefined,
+          decisionId: (result as any).matchedRuleId || (result.isFallback ? 'fallback' : 'unknown'),
+          errorCategory: 'INVALID_REQUEST',
+          statusCode: 400,
+        }, destCheck.error || 'Invalid destination URL');
+        return res.status(400).send('Invalid destination URL');
+      }
+      finalDestination = destCheck.normalized;
+
+      // Prevent self-referential redirect loops back to the exact same host & path
+      try {
+        const reqHostHeader = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase();
+        const reqPathClean = (req.originalUrl || req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
+        const parsedFinal = new URL(finalDestination);
+        const destHost = parsedFinal.host.toLowerCase();
+        const destPathClean = parsedFinal.pathname.replace(/\/+$/, '') || '/';
+        if (reqHostHeader && destHost === reqHostHeader && destPathClean === reqPathClean) {
+          StructuredLogger.warn('routing.redirect_loop_blocked', {
+            requestId,
+            linkId: link.id,
+            slug: link.slug,
+            tenantId: link.userId || undefined,
+            errorCategory: 'REDIRECT_LOOP',
+            statusCode: 508,
+          });
+          return res.status(508).send('Redirect Loop Detected');
+        }
+      } catch {}
+
+      if (!sticky) {
+        const ni = (signals as any).networkIntelligence;
+        StructuredLogger.info('routing.decision', {
+          requestId,
+          linkId: link.id,
+          slug: link.slug,
+          tenantId: link.userId || undefined,
+          decisionId: (result as any).matchedRuleId || (result.isFallback ? 'fallback' : 'default'),
+          provider: Array.isArray(ni?.source) ? ni.source.join(',') : 'local',
+          datasetVersion: ni?.datasetVersion || undefined,
+          classification: (result as any).assessment?.classification || (result.isFallback ? 'fallback' : 'target'),
+          latencyMs: result.evaluationLatencyMs,
+          actionType: result.actionType,
+        });
       }
 
       // 6. Action Execution: Reverse Proxy (HTTP 200 OK) vs JavaScript Replace vs Standard 302 Redirect
@@ -292,19 +431,19 @@ export class PublicRoutingController {
 
           // Issue signed sticky route cookie on root navigation so subsequent /api/* and subpath fetches stay consistent
           if (!subpath) {
-            const stickyToken = this.signStickyRoute({
+            const stickyToken = PublicRoutingController.signStickyRoute({
               linkId: link.id,
               destinationUrl: result.destinationUrl,
               actionType: result.actionType,
               isFallback: result.isFallback,
               exp: Date.now() + 30 * 60 * 1000,
             });
-            this.appendSetCookies(res, [
+            PublicRoutingController.appendSetCookies(res, [
               `__td_route=${encodeURIComponent(stickyToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800${isHttpsReq ? '; Secure' : ''}`
             ]);
           }
           if (streamResult.setCookies && streamResult.setCookies.length > 0) {
-            this.appendSetCookies(res, streamResult.setCookies);
+            PublicRoutingController.appendSetCookies(res, streamResult.setCookies);
           }
 
           res.setHeader('Content-Type', streamResult.contentType);
@@ -328,7 +467,7 @@ export class PublicRoutingController {
       if (normAction === 'js_replace') {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        const safeUrl = JSON.stringify(finalDestination);
+        const safeUrl = safeJsonForScript(finalDestination);
         return res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><script>try{window.location.replace(${safeUrl});}catch(e){window.location.href=${safeUrl};}</script></head><body></body></html>`);
       }
 
@@ -350,12 +489,13 @@ export class PublicRoutingController {
       res.setHeader('Location', finalDestination);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
 
-      const safeUrl = JSON.stringify(finalDestination);
+      const safeUrl = safeJsonForScript(finalDestination);
+      const escapedHref = escapeHtml(finalDestination);
       return res.status(statusCode).send(`<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="refresh" content="0;url=${finalDestination}">
+  <meta http-equiv="refresh" content="0;url=${escapedHref}">
   <title>Redirecting...</title>
   <script>
     try { window.location.replace(${safeUrl}); } catch(e) { window.location.href = ${safeUrl}; }
@@ -364,7 +504,7 @@ export class PublicRoutingController {
 <body style="font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#fafafa;color:#333;">
   <div style="text-align:center;">
     <p style="font-size:14px;margin-bottom:8px;">Redirecting...</p>
-    <a href="${finalDestination}" style="font-size:12px;color:#6366f1;text-decoration:none;">Click here if you are not redirected automatically</a>
+    <a href="${escapedHref}" style="font-size:12px;color:#6366f1;text-decoration:none;">Click here if you are not redirected automatically</a>
   </div>
   <script>
     setTimeout(function() {
@@ -374,7 +514,12 @@ export class PublicRoutingController {
 </body>
 </html>`);
     } catch (error: any) {
-      console.error('[PublicRoutingController.handleRedirect]', error);
+      StructuredLogger.error('routing.handle_redirect_error', {
+        requestId: PublicRoutingController.getRequestId(req),
+        slug: String(req.params?.slug || ''),
+        errorCategory: 'INTERNAL_ERROR',
+        statusCode: 500,
+      }, error?.message);
       return res.status(500).send('Routing Error');
     }
   }
@@ -384,7 +529,12 @@ export class PublicRoutingController {
       const rawSlug = req.params.slug || (req.params as any)['0'] || '';
       const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
 
-      let link = existingLink || null;
+      // Express passes `next` function as 3rd arg to route handlers; only reuse preloaded link objects
+      const preloaded =
+        existingLink && typeof existingLink === 'object' && typeof existingLink.id === 'string'
+          ? existingLink
+          : null;
+      let link = preloaded;
       if (!link && rawSlug && rawSlug !== '_domain') {
         link = await TrafficLinksService.getLinkBySlug(rawSlug);
       }
@@ -420,6 +570,8 @@ export class PublicRoutingController {
           threatFeeds: link.threatFeeds,
           customThreatList: link.customThreatList,
           createdAt: (link as any).createdAt,
+          maxClicksPerIpMinute: (link as any).maxClicksPerIpMinute,
+          maxClicksPerIpDay: (link as any).maxClicksPerIpDay,
           rules: link.rules
         },
         signals
@@ -458,8 +610,20 @@ export class PublicRoutingController {
     }
   }
 
-  // In-memory cache to prevent re-obfuscating scripts on high volume requests
+  // In-memory cache to prevent re-obfuscating scripts on high volume requests (bounded LRU)
   private static dynamicTagCache = new Map<string, { scriptJs: string; expiresAt: number }>();
+  private static readonly MAX_TAG_CACHE_ENTRIES = 2000;
+
+  private static setTagCacheEntry(cacheKey: string, scriptJs: string, ttlMs: number) {
+    if (this.dynamicTagCache.size >= this.MAX_TAG_CACHE_ENTRIES) {
+      const firstKey = this.dynamicTagCache.keys().next().value;
+      if (firstKey !== undefined) this.dynamicTagCache.delete(firstKey);
+    }
+    this.dynamicTagCache.set(cacheKey, {
+      scriptJs,
+      expiresAt: Date.now() + ttlMs
+    });
+  }
 
   public static clearTagCache(slug?: string) {
     if (slug) {
@@ -536,10 +700,7 @@ export class PublicRoutingController {
           fallbackUrl: link.fallbackUrl
         });
         
-        PublicRoutingController.dynamicTagCache.set(cacheKey, {
-          scriptJs,
-          expiresAt: now + 15 * 60 * 1000 
-        });
+        PublicRoutingController.setTagCacheEntry(cacheKey, scriptJs, 15 * 60 * 1000);
       }
 
       return PublicRoutingController.sendJsResponse(res, scriptJs);
@@ -603,10 +764,7 @@ export class PublicRoutingController {
           events: pixelCfg?.events || []
         });
 
-        PublicRoutingController.dynamicTagCache.set(cacheKey, {
-          scriptJs,
-          expiresAt: now + 15 * 60 * 1000
-        });
+        PublicRoutingController.setTagCacheEntry(cacheKey, scriptJs, 15 * 60 * 1000);
       }
 
       return PublicRoutingController.sendJsResponse(res, scriptJs);
@@ -618,9 +776,8 @@ export class PublicRoutingController {
 
   static async handlePixelEvent(req: Request, res: Response) {
     try {
-      const clientIp = (req.headers['cf-connecting-ip'] as string) ||
-                       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-                       req.socket?.remoteAddress || '';
+      const ipResolution = TrustedIpResolver.resolve(req, { allowBodyIp: false });
+      const clientIp = ipResolution.ip;
       const userAgent = req.headers['user-agent'] || '';
       let body: any = req.body;
       if (typeof body === 'string') {
@@ -637,17 +794,19 @@ export class PublicRoutingController {
       const rawUserData = body.userData && typeof body.userData === 'object' && !Array.isArray(body.userData)
         ? { ...body.userData }
         : {};
-      if (!rawUserData.country && req.headers['cf-ipcountry']) {
-        rawUserData.country = String(req.headers['cf-ipcountry']);
-      }
-      if (!rawUserData.city && req.headers['cf-ipcity']) {
-        rawUserData.city = String(req.headers['cf-ipcity']);
-      }
-      if (!rawUserData.state && req.headers['cf-region']) {
-        rawUserData.state = String(req.headers['cf-region']);
-      }
-      if (!rawUserData.postalCode && req.headers['cf-postal-code']) {
-        rawUserData.postalCode = String(req.headers['cf-postal-code']);
+      if (ipResolution.trustedProxyHeaders) {
+        if (!rawUserData.country && req.headers['cf-ipcountry']) {
+          rawUserData.country = String(req.headers['cf-ipcountry']);
+        }
+        if (!rawUserData.city && req.headers['cf-ipcity']) {
+          rawUserData.city = String(req.headers['cf-ipcity']);
+        }
+        if (!rawUserData.state && req.headers['cf-region']) {
+          rawUserData.state = String(req.headers['cf-region']);
+        }
+        if (!rawUserData.postalCode && req.headers['cf-postal-code']) {
+          rawUserData.postalCode = String(req.headers['cf-postal-code']);
+        }
       }
 
       const slug = String(body.slug || (req.params as any).slug || '').replace(/\.js$/, '').trim();
@@ -708,10 +867,11 @@ export class PublicRoutingController {
       socket: req.socket,
       body: clientBody || {}
     };
-    const serverSignals = SignalExtractor.extractFromRequest(syntheticReq);
+    const allowBodyIp = process.env.STRICT_EDGE_EVALUATE_AUTH !== 'true';
+    const serverSignals = SignalExtractor.extractFromRequest(syntheticReq, { allowBodyIp });
 
     const effectiveUserAgent = clientBody.userAgent || serverSignals.userAgent;
-    const effectiveIp = clientBody.clientIp || serverSignals.ipAddress;
+    const effectiveIp = serverSignals.ipAddress;
     const effectiveTouchPoints = typeof clientBody.touchPoints === 'number' ? clientBody.touchPoints : serverSignals.touchPoints;
     const effectiveGpuRenderer = clientBody.gpuRenderer || serverSignals.gpuRenderer;
 
@@ -816,24 +976,7 @@ export class PublicRoutingController {
     const hasRules = Array.isArray(link.rules) && link.rules.length > 0;
     const result = hasRules
       ? DecisionEngine.evaluate(
-          {
-            id: link.id,
-            fallbackUrl: link.fallbackUrl,
-            isActive: link.isActive,
-            warmupUntil: link.warmupUntil,
-            rampUpEnabled: link.rampUpEnabled,
-            rampUpDurationHours: link.rampUpDurationHours,
-            datacenterBlocked: link.datacenterBlocked,
-            blockSpyServices: (link as any).blockSpyServices,
-            blockVpn: (link as any).blockVpn,
-            safePageProxyMode: (link as any).safePageProxyMode,
-            reviewMode: Boolean((link as any).reviewMode),
-            safePageHtml: (link as any).safePageHtml,
-            threatFeeds: link.threatFeeds,
-            customThreatList: link.customThreatList,
-            createdAt: (link as any).createdAt,
-            rules: link.rules
-          },
+          PublicRoutingController.toEvaluatableLink(link),
           mergedSignals
         )
       : (() => {
@@ -879,26 +1022,15 @@ export class PublicRoutingController {
       }
 
       const mergedSignals = PublicRoutingController.mergeClientSignals(req, req.body || {});
+      const evalVel = ClickVelocityService.recordAndInspect(link.id, mergedSignals.ipAddress);
+      mergedSignals.ipClicks1m = evalVel.ipClicks1m;
+      mergedSignals.ipClicks24h = evalVel.ipClicks24h;
+      mergedSignals.subnetClicks1m = evalVel.subnetClicks1m;
+      mergedSignals.velocityBurst = evalVel.isBurst;
+      mergedSignals.linkGraceCount = ClickVelocityService.recordLinkHit(link.id);
 
       const result = DecisionEngine.evaluate(
-        {
-          id: link.id,
-          fallbackUrl: link.fallbackUrl,
-          isActive: link.isActive,
-          warmupUntil: link.warmupUntil,
-          rampUpEnabled: link.rampUpEnabled,
-          rampUpDurationHours: link.rampUpDurationHours,
-          datacenterBlocked: link.datacenterBlocked,
-          blockSpyServices: (link as any).blockSpyServices,
-          blockVpn: (link as any).blockVpn,
-          safePageProxyMode: (link as any).safePageProxyMode,
-          reviewMode: Boolean((link as any).reviewMode),
-          safePageHtml: (link as any).safePageHtml,
-          threatFeeds: link.threatFeeds,
-          customThreatList: link.customThreatList,
-          createdAt: (link as any).createdAt,
-          rules: link.rules
-        },
+        PublicRoutingController.toEvaluatableLink(link),
         mergedSignals
       );
 
@@ -919,24 +1051,69 @@ export class PublicRoutingController {
         ? `${proto}://${host}/r/_proxy/safe/${encodeURIComponent(link.slug)}`
         : null;
 
+      const targetSourceMode = ((result as any).targetSourceMode as 'url' | 'local_file' | 'hosted_html') || 'url';
+      const targetLocalPath = (result as any).targetLocalPath || null;
+      const targetHostedUrl =
+        !result.isFallback &&
+        result.matchedRuleId &&
+        targetSourceMode === 'hosted_html' &&
+        (result as any).targetHtml
+          ? PublicRoutingController.signHostedRuleUrl(proto, host, link.slug, result.matchedRuleId)
+          : null;
+
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      const ni = (mergedSignals as any).networkIntelligence;
+      StructuredLogger.info('edge.evaluate', {
+        requestId: PublicRoutingController.getRequestId(req),
+        linkId: link.id,
+        slug: link.slug,
+        tenantId: link.userId || undefined,
+        decisionId: (result as any).matchedRuleId || (result.isFallback ? 'fallback' : 'default'),
+        provider: Array.isArray(ni?.source) ? ni.source.join(',') : 'local',
+        datasetVersion: ni?.datasetVersion || undefined,
+        classification: (result as any).assessment?.classification || 'unknown',
+        latencyMs: result.evaluationLatencyMs,
+      });
       return res.json({
         success: true,
         route: result.isFallback ? 'fallback' : 'target',
+        defaultAction: (result as any).defaultAction || (link as any).defaultAction || 'route_safe',
+        responseStatus: (result as any).responseStatus || 200,
         destinationUrl: result.destinationUrl,
         safePageSourceMode,
         safePageLocalPath,
         safePageHostedUrl,
+        targetSourceMode,
+        targetLocalPath,
+        targetHostedUrl,
         actionType: safePageHostedUrl ? 'proxy_safe_page' : result.actionType,
         matchedRule: result.matchedRuleName || null,
+        filterSummary: (result as any).filterSummary || null,
         isBot: Boolean(mergedSignals.isBot || result.datacenterBlocked || mergedSignals.isEmulated),
         latencyMs: result.evaluationLatencyMs
       });
     } catch (error: any) {
-      console.error('[PublicRoutingController.handleEdgeEvaluate]', error);
+      StructuredLogger.error('edge.evaluate_error', {
+        requestId: PublicRoutingController.getRequestId(req),
+        slug: String(req.params?.slug || ''),
+        errorCategory: 'INTERNAL_ERROR',
+        statusCode: 500,
+      }, error?.message);
       return res.status(500).json({ success: false, error: 'Evaluation Error' });
     }
+  }
+
+  private static async isAuthorizedProxyTarget(targetUrl: string): Promise<{ authorized: boolean; registeredOrigin: boolean }> {
+    if (process.env.PROXY_ALLOW_UNLISTED === 'true') {
+      return { authorized: true, registeredOrigin: true };
+    }
+    const cachedAllowed = ReverseProxyService.isOriginCachedAllowed(targetUrl);
+    const registered = await TrafficLinksService.isRegisteredDestinationOrigin(targetUrl);
+    return {
+      authorized: cachedAllowed || registered,
+      registeredOrigin: registered,
+    };
   }
 
   static async handleProxyStream(req: Request, res: Response) {
@@ -944,6 +1121,10 @@ export class PublicRoutingController {
       const targetUrl = String(req.query.url || '').trim();
       if (!targetUrl || !ReverseProxyService.isSafeUrl(targetUrl)) {
         return res.status(400).send('Invalid or blocked proxy destination URL');
+      }
+      const authz = await PublicRoutingController.isAuthorizedProxyTarget(targetUrl);
+      if (!authz.authorized) {
+        return res.status(403).send('Proxy destination is not authorized for an active Smart Link');
       }
 
       const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
@@ -965,7 +1146,7 @@ export class PublicRoutingController {
       res.removeHeader('X-Frame-Options');
 
       if (streamResult.setCookies && streamResult.setCookies.length > 0) {
-        this.appendSetCookies(res, streamResult.setCookies);
+        PublicRoutingController.appendSetCookies(res, streamResult.setCookies);
       }
 
       res.setHeader('Content-Type', streamResult.contentType);
@@ -974,8 +1155,14 @@ export class PublicRoutingController {
       res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
       return res.status(streamResult.statusCode || 200).send(streamResult.html);
     } catch (err: any) {
-      console.error('[PublicRoutingController.handleProxyStream]', err);
-      return res.status(500).send('Proxy Stream Error: ' + (err.message || 'Internal error'));
+      const msg = String(err?.message || 'Internal error');
+      const errorCategory = msg.includes('SSRF') || msg.includes('blocked') ? 'SSRF_BLOCKED' : 'INTERNAL_ERROR';
+      StructuredLogger.error('proxy.stream_error', {
+        requestId: PublicRoutingController.getRequestId(req),
+        errorCategory,
+        statusCode: 500,
+      }, msg);
+      return res.status(500).send('Proxy Stream Error: ' + msg);
     }
   }
 
@@ -990,6 +1177,10 @@ export class PublicRoutingController {
       const assetUrl = String(req.query.url || '').trim();
       if (!assetUrl || !ReverseProxyService.isSafeUrl(assetUrl)) {
         return res.status(400).send('Invalid or blocked asset URL');
+      }
+      const authz = await PublicRoutingController.isAuthorizedProxyTarget(assetUrl);
+      if (!authz.authorized) {
+        return res.status(403).send('Proxy asset origin is not authorized for an active Smart Link');
       }
 
       const method = (req.method || 'GET').toUpperCase();
@@ -1009,14 +1200,15 @@ export class PublicRoutingController {
         'accept-language': req.get('accept-language') || '',
         'accept': req.get('accept') || '*/*',
         'range': req.get('range') || '',
-        'cookie': req.get('cookie') || ''
       };
+
+      if (authz.registeredOrigin) {
+        if (req.get('cookie')) customHeaders['cookie'] = req.get('cookie')!;
+        if (req.get('authorization')) customHeaders['authorization'] = req.get('authorization')!;
+      }
 
       if (req.get('content-type')) {
         customHeaders['content-type'] = req.get('content-type')!;
-      }
-      if (req.get('authorization')) {
-        customHeaders['authorization'] = req.get('authorization')!;
       }
 
       const assetResult = await ReverseProxyService.fetchAndStreamAsset(assetUrl, {
@@ -1032,7 +1224,7 @@ export class PublicRoutingController {
       res.removeHeader('X-Frame-Options');
 
       if (assetResult.setCookies && assetResult.setCookies.length > 0) {
-        this.appendSetCookies(res, assetResult.setCookies);
+        PublicRoutingController.appendSetCookies(res, assetResult.setCookies);
       }
 
       res.setHeader('Content-Type', assetResult.contentType);
@@ -1047,8 +1239,14 @@ export class PublicRoutingController {
       res.setHeader('Timing-Allow-Origin', '*');
       return res.status(assetResult.statusCode || 200).send(assetResult.body);
     } catch (err: any) {
-      console.error('[PublicRoutingController.handleProxyAsset]', err);
-      return res.status(500).send('Proxy Asset Error: ' + (err.message || 'Internal error'));
+      const msg = String(err?.message || 'Internal error');
+      const errorCategory = msg.includes('SSRF') || msg.includes('blocked') ? 'SSRF_BLOCKED' : 'INTERNAL_ERROR';
+      StructuredLogger.error('proxy.asset_error', {
+        requestId: PublicRoutingController.getRequestId(req),
+        errorCategory,
+        statusCode: 500,
+      }, msg);
+      return res.status(500).send('Proxy Asset Error: ' + msg);
     }
   }
 
@@ -1074,6 +1272,44 @@ export class PublicRoutingController {
     }
   }
 
+  static async handleHostedRulePage(req: Request, res: Response) {
+    try {
+      const slug = String(req.params.slug || '');
+      const ruleId = String(req.params.ruleId || '');
+      const exp = Number(req.query.exp || 0);
+      const sig = String(req.query.sig || '');
+      if (!slug || !ruleId || !exp || !sig || Date.now() > exp) {
+        return res.status(403).send('Expired or invalid target token');
+      }
+
+      const payload = `${slug}:${ruleId}:${exp}`;
+      const expected = crypto.createHmac('sha256', getJwtSecret()).update(payload).digest('base64url');
+      if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+        return res.status(403).send('Invalid target token signature');
+      }
+
+      const link = await TrafficLinksService.getLinkBySlug(slug);
+      const matchedRule = Array.isArray(link?.rules)
+        ? link.rules.find((r: any) => r.id === ruleId && r.targetHtml)
+        : null;
+      if (!matchedRule?.targetHtml) {
+        return res.status(404).send('Hosted Rule Target Not Found');
+      }
+
+      res.removeHeader('Cross-Origin-Opener-Policy');
+      res.removeHeader('Cross-Origin-Resource-Policy');
+      res.removeHeader('Content-Security-Policy');
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.status(200).send(matchedRule.targetHtml);
+    } catch (err: any) {
+      console.error('[PublicRoutingController.handleHostedRulePage]', err);
+      return res.status(500).send('Hosted Rule Target Error');
+    }
+  }
+
   static async handleMyIp(req: Request, res: Response) {
     try {
       const signals = SignalExtractor.extractFromRequest(req);
@@ -1088,6 +1324,91 @@ export class PublicRoutingController {
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message || 'Failed to detect IP' });
+    }
+  }
+
+  /**
+   * Server-to-Server (S2S) Affiliate Tracker Conversion Postback (/postback/:slug)
+   * Supports Keitaro, Binom, Voluum, and server checkout webhooks via GET query or POST JSON.
+   */
+  static async handleS2SPostback(req: Request, res: Response) {
+    try {
+      const cleanSlug = String(req.params.slug || '').trim().toLowerCase();
+      if (!cleanSlug) {
+        return res.status(400).json({ success: false, error: 'Smart Link slug is required' });
+      }
+
+      const link = await TrafficLinksService.getLinkBySlug(cleanSlug);
+      if (!link) {
+        return res.status(404).json({ success: false, error: 'Smart Link Not Found' });
+      }
+
+      const rawApiKey =
+        (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7).trim() : '') ||
+        String(req.query.api_key || req.body?.api_key || '').trim();
+      if (rawApiKey) {
+        const keyAuth = await DeveloperApiKeyService.authenticate(rawApiKey, 'postbacks:write');
+        if (!keyAuth || keyAuth.userId !== link.userId) {
+          return res.status(401).json({ success: false, error: 'Unauthorized postback API key or missing postbacks:write scope' });
+        }
+      }
+
+      const clickId = String(req.query.click_id || req.query.subid || req.body?.click_id || req.body?.subid || '').trim();
+      if (!clickId) {
+        return res.status(400).json({ success: false, error: 'click_id (or subid) parameter is required' });
+      }
+
+      const rawEvent = String(req.query.event || req.body?.event || req.body?.eventName || 'Purchase').trim();
+      const eventName = /^[A-Za-z][A-Za-z0-9 _-]{0,49}$/.test(rawEvent) ? rawEvent : 'Purchase';
+      const payoutNum = Number(req.query.payout ?? req.query.value ?? req.body?.payout ?? req.body?.value ?? 0);
+      const currency = String(req.query.currency || req.body?.currency || 'USD').trim().toUpperCase().slice(0, 8) || 'USD';
+      const eventId = `td_s2s_${cleanSlug}_${clickId}_${eventName.toLowerCase().replace(/\s+/g, '_')}`;
+
+      const ipResolution = TrustedIpResolver.resolve(req, { allowBodyIp: false });
+      const dispatchRes = await CapiDispatcherService.ingestAndDispatch({
+        slug: cleanSlug,
+        eventName,
+        eventId,
+        eventSourceUrl: link.fallbackUrl || '',
+        clientIp: ipResolution.ip,
+        userAgent: req.get('user-agent') || '180-S2S-Postback/1.0',
+        customData: {
+          value: Number.isFinite(payoutNum) ? payoutNum : 0,
+          currency,
+          order_id: clickId,
+          content_name: `S2S Postback (${cleanSlug})`,
+        },
+        userData: {
+          externalId: clickId,
+          fbc: String(req.query.fbclid || req.body?.fbclid || '').trim() || undefined,
+        },
+        browserFired: false,
+      });
+
+      StructuredLogger.info('postback.s2s_received', {
+        requestId: PublicRoutingController.getRequestId(req),
+        linkId: link.id,
+        slug: cleanSlug,
+        tenantId: link.userId || undefined,
+        decisionId: eventId,
+      });
+
+      return res.json({
+        success: true,
+        eventId,
+        clickId,
+        eventName,
+        payout: Number.isFinite(payoutNum) ? payoutNum : 0,
+        currency,
+        dispatch: dispatchRes,
+      });
+    } catch (err: any) {
+      StructuredLogger.error(
+        'postback.s2s_error',
+        { requestId: PublicRoutingController.getRequestId(req), errorCategory: 'INTERNAL_ERROR', statusCode: 500 },
+        err?.message
+      );
+      return res.status(500).json({ success: false, error: err?.message || 'Postback error' });
     }
   }
 }

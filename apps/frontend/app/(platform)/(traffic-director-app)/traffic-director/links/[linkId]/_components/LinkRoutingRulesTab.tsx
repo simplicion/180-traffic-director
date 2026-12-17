@@ -41,6 +41,7 @@ export interface LinkRoutingRulesTabProps {
   setDeleteRuleConfirm: (val: { isOpen: boolean; rule: any; loading: boolean }) => void;
   setIsRuleModalOpen: (open: boolean) => void;
   setIsEmbedModalOpen?: (open: boolean) => void;
+  onRefreshRules?: () => void;
 }
 
 export default function LinkRoutingRulesTab({
@@ -52,20 +53,85 @@ export default function LinkRoutingRulesTab({
   setDeleteRuleConfirm,
   setIsRuleModalOpen,
   setIsEmbedModalOpen,
+  onRefreshRules,
 }: LinkRoutingRulesTabProps) {
+  const [balancingGroup, setBalancingGroup] = React.useState<string | null>(null);
+
+  const handleAutoBalanceGroup = async (groupName: string) => {
+    const groupRules = (linkData?.rules || []).filter(
+      (r: any) => r?.isActive && String(r?.splitGroup || '').trim() === groupName
+    );
+    if (groupRules.length === 0) return;
+
+    const baseWeight = Math.floor(100 / groupRules.length);
+    const remainder = 100 - baseWeight * groupRules.length;
+
+    try {
+      setBalancingGroup(groupName);
+      await Promise.all(
+        groupRules.map((r: any, idx: number) =>
+          api.put(`/api/v1/traffic-director/rules/${r.id}`, {
+            weight: baseWeight + (idx === groupRules.length - 1 ? remainder : 0),
+          })
+        )
+      );
+      toast.success(`Split Group "${groupName}" auto-balanced to 100%`);
+      if (onRefreshRules) onRefreshRules();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to auto-balance split weights');
+    } finally {
+      setBalancingGroup(null);
+    }
+  };
   return (
     <div className="space-y-6">
       {/* Rules Decision Sequence Banner */}
-      <div className="p-3 px-4 rounded-xl bg-violet-500/10 dark:bg-violet-500/15 border border-violet-500/20 flex items-center justify-between gap-3">
+      <div className="p-3 px-4 rounded-xl bg-violet-500/10 dark:bg-violet-500/15 border border-violet-500/20 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="p-1.5 rounded-lg bg-violet-500/20 text-violet-600 dark:text-violet-400 shrink-0">
             <Layers className="w-4 h-4" />
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-bold text-violet-700 dark:text-violet-300">Priority Matrix Evaluation (Top-to-Bottom)</span>
-            <InfoTooltip content="Requests are evaluated against each rule in sequence. The first rule whose complete condition set matches will handle the redirect. If no rules match, the request will drop through to the default Fallback Target." />
+            <InfoTooltip content="Requests are evaluated against each rule in sequence. Rules sharing a Split Group allocate traffic cumulatively up to 100%." />
           </div>
         </div>
+        {(() => {
+          const groups = new Map<string, number>();
+          for (const r of linkData?.rules || []) {
+            if (r?.isActive && r?.splitGroup) {
+              groups.set(r.splitGroup, (groups.get(r.splitGroup) || 0) + Number(r.weight ?? 0));
+            }
+          }
+          if (groups.size === 0) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-2">
+              {Array.from(groups.entries()).map(([gName, sum]) => (
+                <div key={gName} className="inline-flex items-center gap-1.5">
+                  <span
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border ${
+                      sum === 100
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                        : sum > 100
+                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                    }`}
+                  >
+                    Split "{gName}": {sum}% {sum === 100 ? '(Balanced)' : sum > 100 ? '(Exceeds 100%!)' : `(${100 - sum}% unallocated)`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleAutoBalanceGroup(gName)}
+                    disabled={balancingGroup === gName}
+                    className="px-2 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-semibold transition cursor-pointer disabled:opacity-50"
+                  >
+                    {balancingGroup === gName ? 'Balancing...' : 'Auto-Balance Equal %'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Rule Canvas List */}
@@ -129,9 +195,19 @@ export default function LinkRoutingRulesTab({
                           </span>
                         );
                       })()}
-                      {rule.weight < 100 && (
+                      {(rule.weight < 100 || rule.splitGroup) && (
                         <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 text-[10px] font-semibold">
-                          Split: {rule.weight}%
+                          {rule.splitGroup ? `Split (${rule.splitGroup}): ${rule.weight}%` : `Split: ${rule.weight}%`}
+                        </span>
+                      )}
+                      {rule.targetSourceMode === 'local_file' && (
+                        <span className="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25 text-[10px] font-semibold font-mono">
+                          Local File: {rule.targetLocalPath || 'offer.html'}
+                        </span>
+                      )}
+                      {rule.targetSourceMode === 'hosted_html' && (
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-[10px] font-semibold">
+                          Hosted HTML (200 OK)
                         </span>
                       )}
                     </div>

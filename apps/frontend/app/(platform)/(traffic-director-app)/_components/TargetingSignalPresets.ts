@@ -3,20 +3,22 @@ export interface PresetOption {
   label: string;
   hint?: string;
   badge?: string;
+  meta?: Record<string, string>;
 }
 
 export const CONDITION_TYPE_OPTIONS = [
   // Geographic & Location
-  { value: 'geo_country', label: 'Country (ISO 3166-1 Code)', group: 'Geographic' },
-  { value: 'geo_region', label: 'State / Region / Province', group: 'Geographic' },
-  { value: 'geo_city', label: 'City Name', group: 'Geographic' },
+  { value: 'geo_country', label: 'Country (ISO 3166-1 — 250 Countries)', group: 'Geographic' },
+  { value: 'geo_region', label: 'State / Region / Province (4,963+ Regions)', group: 'Geographic' },
+  { value: 'geo_city', label: 'City Name (148,038+ Global Cities)', group: 'Geographic' },
   { value: 'geo_postal_code', label: 'Postal / PIN / ZIP Code', group: 'Geographic' },
-  { value: 'geo_timezone', label: 'Visitor Timezone', group: 'Geographic' },
+  { value: 'geo_timezone', label: 'Visitor Timezone (418 IANA Zones)', group: 'Geographic' },
 
   // Device, OS & Hardware
   { value: 'device_type', label: 'Device Category (Mobile/Desktop/Tablet)', group: 'Device & Hardware' },
-  { value: 'os', label: 'Operating System (iOS/Android/Windows)', group: 'Device & Hardware' },
-  { value: 'browser', label: 'Browser & In-App Webviews', group: 'Device & Hardware' },
+  { value: 'device_brand', label: 'Device Brand / OEM (100+ Brands)', group: 'Device & Hardware' },
+  { value: 'os', label: 'Operating System (45+ OS & Versions)', group: 'Device & Hardware' },
+  { value: 'browser', label: 'Browser & In-App Webviews (150+ Agents)', group: 'Device & Hardware' },
   { value: 'sec_ch_ua', label: 'Client Hints (Sec-CH-UA)', group: 'Device & Hardware' },
   { value: 'gpu_renderer', label: 'Hardware GPU (WebGL Engine)', group: 'Device & Hardware' },
   { value: 'touch_support', label: 'Touchscreen Hardware Presence', group: 'Device & Hardware' },
@@ -25,6 +27,7 @@ export const CONDITION_TYPE_OPTIONS = [
   // Security, Bot & Network
   { value: 'bot_status', label: 'Bot / Human Classification', group: 'Security & Network' },
   { value: 'network_type', label: 'Network Type (Residential/Datacenter/Cellular)', group: 'Security & Network' },
+  { value: 'connection_type', label: 'Connection Type (12 Types: Fiber/Cable/4G/Satellite)', group: 'Security & Network' },
   { value: 'isp_provider', label: 'ISP & Telecom Carrier (Jio/Airtel/Verizon/AT&T)', group: 'Security & Network' },
   { value: 'spy_service', label: 'Spy Service Detector (AdPlexity/SpyOver/Anstrex)', group: 'Security & Network' },
   { value: 'vpn_status', label: 'VPN / Proxy / Tor Anonymizer', group: 'Security & Network' },
@@ -34,15 +37,23 @@ export const CONDITION_TYPE_OPTIONS = [
   { value: 'fraud_score', label: 'Fraud Risk Score (0-100)', group: 'Security & Network' },
   { value: 'sec_fetch_site', label: 'Sec-Fetch-Site (Ad Click vs Direct)', group: 'Security & Network' },
   { value: 'ip_address', label: 'IP Address or CIDR Subnet', group: 'Security & Network' },
+  { value: 'ip_clicks_1m', label: 'Per-IP Clicks (Last 1 Min Velocity)', group: 'Security & Network' },
+  { value: 'ip_clicks_24h', label: 'Per-IP Clicks (Last 24h Cap)', group: 'Security & Network' },
+  { value: 'subnet_clicks_1m', label: 'Subnet (/24 or /64) Burst Clicks (1 Min)', group: 'Security & Network' },
 
   // Traffic Source & Context
   { value: 'traffic_channel', label: 'Traffic Channel (Meta/IG/Google/TikTok)', group: 'Traffic Source' },
-  { value: 'click_id', label: 'Ad Click ID (fbclid/gclid/ttclid)', group: 'Traffic Source' },
+  { value: 'click_id', label: 'Ad Click ID (fbclid/gclid/ttclid/msclkid)', group: 'Traffic Source' },
   { value: 'referrer_domain', label: 'Referrer Domain (l.facebook.com/google.com)', group: 'Traffic Source' },
   { value: 'referrer', label: 'HTTP Referrer (Full URL)', group: 'Traffic Source' },
   { value: 'utm_source', label: 'UTM Source (utm_source)', group: 'Traffic Source' },
+  { value: 'utm_medium', label: 'UTM Medium (utm_medium)', group: 'Traffic Source' },
   { value: 'utm_campaign', label: 'UTM Campaign (utm_campaign)', group: 'Traffic Source' },
-  { value: 'language', label: 'Browser Language (Accept-Language)', group: 'Traffic Source' },
+  { value: 'utm_content', label: 'UTM Content (utm_content)', group: 'Traffic Source' },
+  { value: 'utm_term', label: 'UTM Term (utm_term)', group: 'Traffic Source' },
+  { value: 'utm_id', label: 'UTM Campaign ID (utm_id)', group: 'Traffic Source' },
+  { value: 'custom_utm', label: 'Custom UTM / Tracking Key (Any Key)', group: 'Traffic Source' },
+  { value: 'language', label: 'Browser Language (185+ ISO/BCP-47)', group: 'Traffic Source' },
   { value: 'query_param', label: 'URL Query Parameter (Custom Key)', group: 'Traffic Source' },
   { value: 'header', label: 'Custom HTTP Request Header', group: 'Traffic Source' },
   { value: 'time_range', label: 'Day / Time Schedule Targeting', group: 'Traffic Source' },
@@ -276,6 +287,40 @@ export const TARGET_VALUE_PRESETS: Record<string, PresetOption[]> = {
     { value: 'vpn', label: 'Commercial VPN / Anonymous Proxy' },
   ],
 
+  connection_type: [
+    { value: 'residential', label: 'Residential Broadband (Home ISP / FTTH)', badge: 'Clean' },
+    { value: 'fiber', label: 'Fiber Optic (FTTH / GPON)', badge: 'Clean' },
+    { value: 'cable', label: 'Cable Broadband (DOCSIS)', badge: 'Clean' },
+    { value: 'dsl', label: 'DSL / Copper Broadband', badge: 'Clean' },
+    { value: 'cellular', label: 'Mobile Cellular Carrier (4G/5G)', badge: 'High Trust' },
+    { value: 'corporate', label: 'Corporate / Enterprise Network', badge: 'Business' },
+    { value: 'education', label: 'University / Educational Network', badge: 'Academic' },
+    { value: 'datacenter', label: 'Cloud Datacenter / Hosting', badge: 'Automated Risk' },
+    { value: 'satellite', label: 'Satellite Broadband (Starlink / Viasat)', badge: 'Satellite' },
+    { value: 'vpn', label: 'Commercial VPN / Proxy Tunnel', badge: 'Masked' },
+    { value: 'tor', label: 'Tor Anonymity Exit Node', badge: 'High Risk' },
+    { value: 'unknown', label: 'Unknown / Unclassified', badge: 'Unverified' },
+  ],
+
+  device_brand: [
+    { value: 'Apple', label: 'Apple (iPhone / iPad / Mac)', badge: 'Tier 1' },
+    { value: 'Samsung', label: 'Samsung (Galaxy Series)' },
+    { value: 'Google', label: 'Google (Pixel / Chromebook)' },
+    { value: 'Xiaomi', label: 'Xiaomi' },
+    { value: 'Redmi', label: 'Redmi (Xiaomi)' },
+    { value: 'POCO', label: 'POCO (Xiaomi)' },
+    { value: 'OnePlus', label: 'OnePlus' },
+    { value: 'Vivo', label: 'Vivo' },
+    { value: 'Oppo', label: 'Oppo' },
+    { value: 'Realme', label: 'Realme' },
+    { value: 'Motorola', label: 'Motorola' },
+    { value: 'Nothing', label: 'Nothing Phone' },
+    { value: 'Huawei', label: 'Huawei' },
+    { value: 'Honor', label: 'Honor' },
+    { value: 'Sony', label: 'Sony Xperia' },
+    { value: 'Asus', label: 'ASUS / ROG' },
+  ],
+
   isp_provider: [
     { value: 'Jio', label: 'Reliance Jio Infocomm (IN)', badge: 'Top 4G/5G' },
     { value: 'Airtel', label: 'Bharti Airtel (IN/Africa)', badge: 'Major Carrier' },
@@ -402,6 +447,26 @@ export const TARGET_VALUE_PRESETS: Record<string, PresetOption[]> = {
     { value: 'same-origin', label: 'same-origin (Internal Navigation)' },
     { value: 'same-site', label: 'same-site (Subdomain Navigation)' },
     { value: 'none', label: 'none (Direct Address Bar / Scraper)' },
+  ],
+
+  utm_source: [
+    { value: 'facebook', label: 'facebook (Meta Ads)', badge: 'Meta' },
+    { value: 'instagram', label: 'instagram (IG Ads)', badge: 'Meta' },
+    { value: 'google', label: 'google (Google Ads)', badge: 'Google' },
+    { value: 'tiktok', label: 'tiktok (TikTok Ads)', badge: 'TikTok' },
+    { value: 'snapchat', label: 'snapchat (Snap Ads)', badge: 'Snap' },
+    { value: 'linkedin', label: 'linkedin (LinkedIn Ads)' },
+    { value: 'newsletter', label: 'newsletter (Email)' },
+  ],
+
+  utm_medium: [
+    { value: 'cpc', label: 'cpc (Cost Per Click / Search)', badge: 'Paid' },
+    { value: 'paid_social', label: 'paid_social (Meta / TikTok Paid)', badge: 'Paid Social' },
+    { value: 'display', label: 'display (Banner / Native)' },
+    { value: 'email', label: 'email (Newsletter / Drip)' },
+    { value: 'affiliate', label: 'affiliate (Partner / S2S)' },
+    { value: 'organic', label: 'organic' },
+    { value: 'referral', label: 'referral' },
   ],
 
   referrer_domain: [
