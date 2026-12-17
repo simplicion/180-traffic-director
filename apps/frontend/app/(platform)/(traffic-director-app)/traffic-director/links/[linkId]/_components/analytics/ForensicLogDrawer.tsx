@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { ExternalLink, ShieldAlert, ShieldCheck, Globe, Cpu, Share2 } from 'lucide-react';
+import { ExternalLink, ShieldAlert, ShieldCheck, Globe, Cpu, Share2, MousePointerClick, ScrollText, Clock, FileText } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { ensureExternalUrl } from '@/lib/url';
 import { fraudBadgeClass } from './AnalyticsForensicPanels';
@@ -261,6 +261,152 @@ export default function ForensicLogDrawer({
               </p>
             </div>
           )}
+
+          {/* Deep Visitor Behavioral Journey & Form Payloads */}
+          {(selectedLog.sessionJourneyJson || selectedLog.externalId) && (() => {
+            const j = selectedLog.sessionJourneyJson || {};
+            const stops = Array.isArray(j.scrollStops) ? j.scrollStops : [];
+            const forms = Array.isArray(j.formInteractions) ? j.formInteractions : [];
+            const clicks = Array.isArray(j.ctaClicks) ? j.ctaClicks : [];
+            const outbound = Array.isArray(j.outboundClicks) ? j.outboundClicks : [];
+            const timeline = Array.isArray(j.timeline) ? j.timeline : [];
+
+            return (
+              <div className="space-y-4 pt-3 border-t border-gray-200 dark:border-white/10">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-gray-900 dark:text-white uppercase text-[10.5px] flex items-center gap-1.5">
+                    <ScrollText className="w-3.5 h-3.5 text-violet-500" />
+                    Visitor Activity &amp; Behavior Journey
+                  </span>
+                  {selectedLog.externalId && (
+                    <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-300">
+                      1st-Party ID: {selectedLog.externalId}
+                    </span>
+                  )}
+                </div>
+
+                {/* Behavioral Engagement Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-white/10">
+                    <span className="text-[10px] text-gray-400 block">Max Scroll Depth</span>
+                    <span className="font-bold text-sm text-gray-900 dark:text-white">
+                      {j.maxScrollDepthPct ?? 0}%
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-white/10">
+                    <span className="text-[10px] text-gray-400 block">Scroll Up / Down</span>
+                    <span className="font-bold text-sm text-gray-900 dark:text-white">
+                      ↑{j.scrollUpCount ?? 0} · ↓{j.scrollDownCount ?? 0}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-white/10">
+                    <span className="text-[10px] text-gray-400 block">Active Dwell Time</span>
+                    <span className="font-bold text-sm text-gray-900 dark:text-white">
+                      {((j.activeDwellMs ?? 0) / 1000).toFixed(1)}s
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-white/10">
+                    <span className="text-[10px] text-gray-400 block">Clicks / Copies</span>
+                    <span className="font-bold text-sm text-gray-900 dark:text-white">
+                      {clicks.length + outbound.length} / {j.copyCount ?? 0}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Where Visitor Stopped Reading */}
+                {stops.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="font-bold text-gray-400 uppercase text-[10px] flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> Where Visitor Stopped Reading ({stops.length})
+                    </span>
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                      {stops.map((st: any, idx: number) => (
+                        <div
+                          key={idx}
+                          className="p-2.5 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-white/10 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 dark:text-white truncate">
+                              {st.depthPct}% · {st.sectionLabel || 'Section'}
+                            </p>
+                            {st.textSnippet && (
+                              <p className="text-[10.5px] text-gray-500 truncate">{st.textSnippet}</p>
+                            )}
+                          </div>
+                          <span className="shrink-0 font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
+                            Paused {((st.dwellMs || 0) / 1000).toFixed(1)}s
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Captured Form Submissions & Interactions (Safely Redacted) */}
+                {forms.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="font-bold text-gray-400 uppercase text-[10px] flex items-center gap-1">
+                      <FileText className="w-3 h-3" /> Captured Form Payloads ({forms.length})
+                    </span>
+                    <div className="space-y-2">
+                      {forms.map((fm: any, fIdx: number) => (
+                        <div
+                          key={fIdx}
+                          className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-white/10 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-gray-900 dark:text-white">
+                              {fm.formId || 'form'} ({fm.eventType === 'submit' ? 'Submitted' : 'Field Edit'})
+                            </span>
+                            {Array.isArray(fm.redactedKeys) && fm.redactedKeys.length > 0 && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-300">
+                                Sensitive fields masked
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 gap-1 font-mono text-[10.5px]">
+                            {Object.entries(fm.fields || {}).map(([k, v]) => (
+                              <div key={k} className="flex items-start justify-between gap-2 border-t border-gray-200/50 dark:border-white/5 pt-1">
+                                <span className="text-gray-500 shrink-0">{k}:</span>
+                                <span className={v === '[REDACTED_SECRET]' ? 'text-amber-500 font-semibold' : 'text-gray-800 dark:text-gray-200 break-all text-right'}>
+                                  {String(v)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Chronological Activity Timeline */}
+                {timeline.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="font-bold text-gray-400 uppercase text-[10px] flex items-center gap-1">
+                      <MousePointerClick className="w-3 h-3" /> Chronological Activity Timeline ({timeline.length})
+                    </span>
+                    <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+                      {timeline.map((ev: any, tIdx: number) => (
+                        <div
+                          key={tIdx}
+                          className="flex items-start justify-between gap-2 py-1.5 px-2.5 rounded-lg bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/60 dark:border-white/5"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-800 dark:text-gray-200 truncate">{ev.label}</p>
+                            {ev.detail && <p className="text-[10px] text-gray-500 truncate">{ev.detail}</p>}
+                          </div>
+                          <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                            {ev.ts ? new Date(ev.ts).toLocaleTimeString() : ''}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
     </Drawer>

@@ -4,6 +4,7 @@ import { CreateTrafficLinkDTO, UpdateTrafficLinkDTO, DEFAULT_LINK_THREAT_FEEDS }
 import { TrafficDirectorBillingService } from './billing.service';
 import { BloomFilter } from '../utils/bloom-filter';
 import { validateHttpDestinationUrl } from '../utils/url-validator';
+import { isAllowedTrafficSourcePreset } from '../catalogs/ad-networks';
 
 const db = prisma as any;
 
@@ -268,8 +269,132 @@ export class TrafficLinksService {
     ]);
 
     if (links && links.length > 0) {
+      const linkIds = links.map((l: any) => String(l.id));
+      const metricsByLink = new Map<string, {
+        todayVisitors: number;
+        yesterdayVisitors: number;
+        realUsersCount: number;
+        botUsersCount: number;
+        topCountry: string | null;
+      }>();
+
+      try {
+        if (typeof db.$queryRawUnsafe === 'function') {
+          const now = new Date();
+          const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+          const prev24h = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+
+          const [countsRows, countryRows] = await Promise.all([
+            db.$queryRawUnsafe(
+              `SELECT
+                 l."linkId",
+                 COUNT(*) FILTER (WHERE l."timestamp" >= $3)::int AS today_visitors,
+                 COUNT(*) FILTER (WHERE l."timestamp" >= $4 AND l."timestamp" < $3)::int AS yesterday_visitors,
+                 COUNT(*) FILTER (WHERE l."isBot" = false)::int AS real_users,
+                 COUNT(*) FILTER (WHERE l."isBot" = true)::int AS bot_users
+               FROM "TrafficLog" l
+               INNER JOIN "TrafficLink" tl ON tl."id" = l."linkId"
+               WHERE tl."userId" = $1
+                 AND l."linkId" = ANY($2::text[])
+               GROUP BY l."linkId"`,
+              effectiveUserId,
+              linkIds,
+              last24h,
+              prev24h
+            ),
+            db.$queryRawUnsafe(
+              `SELECT DISTINCT ON (l."linkId")
+                 l."linkId",
+                 UPPER(l."country") AS top_country
+               FROM "TrafficLog" l
+               INNER JOIN "TrafficLink" tl ON tl."id" = l."linkId"
+               WHERE tl."userId" = $1
+                 AND l."linkId" = ANY($2::text[])
+                 AND l."country" IS NOT NULL
+                 AND l."country" <> ''
+                 AND UPPER(l."country") <> 'XX'
+               GROUP BY l."linkId", UPPER(l."country")
+               ORDER BY l."linkId", COUNT(*) DESC`,
+              effectiveUserId,
+              linkIds
+            )
+          ]);
+
+          for (const row of countsRows || []) {
+            metricsByLink.set(String(row.linkId), {
+              todayVisitors: Number(row.today_visitors || 0),
+              yesterdayVisitors: Number(row.yesterday_visitors || 0),
+              realUsersCount: Number(row.real_users || 0),
+              botUsersCount: Number(row.bot_users || 0),
+              topCountry: null,
+            });
+          }
+          for (const crow of countryRows || []) {
+            const existingMetric = metricsByLink.get(String(crow.linkId)) || {
+              todayVisitors: 0,
+              yesterdayVisitors: 0,
+              realUsersCount: 0,
+              botUsersCount: 0,
+              topCountry: null,
+            };
+            existingMetric.topCountry = crow.top_country ? String(crow.top_country) : null;
+            metricsByLink.set(String(crow.linkId), existingMetric);
+          }
+        }
+      } catch {
+        // Non-fatal fallback if TrafficLog query is unavailable
+      }
+
       for (const l of links) {
         this.normalizeSafePageFields(l);
+        const metric = metricsByLink.get(String(l.id)) || {
+          todayVisitors: 0,
+          yesterdayVisitors: 0,
+          realUsersCount: 0,
+          botUsersCount: 0,
+          topCountry: null,
+        };
+        const growthRatePct = metric.yesterdayVisitors > 0
+          ? Math.round(((metric.todayVisitors - metric.yesterdayVisitors) / metric.yesterdayVisitors) * 100)
+          : metric.todayVisitors > 0
+            ? 100
+            : 0;
+        const totalEvaluated = metric.realUsersCount + metric.botUsersCount;
+        const realUserRatePct = totalEvaluated > 0
+          ? Math.round((metric.realUsersCount / totalEvaluated) * 100)
+          : 100;
+
+        const pxCfg = l.pixelConfig;
+        const metaPixelAdded = Boolean(pxCfg?.masterPixelId && pxCfg?.activePlatform !== 'google');
+        const hasBackupCapi = Array.isArray(pxCfg?.capiDestinations) &&
+          pxCfg.capiDestinations.some((d: any) => Boolean(d?.enabled && d?.tokenEnc));
+        const capiAdded = Boolean(pxCfg?.enableCapi && (pxCfg?.capiTokenEnc || hasBackupCapi));
+        const googleTagAdded = Boolean(pxCfg?.googleConversionId && pxCfg?.activePlatform !== 'meta');
+
+        if (pxCfg) {
+          l.pixelConfig = {
+            ...pxCfg,
+            hasCapiToken: Boolean(pxCfg.capiTokenEnc),
+            capiTokenEnc: undefined,
+            capiDestinations: Array.isArray(pxCfg.capiDestinations)
+              ? pxCfg.capiDestinations.map((d: any) => ({ ...d, tokenEnc: undefined, hasAccessToken: Boolean(d?.tokenEnc) }))
+              : [],
+          };
+        }
+
+        l.campaignSummary = {
+          rulesCount: Array.isArray(l.rules) ? l.rules.length : 0,
+          metaPixelAdded,
+          capiAdded,
+          googleTagAdded,
+          todayVisitors: metric.todayVisitors,
+          yesterdayVisitors: metric.yesterdayVisitors,
+          growthRatePct,
+          realUsersCount: metric.realUsersCount,
+          botUsersCount: metric.botUsersCount,
+          realUserRatePct,
+          topCountry: metric.topCountry,
+        };
       }
     }
 
@@ -573,8 +698,7 @@ export class TrafficLinksService {
       out.purposeDescription = data.purposeDescription ? String(data.purposeDescription).trim().slice(0, 280) : null;
     }
     if (data.trafficSourcePreset !== undefined) {
-      const allowedPresets = ['other', 'google_ads', 'meta_ads', 'tiktok_ads', 'snapchat_ads'];
-      out.trafficSourcePreset = allowedPresets.includes(String(data.trafficSourcePreset))
+      out.trafficSourcePreset = isAllowedTrafficSourcePreset(data.trafficSourcePreset)
         ? String(data.trafficSourcePreset)
         : 'other';
     }

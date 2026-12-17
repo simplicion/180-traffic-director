@@ -1263,10 +1263,17 @@ export default async function middleware(request) {
     }
 
     var _extId = getCookie('_td_uid');
+    try {
+      if (!_extId && w.localStorage) _extId = w.localStorage.getItem('_td_eid') || '';
+    } catch(lsGetErr) {}
     if (!_extId) {
       _extId = 'td_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 11);
-      setCookie('_td_uid', _extId, 180);
     }
+    setCookie('_td_uid', _extId, 365);
+    try {
+      if (w.localStorage) w.localStorage.setItem('_td_eid', _extId);
+    } catch(lsSetErr) {}
+    var _visitSessionId = 'td_vs_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 8);
 
     var _fbc = getCookie('_fbc');
     var _fbp = getCookie('_fbp');
@@ -1337,6 +1344,8 @@ export default async function middleware(request) {
       try {
         var beaconPayload = {
           slug: _slug,
+          visitSessionId: _visitSessionId,
+          externalId: _extId,
           eventName: eventName,
           eventId: eventId,
           eventSourceUrl: w.location.href,
@@ -1965,6 +1974,257 @@ export default async function middleware(request) {
       dispatchEvent(eName, cData, uData);
     };
     w._td_convert = w._td_track;
+
+    // ─── Deep Visitor Behavioral Journey & Safe Form Payload Telemetry ───
+    (function initJourneyTracker() {
+      try {
+        var jState = {
+          visitSessionId: _visitSessionId,
+          pageUrl: w.location.href,
+          pageTitle: d.title || '',
+          maxScrollDepthPct: 0,
+          scrollUpCount: 0,
+          scrollDownCount: 0,
+          totalScrollEvents: 0,
+          activeDwellMs: 0,
+          totalPageMs: 0,
+          idleCount: 0,
+          copyCount: 0,
+          scrollStops: [],
+          ctaClicks: [],
+          outboundClicks: [],
+          formInteractions: [],
+          timeline: [{ type: 'page_view', label: 'Page Loaded', detail: w.location.pathname || '/', ts: new Date().toISOString() }]
+        };
+        var pageStartedAt = Date.now();
+        var activeSliceStart = d.visibilityState === 'hidden' ? 0 : Date.now();
+        var lastScrollY = w.scrollY || 0;
+        var stopTimer = null;
+        var stopEnteredAt = Date.now();
+        var lastRecordedStopY = -1;
+        var dirty = false;
+        var flushInFlight = false;
+
+        function recordTimeline(type, label, detail) {
+          jState.timeline.push({
+            type: type,
+            label: String(label || type).slice(0, 110),
+            detail: detail ? String(detail).slice(0, 170) : undefined,
+            ts: new Date().toISOString()
+          });
+          if (jState.timeline.length > 50) jState.timeline = jState.timeline.slice(-50);
+          dirty = true;
+        }
+
+        function computeScrollPct() {
+          var docH = Math.max(
+            d.body ? d.body.scrollHeight : 0,
+            d.documentElement ? d.documentElement.scrollHeight : 0
+          );
+          var winH = w.innerHeight || 0;
+          if (docH <= 0) return 0;
+          var pct = Math.min(100, Math.round((((w.scrollY || 0) + winH) / docH) * 100));
+          return Math.max(0, pct);
+        }
+
+        function describeViewportAnchor() {
+          try {
+            var cx = Math.floor((w.innerWidth || 800) / 2);
+            var cy = Math.floor((w.innerHeight || 600) * 0.35);
+            var el = d.elementFromPoint ? d.elementFromPoint(cx, cy) : null;
+            var heading = '';
+            var cur = el;
+            for (var depth = 0; cur && depth < 5; depth++) {
+              var h = cur.querySelector ? cur.querySelector('h1,h2,h3,[data-section],legend') : null;
+              if (h && h.innerText) { heading = h.innerText.trim(); break; }
+              if (cur.id) { heading = '#' + cur.id; break; }
+              cur = cur.parentElement;
+            }
+            var rawTxt = (el && (el.innerText || el.textContent)) ? String(el.innerText || el.textContent).replace(/\\s+/g, ' ').trim() : '';
+            return {
+              sectionLabel: (heading || (el && el.tagName ? el.tagName.toLowerCase() : 'Viewport')).slice(0, 90),
+              elementTag: el && el.tagName ? el.tagName.toLowerCase() : 'div',
+              textSnippet: rawTxt.slice(0, 130)
+            };
+          } catch(ancErr) {
+            return { sectionLabel: 'Viewport Section', elementTag: 'div', textSnippet: '' };
+          }
+        }
+
+        var SECRET_FIELD_RX = /(password|passcode|passwd|pwd|pin|otp|one_time|cvv|cvc|csc|card_?number|cc_?num|ccnum|credit_?card|debit_?card|expir|ssn|social_?security|aadhaar|aadhar|pan_?no|tax_?id|routing|iban|swift|secret|token)/i;
+        function isRedactedInput(inp) {
+          var t = (inp.type || '').toLowerCase();
+          if (t === 'password' || t === 'hidden') return true;
+          var key = (inp.name || inp.id || inp.getAttribute('autocomplete') || '').toLowerCase();
+          if (SECRET_FIELD_RX.test(key)) return true;
+          var val = String(inp.value || '').replace(/\\D/g, '');
+          return val.length >= 13 && val.length <= 19;
+        }
+
+        function captureFormSnapshot(form, evType) {
+          try {
+            var fields = {};
+            var redacted = [];
+            var inputs = form.querySelectorAll('input, select, textarea');
+            for (var fi = 0; fi < inputs.length && fi < 25; fi++) {
+              var inp = inputs[fi];
+              var fKey = (inp.name || inp.id || inp.placeholder || inp.type || ('field_' + fi)).trim().slice(0, 60);
+              if (!fKey) continue;
+              if (inp.type === 'checkbox' || inp.type === 'radio') {
+                if (!inp.checked) continue;
+                fields[fKey] = String(inp.value || 'checked').slice(0, 120);
+                continue;
+              }
+              var val = String(inp.value || '').trim();
+              if (!val) continue;
+              if (isRedactedInput(inp)) {
+                fields[fKey] = '[REDACTED_SECRET]';
+                redacted.push(fKey);
+              } else {
+                fields[fKey] = val.slice(0, 180);
+              }
+            }
+            if (Object.keys(fields).length === 0) return;
+            var formId = (form.id || form.name || form.getAttribute('action') || 'form').slice(0, 75);
+            jState.formInteractions.push({
+              formId: formId,
+              formAction: form.action ? String(form.action).slice(0, 160) : undefined,
+              eventType: evType,
+              fields: fields,
+              redactedKeys: redacted,
+              fieldCount: Object.keys(fields).length,
+              ts: new Date().toISOString()
+            });
+            if (jState.formInteractions.length > 15) jState.formInteractions = jState.formInteractions.slice(-15);
+            recordTimeline(evType === 'submit' ? 'form_submit' : 'form_blur', evType === 'submit' ? ('Submitted Form: ' + formId) : ('Filled Form: ' + formId), Object.keys(fields).length + ' fields captured');
+          } catch(fmErr) {}
+        }
+
+        function flushJourney(syncBeacon) {
+          if (!dirty && !syncBeacon) return;
+          if (flushInFlight && !syncBeacon) return;
+          var now = Date.now();
+          if (activeSliceStart > 0) {
+            jState.activeDwellMs += Math.max(0, now - activeSliceStart);
+            activeSliceStart = d.visibilityState === 'hidden' ? 0 : now;
+          }
+          jState.totalPageMs = Math.max(0, now - pageStartedAt);
+          var payload = JSON.stringify({
+            slug: _slug,
+            visitSessionId: _visitSessionId,
+            externalId: _extId,
+            eventName: '__td_journey_heartbeat',
+            analyticsOnly: true,
+            isBot: isBot,
+            journey: jState
+          });
+          dirty = false;
+          try {
+            if (nav.sendBeacon && typeof Blob !== 'undefined') {
+              nav.sendBeacon(_bUrl + '/pixel/event', new Blob([payload], { type: 'text/plain;charset=UTF-8' }));
+              return;
+            }
+          } catch(sbEx) {}
+          if (!syncBeacon && w.fetch) {
+            flushInFlight = true;
+            w.fetch(_bUrl + '/pixel/event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+              body: payload,
+              keepalive: true
+            }).catch(function() {}).finally(function() { flushInFlight = false; });
+          }
+        }
+
+        w.addEventListener('scroll', function() {
+          var curY = Math.round(w.scrollY || 0);
+          var pct = computeScrollPct();
+          if (pct > jState.maxScrollDepthPct) jState.maxScrollDepthPct = pct;
+          jState.totalScrollEvents++;
+          if (curY > lastScrollY + 4) jState.scrollDownCount++;
+          else if (curY < lastScrollY - 4) jState.scrollUpCount++;
+          lastScrollY = curY;
+          dirty = true;
+          if (stopTimer) clearTimeout(stopTimer);
+          stopEnteredAt = Date.now();
+          stopTimer = setTimeout(function() {
+            var dwell = Math.max(600, Date.now() - stopEnteredAt);
+            if (Math.abs(curY - lastRecordedStopY) < 40 && jState.scrollStops.length > 0) {
+              jState.scrollStops[jState.scrollStops.length - 1].dwellMs += dwell;
+              return;
+            }
+            lastRecordedStopY = curY;
+            var anc = describeViewportAnchor();
+            var sPct = computeScrollPct();
+            jState.scrollStops.push({
+              yPx: curY,
+              depthPct: sPct,
+              dwellMs: dwell,
+              sectionLabel: anc.sectionLabel,
+              elementTag: anc.elementTag,
+              textSnippet: anc.textSnippet,
+              ts: new Date().toISOString()
+            });
+            if (jState.scrollStops.length > 20) jState.scrollStops = jState.scrollStops.slice(-20);
+            recordTimeline('scroll_stop', 'Stopped at ' + sPct + '% (' + anc.sectionLabel + ')', Math.round(dwell / 100) / 10 + 's');
+          }, 650);
+        }, { passive: true });
+
+        d.addEventListener('copy', function() {
+          jState.copyCount++;
+          recordTimeline('copy', 'Copied Page Text');
+        });
+
+        d.addEventListener('click', function(ev) {
+          var tgt = ev.target && ev.target.closest ? ev.target.closest('a,button,[role="button"],input[type="submit"]') : ev.target;
+          if (!tgt) return;
+          var label = (tgt.innerText || tgt.value || tgt.getAttribute && tgt.getAttribute('aria-label') || tgt.tagName || 'Click').replace(/\\s+/g, ' ').trim().slice(0, 90);
+          var href = tgt.getAttribute ? (tgt.getAttribute('href') || '') : '';
+          var entry = {
+            text: label,
+            tag: (tgt.tagName || 'button').toLowerCase(),
+            href: href ? href.slice(0, 200) : undefined,
+            ts: new Date().toISOString()
+          };
+          if (href && href.indexOf('http') === 0 && href.indexOf(w.location.hostname) === -1) {
+            jState.outboundClicks.push(entry);
+            if (jState.outboundClicks.length > 25) jState.outboundClicks = jState.outboundClicks.slice(-25);
+            recordTimeline('outbound_click', 'Outbound Click: ' + label, href);
+          } else {
+            jState.ctaClicks.push(entry);
+            if (jState.ctaClicks.length > 25) jState.ctaClicks = jState.ctaClicks.slice(-25);
+            recordTimeline('cta_click', 'Clicked: ' + label, entry.tag);
+          }
+        }, true);
+
+        d.addEventListener('change', function(ev) {
+          var frm = ev.target && ev.target.form;
+          if (frm) captureFormSnapshot(frm, 'blur');
+        }, true);
+
+        d.addEventListener('submit', function(ev) {
+          if (ev.target && ev.target.tagName === 'FORM') {
+            captureFormSnapshot(ev.target, 'submit');
+            flushJourney(true);
+          }
+        }, true);
+
+        d.addEventListener('visibilitychange', function() {
+          if (d.visibilityState === 'hidden') {
+            if (activeSliceStart > 0) {
+              jState.activeDwellMs += Math.max(0, Date.now() - activeSliceStart);
+              activeSliceStart = 0;
+            }
+            jState.idleCount++;
+            flushJourney(true);
+          } else {
+            activeSliceStart = Date.now();
+          }
+        });
+        w.addEventListener('pagehide', function() { flushJourney(true); });
+        setInterval(function() { if (dirty) flushJourney(false); }, 10000);
+      } catch(jErr) {}
+    })();
 
   } catch(fatal) {}
 })(window, document, 'script');`;

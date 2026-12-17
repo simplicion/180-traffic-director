@@ -11,6 +11,7 @@ import {
   TrafficDirectorBillingService,
   PixelManagerService,
   CapiDispatcherService,
+  TrustedIpResolver,
   PixelPaymentWebhookService,
   PixelPaymentWebhookError,
   ReverseProxyService,
@@ -912,6 +913,22 @@ export class TrafficDirectorController {
       }
 
       const config = link.pixelConfig;
+      const inlineTestCode = typeof req.body?.testEventCode === 'string' ? req.body.testEventCode.trim() : '';
+      if (inlineTestCode && !/^[A-Za-z0-9_-]{3,40}$/.test(inlineTestCode)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Test Event Code must be 3-40 alphanumeric, dash, or underscore characters (e.g. TEST12345)'
+        });
+      }
+
+      if (inlineTestCode && req.body?.saveTestEventCode === true && inlineTestCode !== (config.testEventCode || '')) {
+        await prisma.trafficPixelConfig.update({
+          where: { id: config.id },
+          data: { testEventCode: inlineTestCode }
+        });
+      }
+
+      const effectiveMasterTestCode = inlineTestCode || config.testEventCode || undefined;
       const additionalTestTarget = Array.isArray(config.capiDestinations)
         ? config.capiDestinations.some((target: any) =>
           target?.enabled === true &&
@@ -924,7 +941,7 @@ export class TrafficDirectorController {
         config.activePlatform === 'google' ||
         !config.masterPixelId ||
         !config.enableCapi ||
-        !(config.capiTokenEnc && config.testEventCode) &&
+        !(config.capiTokenEnc && effectiveMasterTestCode) &&
         !additionalTestTarget
       ) {
         return res.status(400).json({
@@ -938,15 +955,41 @@ export class TrafficDirectorController {
         return res.status(400).json({ success: false, error: 'Event name must be 1-50 characters and start with a letter' });
       }
 
+      const includeSampleMatchData = req.body?.includeSampleMatchData !== false;
+      const testValue = Number(req.body?.value);
+      const testCurrency = typeof req.body?.currency === 'string' && req.body.currency.trim()
+        ? req.body.currency.trim().toUpperCase().slice(0, 8)
+        : 'USD';
+      const ipResolution = TrustedIpResolver.resolve(req, { allowBodyIp: false });
+
       const result = await CapiDispatcherService.ingestAndDispatch({
         slug: link.slug,
         eventName,
         eventId: `test_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
         eventSourceUrl: link.fallbackUrl,
-        customData: { content_name: 'Pixel Manager Test Event', currency: 'USD', value: 0 },
-        userData: {},
+        clientIp: ipResolution.ip,
+        userAgent: req.get('user-agent') || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) 180-Test-Event/1.0',
+        customData: {
+          content_name: 'Pixel Manager Test Event',
+          currency: testCurrency,
+          value: Number.isFinite(testValue) && testValue >= 0 ? testValue : (eventName === 'Purchase' ? 49.99 : 0),
+        },
+        userData: includeSampleMatchData
+          ? {
+              email: 'capi-test@example.com',
+              phone: '+14155550199',
+              firstName: 'Test',
+              lastName: 'Verification',
+              city: 'San Francisco',
+              state: 'CA',
+              postalCode: '94105',
+              country: 'US',
+              externalId: `td_test_${link.slug}_${Date.now()}`,
+              fbp: `fb.1.${Date.now()}.1234567890`,
+            }
+          : {},
         browserFired: false,
-        testEventCode: config.testEventCode || undefined,
+        testEventCode: effectiveMasterTestCode,
         isTestEvent: true
       });
       return res.status(result.success ? 200 : 502).json(result);

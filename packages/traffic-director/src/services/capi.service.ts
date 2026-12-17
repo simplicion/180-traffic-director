@@ -46,6 +46,8 @@ export interface CapiDispatchResult {
   eventsReceived?: number;
   error?: string;
   latencyMs?: number;
+  userDataKeysSent?: string[];
+  testEventCodeUsed?: string;
   destinationResults?: Array<{
     pixelId: string;
     success: boolean;
@@ -188,7 +190,12 @@ export class CapiDispatcherService {
           return { ok: true, eventsReceived: resJson?.events_received || 1 };
         }
 
-        lastError = resJson?.error?.message || `HTTP ${response.status}`;
+        const errObj = resJson?.error;
+        const msgParts = [errObj?.message, errObj?.error_user_title, errObj?.error_user_msg].filter(
+          (v, idx, arr) => typeof v === 'string' && v.trim() && arr.indexOf(v) === idx
+        );
+        const subcodeSuffix = errObj?.error_subcode ? ` (subcode ${errObj.error_subcode})` : '';
+        lastError = (msgParts.length > 0 ? msgParts.join(' — ') : `HTTP ${response.status}`) + subcodeSuffix;
         const retryable = response.status === 429 || response.status >= 500;
         if (!retryable || attempt === maxAttempts) {
           return { ok: false, status: response.status, error: lastError };
@@ -365,11 +372,14 @@ export class CapiDispatcherService {
     }
 
     // 3. Verify CAPI is enabled and has destinations; still persist browser pixel events for dashboard visibility
+    const effectiveMasterEventNames = (cfg as any).capiSendAllEvents === false
+      ? cfg.masterCapiEventNames
+      : ['*'];
     const destinations = cfg.enableCapi
       ? selectCapiDestinations(
           cfg.masterPixelId,
           cfg.capiTokenEnc,
-          cfg.masterCapiEventNames,
+          effectiveMasterEventNames,
           cfg.capiDestinations,
           eventName,
           cfg.testEventCode
@@ -434,6 +444,30 @@ export class CapiDispatcherService {
       fbc: userData.fbc
     });
 
+    const configuredFields = Array.isArray((cfg as any).capiUserDataFields) && (cfg as any).capiUserDataFields.length > 0
+      ? (cfg as any).capiUserDataFields as string[]
+      : ['*'];
+    const sendAllFields = configuredFields.includes('*');
+    const filteredUserData: CapiUserData = sendAllFields
+      ? normalizedUserData
+      : (Object.fromEntries(
+          Object.entries(normalizedUserData).filter(([fieldKey]) => configuredFields.includes(fieldKey))
+        ) as CapiUserData);
+    const userDataKeysSent = Object.keys(filteredUserData);
+
+    const rawSourceUrl = (eventSourceUrl || link.fallbackUrl || '').trim();
+    let validSourceUrl: string | undefined;
+    if (rawSourceUrl) {
+      try {
+        const parsed = new URL(rawSourceUrl.startsWith('http') ? rawSourceUrl : `https://${rawSourceUrl}`);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          validSourceUrl = parsed.toString();
+        }
+      } catch {
+        validSourceUrl = undefined;
+      }
+    }
+
     const eventPayload: any = {
       event_name: eventName,
       event_time: Math.floor(Date.now() / 1000),
@@ -441,9 +475,9 @@ export class CapiDispatcherService {
       // Prefer the real event URL; fall back to the link's configured
       // destination rather than a fabricated domain, which would lower Event
       // Match Quality and risk Meta rejecting the event.
-      event_source_url: eventSourceUrl || link.fallbackUrl || undefined,
+      ...(validSourceUrl ? { event_source_url: validSourceUrl } : {}),
       action_source: 'website',
-      user_data: normalizedUserData,
+      user_data: filteredUserData,
       custom_data: customData,
       ...(optOut !== undefined ? { opt_out: optOut } : {}),
       ...(originalEventData ? { original_event_data: originalEventData } : {})
@@ -618,6 +652,8 @@ export class CapiDispatcherService {
       isBotFiltered: false,
       eventsReceived,
       latencyMs,
+      userDataKeysSent,
+      ...(isTestEvent ? { testEventCodeUsed: params.testEventCode || cfg.testEventCode || undefined } : {}),
       error: errors.length ? errors.join('; ') : undefined,
       destinationResults
     };

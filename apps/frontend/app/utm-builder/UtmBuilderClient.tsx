@@ -24,6 +24,7 @@ import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { buildUtmUrl, inspectQueryUrl, CustomQueryParam } from '@/lib/utm';
+import { FRONTEND_AD_NETWORKS } from '@/app/(platform)/(traffic-director-app)/_components/AdNetworkCatalog';
 
 const PLATFORM_PRESETS: Array<{
   label: string;
@@ -33,53 +34,15 @@ const PLATFORM_PRESETS: Array<{
   utmId: string;
   utmContent: string;
   utmTerm: string;
-}> = [
-  {
-    label: 'Google Ads',
-    utmSource: 'google',
-    utmMedium: 'cpc',
-    utmCampaign: '{campaignid}',
-    utmId: '{campaignid}',
-    utmContent: '{creative}',
-    utmTerm: '{keyword}',
-  },
-  {
-    label: 'Meta Ads (FB/IG)',
-    utmSource: '{{site_source_name}}',
-    utmMedium: 'paid_social',
-    utmCampaign: '{{campaign.name}}',
-    utmId: '{{campaign.id}}',
-    utmContent: '{{ad.name}}',
-    utmTerm: '{{adset.name}}',
-  },
-  {
-    label: 'TikTok Ads',
-    utmSource: 'tiktok',
-    utmMedium: 'paid_social',
-    utmCampaign: '__CAMPAIGN_NAME__',
-    utmId: '__CAMPAIGN_ID__',
-    utmContent: '__CID_NAME__',
-    utmTerm: '__AID_NAME__',
-  },
-  {
-    label: 'LinkedIn Ads',
-    utmSource: 'linkedin',
-    utmMedium: 'cpc',
-    utmCampaign: 'b2b_leadgen',
-    utmId: '',
-    utmContent: 'single_image',
-    utmTerm: '',
-  },
-  {
-    label: 'Email Newsletter',
-    utmSource: 'newsletter',
-    utmMedium: 'email',
-    utmCampaign: 'weekly_digest',
-    utmId: '',
-    utmContent: 'header_cta',
-    utmTerm: '',
-  },
-];
+}> = FRONTEND_AD_NETWORKS.filter((n) => n.id !== 'other').map((n) => ({
+  label: n.label,
+  utmSource: n.utmSource,
+  utmMedium: n.utmMedium,
+  utmCampaign: n.utmCampaign || 'campaign_name',
+  utmId: n.utmId || '',
+  utmContent: n.utmContent || '',
+  utmTerm: n.utmTerm || '',
+}));
 
 export default function UtmBuilderClient() {
   const { isAuthenticated, isDark, toggleTheme, handleLogin, isOpeningIdentity } = useMarketingAuth({

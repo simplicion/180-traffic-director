@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Sun, Moon, Menu, X } from 'lucide-react';
+import { Sun, Moon, Menu, X, ArrowRight } from 'lucide-react';
 
 interface MarketingNavbarProps {
   isAuthenticated?: boolean | null;
@@ -16,8 +16,11 @@ interface MarketingNavbarProps {
 }
 
 export function MarketingNavbar({
+  isAuthenticated,
   isDark,
   toggleTheme,
+  handleLogin,
+  isOpeningIdentity,
 }: MarketingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -62,8 +65,27 @@ export function MarketingNavbar({
           </Link>
         </nav>
 
-        {/* Right: Borderless System Theme Toggle & Mobile Menu */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Dashboard / Sign In + System Theme Toggle & Mobile Menu */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {isAuthenticated === true ? (
+            <Link
+              href="/traffic-director/links"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-semibold transition shadow-xs whitespace-nowrap"
+            >
+              <span>Dashboard</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          ) : isAuthenticated === false && handleLogin ? (
+            <button
+              type="button"
+              onClick={handleLogin}
+              disabled={isOpeningIdentity}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+            >
+              <span>{isOpeningIdentity ? 'Opening...' : 'Sign In'}</span>
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={toggleTheme}
@@ -137,6 +159,26 @@ export function MarketingNavbar({
           >
             Contact
           </Link>
+          {isAuthenticated === true ? (
+            <Link
+              href="/traffic-director/links"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-primary-600 dark:text-primary-400 hover:bg-zinc-100 dark:hover:bg-white/5"
+            >
+              Dashboard →
+            </Link>
+          ) : isAuthenticated === false && handleLogin ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleLogin();
+              }}
+              className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-primary-600 dark:text-primary-400 hover:bg-zinc-100 dark:hover:bg-white/5 cursor-pointer"
+            >
+              Sign In
+            </button>
+          ) : null}
         </div>
       )}
     </header>

@@ -1,5 +1,6 @@
 import { Country, State, City } from 'country-state-city';
 import { getCache, setCache } from '@workspace/backend-infra';
+import { AD_NETWORK_CATALOG } from './ad-networks';
 
 export interface CatalogOption {
   value: string;
@@ -457,6 +458,13 @@ const UTM_AND_CLICK_PARAM_DEFINITIONS: Array<[string, string, string?]> = [
   ['li_fat_id', 'li_fat_id (LinkedIn Ads Click ID)', 'Platform Click ID'],
   ['twclid', 'twclid (X / Twitter Ads Click ID)', 'Platform Click ID'],
   ['scid', 'scid / ScCid (Snapchat Click ID)', 'Platform Click ID'],
+  ['epik', 'epik (Pinterest Click Identifier)', 'Platform Click ID'],
+  ['rdt_cid', 'rdt_cid (Reddit Ads Click Identifier)', 'Platform Click ID'],
+  ['dclid', 'dclid (Google Display / DV360 Click ID)', 'Platform Click ID'],
+  ['tblci', 'tblci (Taboola Native Click ID)', 'Native Click ID'],
+  ['ob_click_id', 'ob_click_id / obOrigUrl (Outbrain Click ID)', 'Native Click ID'],
+  ['mgclid', 'mgclid (MGID Native Click ID)', 'Native Click ID'],
+  ['yclid', 'yclid (Yandex Direct Click ID)', 'Platform Click ID'],
   ['click_id', 'click_id (Tracker S2S Click Macro)', 'Affiliate / S2S'],
   ['sub1', 'sub1 / subid (Publisher Sub-ID 1)', 'Affiliate / S2S'],
   ['sub2', 'sub2 (Publisher Sub-ID 2)', 'Affiliate / S2S'],
@@ -733,6 +741,7 @@ export class ReferenceCatalogService {
       deviceBrands,
       connectionTypes,
       utmKeys,
+      adNetworks: AD_NETWORK_CATALOG,
     };
   }
 }

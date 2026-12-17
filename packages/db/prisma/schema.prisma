@@ -279,6 +279,9 @@ model TrafficLog {
   filterTotalCount    Int?
   filterSummary       String?
   filterEvaluations   Json?
+  visitSessionId      String?
+  externalId          String?
+  sessionJourneyJson  Json?
   destinationUrl      String
   responseStatus    Int         @default(302)
   latencyMs         Int         @default(0)
@@ -288,6 +291,7 @@ model TrafficLog {
 
   @@index([linkId, timestamp])
   @@index([linkId, visitorHash, timestamp])
+  @@index([linkId, visitSessionId])
   @@index([linkId, trafficChannel])
   @@index([linkId, decision])
   @@index([linkId, country, timestamp])
@@ -311,6 +315,8 @@ model TrafficPixelConfig {
   capiTokenEnc                    String?
   capiDestinations                Json?
   masterCapiEventNames            String[]            @default([])
+  capiSendAllEvents               Boolean             @default(true)
+  capiUserDataFields              String[]            @default(["*"])
   testEventCode                   String?
   enableCapi                      Boolean             @default(true)
   enableLdu                       Boolean             @default(false)     // Limited Data Use for CCPA/CPRA

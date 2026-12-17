@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { 
-  GitFork, Link as LinkIcon, Plus, Search, Copy, Check, ExternalLink, 
-  Trash2, Settings2, Power, Filter, ArrowRight, Lock,
-  Activity, Users, Bot, Globe, ShieldCheck, AlertTriangle, Sparkles, RefreshCw, Zap
+  GitFork, Link as LinkIcon, Plus, Search, CheckCircle2, XCircle,
+  Trash2, Power, ArrowRight, Lock, Layers,
+  Users, Bot, Globe, ShieldCheck, RefreshCw, TrendingUp, TrendingDown
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -19,6 +19,7 @@ import CreateLinkModal from '../../_components/CreateLinkModal';
 import EditLinkModal from '../../_components/EditLinkModal';
 import { getDefaultEdgeDomain, buildCustomDomainUrl } from '@/lib/domains';
 import { AliveProgressBar, AlivePillTabs, AliveListCard } from '@/components/ui/MotionPrimitives';
+import { FRONTEND_AD_NETWORKS } from '../../_components/AdNetworkCatalog';
 
 export default function SmartLinksDirectoryPage() {
   const router = useRouter();
@@ -435,94 +436,164 @@ export default function SmartLinksDirectoryPage() {
         <AdaptiveSkeleton variant="card-grid" cards={4} rows={4} />
       ) : filteredLinks.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {filteredLinks.map((link, idx) => (
-            <AliveListCard
-              key={link.id}
-              index={idx}
-              onClick={() => router.push(`/traffic-director/links/${link.id}`)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  router.push(`/traffic-director/links/${link.id}`);
-                }
-              }}
-              className="group p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 hover:shadow-xl hover:shadow-violet-500/5 dark:hover:shadow-[0_0_30px_rgba(124,58,237,0.06)] hover:border-violet-400 dark:hover:border-violet-500/60 transition-all flex flex-col justify-between gap-4 cursor-pointer select-none"
-            >
-              {/* Top: Status & Link Name */}
-              <div className="space-y-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1.5 ${link.isActive && cloakingEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}`} />
-                  <h3
-                    className="text-base font-bold text-gray-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors line-clamp-2 leading-snug break-words"
-                    title={link.name}
-                  >
-                    {link.name}
-                  </h3>
-                </div>
+          {filteredLinks.map((link, idx) => {
+            const summary = link.campaignSummary || {};
+            const rulesCount = summary.rulesCount ?? (link.rules?.length || 0);
+            const metaPixelAdded = Boolean(
+              summary.metaPixelAdded ?? (link.pixelConfig?.masterPixelId && link.pixelConfig?.activePlatform !== 'google')
+            );
+            const capiAdded = Boolean(
+              summary.capiAdded ?? (link.pixelConfig?.enableCapi && link.pixelConfig?.hasCapiToken)
+            );
+            const todayVisitors = Number(summary.todayVisitors ?? 0);
+            const realUsersCount = Number(summary.realUsersCount ?? 0);
+            const botUsersCount = Number(summary.botUsersCount ?? 0);
+            const realUserRatePct = Number(summary.realUserRatePct ?? 100);
+            const topCountry = summary.topCountry || '—';
+            const networkMeta = link.trafficSourcePreset && link.trafficSourcePreset !== 'other'
+              ? FRONTEND_AD_NETWORKS.find((n) => n.id === link.trafficSourcePreset)
+              : null;
+            const liveActive = Boolean(link.isActive && cloakingEnabled);
 
-                {/* Middle: Rules Configured & Total Clicks */}
-                <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-zinc-800/80 text-xs text-gray-500 dark:text-gray-400">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-600 dark:text-gray-300">Rules Configured</span>
-                    <span className="px-2 py-0.5 rounded-md bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 font-bold">
-                      {link.rules?.length || 0}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-600 dark:text-gray-300">Total Clicks</span>
-                    <span className="font-bold text-gray-900 dark:text-white font-mono">
-                      {(link.totalClicks || 0).toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom Actions: Switch On/Off, Menu Button, Delete Button */}
-              <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-zinc-800" onClick={(e) => e.stopPropagation()}>
-                {/* Switch on/off button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleToggleActive(link);
-                  }}
-                  className={clsx(
-                    "p-2 rounded-xl border transition cursor-pointer relative",
-                    link.isActive && cloakingEnabled
-                      ? 'border-emerald-200 dark:border-emerald-900/50 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30' 
-                      : 'border-gray-200 dark:border-zinc-700 text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800'
-                  )}
-                  title={
-                    !cloakingEnabled 
-                      ? 'Cloaking Locked: Subscription required to activate edge routing' 
-                      : (link.isActive ? 'Pause Link' : 'Activate Link')
+            return (
+              <AliveListCard
+                key={link.id}
+                index={idx}
+                onClick={() => router.push(`/traffic-director/links/${link.id}`)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    router.push(`/traffic-director/links/${link.id}`);
                   }
-                >
-                  <Power className="w-4 h-4" />
-                  {!cloakingEnabled && (
-                    <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-amber-500 rounded-full flex items-center justify-center text-white shadow-xs">
-                      <Lock className="w-2 h-2" />
-                    </span>
-                  )}
-                </button>
+                }}
+                className={clsx(
+                  "group p-5 rounded-2xl bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md border border-gray-200/80 dark:border-white/10 hover:shadow-xl hover:shadow-violet-500/5 hover:border-violet-400 dark:hover:border-violet-500/60 transition-all flex flex-col justify-between gap-4 cursor-pointer select-none",
+                  !liveActive && "opacity-75"
+                )}
+              >
+                {/* Header: Status + Name + Domain */}
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                            liveActive ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'
+                          }`}
+                        />
+                        <h3
+                          className="text-base font-bold text-gray-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors truncate"
+                          title={link.name}
+                        >
+                          {link.name}
+                        </h3>
+                      </div>
+                      <span
+                        className={clsx(
+                          "text-[10px] font-bold uppercase tracking-wider shrink-0",
+                          liveActive ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400"
+                        )}
+                      >
+                        {liveActive ? 'Live' : 'Paused'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                      <span className="font-mono truncate">
+                        {link.customDomain ? link.customDomain : `/r/${link.slug}`}
+                      </span>
+                      {networkMeta && (
+                        <span className="text-[10px] font-semibold text-violet-600 dark:text-violet-400 shrink-0">
+                          {networkMeta.channelName}
+                        </span>
+                      )}
+                    </div>
+                  </div>
 
-                <div className="flex items-center gap-1.5">
-                  {/* Menu button (Edit Metadata & Domain) */}
+                  {/* Clean Flat Rows (Zero nested boxes) */}
+                  <div className="divide-y divide-gray-100 dark:divide-zinc-800/80 border-t border-gray-100 dark:border-zinc-800/80 text-xs">
+                    <div className="py-2 flex items-center justify-between">
+                      <span className="text-gray-500 dark:text-gray-400">Rules Configured</span>
+                      <span className="font-bold text-gray-900 dark:text-white font-mono">{rulesCount}</span>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between">
+                      <span className="text-gray-500 dark:text-gray-400">Meta Pixel</span>
+                      <span className={clsx("font-semibold flex items-center gap-1", metaPixelAdded ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400")}>
+                        {metaPixelAdded ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                        {metaPixelAdded ? 'Added' : 'Not Set'}
+                      </span>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between">
+                      <span className="text-gray-500 dark:text-gray-400">Server CAPI</span>
+                      <span className={clsx("font-semibold flex items-center gap-1", capiAdded ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400")}>
+                        {capiAdded ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                        {capiAdded ? 'Active' : 'Not Set'}
+                      </span>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between">
+                      <span className="text-gray-500 dark:text-gray-400">Today Visitors</span>
+                      <span className="font-bold font-mono text-gray-900 dark:text-white">
+                        {todayVisitors.toLocaleString()}
+                        <span className="ml-1 text-[10px] font-normal text-gray-400">
+                          / {(link.totalClicks || 0).toLocaleString()}
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between">
+                      <span className="text-gray-500 dark:text-gray-400">Real vs Bot</span>
+                      <span className="font-bold font-mono text-gray-900 dark:text-white">
+                        <span className="text-emerald-600 dark:text-emerald-400">{realUsersCount}</span>
+                        <span className="text-gray-400 mx-1">/</span>
+                        <span className="text-amber-500">{botUsersCount}</span>
+                        <span className="ml-1 text-[10px] font-normal text-gray-400">({realUserRatePct}%)</span>
+                      </span>
+                    </div>
+
+                    <div className="pt-2 flex items-center justify-between">
+                      <span className="text-gray-500 dark:text-gray-400">Top Country</span>
+                      <span className="font-bold font-mono text-gray-900 dark:text-white">{topCountry}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Actions: Only Active/Inactive Toggle & Delete Button */}
+                <div
+                  className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-zinc-800"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setEditingLink(link);
+                      handleToggleActive(link);
                     }}
-                    className="p-2 rounded-xl border border-gray-200 dark:border-zinc-700 text-gray-500 hover:text-violet-600 hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                    title="Edit Metadata & Domain"
+                    className={clsx(
+                      "px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer relative inline-flex items-center gap-1.5",
+                      liveActive
+                        ? 'border-emerald-200 dark:border-emerald-900/50 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
+                        : 'border-gray-200 dark:border-zinc-700 text-gray-500 hover:bg-gray-100 dark:hover:bg-zinc-800'
+                    )}
+                    title={
+                      !cloakingEnabled
+                        ? 'Cloaking Locked: Subscription required to activate edge routing'
+                        : (link.isActive ? 'Set Inactive' : 'Set Active')
+                    }
+                    aria-label={link.isActive ? `Pause ${link.name}` : `Activate ${link.name}`}
                   >
-                    <Settings2 className="w-4 h-4" />
+                    <Power className="w-3.5 h-3.5" />
+                    <span>{liveActive ? 'Active' : 'Inactive'}</span>
+                    {!cloakingEnabled && (
+                      <span className="ml-0.5 w-3.5 h-3.5 bg-amber-500 rounded-full inline-flex items-center justify-center text-white">
+                        <Lock className="w-2 h-2" />
+                      </span>
+                    )}
                   </button>
 
-                  {/* Delete button */}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -531,13 +602,14 @@ export default function SmartLinksDirectoryPage() {
                     }}
                     className="p-2 rounded-xl border border-gray-200 dark:border-zinc-700 text-gray-400 hover:text-rose-500 hover:border-rose-200 dark:hover:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
                     title="Delete Link"
+                    aria-label={`Delete ${link.name}`}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
-              </div>
-            </AliveListCard>
-          ))}
+              </AliveListCard>
+            );
+          })}
         </div>
       ) : (
         <div className="py-20 text-center rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">

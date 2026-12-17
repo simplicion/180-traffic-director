@@ -3,7 +3,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Activity,
+  Check,
   Code2,
+  Copy,
   Globe,
   Play,
   Plus,
@@ -121,6 +123,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const [capiToken, setCapiToken] = useState('');
   const [hasCapiToken, setHasCapiToken] = useState(false);
   const [masterCapiEventNames, setMasterCapiEventNames] = useState<string[]>(['*']);
+  const [capiSendAllEvents, setCapiSendAllEvents] = useState(true);
+  const [capiUserDataFields, setCapiUserDataFields] = useState<string[]>(['*']);
   const [capiDestinations, setCapiDestinations] = useState<CapiDestinationState[]>([]);
   const [testEventCode, setTestEventCode] = useState('');
   const [enableCapi, setEnableCapi] = useState(true);
@@ -152,6 +156,11 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const [healthMetrics, setHealthMetrics] = useState<PixelHealthMetrics | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
   const [selectedTestEvent, setSelectedTestEvent] = useState('Lead');
+  const [testIncludeSampleMatch, setTestIncludeSampleMatch] = useState(true);
+  const [testValue, setTestValue] = useState('49.99');
+  const [testCurrency, setTestCurrency] = useState('USD');
+  const [lastTestResult, setLastTestResult] = useState<any | null>(null);
+  const [copiedS2S, setCopiedS2S] = useState(false);
 
   // New Event Modal / Input State (inside Side Menu)
   const [newEventName, setNewEventName] = useState('Purchase');
@@ -199,6 +208,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
           })
         );
         setMasterCapiEventNames(cfg.masterCapiEventNames?.length ? cfg.masterCapiEventNames : ['*']);
+        setCapiSendAllEvents(cfg.capiSendAllEvents !== false);
+        setCapiUserDataFields(Array.isArray(cfg.capiUserDataFields) && cfg.capiUserDataFields.length > 0 ? cfg.capiUserDataFields : ['*']);
         setHasCapiToken(Boolean(cfg.hasCapiToken));
         setTestEventCode(cfg.testEventCode || '');
         setEnableCapi(cfg.enableCapi !== false);
@@ -373,6 +384,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         backupPixelIds,
         capiToken: capiToken.trim() || undefined,
         masterCapiEventNames,
+        capiSendAllEvents,
+        capiUserDataFields,
         capiDestinations: capiDestinations.map(({ pixelId, accessToken, testEventCode, eventNames, enabled }) => ({
           pixelId,
           accessToken: accessToken.trim() || undefined,
@@ -395,6 +408,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
       });
 
       setSaveStatus('saved');
+      const hadNewToken = Boolean(capiToken) || capiDestinations.some((destination) => Boolean(destination.accessToken));
       if (capiToken) {
         suppressNextAutoSaveRef.current = true;
         setHasCapiToken(true);
@@ -421,6 +435,9 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
             hasTestEventCode: destination.hasTestEventCode || Boolean(destination.testEventCode),
           }))
         );
+      }
+      if (hadNewToken || isManual) {
+        fetchHealthMetrics();
       }
       if (isManual) {
         toast.success('Universal Advertising Pixel configuration saved!');
@@ -473,6 +490,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
     backupPixelIds,
     capiToken,
     masterCapiEventNames,
+    capiSendAllEvents,
+    capiUserDataFields,
     capiDestinations,
     testEventCode,
     enableCapi,
@@ -500,16 +519,24 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
           (destination.hasTestEventCode || Boolean(destination.testEventCode.trim()))
       );
     if (!masterPixelId || activePlatform === 'google' || !enableCapi || !hasTestableDestination) {
-      toast.error('Enable CAPI and configure a destination token plus its Meta Test Event Code first');
+      toast.error('Enable CAPI, save an Access Token, and enter your Meta Test Event Code first');
       return;
     }
 
     try {
       setSimulating(true);
+      setLastTestResult(null);
+      const parsedVal = Number(testValue);
       const res = await api.post(`/api/v1/traffic-director/links/${linkId}/pixel/test`, {
         eventName: selectedTestEvent,
+        testEventCode: testEventCode.trim() || undefined,
+        saveTestEventCode: Boolean(testEventCode.trim()),
+        includeSampleMatchData: testIncludeSampleMatch,
+        value: Number.isFinite(parsedVal) && parsedVal >= 0 ? parsedVal : 0,
+        currency: testCurrency.trim().toUpperCase() || 'USD',
       });
 
+      setLastTestResult(res.data || null);
       if (res.data?.success) {
         if (res.data?.capiFired) {
           const targets = res.data?.destinationResults?.filter((item: any) => item.success && !item.skipped).length;
@@ -525,6 +552,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         toast.error(res.data?.error || 'Test event failed');
       }
     } catch (err: any) {
+      setLastTestResult(err.response?.data || { success: false, error: err.message });
       toast.error(err.response?.data?.error || 'Failed to dispatch test event');
     } finally {
       setSimulating(false);
@@ -632,7 +660,10 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                           Master Pixel
                         </span>
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200/70 dark:bg-zinc-700 text-gray-700 dark:text-gray-300">
-                          CAPI Events: {masterCapiEventNames.join(', ') || '*'}
+                          CAPI Events: {capiSendAllEvents ? 'All (*)' : (masterCapiEventNames.join(', ') || '*')}
+                        </span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                          {capiUserDataFields.includes('*') ? 'Max-EMQ (All 16)' : `${capiUserDataFields.length} Signals`}
                         </span>
                       </div>
                       <p className="text-[11px] text-gray-500 mt-0.5">
@@ -1017,13 +1048,18 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
             </div>
           </div>
 
-          {/* Card: Live Test Event Verification */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-4 shadow-xs">
+          {/* Card: Live Server Event Verification (Test Event Code Console) */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-3.5 shadow-xs">
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/5 pb-3">
-              <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                <Play className="w-4 h-4 text-emerald-500" />
-                Live Event Verification
-              </h4>
+              <div>
+                <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <Play className="w-4 h-4 text-emerald-500" />
+                  Test Server Events (CAPI)
+                </h4>
+                <p className="text-[10.5px] text-gray-500">
+                  Verify Server CAPI directly via Meta Test Event Code
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={handleSendTestEvent}
@@ -1031,22 +1067,127 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                 className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 {simulating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3 h-3" />}
-                {simulating ? 'Sending...' : 'Test Event'}
+                {simulating ? 'Sending...' : 'Send Test'}
               </button>
             </div>
 
-            <CustomSelect
-              size="sm"
-              searchable
-              value={selectedTestEvent}
-              onChange={(value: any) => setSelectedTestEvent(String(value?.target?.value ?? value))}
-              options={testEventOptions}
-              placeholder="Select event to test"
-            />
-            <p className="text-[11px] text-gray-500 leading-relaxed">
-              Sends a synthetic event using the configured Meta Test Event Code, without customer data. Open{' '}
-              <strong>Meta Events Manager &gt; Test Events</strong> to verify delivery.
+            <div className="space-y-2.5">
+              <div>
+                <label className="block text-[10.5px] font-semibold text-gray-600 dark:text-gray-300 mb-1">
+                  Meta Test Event Code
+                </label>
+                <input
+                  type="text"
+                  value={testEventCode}
+                  onChange={(e) => setTestEventCode(e.target.value)}
+                  placeholder="e.g. TEST12345 (from Events Manager -> Test Events)"
+                  className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <CustomSelect
+                size="sm"
+                searchable
+                value={selectedTestEvent}
+                onChange={(value: any) => setSelectedTestEvent(String(value?.target?.value ?? value))}
+                options={testEventOptions}
+                placeholder="Select event to test"
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={testValue}
+                  onChange={(e) => setTestValue(e.target.value)}
+                  placeholder="Value (49.99)"
+                  className="px-2.5 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={testCurrency}
+                  onChange={(e) => setTestCurrency(e.target.value.toUpperCase().slice(0, 6))}
+                  placeholder="Currency (USD)"
+                  className="px-2.5 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs font-mono text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-[11px] text-gray-700 dark:text-gray-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={testIncludeSampleMatch}
+                  onChange={(e) => setTestIncludeSampleMatch(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded text-emerald-600"
+                />
+                <span>Include sample Max-EMQ match signals (em, ph, external_id, geo, ip)</span>
+              </label>
+            </div>
+
+            {lastTestResult && (
+              <div
+                className={`p-3 rounded-xl border text-[11px] space-y-1.5 ${
+                  lastTestResult.capiFired
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200'
+                }`}
+              >
+                <div className="flex items-center justify-between font-bold">
+                  <span>{lastTestResult.capiFired ? 'Meta Graph API Accepted' : 'Dispatch Error'}</span>
+                  {lastTestResult.latencyMs != null && <span className="font-mono">{lastTestResult.latencyMs}ms</span>}
+                </div>
+                {lastTestResult.eventId && (
+                  <p className="font-mono text-[10px] truncate">Event ID: {lastTestResult.eventId}</p>
+                )}
+                {Array.isArray(lastTestResult.userDataKeysSent) && lastTestResult.userDataKeysSent.length > 0 && (
+                  <p className="font-mono text-[10px] break-all">
+                    Match keys sent: {lastTestResult.userDataKeysSent.join(', ')}
+                  </p>
+                )}
+                {Array.isArray(lastTestResult.destinationResults) &&
+                  lastTestResult.destinationResults.map((d: any, idx: number) => (
+                    <div key={idx} className="font-mono text-[10px]">
+                      Pixel {d.pixelId}: {d.capiFired ? `OK (${d.eventsReceived || 1} received)` : d.error || 'Skipped'}
+                    </div>
+                  ))}
+                {lastTestResult.error && !lastTestResult.destinationResults?.length && (
+                  <p className="text-[10.5px]">{lastTestResult.error}</p>
+                )}
+              </div>
+            )}
+
+            <p className="text-[10.5px] text-gray-500 leading-relaxed">
+              No manual checkboxes in Meta Events Manager setup are required. Open{' '}
+              <strong>Meta Events Manager &gt; Test Events</strong> to inspect incoming server events live.
             </p>
+
+            {/* Server-Only S2S Checkout Webhook Snippet */}
+            {linkData?.slug && (
+              <div className="pt-3 border-t border-gray-100 dark:border-white/5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-gray-800 dark:text-gray-200">
+                    Server-Only Checkout / CRM Webhook (/postback/:slug)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://api.your-domain.com';
+                      const snippet = `POST ${origin}/postback/${linkData.slug}\nContent-Type: application/json\n\n{\n  "click_id": "{click_id}",\n  "order_id": "{order_id}",\n  "event": "Purchase",\n  "payout": 99.00,\n  "currency": "INR",\n  "email": "{customer_email}",\n  "phone": "{customer_phone}"\n}`;
+                      navigator.clipboard?.writeText(snippet);
+                      setCopiedS2S(true);
+                      toast.success('S2S Postback webhook snippet copied!');
+                      setTimeout(() => setCopiedS2S(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+                  >
+                    {copiedS2S ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copiedS2S ? 'Copied' : 'Copy S2S Payload'}
+                  </button>
+                </div>
+                <pre className="p-2.5 rounded-xl bg-gray-950 text-emerald-300 font-mono text-[10px] overflow-x-auto leading-relaxed">
+{`POST /postback/${linkData.slug}
+{ "click_id": "{click_id}", "order_id": "{order_id}", "event": "Purchase", "payout": 99, "currency": "INR", "email": "{email}", "phone": "{phone}" }`}
+                </pre>
+              </div>
+            )}
           </div>
 
           {/* Card: Real-time Conversion Log Inspector */}
@@ -1110,94 +1251,6 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
               )}
             </div>
           </div>
-
-          {/* Events Breakdown & Meta/Google Telemetry Table */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-4 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-white/5 pb-3">
-              <div>
-                <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-                  <Activity className="w-4 h-4 text-violet-500" />
-                  Events Breakdown &amp; Platform Telemetry (30d)
-                </h4>
-                <p className="text-[11px] text-gray-500">
-                  Browser Pixel, Server CAPI, Meta Graph API, and Google gtag event metrics
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {healthMetrics?.platformSummary?.meta && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-300">
-                    Meta: {healthMetrics.platformSummary.meta.browserEvents} browser · {healthMetrics.platformSummary.meta.capiEvents} CAPI
-                  </span>
-                )}
-                {healthMetrics?.platformSummary?.google && (healthMetrics.platformSummary.google.totalEvents > 0 || googleConversionId.trim()) && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                    Google: {healthMetrics.platformSummary.google.gtagDispatchedEvents} gtag
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={fetchHealthMetrics}
-                  disabled={loadingHealth}
-                  className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <RefreshCw className={`w-3 h-3 ${loadingHealth ? 'animate-spin' : ''}`} />
-                  Refresh
-                </button>
-              </div>
-            </div>
-
-            {(!healthMetrics?.eventBreakdown || healthMetrics.eventBreakdown.length === 0) ? (
-              <div className="py-6 text-center text-xs text-gray-400">
-                No event telemetry recorded yet. Events fire automatically once visitors land on pages with your async pixel script.
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-white/10">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-gray-50 dark:bg-gray-800/60 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-white/10">
-                      <th className="py-2.5 px-3">Event</th>
-                      <th className="py-2.5 px-3">Browser</th>
-                      <th className="py-2.5 px-3">Server CAPI</th>
-                      <th className="py-2.5 px-3">Google gtag</th>
-                      <th className="py-2.5 px-3">Meta API</th>
-                      <th className="py-2.5 px-3">Match / EMQ</th>
-                      <th className="py-2.5 px-3">Last Seen</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {healthMetrics.eventBreakdown.map((row) => (
-                      <tr key={row.eventName} className="hover:bg-gray-50/70 dark:hover:bg-zinc-800/40">
-                        <td className="py-2.5 px-3 font-bold text-gray-900 dark:text-white">
-                          <div className="flex items-center gap-1.5">
-                            <span>{row.eventName}</span>
-                            {row.botSuppressedCount > 0 && (
-                              <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                                {row.botSuppressedCount} bot filtered
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-gray-700 dark:text-gray-300">{row.browserCount}</td>
-                        <td className="py-2.5 px-3 font-mono text-emerald-600 dark:text-emerald-400">{row.capiCount}</td>
-                        <td className="py-2.5 px-3 font-mono text-gray-700 dark:text-gray-300">{row.googleCount}</td>
-                        <td className="py-2.5 px-3 font-mono text-violet-600 dark:text-violet-400">
-                          {row.metaReportedCount != null ? row.metaReportedCount : '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-[11px] text-gray-600 dark:text-gray-300">
-                          {row.metaEmqScore != null
-                            ? `${row.metaEmqScore}/10 EMQ`
-                            : `${row.matchSignalPct}% signal`}
-                        </td>
-                        <td className="py-2.5 px-3 text-[11px] text-gray-500 whitespace-nowrap">
-                          {row.lastSeenAt ? new Date(row.lastSeenAt).toLocaleString() : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
@@ -1221,6 +1274,10 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         setShowToken={setShowToken}
         masterCapiEventNames={masterCapiEventNames}
         setMasterCapiEventNames={setMasterCapiEventNames}
+        capiSendAllEvents={capiSendAllEvents}
+        setCapiSendAllEvents={setCapiSendAllEvents}
+        capiUserDataFields={capiUserDataFields}
+        setCapiUserDataFields={setCapiUserDataFields}
         capiDestinations={capiDestinations}
         setCapiDestinations={setCapiDestinations}
         testEventCode={testEventCode}

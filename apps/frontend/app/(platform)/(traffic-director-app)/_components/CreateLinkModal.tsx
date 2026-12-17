@@ -13,6 +13,8 @@ import { LogoLoader } from '@workspace/ui';
 import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
 import { getDefaultEdgeDomain } from '@/lib/domains';
+import CustomSelect from '@/components/ui/CustomSelect';
+import { AD_NETWORK_SELECT_OPTIONS } from './AdNetworkCatalog';
 
 interface CreateLinkModalProps {
   isOpen: boolean;
@@ -597,19 +599,20 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-              Primary Traffic Source
+              Primary Traffic Source ({AD_NETWORK_SELECT_OPTIONS.length} Networks)
             </label>
-            <select
+            <CustomSelect
+              size="sm"
+              searchable
               value={trafficSourcePreset}
-              onChange={(e) => setTrafficSourcePreset(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
-            >
-              <option value="other">Other / Multi-Channel</option>
-              <option value="meta_ads">Meta / Facebook Ads</option>
-              <option value="google_ads">Google Ads</option>
-              <option value="tiktok_ads">TikTok Ads</option>
-              <option value="snapchat_ads">Snapchat Ads</option>
-            </select>
+              onChange={(val: any) => setTrafficSourcePreset(String(val?.target?.value ?? val ?? 'other'))}
+              options={AD_NETWORK_SELECT_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: `${opt.label} · ${opt.hint}`,
+                displayLabel: opt.label,
+              }))}
+              placeholder="Search Meta, Google, Taboola, Bing..."
+            />
           </div>
         </div>
 

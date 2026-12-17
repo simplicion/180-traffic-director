@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { ExtractedSignals } from '../types';
+import { AD_NETWORK_CATALOG } from '../catalogs/ad-networks';
 
 export interface AttributionSummary {
   referrerDomain: string;
@@ -59,41 +60,48 @@ export class AttributionClassifier {
     const gclid = getParamCaseInsensitive(q, ['gclid']);
     const wbraid = getParamCaseInsensitive(q, ['wbraid']);
     const gbraid = getParamCaseInsensitive(q, ['gbraid']);
+    const dclid = getParamCaseInsensitive(q, ['dclid']);
     const ttclid = getParamCaseInsensitive(q, ['ttclid']);
     const msclkid = getParamCaseInsensitive(q, ['msclkid']);
     const liFatId = getParamCaseInsensitive(q, ['li_fat_id']);
     const twclid = getParamCaseInsensitive(q, ['twclid']);
     const scid = getParamCaseInsensitive(q, ['scid', 'sccid']);
+    const epik = getParamCaseInsensitive(q, ['epik']);
+    const rdtCid = getParamCaseInsensitive(q, ['rdt_cid']);
+    const tblci = getParamCaseInsensitive(q, ['tblci']);
+    const obClickId = getParamCaseInsensitive(q, ['ob_click_id', 'oborigurl', 'dicbo']);
+    const mgclid = getParamCaseInsensitive(q, ['mgclid', 'cluid']);
+    const yclid = getParamCaseInsensitive(q, ['yclid']);
+    const s2sClickId = getParamCaseInsensitive(q, ['click_id', 'clickid', 'subid', 'aff_click_id']);
+
+    const CLICK_ID_CHECKS: Array<[string | null, string]> = [
+      [fbclid, 'fbclid'],
+      [gclid, 'gclid'],
+      [wbraid, 'wbraid'],
+      [gbraid, 'gbraid'],
+      [dclid, 'dclid'],
+      [ttclid, 'ttclid'],
+      [msclkid, 'msclkid'],
+      [liFatId, 'li_fat_id'],
+      [twclid, 'twclid'],
+      [scid, 'scid'],
+      [epik, 'epik'],
+      [rdtCid, 'rdt_cid'],
+      [tblci, 'tblci'],
+      [obClickId, 'ob_click_id'],
+      [mgclid, 'mgclid'],
+      [yclid, 'yclid'],
+      [s2sClickId, 'click_id'],
+    ];
 
     let clickId: string | null = null;
     let clickIdType: string | null = null;
-    if (fbclid) {
-      clickId = fbclid;
-      clickIdType = 'fbclid';
-    } else if (gclid) {
-      clickId = gclid;
-      clickIdType = 'gclid';
-    } else if (wbraid) {
-      clickId = wbraid;
-      clickIdType = 'wbraid';
-    } else if (gbraid) {
-      clickId = gbraid;
-      clickIdType = 'gbraid';
-    } else if (ttclid) {
-      clickId = ttclid;
-      clickIdType = 'ttclid';
-    } else if (msclkid) {
-      clickId = msclkid;
-      clickIdType = 'msclkid';
-    } else if (liFatId) {
-      clickId = liFatId;
-      clickIdType = 'li_fat_id';
-    } else if (twclid) {
-      clickId = twclid;
-      clickIdType = 'twclid';
-    } else if (scid) {
-      clickId = scid;
-      clickIdType = 'scid';
+    for (const [val, typeName] of CLICK_ID_CHECKS) {
+      if (val) {
+        clickId = val;
+        clickIdType = typeName;
+        break;
+      }
     }
 
     const utmSource = getParamCaseInsensitive(q, ['utm_source', 'source']);
@@ -145,16 +153,38 @@ export class AttributionClassifier {
       browserLower.includes('tiktok')
     ) {
       trafficChannel = 'TikTok Ads';
-    } else if (/^(google|bing|duckduckgo|search\.yahoo|yandex|baidu)\./i.test(refLower)) {
-      trafficChannel = 'Organic Search';
-    } else if (
-      (signals.isBot || signals.isSpyService || signals.networkType === 'datacenter') &&
-      referrerDomain === 'Direct' &&
-      !clickId
-    ) {
-      trafficChannel = 'Bot / Automated Probe';
-    } else if (referrerDomain !== 'Direct' || utmSource) {
-      trafficChannel = 'Referral';
+    } else {
+      const matchedNetwork = AD_NETWORK_CATALOG.find((net) => {
+        if (net.id === 'other' || net.id === 'organic_seo' || net.id === 'meta_ads' || net.id === 'instagram_ads' || net.id === 'google_ads' || net.id === 'tiktok_ads') {
+          return false;
+        }
+        if (clickIdType && net.clickIdParams.some((p) => p.toLowerCase() === clickIdType?.toLowerCase())) {
+          return true;
+        }
+        if (net.referrerDomains.some((dom) => refLower === dom || refLower.endsWith(`.${dom}`))) {
+          return true;
+        }
+        if (net.browserHints?.some((hint) => browserLower.includes(hint))) {
+          return true;
+        }
+        if (srcLower && (srcLower === net.id || srcLower === net.utmSourceDefault.toLowerCase())) {
+          return true;
+        }
+        return false;
+      });
+      if (matchedNetwork) {
+        trafficChannel = matchedNetwork.channelName;
+      } else if (/^(google|bing|duckduckgo|search\.yahoo|yandex|baidu)\./i.test(refLower)) {
+        trafficChannel = 'Organic Search';
+      } else if (
+        (signals.isBot || signals.isSpyService || signals.networkType === 'datacenter') &&
+        referrerDomain === 'Direct' &&
+        !clickId
+      ) {
+        trafficChannel = 'Bot / Automated Probe';
+      } else if (referrerDomain !== 'Direct' || utmSource) {
+        trafficChannel = 'Referral';
+      }
     }
 
     // Sanitized queryParams snapshot capped <= 2KB

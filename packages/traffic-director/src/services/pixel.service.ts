@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { prisma } from '@workspace/db';
+import { parseAndNormalizeIp } from '../utils/ip-address';
 import { 
   UpsertPixelConfigDto, 
   PixelConfigResponse, 
@@ -441,7 +442,13 @@ export class PixelManagerService {
     }
 
     if (raw.ipAddress) {
-      result.client_ip_address = raw.ipAddress.trim();
+      const parsedIp = parseAndNormalizeIp(raw.ipAddress);
+      if (
+        parsedIp.valid &&
+        !['loopback', 'private', 'linkLocal', 'uniqueLocal', 'unspecified', 'broadcast'].includes(parsedIp.specialRange || '')
+      ) {
+        result.client_ip_address = parsedIp.ip;
+      }
     }
 
     if (raw.userAgent) {
@@ -527,6 +534,10 @@ export class PixelManagerService {
       hasCapiToken: Boolean(cfg.capiTokenEnc && cfg.capiTokenEnc.length > 0),
       capiDestinations: this.serializeCapiDestinations(cfg.capiDestinations),
       masterCapiEventNames: cfg.masterCapiEventNames || [],
+      capiSendAllEvents: (cfg as any).capiSendAllEvents ?? true,
+      capiUserDataFields: Array.isArray((cfg as any).capiUserDataFields) && (cfg as any).capiUserDataFields.length > 0
+        ? (cfg as any).capiUserDataFields
+        : ['*'],
       testEventCode: cfg.testEventCode,
       enableCapi: cfg.enableCapi,
       enableLdu: cfg.enableLdu,
@@ -815,7 +826,25 @@ export class PixelManagerService {
     const masterCapiEventNames = dto.masterCapiEventNames === undefined
       ? existing?.masterCapiEventNames || []
       : this.normalizeCapiEventNames(dto.masterCapiEventNames, cleanMaster || 'primary pixel');
-    if (dto.masterCapiEventNames !== undefined && dto.enableCapi !== false && masterCapiEventNames.length === 0) {
+    const capiSendAllEvents = dto.capiSendAllEvents !== undefined
+      ? Boolean(dto.capiSendAllEvents)
+      : ((existing as any)?.capiSendAllEvents ?? true);
+
+    const allowedUserFields = new Set([
+      '*',
+      'em', 'ph', 'fn', 'ln', 'ct', 'st', 'zp', 'country', 'ge', 'db',
+      'external_id', 'subscription_id', 'client_ip_address', 'client_user_agent', 'fbp', 'fbc',
+    ]);
+    const capiUserDataFields = dto.capiUserDataFields !== undefined
+      ? Array.from(new Set(
+          (Array.isArray(dto.capiUserDataFields) ? dto.capiUserDataFields : [])
+            .map((item) => String(item).trim())
+            .filter((item) => allowedUserFields.has(item))
+        ))
+      : ((existing as any)?.capiUserDataFields?.length ? (existing as any).capiUserDataFields : ['*']);
+    const normalizedUserDataFields = capiUserDataFields.length > 0 ? capiUserDataFields : ['*'];
+
+    if (dto.masterCapiEventNames !== undefined && dto.enableCapi !== false && !capiSendAllEvents && masterCapiEventNames.length === 0) {
       throw new Error('Choose at least one event for the primary CAPI destination');
     }
 
@@ -828,6 +857,8 @@ export class PixelManagerService {
         backupPixelIds: cleanBackups,
         capiDestinations,
         masterCapiEventNames,
+        capiSendAllEvents,
+        capiUserDataFields: normalizedUserDataFields,
         testEventCode: dto.testEventCode !== undefined ? (dto.testEventCode?.trim() || null) : existing.testEventCode,
         enableCapi: dto.enableCapi !== undefined ? dto.enableCapi : existing.enableCapi,
         enableLdu: dto.enableLdu !== undefined ? dto.enableLdu : existing.enableLdu,
@@ -860,6 +891,8 @@ export class PixelManagerService {
           backupPixelIds: cleanBackups,
           capiDestinations,
           masterCapiEventNames,
+          capiSendAllEvents,
+          capiUserDataFields: normalizedUserDataFields,
           capiTokenEnc: capiTokenEnc || null,
           testEventCode: dto.testEventCode?.trim() || null,
           enableCapi: dto.enableCapi !== undefined ? dto.enableCapi : true,
@@ -914,6 +947,10 @@ export class PixelManagerService {
       hasCapiToken: Boolean(savedConfig.capiTokenEnc && savedConfig.capiTokenEnc.length > 0),
       capiDestinations: this.serializeCapiDestinations(savedConfig.capiDestinations),
       masterCapiEventNames: savedConfig.masterCapiEventNames || [],
+      capiSendAllEvents: (savedConfig as any).capiSendAllEvents ?? true,
+      capiUserDataFields: Array.isArray((savedConfig as any).capiUserDataFields) && (savedConfig as any).capiUserDataFields.length > 0
+        ? (savedConfig as any).capiUserDataFields
+        : ['*'],
       testEventCode: savedConfig.testEventCode,
       enableCapi: savedConfig.enableCapi,
       enableLdu: savedConfig.enableLdu,

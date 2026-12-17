@@ -2,6 +2,7 @@ import { prisma, requestContext } from '@workspace/db';
 import { paginateWithCursor } from '@workspace/backend-infra';
 import { AttributionClassifier } from '../evaluator/attribution-classifier';
 import { StructuredLogger } from '../utils/structured-logger';
+import { mergeSessionJourneys, sanitizeJourneyPayload } from '../utils/journey-sanitizer';
 import { 
   EvaluationResult, 
   ExtractedSignals, 
@@ -185,7 +186,13 @@ export class TrafficAnalyticsService {
     return userId;
   }
 
-  static async recordTrafficLog(linkId: string, result: EvaluationResult, signals: ExtractedSignals, userId?: string) {
+  static async recordTrafficLog(
+    linkId: string,
+    result: EvaluationResult,
+    signals: ExtractedSignals,
+    userId?: string,
+    extra?: { visitSessionId?: string; externalId?: string; sessionJourneyJson?: unknown }
+  ) {
     try {
       const attr = AttributionClassifier.classifySource(signals);
       const visitorHash = AttributionClassifier.computeVisitorHash(linkId, signals.ipAddress, signals.userAgent);
@@ -284,6 +291,11 @@ export class TrafficAnalyticsService {
           filterTotalCount: result.filterTotalCount ?? null,
           filterSummary: result.filterSummary || null,
           filterEvaluations: result.filterEvaluations ?? undefined,
+          visitSessionId: extra?.visitSessionId || signals.visitSessionId || null,
+          externalId: extra?.externalId || signals.externalId || null,
+          sessionJourneyJson: extra?.sessionJourneyJson
+            ? sanitizeJourneyPayload(extra.sessionJourneyJson, extra.visitSessionId || signals.visitSessionId || 'default') ?? undefined
+            : undefined,
           destinationUrl: result.destinationUrl,
           responseStatus: result.responseStatus || (result.actionType === 'redirect_301' ? 301 : (result.actionType === 'redirect_307' ? 307 : 302)),
           latencyMs: result.evaluationLatencyMs
@@ -316,6 +328,65 @@ export class TrafficAnalyticsService {
           errorCategory: 'DATABASE_FAILURE',
         },
         error?.message || 'Error recording traffic log'
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Asynchronously attaches or merges redacted visitor behavioral journey
+   * telemetry (scroll depth, stops, dwell time, CTA clicks, form inputs)
+   * onto the active TrafficLog entry for Offer Analytics replay.
+   */
+  static async recordJourneyTelemetry(params: {
+    linkId: string;
+    visitSessionId?: string;
+    visitorHash?: string;
+    externalId?: string;
+    journey: unknown;
+  }) {
+    try {
+      const sanitized = sanitizeJourneyPayload(params.journey, params.visitSessionId || 'default');
+      if (!sanitized && !params.externalId) return null;
+
+      let targetRow: any = null;
+      if (params.visitSessionId) {
+        targetRow = await db.trafficLog.findFirst({
+          where: { linkId: params.linkId, visitSessionId: params.visitSessionId },
+          orderBy: { timestamp: 'desc' },
+          select: { id: true, sessionJourneyJson: true, externalId: true }
+        });
+      }
+
+      if (!targetRow && params.visitorHash) {
+        const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
+        targetRow = await db.trafficLog.findFirst({
+          where: { linkId: params.linkId, visitorHash: params.visitorHash, timestamp: { gte: thirtyMinAgo } },
+          orderBy: { timestamp: 'desc' },
+          select: { id: true, sessionJourneyJson: true, externalId: true }
+        });
+      }
+
+      if (!targetRow) return null;
+
+      const merged = sanitized
+        ? mergeSessionJourneys(targetRow.sessionJourneyJson, sanitized, sanitized.visitSessionId)
+        : targetRow.sessionJourneyJson;
+
+      return await db.trafficLog.update({
+        where: { id: targetRow.id },
+        data: {
+          ...(params.visitSessionId ? { visitSessionId: params.visitSessionId } : {}),
+          ...(params.externalId || targetRow.externalId ? { externalId: params.externalId || targetRow.externalId } : {}),
+          ...(merged ? { sessionJourneyJson: merged } : {}),
+        },
+        select: { id: true }
+      });
+    } catch (error: any) {
+      StructuredLogger.error(
+        'analytics.record_journey_failed',
+        { linkId: params.linkId, errorCategory: 'DATABASE_FAILURE', statusCode: 500 },
+        error?.message
       );
       return null;
     }

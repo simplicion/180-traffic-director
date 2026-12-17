@@ -264,6 +264,10 @@ interface PixelEventsDrawerProps {
   setShowToken: (val: boolean) => void;
   masterCapiEventNames: string[];
   setMasterCapiEventNames: (val: string[]) => void;
+  capiSendAllEvents: boolean;
+  setCapiSendAllEvents: (val: boolean) => void;
+  capiUserDataFields: string[];
+  setCapiUserDataFields: React.Dispatch<React.SetStateAction<string[]>>;
   capiDestinations: CapiDestinationState[];
   setCapiDestinations: React.Dispatch<React.SetStateAction<CapiDestinationState[]>>;
   testEventCode: string;
@@ -348,6 +352,10 @@ export default function PixelEventsDrawer({
   setShowToken,
   masterCapiEventNames,
   setMasterCapiEventNames,
+  capiSendAllEvents,
+  setCapiSendAllEvents,
+  capiUserDataFields,
+  setCapiUserDataFields,
   capiDestinations,
   setCapiDestinations,
   testEventCode,
@@ -688,10 +696,30 @@ export default function PixelEventsDrawer({
                   </div>
                 </div>
 
+                <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-[11px] text-emerald-900 dark:text-emerald-200 space-y-1">
+                  <p className="font-bold">2-Step Easy Setup (No Meta Manual Wizard Checkboxes Needed)</p>
+                  <p className="text-[10.5px] leading-relaxed text-emerald-800 dark:text-emerald-300">
+                    Meta Events Manager&apos;s manual setup checkboxes only generate docs. Save your Pixel ID + Access Token here and keep{' '}
+                    <strong>Auto-Dispatch All Detected Events</strong> &amp; <strong>Max-EMQ</strong> on to automatically send every accepted signal.
+                  </p>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Primary Pixel CAPI events
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                      Primary Pixel CAPI events
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCapiSendAllEvents(true);
+                        setMasterCapiEventNames(['*']);
+                      }}
+                      className="text-[10.5px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+                    >
+                      1-Click Select All Events (*)
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={masterCapiEventNames.join(', ')}
@@ -864,6 +892,102 @@ export default function PixelEventsDrawer({
                       className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
                     />
                   </label>
+
+                  <label className="flex items-center justify-between text-xs cursor-pointer">
+                    <div>
+                      <span className="font-semibold text-gray-800 dark:text-gray-200">
+                        Auto-Dispatch All Detected Events to CAPI (Recommended)
+                      </span>
+                      <p className="text-[11px] text-gray-500">
+                        No manual checkboxes inside Meta Events Manager needed — sends every enabled event automatically
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={capiSendAllEvents}
+                      onChange={(e) => setCapiSendAllEvents(e.target.checked)}
+                      className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                {/* Developer Parameter Scope (Max-EMQ Checkboxes) */}
+                <div className="pt-3 border-t border-gray-100 dark:border-white/5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-gray-900 dark:text-white">
+                        Meta CAPI Match Parameters (EMQ Signals)
+                      </p>
+                      <p className="text-[10.5px] text-gray-500">
+                        Automatically sends SHA-256 hashed PII, 1st-party persistent ID, IP, UA, and fbp/fbc.
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={capiUserDataFields.includes('*')}
+                        onChange={(e) =>
+                          setCapiUserDataFields(
+                            e.target.checked
+                              ? ['*']
+                              : [
+                                  'em', 'ph', 'fn', 'ln', 'ct', 'st', 'zp', 'country',
+                                  'ge', 'db', 'external_id', 'subscription_id',
+                                  'client_ip_address', 'client_user_agent', 'fbp', 'fbc',
+                                ]
+                          )
+                        }
+                        className="w-3.5 h-3.5 rounded text-emerald-600"
+                      />
+                      Send All (Max-EMQ)
+                    </label>
+                  </div>
+
+                  {!capiUserDataFields.includes('*') && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-zinc-800">
+                      {[
+                        { key: 'external_id', label: 'External ID (_td_eid)' },
+                        { key: 'client_ip_address', label: 'Client IP' },
+                        { key: 'client_user_agent', label: 'User Agent' },
+                        { key: 'fbp', label: 'Browser ID (fbp)' },
+                        { key: 'fbc', label: 'Click ID (fbc)' },
+                        { key: 'em', label: 'Email (em)' },
+                        { key: 'ph', label: 'Phone (ph)' },
+                        { key: 'fn', label: 'First Name (fn)' },
+                        { key: 'ln', label: 'Last Name (ln)' },
+                        { key: 'ct', label: 'City (ct)' },
+                        { key: 'st', label: 'State (st)' },
+                        { key: 'zp', label: 'Postal Code (zp)' },
+                        { key: 'country', label: 'Country' },
+                        { key: 'ge', label: 'Gender (ge)' },
+                        { key: 'db', label: 'Date of Birth (db)' },
+                        { key: 'subscription_id', label: 'Subscription ID' },
+                      ].map((param) => {
+                        const checked = capiUserDataFields.includes(param.key);
+                        return (
+                          <label
+                            key={param.key}
+                            className="flex items-center gap-1.5 text-[10.5px] text-gray-700 dark:text-gray-300 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                setCapiUserDataFields((prev) => {
+                                  const next = e.target.checked
+                                    ? Array.from(new Set([...prev, param.key]))
+                                    : prev.filter((item) => item !== param.key);
+                                  return next.length > 0 ? next : ['external_id', 'client_ip_address', 'client_user_agent'];
+                                });
+                              }}
+                              className="w-3 h-3 rounded text-violet-600"
+                            />
+                            <span className="truncate">{param.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

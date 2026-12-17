@@ -18,7 +18,7 @@ export default function TrafficDirectorLandingPage() {
     toggleTheme,
     handleLogin,
     isOpeningIdentity,
-  } = useMarketingAuth({ redirectIfAuthenticated: true });
+  } = useMarketingAuth({ redirectIfAuthenticated: false });
 
   const telemetryPillars = [
     {

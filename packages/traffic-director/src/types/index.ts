@@ -107,6 +107,8 @@ export interface ExtractedSignals {
   requestPath?: string;
   integrationMethod?: string;
   requestType?: string;
+  visitSessionId?: string;
+  externalId?: string;
   ipClicks1m?: number;
   ipClicks24h?: number;
   subnetClicks1m?: number;
@@ -558,6 +560,27 @@ export interface CapiDestinationResponse {
   enabled: boolean;
 }
 
+export const ALL_META_USER_DATA_FIELDS = [
+  'em',
+  'ph',
+  'fn',
+  'ln',
+  'ct',
+  'st',
+  'zp',
+  'country',
+  'ge',
+  'db',
+  'external_id',
+  'subscription_id',
+  'client_ip_address',
+  'client_user_agent',
+  'fbp',
+  'fbc',
+] as const;
+
+export type MetaUserDataField = (typeof ALL_META_USER_DATA_FIELDS)[number];
+
 export interface UpsertPixelConfigDto {
   linkId: string;
   activePlatform?: AdvertisingPlatformMode;
@@ -568,6 +591,8 @@ export interface UpsertPixelConfigDto {
   capiToken?: string;
   capiDestinations?: CapiDestinationInput[];
   masterCapiEventNames?: string[];
+  capiSendAllEvents?: boolean;
+  capiUserDataFields?: string[];
   testEventCode?: string;
   enableCapi?: boolean;
   enableLdu?: boolean;
@@ -598,6 +623,8 @@ export interface PixelConfigResponse {
   hasCapiToken: boolean;
   capiDestinations: CapiDestinationResponse[];
   masterCapiEventNames: string[];
+  capiSendAllEvents: boolean;
+  capiUserDataFields: string[];
   testEventCode?: string | null;
   enableCapi: boolean;
   enableLdu: boolean;

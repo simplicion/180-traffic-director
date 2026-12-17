@@ -4,13 +4,16 @@ import { getJwtSecret } from '../config/secrets';
 import {
   SignalExtractor,
   TrustedIpResolver,
+  AttributionClassifier,
   DecisionEngine,
   TrafficLinksService,
   TrafficAnalyticsService,
   ClientShieldGenerator,
   ReverseProxyService,
   TrafficDirectorBillingService,
+  PixelManagerService,
   CapiDispatcherService,
+  buildPixelOrderEventId,
   validateHttpDestinationUrl,
   escapeHtml,
   safeJsonForScript,
@@ -795,17 +798,17 @@ export class PublicRoutingController {
         ? { ...body.userData }
         : {};
       if (ipResolution.trustedProxyHeaders) {
-        if (!rawUserData.country && req.headers['cf-ipcountry']) {
-          rawUserData.country = String(req.headers['cf-ipcountry']);
+        if (!rawUserData.country && (req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country'])) {
+          rawUserData.country = String(req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country']);
         }
-        if (!rawUserData.city && req.headers['cf-ipcity']) {
-          rawUserData.city = String(req.headers['cf-ipcity']);
+        if (!rawUserData.city && (req.headers['cf-ipcity'] || req.headers['x-vercel-ip-city'])) {
+          rawUserData.city = String(req.headers['cf-ipcity'] || req.headers['x-vercel-ip-city']);
         }
-        if (!rawUserData.state && req.headers['cf-region']) {
-          rawUserData.state = String(req.headers['cf-region']);
+        if (!rawUserData.state && (req.headers['cf-region'] || req.headers['x-vercel-ip-country-region'])) {
+          rawUserData.state = String(req.headers['cf-region'] || req.headers['x-vercel-ip-country-region']);
         }
-        if (!rawUserData.postalCode && req.headers['cf-postal-code']) {
-          rawUserData.postalCode = String(req.headers['cf-postal-code']);
+        if (!rawUserData.postalCode && (req.headers['cf-postal-code'] || req.headers['x-vercel-ip-postal-code'])) {
+          rawUserData.postalCode = String(req.headers['cf-postal-code'] || req.headers['x-vercel-ip-postal-code']);
         }
       }
 
@@ -813,6 +816,49 @@ export class PublicRoutingController {
       const eventName = body.eventName || 'PageView';
       const eventId = body.eventId || `evt_${Date.now()}`;
       const eventSourceUrl = body.eventSourceUrl || req.headers.referer || '';
+      const visitSessionId = typeof body.visitSessionId === 'string' ? body.visitSessionId.trim().slice(0, 80) : undefined;
+      const externalId = typeof body.externalId === 'string'
+        ? body.externalId.trim().slice(0, 120)
+        : (typeof rawUserData.externalId === 'string' ? rawUserData.externalId.trim().slice(0, 120) : undefined);
+
+      if (slug && eventName === '__td_journey_heartbeat') {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        setImmediate(() => {
+          (async () => {
+            const link = await TrafficLinksService.getLinkBySlug(slug);
+            if (!link) return;
+            const visitorHash = AttributionClassifier.computeVisitorHash(link.id, clientIp, userAgent);
+            await TrafficAnalyticsService.recordJourneyTelemetry({
+              linkId: link.id,
+              visitSessionId,
+              visitorHash,
+              externalId,
+              journey: body.journey,
+            });
+          })().catch((err) => {
+            console.error('[PublicRoutingController.recordJourneyHeartbeat]', err);
+          });
+        });
+        return res.json({ success: true, journeyRecorded: true, capiFired: false });
+      }
+
+      if (slug && body.journey && eventName !== 'PageView') {
+        setImmediate(() => {
+          (async () => {
+            const link = await TrafficLinksService.getLinkBySlug(slug);
+            if (!link) return;
+            const visitorHash = AttributionClassifier.computeVisitorHash(link.id, clientIp, userAgent);
+            await TrafficAnalyticsService.recordJourneyTelemetry({
+              linkId: link.id,
+              visitSessionId,
+              visitorHash,
+              externalId,
+              journey: body.journey,
+            });
+          })().catch(() => {});
+        });
+      }
 
       if (slug && (body.recordAnalytics === true || eventName === 'PageView')) {
         setImmediate(() => {
@@ -1001,7 +1047,22 @@ export class PublicRoutingController {
           };
         })();
 
-    await TrafficAnalyticsService.recordTrafficLog(link.id, result as any, mergedSignals, link.userId || undefined);
+    const visitSessionId = typeof body.visitSessionId === 'string' ? body.visitSessionId.trim().slice(0, 80) : undefined;
+    const externalId = typeof body.externalId === 'string'
+      ? body.externalId.trim().slice(0, 120)
+      : (typeof body?.userData?.externalId === 'string' ? body.userData.externalId.trim().slice(0, 120) : undefined);
+
+    await TrafficAnalyticsService.recordTrafficLog(
+      link.id,
+      result as any,
+      mergedSignals,
+      link.userId || undefined,
+      {
+        visitSessionId,
+        externalId,
+        sessionJourneyJson: body.journey,
+      }
+    );
   }
 
   static async handleEdgeEvaluate(req: Request, res: Response) {
@@ -1362,25 +1423,50 @@ export class PublicRoutingController {
       const eventName = /^[A-Za-z][A-Za-z0-9 _-]{0,49}$/.test(rawEvent) ? rawEvent : 'Purchase';
       const payoutNum = Number(req.query.payout ?? req.query.value ?? req.body?.payout ?? req.body?.value ?? 0);
       const currency = String(req.query.currency || req.body?.currency || 'USD').trim().toUpperCase().slice(0, 8) || 'USD';
-      const eventId = `td_s2s_${cleanSlug}_${clickId}_${eventName.toLowerCase().replace(/\s+/g, '_')}`;
+
+      const s2sPick = (qKey: string, bKey?: string) => {
+        const val = req.query[qKey] ?? (bKey ? req.query[bKey] : undefined) ?? req.body?.[qKey] ?? (bKey ? req.body?.[bKey] : undefined);
+        return typeof val === 'string' && val.trim() ? val.trim() : undefined;
+      };
+      const explicitEventId = s2sPick('event_id', 'eventId');
+      const explicitOrderId = s2sPick('order_id', 'orderId');
+      const eventId = explicitEventId
+        ? explicitEventId.slice(0, 140)
+        : explicitOrderId
+          ? buildPixelOrderEventId(cleanSlug, eventName, explicitOrderId)
+          : `td_s2s_${cleanSlug}_${clickId}_${eventName.toLowerCase().replace(/\s+/g, '_')}`;
 
       const ipResolution = TrustedIpResolver.resolve(req, { allowBodyIp: false });
+      const resolvedClientIp = s2sPick('client_ip', 'clientIp') || ipResolution.ip;
+      const resolvedUserAgent = s2sPick('client_ua', 'clientUa') || req.get('user-agent') || '180-S2S-Postback/1.0';
+      const rawFbclid = s2sPick('fbclid');
+      const rawFbc = s2sPick('fbc') || (rawFbclid ? `fb.1.${Date.now()}.${rawFbclid}` : undefined);
+
       const dispatchRes = await CapiDispatcherService.ingestAndDispatch({
         slug: cleanSlug,
         eventName,
         eventId,
-        eventSourceUrl: link.fallbackUrl || '',
-        clientIp: ipResolution.ip,
-        userAgent: req.get('user-agent') || '180-S2S-Postback/1.0',
+        eventSourceUrl: s2sPick('event_source_url', 'eventSourceUrl') || link.fallbackUrl || '',
+        clientIp: resolvedClientIp,
+        userAgent: resolvedUserAgent,
         customData: {
           value: Number.isFinite(payoutNum) ? payoutNum : 0,
           currency,
-          order_id: clickId,
+          order_id: s2sPick('order_id', 'orderId') || clickId,
           content_name: `S2S Postback (${cleanSlug})`,
         },
         userData: {
-          externalId: clickId,
-          fbc: String(req.query.fbclid || req.body?.fbclid || '').trim() || undefined,
+          externalId: s2sPick('external_id', 'externalId') || clickId,
+          email: s2sPick('email', 'em'),
+          phone: s2sPick('phone', 'ph'),
+          firstName: s2sPick('first_name', 'firstName'),
+          lastName: s2sPick('last_name', 'lastName'),
+          city: s2sPick('city', 'ct'),
+          state: s2sPick('state', 'st'),
+          postalCode: s2sPick('postal_code', 'postalCode'),
+          country: s2sPick('country'),
+          fbp: s2sPick('fbp'),
+          fbc: rawFbc,
         },
         browserFired: false,
       });
