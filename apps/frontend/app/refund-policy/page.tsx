@@ -17,7 +17,7 @@ export default function RefundPolicyPage() {
         {
           heading: '2. Subscription Tiers & Cancellation',
           body: [
-            'Paid plans—Starter Edge ($50/mo for 2 links), Pro Armor ($100/mo for 4 links), and Enterprise Sovereign ($300/mo for 10 links)—renew monthly. You may cancel or manage auto-renewal anytime through the 180 Pay Subscription Manager.',
+            'Paid monthly plans—Starter Edge ($24/mo for 1 each), Pro Armor ($35/mo for 3 each), and Enterprise Sovereign ($119/mo for 11 each)—renew monthly, while Lifetime Sovereign ($1,199 one-time for 33 each) grants permanent access with no recurring billing. You may cancel or manage auto-renewal anytime through the 180 Pay Subscription Manager.',
             'Upon cancellation, your active quota remains available until the end of the current billing period.',
           ],
         },

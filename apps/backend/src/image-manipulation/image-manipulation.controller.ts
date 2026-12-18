@@ -6,7 +6,7 @@ import {
   parseAndValidateFrameSvg,
   ImageRejectedError,
 } from '@workspace/image-manipulation';
-import { SignalExtractor } from '@workspace/traffic-director';
+import { SignalExtractor, TrafficDirectorBillingService } from '@workspace/traffic-director';
 
 function extractUserId(req: any): string {
   const uid = req.userId || req.user?.id;
@@ -87,6 +87,7 @@ export class ImageManipulationController {
   static async createFrame(req: Request, res: Response) {
     try {
       const userId = extractUserId(req);
+      await TrafficDirectorBillingService.assertCanCreateImageFrame(userId);
       const file = (req as any).file;
       const rawBuf: Buffer | null = file?.buffer || parseBase64Buffer(req.body?.imageBase64);
       if (!rawBuf) {
@@ -100,7 +101,14 @@ export class ImageManipulationController {
         accessMode: req.body?.accessMode,
       });
       return res.status(201).json({ success: true, data: result });
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.message && String(err.message).includes('SUBSCRIPTION_REQUIRED')) {
+        return res.status(403).json({
+          success: false,
+          code: 'SUBSCRIPTION_REQUIRED',
+          error: String(err.message).replace(/^SUBSCRIPTION_REQUIRED:\s*/i, ''),
+        });
+      }
       return handleError(res, err);
     }
   }

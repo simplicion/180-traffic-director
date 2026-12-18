@@ -19,44 +19,66 @@ export default function PricingPage() {
   const tiers = [
     {
       name: 'Starter Edge',
-      price: '$50',
+      price: '$24',
+      inrHint: '~₹2,000/mo',
       period: '/month',
-      summary: 'For solo media buyers testing campaigns with edge cloaking.',
-      quota: '2 Smart Links · 2 Forms · 2 Websites',
+      summary: 'For solo media buyers running one dedicated campaign end-to-end.',
+      quota: '1 Smart Link · 1 Form · 1 Website · 1 Creative Cloaking',
       featured: false,
+      badge: undefined,
       features: [
-        '2 Active Smart Links with sub-5ms edge evaluation',
+        '1 Active Smart Link with sub-5ms edge evaluation',
+        '1 180 Form, 1 Website & 1 Creative Cloaking Frame',
         'Meta, Google, TikTok & datacenter bot shielding',
         'HTTP 200 In-Place Reverse Proxy & Universal JS Tag',
-        '7-day traffic logs & real-time click telemetry',
       ],
     },
     {
       name: 'Pro Armor',
-      price: '$100',
+      price: '$35',
+      inrHint: '~₹3,000/mo',
       period: '/month',
-      summary: 'For performance teams scaling multiple ad accounts & domains.',
-      quota: '4 Smart Links · 4 Forms · 4 Websites',
+      summary: 'For performance buyers scaling multiple offers & ad accounts.',
+      quota: '3 Smart Links · 3 Forms · 3 Websites · 3 Creative Cloaking',
       featured: true,
+      badge: 'Most Popular',
       features: [
-        '4 Active Smart Links & 4 Custom CNAME Domains',
-        'Full Forensic Analytics (ISP, ASN, 24x7 Heatmap, Risk Score)',
+        '3 Active Smart Links & 3 Custom CNAME Domains',
+        '3 180 Forms, 3 Websites & 3 Creative Cloaking Frames',
+        'Full Forensic Analytics (ISP, ASN, Heatmap, Risk Score)',
         'Server-Side Meta CAPI & Google conversion dispatching',
-        'Hosted Safe Pages, Local HTML mode & 1-click ASN blocking',
       ],
     },
     {
       name: 'Enterprise Sovereign',
-      price: '$300',
+      price: '$119',
+      inrHint: '~₹10,000/mo',
       period: '/month',
-      summary: 'For agencies and high-volume brands managing 10+ funnels.',
-      quota: '10 Smart Links · 10 Forms · 10 Websites',
+      summary: 'For high-volume teams & agencies scaling 11 full-stack funnels.',
+      quota: '11 Smart Links · 11 Forms · 11 Websites · 11 Creative Cloaking',
       featured: false,
+      badge: 'Agency Scale',
       features: [
-        '10 Active Smart Links & 10 Custom Domains / Safe Pages',
-        'Full forensic logs, 25-column CSV export & P95 monitoring',
-        'Multi-pixel CAPI deduplication & automated token health sweeps',
-        'Priority edge throughput & dedicated onboarding support',
+        '11 Active Smart Links & 11 Custom Domains / Safe Pages',
+        '11 180 Forms, 11 Websites & 11 Creative Cloaking Frames',
+        'Full forensic logs, infinite scroll inspector & CSV export',
+        'Multi-pixel CAPI deduplication & Team RBAC access',
+      ],
+    },
+    {
+      name: 'Lifetime Sovereign',
+      price: '$1,199',
+      inrHint: '~₹1,00,000 one-time',
+      period: ' lifetime',
+      summary: 'One-time sovereign license with 33 of every core module forever.',
+      quota: '33 Smart Links · 33 Forms · 33 Websites · 33 Creative Cloaking',
+      featured: false,
+      badge: 'Lifetime',
+      features: [
+        'One-time payment — zero recurring monthly renewals',
+        '33 Smart Links, 33 Forms, 33 Websites & 33 Creative Cloaking',
+        '33 Custom Domains + Full Enterprise Analytics & API Keys',
+        'Priority edge throughput & lifetime platform updates',
       ],
     },
   ];
@@ -100,16 +122,16 @@ export default function PricingPage() {
               Simple Plans Built for ROI
             </h1>
             <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Start with a <span className="font-semibold text-zinc-900 dark:text-white">7-day free trial</span> (1 Smart Link, 1 Form, 1 Website), then scale as your campaigns grow.
+              Start with a <span className="font-semibold text-zinc-900 dark:text-white">7-day free trial</span> (1 Smart Link, 1 Form, 1 Website &amp; 1 Creative Cloaking), then scale with live INR &amp; local currency conversion at checkout.
             </p>
           </div>
 
-          {/* 3-Tier Pricing Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-16">
+          {/* 4-Tier Pricing Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 mb-16">
             {tiers.map((tier) => (
               <div
                 key={tier.name}
-                className={`rounded-2xl p-7 sm:p-8 flex flex-col justify-between bg-white dark:bg-[#101117] transition-colors ${
+                className={`rounded-2xl p-6 flex flex-col justify-between bg-white dark:bg-[#101117] transition-colors ${
                   tier.featured
                     ? 'border-2 border-primary-600 dark:border-primary-500 shadow-[0_0_50px_-18px_rgba(0,96,253,0.24)]'
                     : 'border border-zinc-200/80 dark:border-white/10'
@@ -117,23 +139,34 @@ export default function PricingPage() {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <h2 className="text-lg font-bold text-zinc-950 dark:text-white">
+                    <h2 className="text-base font-bold text-zinc-950 dark:text-white">
                       {tier.name}
                     </h2>
-                    {tier.featured && (
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-primary-600 text-white">
-                        Most Popular
+                    {tier.badge && (
+                      <span
+                        className={`font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                          tier.featured
+                            ? 'bg-primary-600 text-white'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                        }`}
+                      >
+                        {tier.badge}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-baseline gap-1 mb-2">
-                    <span className="text-4xl font-black tracking-tight text-zinc-950 dark:text-white">
-                      {tier.price}
-                    </span>
-                    <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-                      {tier.period}
-                    </span>
+                  <div className="mb-2">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-950 dark:text-white">
+                        {tier.price}
+                      </span>
+                      <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        {tier.period}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      {tier.inrHint} (auto-converted INR)
+                    </p>
                   </div>
 
                   <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mb-5">

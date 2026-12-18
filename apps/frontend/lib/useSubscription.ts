@@ -6,9 +6,11 @@ import api from './api';
 export interface SubscriptionData {
   id?: string;
   userId?: string;
-  planTier: 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+  planTier: 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME';
   planName: string;
   price: number;
+  interval?: string;
+  isLifetime?: boolean;
   currency: string;
   status: string; // 'ACTIVE' | 'TRIALING' | 'EXPIRED' | 'CANCELLED'
   oneEightySubId?: string | null;
@@ -28,17 +30,21 @@ export interface SubscriptionData {
   maxLinks: number;
   maxForms?: number;
   maxWebsites?: number;
+  maxImageFrames?: number;
   isUnlimited: boolean;
   currentLinksCount: number;
   activeLinksCount: number;
   currentFormsCount?: number;
   currentWebsitesCount?: number;
+  currentImageFramesCount?: number;
   quotaUsedPercent: number;
   formsQuotaUsedPercent?: number;
   websitesQuotaUsedPercent?: number;
+  imageFramesQuotaUsedPercent?: number;
   canCreateMoreLinks: boolean;
   canCreateMoreForms?: boolean;
   canCreateMoreWebsites?: boolean;
+  canCreateMoreImageFrames?: boolean;
   hasAdvancedAnalytics: boolean;
   cloakingEnabled: boolean;
 }
@@ -89,13 +95,18 @@ export function useSubscription() {
   const maxLimit = subscription?.maxLinks ?? 1;
   const maxForms = subscription?.maxForms ?? maxLimit;
   const maxWebsites = subscription?.maxWebsites ?? maxLimit;
+  const maxImageFrames = subscription?.maxImageFrames ?? maxLimit;
   const currentFormsCount = subscription?.currentFormsCount ?? 0;
   const currentWebsitesCount = subscription?.currentWebsitesCount ?? 0;
+  const currentImageFramesCount = subscription?.currentImageFramesCount ?? 0;
   const canCreateMoreForms = subscription !== null
     ? Boolean(subscription?.canCreateMoreForms ?? (isSubscriptionActive && (maxForms === -1 || currentFormsCount < maxForms)))
     : true;
   const canCreateMoreWebsites = subscription !== null
     ? Boolean(subscription?.canCreateMoreWebsites ?? (isSubscriptionActive && (maxWebsites === -1 || currentWebsitesCount < maxWebsites)))
+    : true;
+  const canCreateMoreImageFrames = subscription !== null
+    ? Boolean(subscription?.canCreateMoreImageFrames ?? (isSubscriptionActive && (maxImageFrames === -1 || currentImageFramesCount < maxImageFrames)))
     : true;
   const hasAdvancedAnalytics = Boolean(subscription?.hasAdvancedAnalytics);
   const trialDaysLeft = subscription?.trialDaysLeft ?? 0;
@@ -110,23 +121,28 @@ export function useSubscription() {
     isTrialing,
     trialDaysLeft,
     isTrialExpired,
+    isLifetime: Boolean(subscription?.isLifetime || planTier === 'LIFETIME'),
     canCreateMoreLinks,
     canCreateMoreForms,
     canCreateMoreWebsites,
+    canCreateMoreImageFrames,
     hasAdvancedAnalytics,
     cloakingEnabled: Boolean(subscription?.cloakingEnabled),
     maxLinks: maxLimit,
     maxForms,
     maxWebsites,
+    maxImageFrames,
     isUnlimited: Boolean(subscription?.isUnlimited || maxLimit === -1),
     currentLinksCount: subscription?.currentLinksCount ?? 0,
     activeLinksCount: subscription?.activeLinksCount ?? 0,
     currentFormsCount,
     currentWebsitesCount,
+    currentImageFramesCount,
     quotaUsedPercent: subscription?.quotaUsedPercent ?? 0,
     formsQuotaUsedPercent: subscription?.formsQuotaUsedPercent ?? 0,
     websitesQuotaUsedPercent: subscription?.websitesQuotaUsedPercent ?? 0,
-    isPaidPlan: planTier === 'STARTER' || planTier === 'PRO' || planTier === 'ENTERPRISE',
+    imageFramesQuotaUsedPercent: subscription?.imageFramesQuotaUsedPercent ?? 0,
+    isPaidPlan: planTier === 'STARTER' || planTier === 'PRO' || planTier === 'ENTERPRISE' || planTier === 'LIFETIME',
     daysLeft: trialDaysLeft,
     isExpired: isTrialExpired || status === 'EXPIRED',
     loading,

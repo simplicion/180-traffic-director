@@ -16,9 +16,11 @@ import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 interface SubscriptionData {
   id: string;
   userId: string;
-  planTier: 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+  planTier: 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME';
   planName: string;
   price: number;
+  interval?: string;
+  isLifetime?: boolean;
   currency: string;
   status: string;
   oneEightySubId?: string;
@@ -37,26 +39,33 @@ interface SubscriptionData {
   maxLinks: number;
   maxForms?: number;
   maxWebsites?: number;
+  maxImageFrames?: number;
   isUnlimited: boolean;
   currentLinksCount: number;
   activeLinksCount: number;
   currentFormsCount?: number;
   currentWebsitesCount?: number;
+  currentImageFramesCount?: number;
   quotaUsedPercent: number;
   formsQuotaUsedPercent?: number;
   websitesQuotaUsedPercent?: number;
+  imageFramesQuotaUsedPercent?: number;
   canCreateMoreLinks: boolean;
   canCreateMoreForms?: boolean;
   canCreateMoreWebsites?: boolean;
+  canCreateMoreImageFrames?: boolean;
 }
 
 interface PlanTierItem {
-  tier: 'STARTER' | 'PRO' | 'ENTERPRISE';
+  tier: 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME';
   name: string;
   price: number;
   currency: string;
   interval: string;
   maxLinks: number;
+  maxForms?: number;
+  maxWebsites?: number;
+  maxImageFrames?: number;
   features: string[];
   basePriceUsd?: number;
   currencySymbol?: string;
@@ -67,7 +76,7 @@ export default function SubscriptionPage() {
   const [loading, setLoading] = useState(true);
   const [subData, setSubData] = useState<SubscriptionData | null>(null);
   const [plans, setPlans] = useState<PlanTierItem[]>([]);
-  const [selectedTier, setSelectedTier] = useState<'STARTER' | 'PRO' | 'ENTERPRISE'>('PRO');
+  const [selectedTier, setSelectedTier] = useState<'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME'>('PRO');
   
   // Coupon state
   const [couponInput, setCouponInput] = useState('');
@@ -134,7 +143,15 @@ export default function SubscriptionPage() {
     setCouponInput('');
   };
 
-  const handleSubscribe = async (tier: 'STARTER' | 'PRO' | 'ENTERPRISE') => {
+  const handleSubscribe = async (tier: 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME') => {
+    const planLabel =
+      tier === 'LIFETIME'
+        ? 'Lifetime Sovereign'
+        : tier === 'ENTERPRISE'
+        ? 'Enterprise Sovereign'
+        : tier === 'PRO'
+        ? 'Pro Armor'
+        : 'Starter Edge';
     const toastId = toast.loading('Initializing 180 Pay Sovereign Checkout...');
     try {
       setInitiatingPay(true);
@@ -160,7 +177,7 @@ export default function SubscriptionPage() {
         amount,
         currency,
         planCode: `traffic-${tier.toLowerCase()}`,
-        title: `180 Traffic Director ${tier === 'PRO' ? 'Pro Armor' : tier === 'ENTERPRISE' ? 'Enterprise Sovereign' : 'Starter Edge'}`,
+        title: `180 Traffic Director ${planLabel}`,
         uxMode: 'popup',
         onSuccess: async (paymentResult: any) => {
           const confirmToast = toast.loading('Activating subscription with Traffic Director...');
@@ -170,7 +187,7 @@ export default function SubscriptionPage() {
               sessionId: sid,
             });
             toast.dismiss(confirmToast);
-            toast.success(`Subscription activated! Welcome to ${tier === 'PRO' ? 'Pro Armor' : tier === 'ENTERPRISE' ? 'Enterprise Sovereign' : 'Starter Edge'}!`);
+            toast.success(`Subscription activated! Welcome to ${planLabel}!`);
           } catch (confirmErr: any) {
             console.warn('[Subscription] Session confirmation fallback:', confirmErr);
             toast.dismiss(confirmToast);
@@ -214,46 +231,58 @@ export default function SubscriptionPage() {
 
   const currentTier = subData?.planTier || 'FREE';
   const isPaid = subData?.status === 'ACTIVE' && currentTier !== 'FREE';
+  const isLifetime = Boolean(subData?.isLifetime || currentTier === 'LIFETIME');
   const isTrial = subData?.isTrialing || currentTier === 'FREE' || subData?.status === 'TRIALING';
   const targetPlan = plans.find((p) => p.tier === selectedTier) || plans[0] || {
-    price: selectedTier === 'STARTER' ? 50 : selectedTier === 'PRO' ? 100 : 300,
+    price: selectedTier === 'STARTER' ? 24 : selectedTier === 'PRO' ? 35 : selectedTier === 'LIFETIME' ? 1199 : 119,
     name: selectedTier,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: selectedTier === 'STARTER' ? 50 : selectedTier === 'PRO' ? 100 : 300,
+    basePriceUsd: selectedTier === 'STARTER' ? 24 : selectedTier === 'PRO' ? 35 : selectedTier === 'LIFETIME' ? 1199 : 119,
   };
 
   const starterPlan = plans.find((p) => p.tier === 'STARTER') || {
     tier: 'STARTER' as const,
     name: 'Starter Edge',
-    price: 50,
+    price: 24,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: 50,
+    basePriceUsd: 24,
     interval: 'monthly',
-    maxLinks: 2,
+    maxLinks: 1,
     features: [],
   };
   const proPlan = plans.find((p) => p.tier === 'PRO') || {
     tier: 'PRO' as const,
     name: 'Pro Armor',
-    price: 100,
+    price: 35,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: 100,
+    basePriceUsd: 35,
     interval: 'monthly',
-    maxLinks: 4,
+    maxLinks: 3,
     features: [],
   };
   const enterprisePlan = plans.find((p) => p.tier === 'ENTERPRISE') || {
     tier: 'ENTERPRISE' as const,
     name: 'Enterprise Sovereign',
-    price: 300,
+    price: 119,
     currency: 'USD',
     currencySymbol: '$',
-    basePriceUsd: 300,
+    basePriceUsd: 119,
     interval: 'monthly',
-    maxLinks: 10,
+    maxLinks: 11,
+    features: [],
+  };
+  const lifetimePlan = plans.find((p) => p.tier === 'LIFETIME') || {
+    tier: 'LIFETIME' as const,
+    name: 'Lifetime Sovereign',
+    price: 1199,
+    currency: 'USD',
+    currencySymbol: '$',
+    basePriceUsd: 1199,
+    interval: 'lifetime',
+    maxLinks: 33,
     features: [],
   };
 
@@ -274,12 +303,12 @@ export default function SubscriptionPage() {
             Subscription & Resource Quota Management
           </h1>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-2xl">
-            Every account starts with a 7-day free trial including 1 Smart Link, 1 Form, and 1 Website. Upgrade anytime to expand your unified Limits across Smart Links, 180 Forms, and Website Builder.
+            Every account starts with a 7-day free trial including 1 Smart Link, 1 Form, 1 Website, and 1 Creative Cloaking Frame. Upgrade anytime to expand your unified Limits across all modules.
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row w-full md:w-auto items-stretch sm:items-center gap-2 self-start md:self-auto">
-          {isPaid && (
+          {isPaid && !isLifetime && (
             <button
               onClick={handleManageSubscription}
               className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
@@ -311,7 +340,7 @@ export default function SubscriptionPage() {
             <div className="flex items-center gap-2">
               <span className="text-xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
                 {isPaid
-                  ? (subData?.planName || (currentTier === 'ENTERPRISE' ? 'Enterprise Sovereign' : currentTier === 'PRO' ? 'Pro Armor' : 'Starter Edge'))
+                  ? (subData?.planName || (currentTier === 'LIFETIME' ? 'Lifetime Sovereign' : currentTier === 'ENTERPRISE' ? 'Enterprise Sovereign' : currentTier === 'PRO' ? 'Pro Armor' : 'Starter Edge'))
                   : '7-Day Free Trial'}
               </span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
@@ -322,13 +351,16 @@ export default function SubscriptionPage() {
                   : 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200 dark:border-violet-800/50'
               }`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500 animate-pulse' : subData?.isTrialExpired ? 'bg-rose-500' : 'bg-violet-500 animate-pulse'}`} />
-                {isPaid ? 'ACTIVE' : subData?.isTrialExpired ? 'EXPIRED' : 'TRIAL ACTIVE'}
+                {isPaid ? (isLifetime ? 'LIFETIME' : 'ACTIVE') : subData?.isTrialExpired ? 'EXPIRED' : 'TRIAL ACTIVE'}
               </span>
             </div>
             <p className="text-[11px] text-zinc-500">
               {isPaid
-                ? `${subData?.maxLinks ?? (currentTier === 'ENTERPRISE' ? 10 : currentTier === 'PRO' ? 4 : 2)} Links · ${subData?.maxForms ?? (subData?.maxLinks ?? (currentTier === 'ENTERPRISE' ? 10 : currentTier === 'PRO' ? 4 : 2))} Forms · ${subData?.maxWebsites ?? (subData?.maxLinks ?? (currentTier === 'ENTERPRISE' ? 10 : currentTier === 'PRO' ? 4 : 2))} Websites`
-                : `${subData?.trialDaysLeft ?? 7} Days Remaining · 1 Link · 1 Form · 1 Website Free`}
+                ? (() => {
+                    const m = subData?.maxLinks ?? (currentTier === 'LIFETIME' ? 33 : currentTier === 'ENTERPRISE' ? 11 : currentTier === 'PRO' ? 3 : 1);
+                    return `${m} Links · ${subData?.maxForms ?? m} Forms · ${subData?.maxWebsites ?? m} Websites · ${subData?.maxImageFrames ?? m} Creative`;
+                  })()
+                : `${subData?.trialDaysLeft ?? 7} Days Remaining · 1 Link · 1 Form · 1 Website · 1 Creative`}
             </p>
           </div>
 
@@ -339,8 +371,8 @@ export default function SubscriptionPage() {
               {isPaid ? (
                 <>
                   {subData?.currency === 'INR' ? '₹' : '$'}
-                  {subData?.amountCharged !== undefined ? subData.amountCharged.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '30.00'}
-                  <span className="text-xs text-zinc-400 font-normal"> / month</span>
+                  {subData?.amountCharged !== undefined ? subData.amountCharged.toLocaleString('en-US', { minimumFractionDigits: subData?.currency === 'INR' ? 0 : 2, maximumFractionDigits: 2 }) : '24.00'}
+                  <span className="text-xs text-zinc-400 font-normal">{isLifetime ? ' one-time' : ' / month'}</span>
                 </>
               ) : (
                 <>
@@ -353,7 +385,7 @@ export default function SubscriptionPage() {
               {isPaid ? (
                 <>
                   <Lock className="w-3 h-3" />
-                  <span>180 Pay Auto-Renew Active</span>
+                  <span>{isLifetime ? 'Lifetime License (No Renewal)' : '180 Pay Auto-Renew Active'}</span>
                 </>
               ) : (
                 <>
@@ -367,12 +399,14 @@ export default function SubscriptionPage() {
           {/* Renewal Date */}
           <div className="space-y-1">
             <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
-              {isPaid ? 'Next Billing Date' : 'Trial Status'}
+              {isLifetime ? 'License Validity' : isPaid ? 'Next Billing Date' : 'Trial Status'}
             </span>
             <div className="text-base font-bold text-zinc-900 dark:text-white tracking-tight flex items-center gap-1.5">
               <Clock className="w-4 h-4 text-violet-500" />
               <span>
-                {isPaid
+                {isLifetime
+                  ? 'Lifetime Access'
+                  : isPaid
                   ? (subData?.nextBillingDate
                     ? new Date(subData.nextBillingDate).toLocaleDateString('en-US', {
                         month: 'short',
@@ -386,33 +420,46 @@ export default function SubscriptionPage() {
               </span>
             </div>
             <p className="text-[11px] text-zinc-500">
-              {isPaid ? 'Automatic renewal from sovereign wallet' : 'Upgrade below to unlock unlimited links & cloaking'}
+              {isLifetime
+                ? 'Never expires — zero recurring fees'
+                : isPaid
+                ? 'Automatic renewal from sovereign wallet'
+                : 'Upgrade below to unlock unlimited links & cloaking'}
             </p>
           </div>
 
-          {/* Unified Resource Usage Quotas (Links, Forms, Websites) */}
-          <div className="space-y-2.5">
+          {/* Unified Resource Usage Quotas (Links, Forms, Websites, Creative Cloaking) */}
+          <div className="space-y-2">
             <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">Plan Quota Usage</span>
-            {[
-              {
-                label: 'Smart Links',
-                used: subData?.currentLinksCount || 0,
-                max: subData?.maxLinks ?? (currentTier === 'PRO' ? 5 : currentTier === 'STARTER' ? 2 : 1),
-                pct: subData?.quotaUsedPercent || 0,
-              },
-              {
-                label: '180 Forms',
-                used: subData?.currentFormsCount || 0,
-                max: subData?.maxForms ?? subData?.maxLinks ?? (currentTier === 'PRO' ? 5 : currentTier === 'STARTER' ? 2 : 1),
-                pct: subData?.formsQuotaUsedPercent || 0,
-              },
-              {
-                label: 'Websites',
-                used: subData?.currentWebsitesCount || 0,
-                max: subData?.maxWebsites ?? subData?.maxLinks ?? (currentTier === 'PRO' ? 5 : currentTier === 'STARTER' ? 2 : 1),
-                pct: subData?.websitesQuotaUsedPercent || 0,
-              },
-            ].map((q) => (
+            {(() => {
+              const fallbackMax = currentTier === 'LIFETIME' ? 33 : currentTier === 'ENTERPRISE' ? 11 : currentTier === 'PRO' ? 3 : 1;
+              return [
+                {
+                  label: 'Smart Links',
+                  used: subData?.currentLinksCount || 0,
+                  max: subData?.maxLinks ?? fallbackMax,
+                  pct: subData?.quotaUsedPercent || 0,
+                },
+                {
+                  label: '180 Forms',
+                  used: subData?.currentFormsCount || 0,
+                  max: subData?.maxForms ?? subData?.maxLinks ?? fallbackMax,
+                  pct: subData?.formsQuotaUsedPercent || 0,
+                },
+                {
+                  label: 'Websites',
+                  used: subData?.currentWebsitesCount || 0,
+                  max: subData?.maxWebsites ?? subData?.maxLinks ?? fallbackMax,
+                  pct: subData?.websitesQuotaUsedPercent || 0,
+                },
+                {
+                  label: 'Creative Cloaking',
+                  used: subData?.currentImageFramesCount || 0,
+                  max: subData?.maxImageFrames ?? subData?.maxLinks ?? fallbackMax,
+                  pct: subData?.imageFramesQuotaUsedPercent || 0,
+                },
+              ];
+            })().map((q) => (
               <div key={q.label} className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-zinc-600 dark:text-zinc-400">{q.label}</span>
@@ -437,27 +484,27 @@ export default function SubscriptionPage() {
         </div>
       </div>
 
-      {/* 3-Tier Pricing Plan Matrix */}
+      {/* 4-Tier Pricing Plan Matrix */}
       <div>
         <div className="text-center max-w-2xl mx-auto mb-8 space-y-1.5">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold mb-1">
             <Sparkles className="w-3.5 h-3.5" />
-            7-Day Free Trial: 1 Smart Link + 1 Form + 1 Website Free
+            7-Day Free Trial: 1 Link · 1 Form · 1 Website · 1 Creative Cloaking Free
           </div>
           <h2 className="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">
-            Choose Your Edge Routing, Forms & Website Tier
+            Choose Your Edge Routing, Forms, Websites &amp; Creative Cloaking Tier
           </h2>
           <p className="text-xs text-zinc-500">
-            Start free for 7 days with 1 Smart Link, 1 Form, and 1 Website — then scale all three together under one unified plan.
+            Pricing is anchored in USD and automatically converted to your local currency (e.g. INR) via live exchange rates.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {/* STARTER TIER */}
           <AliveListCard
             index={0}
             hoverLift={-4}
-            className={`p-6 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
+            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
               selectedTier === 'STARTER'
                 ? 'border-violet-600 bg-white dark:bg-zinc-900 shadow-xl shadow-violet-500/10'
                 : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
@@ -488,44 +535,44 @@ export default function SubscriptionPage() {
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Ideal for single campaign arbitrage & lightweight safe page testing.
+                  Ideal for solo campaign arbitrage with 1 complete funnel stack.
                 </p>
               </div>
 
               {/* Quota highlight */}
-              <div className="p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-5">
-                <span className="text-xs font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5" />
-                  2 Smart Links · 2 Forms · 2 Websites
+              <div className="p-2.5 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-4">
+                <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  1 Link · 1 Form · 1 Website · 1 Creative
                 </span>
               </div>
 
               {/* Features */}
-              <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400">
+              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>Up to 2 Active Smart Links</span>
+                  <span>1 Active Smart Link</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>Up to 2 180 Forms & Headless Endpoints</span>
+                  <span>1 180 Form &amp; Lead Endpoint</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>Up to 2 Published Websites</span>
+                  <span>1 Published Website</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>Zero-Latency Anycast Routing & Bot Shields</span>
+                  <span>1 Creative Cloaking Frame</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>Live Traffic Logs & Inspector</span>
+                  <span>Anycast Routing &amp; Bot Shields</span>
                 </li>
               </ul>
             </div>
 
-            <div className="pt-6 mt-6 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 onClick={() => {
                   setSelectedTier('STARTER');
@@ -541,7 +588,7 @@ export default function SubscriptionPage() {
                 <span>
                   {isPaid && currentTier === 'STARTER'
                     ? 'Current Active Tier'
-                    : `Upgrade to Starter (${starterPlan.currencySymbol}${starterPlan.price}/mo)`}
+                    : `Upgrade (${starterPlan.currencySymbol}${starterPlan.price.toLocaleString()}/mo)`}
                 </span>
               </button>
             </div>
@@ -551,7 +598,7 @@ export default function SubscriptionPage() {
           <AliveListCard
             index={1}
             hoverLift={-5}
-            className={`p-6 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
+            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
               selectedTier === 'PRO'
                 ? 'border-violet-500 bg-white dark:bg-zinc-900 shadow-2xl shadow-violet-500/15 ring-2 ring-violet-500/20'
                 : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
@@ -586,23 +633,27 @@ export default function SubscriptionPage() {
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Engineered for high-volume advertisers requiring multi-ad network cloaking.
+                  Engineered for performance buyers running multi-ad network funnels.
                 </p>
               </div>
 
               {/* Quota highlight */}
-              <div className="p-3 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-5">
-                <span className="text-xs font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5" />
-                  4 Smart Links · 4 Forms · 4 Websites
+              <div className="p-2.5 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-4">
+                <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  3 Links · 3 Forms · 3 Websites · 3 Creative
                 </span>
               </div>
 
               {/* Features */}
-              <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400">
+              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 4 Smart Links, 4 Forms & 4 Websites</span>
+                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 3 of Every Core Module</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                  <span>Full Forensic Analytics &amp; Live Logs</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
@@ -610,24 +661,16 @@ export default function SubscriptionPage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>Meta, Google & TikTok AdBot Cloaker</span>
+                  <span>Subpath Reverse Proxy &amp; Meta CAPI</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>Subpath Media & Live Asset Proxy</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>Automated Traffic Ramp-Up Warmer</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>4 Custom Domain Allocations</span>
+                  <span>3 Custom Domain Allocations</span>
                 </li>
               </ul>
             </div>
 
-            <div className="pt-6 mt-6 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 onClick={() => {
                   setSelectedTier('PRO');
@@ -644,7 +687,7 @@ export default function SubscriptionPage() {
                 <span>
                   {isPaid && currentTier === 'PRO'
                     ? 'Current Active Tier'
-                    : `Upgrade to Pro (${proPlan.currencySymbol}${proPlan.price}/mo)`}
+                    : `Upgrade (${proPlan.currencySymbol}${proPlan.price.toLocaleString()}/mo)`}
                 </span>
               </button>
             </div>
@@ -654,7 +697,7 @@ export default function SubscriptionPage() {
           <AliveListCard
             index={2}
             hoverLift={-4}
-            className={`p-6 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
+            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
               selectedTier === 'ENTERPRISE'
                 ? 'border-purple-600 bg-white dark:bg-zinc-900 shadow-xl shadow-purple-500/10'
                 : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
@@ -685,39 +728,35 @@ export default function SubscriptionPage() {
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Full sovereign allocation with 10 smart links, dedicated RAM blacklists and safe pages.
+                  Full agency allocation with 11 funnels, Tor RAM sets &amp; team RBAC.
                 </p>
               </div>
 
               {/* Quota highlight */}
-              <div className="p-3 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/50 dark:border-purple-800/40 mb-5">
-                <span className="text-xs font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  10 Smart Links · 10 Forms · 10 Websites
+              <div className="p-2.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/50 dark:border-purple-800/40 mb-4">
+                <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  11 Links · 11 Forms · 11 Websites · 11 Creative
                 </span>
               </div>
 
               {/* Features */}
-              <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400">
+              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 10 Smart Links, 10 Forms & 10 Websites</span>
+                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 11 of Every Core Module</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>Sub-Millisecond Zero-DB Tor RAM Sets</span>
+                  <span>Zero-DB Tor RAM &amp; Spy-Tool Shields</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>Full Spy-Tool & Competitor Shields</span>
+                  <span>11 Custom Domains &amp; Safe Pages</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>10 Custom Domain Allocations</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>AI White Page Builder Integration</span>
+                  <span>Team RBAC, Scoped API Keys &amp; Health Monitor</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
@@ -726,7 +765,7 @@ export default function SubscriptionPage() {
               </ul>
             </div>
 
-            <div className="pt-6 mt-6 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 onClick={() => {
                   setSelectedTier('ENTERPRISE');
@@ -743,7 +782,106 @@ export default function SubscriptionPage() {
                 <span>
                   {isPaid && currentTier === 'ENTERPRISE'
                     ? 'Current Active Tier'
-                    : `Upgrade to Enterprise (${enterprisePlan.currencySymbol}${enterprisePlan.price}/mo)`}
+                    : `Upgrade (${enterprisePlan.currencySymbol}${enterprisePlan.price.toLocaleString()}/mo)`}
+                </span>
+              </button>
+            </div>
+          </AliveListCard>
+
+          {/* LIFETIME TIER */}
+          <AliveListCard
+            index={3}
+            hoverLift={-5}
+            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
+              selectedTier === 'LIFETIME'
+                ? 'border-amber-500 bg-white dark:bg-zinc-900 shadow-2xl shadow-amber-500/15 ring-2 ring-amber-500/20'
+                : 'border-amber-200/80 dark:border-amber-500/30 bg-gradient-to-b from-amber-50/40 to-white dark:from-amber-950/15 dark:to-zinc-950/80 hover:border-amber-400 dark:hover:border-amber-500/50 hover:shadow-lg'
+            }`}
+          >
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-[9px] uppercase tracking-wider shadow-md whitespace-nowrap">
+              One-Time Lifetime
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
+                  Lifetime Sovereign
+                </span>
+                {isPaid && currentTier === 'LIFETIME' && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
+                    Active License
+                  </span>
+                )}
+              </div>
+
+              <div className="mb-4">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
+                    {lifetimePlan.currencySymbol}{lifetimePlan.price.toLocaleString()}
+                  </span>
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold"> / lifetime</span>
+                  {lifetimePlan.currency !== 'USD' && (
+                    <span className="text-[11px] font-medium text-zinc-400 ml-1">
+                      (≈ ${lifetimePlan.basePriceUsd?.toLocaleString()} USD)
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                  Pay once, own 33 slots across all modules permanently with zero renewals.
+                </p>
+              </div>
+
+              {/* Quota highlight */}
+              <div className="p-2.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/40 mb-4">
+                <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  33 Links · 33 Forms · 33 Websites · 33 Creative
+                </span>
+              </div>
+
+              {/* Features */}
+              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+                <li className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="font-semibold text-zinc-900 dark:text-white">33 of Every Core Module Forever</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>One-Time Payment · Zero Monthly Fees</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>33 Custom Domains &amp; Hosted Safe Pages</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>Full Forensic Telemetry, CAPI &amp; API Access</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>VIP Priority Support &amp; All Future Updates</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
+              <button
+                onClick={() => {
+                  setSelectedTier('LIFETIME');
+                  handleSubscribe('LIFETIME');
+                }}
+                disabled={initiatingPay || (isPaid && currentTier === 'LIFETIME')}
+                className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                  isPaid && currentTier === 'LIFETIME'
+                    ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-md shadow-amber-500/25 active:scale-95'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {isPaid && currentTier === 'LIFETIME'
+                    ? 'Lifetime License Active'
+                    : `Unlock Lifetime (${lifetimePlan.currencySymbol}${lifetimePlan.price.toLocaleString()})`}
                 </span>
               </button>
             </div>

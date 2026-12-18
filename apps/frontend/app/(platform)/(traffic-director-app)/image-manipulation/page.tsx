@@ -23,6 +23,7 @@ import {
 import { CREATIVE_CLOAKING_COMING_SOON } from '@/lib/feature-flags';
 import WebsiteBuilderComingSoon from '@/components/shared/WebsiteBuilderComingSoon';
 import CustomSelect from '@/components/ui/CustomSelect';
+import { useSubscription } from '@/lib/useSubscription';
 
 interface FrameItem {
   id: string;
@@ -58,6 +59,13 @@ export default function ImageManipulationHubPage() {
 
 function ImageManipulationHubContent() {
   const router = useRouter();
+  const {
+    maxImageFrames,
+    isUnlimited,
+    isTrialExpired,
+    canCreateMoreImageFrames,
+    refresh: refreshSub,
+  } = useSubscription();
   const [frames, setFrames] = useState<FrameItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -129,11 +137,18 @@ function ImageManipulationHubContent() {
       setPreviewDataUrl('');
       setDrawerOpen(false);
       await fetchFrames();
+      refreshSub();
       if (created?.frame?.id) {
         router.push(`/image-manipulation/studio?id=${encodeURIComponent(created.frame.id)}`);
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to create frame');
+      if (err.response?.data?.code === 'SUBSCRIPTION_REQUIRED') {
+        toast.error(err.response?.data?.error || 'Upgrade your subscription to create more Creative Cloaking frames.');
+        setDrawerOpen(false);
+        router.push('/traffic-director/subscription');
+      } else {
+        toast.error(err.response?.data?.error || 'Failed to create frame');
+      }
     } finally {
       setCreating(false);
     }
@@ -228,7 +243,20 @@ function ImageManipulationHubContent() {
 
         <button
           type="button"
-          onClick={() => setDrawerOpen(true)}
+          onClick={() => {
+            const quotaLimit = isUnlimited ? 999999 : (maxImageFrames ?? 1);
+            if (isTrialExpired) {
+              toast.error('Your 7-day free trial has expired. Upgrade your subscription to create new frames.');
+              router.push('/traffic-director/subscription');
+              return;
+            }
+            if ((!isUnlimited && frames.length >= quotaLimit) || !canCreateMoreImageFrames) {
+              toast.error(`Creative Cloaking quota reached (${frames.length}/${isUnlimited ? '∞' : quotaLimit}). Upgrade your plan to add more.`);
+              router.push('/traffic-director/subscription');
+              return;
+            }
+            setDrawerOpen(true);
+          }}
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition shadow-sm cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
@@ -240,7 +268,7 @@ function ImageManipulationHubContent() {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-950 dark:text-white">
-            Your Image Frames ({frames.length})
+            Your Image Frames ({frames.length}{isUnlimited ? '' : ` / ${maxImageFrames ?? 1}`})
           </h2>
         </div>
 

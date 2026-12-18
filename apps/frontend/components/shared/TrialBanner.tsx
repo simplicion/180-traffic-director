@@ -24,8 +24,8 @@ export function TrialBanner() {
     return null;
   }
 
-  // If user has paid active plan (STARTER, PRO, ENTERPRISE), don't show trial/expired banner
-  if (isSubscriptionActive && (planTier === 'STARTER' || planTier === 'PRO' || planTier === 'ENTERPRISE')) {
+  // If user has paid active plan (STARTER, PRO, ENTERPRISE, LIFETIME), don't show trial/expired banner
+  if (isSubscriptionActive && (planTier === 'STARTER' || planTier === 'PRO' || planTier === 'ENTERPRISE' || planTier === 'LIFETIME')) {
     return null;
   }
 
@@ -82,14 +82,14 @@ export function TrialBanner() {
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             </span>
             <span>
-              <strong>7-Day Free Trial Active:</strong> You have <strong>{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'}</strong> remaining — includes <strong>1 Smart Link, 1 Form, and 1 Website</strong> free for 7 days.
+              <strong>7-Day Free Trial Active:</strong> You have <strong>{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'}</strong> remaining — includes <strong>1 Smart Link, 1 Form, 1 Website &amp; 1 Creative Cloaking</strong> free for 7 days.
             </span>
           </div>
           <Link
             href="/traffic-director/subscription"
             className="group inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white border border-white/30 font-semibold text-xs active:scale-95 transition shrink-0"
           >
-            <span>View Plans ($50, $100, $300)</span>
+            <span>View Plans ($24, $35, $119, $1,199)</span>
             <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
           </Link>
         </div>

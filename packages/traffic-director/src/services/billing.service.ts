@@ -11,7 +11,7 @@ function getCorePrisma(): any {
   }
 }
 
-export type TrafficDirectorTier = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+export type TrafficDirectorTier = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME';
 
 export interface PlanDefinition {
   tier: TrafficDirectorTier;
@@ -22,6 +22,7 @@ export interface PlanDefinition {
   maxLinks: number;
   maxForms: number;
   maxWebsites: number;
+  maxImageFrames: number;
   features: string[];
   basePriceUsd?: number;
   currencySymbol?: string;
@@ -90,70 +91,90 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
     maxLinks: 1,
     maxForms: 1,
     maxWebsites: 1,
+    maxImageFrames: 1,
     features: [
       '7-Day Full Platform Trial (All Apps Included)',
       '1 Active Smart Link',
       '1 180 Form & Headless Capture Endpoint',
       '1 Marketing Website (Website Builder)',
+      '1 Creative Cloaking Image Frame',
       'Zero-Latency Anycast Routing & Basic Shields',
     ],
   },
   STARTER: {
     tier: 'STARTER',
     name: 'Starter Edge',
-    price: 50,
+    price: 24,
     currency: 'USD',
     interval: 'monthly',
-    maxLinks: 2,
-    maxForms: 2,
-    maxWebsites: 2,
+    maxLinks: 1,
+    maxForms: 1,
+    maxWebsites: 1,
+    maxImageFrames: 1,
     features: [
-      'Up to 2 Active Smart Links',
-      'Up to 2 180 Forms & Lead Endpoints',
-      'Up to 2 Published Websites',
+      '1 Active Smart Link',
+      '1 180 Form & Headless Lead Endpoint',
+      '1 Published Website (Website Builder)',
+      '1 Creative Cloaking Image Frame',
       'Zero-Latency Anycast Routing',
       'Official Tor Exit Node Blacklist & Bot Shields',
-      'Live Traffic Analytics & Logs',
     ],
   },
   PRO: {
     tier: 'PRO',
     name: 'Pro Armor',
-    price: 100,
+    price: 35,
     currency: 'USD',
     interval: 'monthly',
-    maxLinks: 4,
-    maxForms: 4,
-    maxWebsites: 4,
+    maxLinks: 3,
+    maxForms: 3,
+    maxWebsites: 3,
+    maxImageFrames: 3,
     features: [
-      'Up to 4 Active Smart Links',
-      'Up to 4 180 Forms & Headless Endpoints',
-      'Up to 4 Published Websites',
+      'Up to 3 Active Smart Links',
+      'Up to 3 180 Forms & Headless Endpoints',
+      'Up to 3 Published Websites',
+      'Up to 3 Creative Cloaking Image Frames',
       'Dynamic Client-Side Shield Injection',
-      'Meta, Google & TikTok AdBot Cloaking',
-      'Subpath Media Proxy & Automated Ramp-Up Warmer',
-      '4 Custom Domain Allocations',
-      'Advanced Geo & Device Telemetry',
+      'Full Forensic Telemetry, CAPI & Custom Domains (3)',
     ],
   },
   ENTERPRISE: {
     tier: 'ENTERPRISE',
     name: 'Enterprise Sovereign',
-    price: 300,
+    price: 119,
     currency: 'USD',
     interval: 'monthly',
-    maxLinks: 10,
-    maxForms: 10,
-    maxWebsites: 10,
+    maxLinks: 11,
+    maxForms: 11,
+    maxWebsites: 11,
+    maxImageFrames: 11,
     features: [
-      'Up to 10 Active Smart Links, 10 Forms & 10 Websites',
+      'Up to 11 Active Smart Links, 11 Forms & 11 Websites',
+      'Up to 11 Creative Cloaking Image Frames',
       'Sub-Millisecond Zero-Database Tor RAM Sets',
       'Comprehensive Spy-Tool & Competitor Shields',
-      'Sovereign Dedicated Edge Shield Generation',
-      'Up to 10 Custom Domains & Safe Pages',
-      'Full Website Builder & Lead Capture Suite',
-      '24/7 Dedicated Account Operations Support',
-      'Real-Time Live Edge Telemetry Stream',
+      'Up to 11 Custom Domains & Safe Pages',
+      'Real-Time Live Edge Telemetry & Team RBAC',
+    ],
+  },
+  LIFETIME: {
+    tier: 'LIFETIME',
+    name: 'Lifetime Sovereign',
+    price: 1199,
+    currency: 'USD',
+    interval: 'lifetime',
+    maxLinks: 33,
+    maxForms: 33,
+    maxWebsites: 33,
+    maxImageFrames: 33,
+    features: [
+      'One-Time Payment — Never Pay Monthly Again',
+      '33 Active Smart Links, 33 Forms & 33 Websites',
+      '33 Creative Cloaking Image Frames for Lifetime',
+      '33 Custom Domains, Safe Pages & CAPI Pipelines',
+      'Full Enterprise Forensic Analytics & API Access',
+      'Priority Dedicated Edge Operations Support',
     ],
   },
 };
@@ -199,6 +220,8 @@ export class TrafficDirectorBillingService {
 
           if (meta.tier) {
             tier = String(meta.tier).toUpperCase() as TrafficDirectorTier;
+          } else if (p.planCode.includes('lifetime')) {
+            tier = 'LIFETIME';
           } else if (p.planCode.includes('enterprise')) {
             tier = 'ENTERPRISE';
           } else if (p.planCode.includes('pro')) {
@@ -217,17 +240,18 @@ export class TrafficDirectorBillingService {
 
           const maxLinks = typeof meta.maxLinks === 'number'
             ? meta.maxLinks
-            : (tier === 'ENTERPRISE' ? 10 : tier === 'PRO' ? 4 : tier === 'FREE' ? 1 : 2);
+            : (tier === 'LIFETIME' ? 33 : tier === 'ENTERPRISE' ? 11 : tier === 'PRO' ? 3 : 1);
 
           resolved[tier] = {
             tier,
             name: p.name || DEFAULT_TRAFFIC_DIRECTOR_PLANS[tier].name,
             price: p.amount,
             currency: p.currency || 'USD',
-            interval: p.interval || 'monthly',
+            interval: p.interval || (tier === 'LIFETIME' ? 'lifetime' : 'monthly'),
             maxLinks,
             maxForms: typeof meta.maxForms === 'number' ? meta.maxForms : maxLinks,
             maxWebsites: typeof meta.maxWebsites === 'number' ? meta.maxWebsites : maxLinks,
+            maxImageFrames: typeof meta.maxImageFrames === 'number' ? meta.maxImageFrames : maxLinks,
             features: rawFeatures.map((f: any) => (typeof f === 'object' && f ? f.text : String(f))),
           };
         }
@@ -555,7 +579,12 @@ export class TrafficDirectorBillingService {
         if (capturedSession && capturedSession.completedAt) {
           const completedTime = new Date(capturedSession.completedAt).getTime();
           const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-          if (Date.now() - completedTime < thirtyDaysMs) {
+          const sessMeta = (capturedSession.metadata as any) || {};
+          const isLifetimeSess =
+            String(sessMeta.planTier || '').toUpperCase() === 'LIFETIME' ||
+            String(sessMeta.planCode || '').toLowerCase().includes('lifetime') ||
+            String(capturedSession.title || '').toLowerCase().includes('lifetime');
+          if (isLifetimeSess || Date.now() - completedTime < thirtyDaysMs) {
             sub = await this.activateSubscriptionFromSessionRecord(userId, capturedSession);
             isTrialing = false;
             isTrialExpired = false;
@@ -568,17 +597,19 @@ export class TrafficDirectorBillingService {
 
     const isSubscriptionActive = sub.status === 'ACTIVE' || (sub.status === 'TRIALING' && !isTrialExpired);
 
-    const [currentLinksCount, activeLinksCount, currentFormsCount, currentWebsitesCount] = await Promise.all([
+    const [currentLinksCount, activeLinksCount, currentFormsCount, currentWebsitesCount, currentImageFramesCount] = await Promise.all([
       (db as any).trafficLink.count({ where: { userId } }),
       (db as any).trafficLink.count({ where: { userId, isActive: true } }),
       (db as any).form?.count ? (db as any).form.count({ where: { userId } }).catch(() => 0) : Promise.resolve(0),
       (db as any).website?.count ? (db as any).website.count({ where: { userId } }).catch(() => 0) : Promise.resolve(0),
+      (db as any).imageFrame?.count ? (db as any).imageFrame.count({ where: { userId } }).catch(() => 0) : Promise.resolve(0),
     ]);
 
     const planTier = (sub.planTier?.toUpperCase() as TrafficDirectorTier) || 'FREE';
     const dynamicPlans = await this.getPlans();
     const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
-    // Free 7-day trial accounts get 1 Smart Link, 1 Form, and 1 Website. Paid tiers apply the same limit across all three.
+    const isLifetime = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
+    // Free 7-day trial & Starter accounts get 1 each. Pro gets 3, Enterprise gets 11, Lifetime gets 33.
     const maxLinks =
       planTier === 'FREE'
         ? 1
@@ -587,6 +618,7 @@ export class TrafficDirectorBillingService {
         : Math.max(sub.maxLinks !== undefined ? sub.maxLinks : 0, planMeta.maxLinks);
     const maxForms = maxLinks;
     const maxWebsites = maxLinks;
+    const maxImageFrames = maxLinks;
 
     const isUnlimited = maxLinks === -1;
     // Guard against division-by-zero (max <= 0 from a misconfigured plan) which would yield NaN/Infinity.
@@ -595,14 +627,16 @@ export class TrafficDirectorBillingService {
     const quotaUsedPercent = isUnlimited ? 0 : usedPercent(currentLinksCount, maxLinks);
     const formsQuotaUsedPercent = isUnlimited ? 0 : usedPercent(currentFormsCount, maxForms);
     const websitesQuotaUsedPercent = isUnlimited ? 0 : usedPercent(currentWebsitesCount, maxWebsites);
+    const imageFramesQuotaUsedPercent = isUnlimited ? 0 : usedPercent(currentImageFramesCount, maxImageFrames);
 
     // canCreateMore*: active subscription or unexpired 7-day trial AND quota available
     const canCreateMoreLinks = isSubscriptionActive && (isUnlimited || currentLinksCount < maxLinks);
     const canCreateMoreForms = isSubscriptionActive && (isUnlimited || currentFormsCount < maxForms);
     const canCreateMoreWebsites = isSubscriptionActive && (isUnlimited || currentWebsitesCount < maxWebsites);
+    const canCreateMoreImageFrames = isSubscriptionActive && (isUnlimited || currentImageFramesCount < maxImageFrames);
 
-    // Advanced analytics unlocked only for PRO and ENTERPRISE when subscription is active
-    const hasAdvancedAnalytics = isSubscriptionActive && (planTier === 'PRO' || planTier === 'ENTERPRISE');
+    // Advanced analytics unlocked for PRO, ENTERPRISE, and LIFETIME when subscription is active
+    const hasAdvancedAnalytics = isSubscriptionActive && (planTier === 'PRO' || planTier === 'ENTERPRISE' || planTier === 'LIFETIME');
 
     const availablePlans = Object.values(dynamicPlans)
       .filter((p) => p.tier !== 'FREE')
@@ -626,6 +660,8 @@ export class TrafficDirectorBillingService {
         planTier,
         planName: planMeta.name,
         price: planMeta.price,
+        interval: planMeta.interval,
+        isLifetime,
         currency: sub.currency || currency,
         currencySymbol: symbol,
         status: sub.status,
@@ -640,23 +676,27 @@ export class TrafficDirectorBillingService {
         isTrialExpired,
         isSubscriptionActive,
         currentPeriodStart: sub.currentPeriodStart,
-        currentPeriodEnd: sub.currentPeriodEnd,
-        nextBillingDate: sub.nextBillingDate,
-        autoRenew: sub.autoRenew,
+        currentPeriodEnd: isLifetime ? null : sub.currentPeriodEnd,
+        nextBillingDate: isLifetime ? null : sub.nextBillingDate,
+        autoRenew: isLifetime ? false : sub.autoRenew,
         maxLinks,
         maxForms,
         maxWebsites,
+        maxImageFrames,
         isUnlimited,
         currentLinksCount,
         activeLinksCount,
         currentFormsCount,
         currentWebsitesCount,
+        currentImageFramesCount,
         quotaUsedPercent,
         formsQuotaUsedPercent,
         websitesQuotaUsedPercent,
+        imageFramesQuotaUsedPercent,
         canCreateMoreLinks,
         canCreateMoreForms,
         canCreateMoreWebsites,
+        canCreateMoreImageFrames,
         hasAdvancedAnalytics,
         cloakingEnabled: isSubscriptionActive,
       },
@@ -695,7 +735,7 @@ export class TrafficDirectorBillingService {
     if (!sub.canCreateMoreLinks) {
       if (sub.planTier === 'FREE') {
         throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free accounts can create only 1 Smart Link free of cost (${sub.currentLinksCount}/${sub.maxLinks} used). Upgrade to Starter ($50/mo), Pro ($100/mo), or Enterprise ($300/mo) to create more links.`
+          `SUBSCRIPTION_REQUIRED: Free accounts can create only 1 Smart Link (${sub.currentLinksCount}/${sub.maxLinks} used). Upgrade to Starter ($24/mo), Pro ($35/mo), Enterprise ($119/mo), or Lifetime ($1,199) to expand your quota.`
         );
       }
       throw new Error(
@@ -730,7 +770,7 @@ export class TrafficDirectorBillingService {
     if (!sub.canCreateMoreForms) {
       if (sub.planTier === 'FREE') {
         throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Form (${sub.currentFormsCount}/${sub.maxForms} used). Upgrade to Starter (2), Pro (4), or Enterprise (10) to create more forms.`
+          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Form (${sub.currentFormsCount}/${sub.maxForms} used). Upgrade to Pro ($35/mo for 3), Enterprise ($119/mo for 11), or Lifetime ($1,199 for 33) to create more forms.`
         );
       }
       throw new Error(
@@ -765,11 +805,46 @@ export class TrafficDirectorBillingService {
     if (!sub.canCreateMoreWebsites) {
       if (sub.planTier === 'FREE') {
         throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Website (${sub.currentWebsitesCount}/${sub.maxWebsites} used). Upgrade to Starter (2), Pro (4), or Enterprise (10) to create more websites.`
+          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Website (${sub.currentWebsitesCount}/${sub.maxWebsites} used). Upgrade to Pro ($35/mo for 3), Enterprise ($119/mo for 11), or Lifetime ($1,199 for 33) to create more websites.`
         );
       }
       throw new Error(
         `SUBSCRIPTION_REQUIRED: Plan website limit reached: Your ${sub.planName || sub.planTier} plan allows a maximum of ${sub.maxWebsites} Websites (${sub.currentWebsitesCount}/${sub.maxWebsites} used). Please upgrade your plan to create more websites.`
+      );
+    }
+  }
+
+  /**
+   * Server-side gatekeeper for Creative Cloaking (Image Manipulation Frame) creation.
+   */
+  static async assertCanCreateImageFrame(userId: string): Promise<void> {
+    if (!userId) {
+      throw new Error('SUBSCRIPTION_REQUIRED: Authentication user context required.');
+    }
+
+    const billingStatus = await this.getSubscriptionStatus(userId);
+    const sub = billingStatus?.subscription;
+
+    if (!sub) {
+      throw new Error('SUBSCRIPTION_REQUIRED: Unable to verify billing account status.');
+    }
+
+    if (sub.isTrialExpired) {
+      throw new Error('SUBSCRIPTION_REQUIRED: Your 7-day free trial has expired. Upgrade your plan in Subscription to create new Creative Cloaking frames.');
+    }
+
+    if (!sub.isSubscriptionActive) {
+      throw new Error('SUBSCRIPTION_REQUIRED: An active subscription is required to create Creative Cloaking frames. Please select a plan in Subscription.');
+    }
+
+    if (!sub.canCreateMoreImageFrames) {
+      if (sub.planTier === 'FREE') {
+        throw new Error(
+          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Creative Cloaking frame (${sub.currentImageFramesCount}/${sub.maxImageFrames} used). Upgrade to Pro (3), Enterprise (11), or Lifetime (33) to create more frames.`
+        );
+      }
+      throw new Error(
+        `SUBSCRIPTION_REQUIRED: Plan Creative Cloaking limit reached: Your ${sub.planName || sub.planTier} plan allows a maximum of ${sub.maxImageFrames} Creative Cloaking frames (${sub.currentImageFramesCount}/${sub.maxImageFrames} used). Please upgrade your plan.`
       );
     }
   }
@@ -909,7 +984,9 @@ export class TrafficDirectorBillingService {
     const { clientId, clientSecret } = this.getClientCredentials();
     const payBaseUrl = this.get180PayBaseUrl();
 
-    // Call 180 Pay to create the subscription checkout session in localized currency
+    const isLifetimePlan = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
+
+    // Call 180 Pay to create the subscription / one-time checkout session in localized currency
     const payload = {
       clientId,
       clientSecret,
@@ -917,13 +994,16 @@ export class TrafficDirectorBillingService {
       amount: convertedAmount,
       currency: currency,
       title: `180 Traffic Director ${planMeta.name}`,
-      description: `Recurring monthly subscription for ${planMeta.maxLinks === -1 ? 'Unlimited' : planMeta.maxLinks} Smart Links and sovereign bot cloaking.`,
-      mode: 'subscription',
+      description: isLifetimePlan
+        ? `Lifetime access for ${planMeta.maxLinks} Smart Links, Forms, Websites & Creative Cloaking.`
+        : `Recurring monthly subscription for ${planMeta.maxLinks === -1 ? 'Unlimited' : planMeta.maxLinks} Smart Links, Forms, Websites & Creative Cloaking.`,
+      mode: isLifetimePlan ? 'payment' : 'subscription',
       returnUrl: returnUrl || (process.env.TRAFFIC_DIRECTOR_WEB_URL ? `${process.env.TRAFFIC_DIRECTOR_WEB_URL}/traffic-director/subscription?status=success` : '/traffic-director/subscription?status=success'),
       cancelUrl: cancelUrl || (process.env.TRAFFIC_DIRECTOR_WEB_URL ? `${process.env.TRAFFIC_DIRECTOR_WEB_URL}/traffic-director/subscription?status=cancelled` : '/traffic-director/subscription?status=cancelled'),
       metadata: {
         userId,
         planTier,
+        interval: planMeta.interval,
         couponCode: appliedCoupon,
         discountAmount,
         originalPriceUsd: planMeta.price,
@@ -933,6 +1013,7 @@ export class TrafficDirectorBillingService {
         convertedCurrency: currency,
         country,
         isTrafficDirectorSubscription: true,
+        isLifetime: isLifetimePlan,
       },
     };
 
@@ -947,28 +1028,24 @@ export class TrafficDirectorBillingService {
     let lastError: any = null;
 
     for (const url of candidateUrls) {
-      try {
-        sessionResponse = await axios.post(`${url}/api/v1/subscriptions/sessions`, payload, {
-          headers: { 'Content-Type': 'application/json' },
-          timeout: 5000,
-        });
-        if (sessionResponse?.data?.sessionId || sessionResponse?.data?.success) {
-          break;
-        }
-      } catch (apiErr: any) {
-        lastError = apiErr;
-        // Fallback to standard checkout sessions endpoint
+      const endpoints = isLifetimePlan
+        ? [`${url}/api/v1/checkout/sessions`, `${url}/api/v1/subscriptions/sessions`]
+        : [`${url}/api/v1/subscriptions/sessions`, `${url}/api/v1/checkout/sessions`];
+      for (const endpoint of endpoints) {
         try {
-          sessionResponse = await axios.post(`${url}/api/v1/checkout/sessions`, payload, {
+          sessionResponse = await axios.post(endpoint, payload, {
             headers: { 'Content-Type': 'application/json' },
             timeout: 5000,
           });
           if (sessionResponse?.data?.sessionId || sessionResponse?.data?.success) {
             break;
           }
-        } catch (fallbackErr: any) {
-          lastError = fallbackErr;
+        } catch (apiErr: any) {
+          lastError = apiErr;
         }
+      }
+      if (sessionResponse?.data?.sessionId || sessionResponse?.data?.success) {
+        break;
       }
     }
 
@@ -1028,9 +1105,12 @@ export class TrafficDirectorBillingService {
       planTier = String(rawTier).toUpperCase() as TrafficDirectorTier;
     } else if (rawCode) {
       const codeLower = String(rawCode).toLowerCase();
-      if (codeLower.includes('enterprise')) planTier = 'ENTERPRISE';
+      if (codeLower.includes('lifetime')) planTier = 'LIFETIME';
+      else if (codeLower.includes('enterprise')) planTier = 'ENTERPRISE';
       else if (codeLower.includes('pro')) planTier = 'PRO';
       else if (codeLower.includes('starter')) planTier = 'STARTER';
+    } else if (session.title?.toLowerCase().includes('lifetime')) {
+      planTier = 'LIFETIME';
     } else if (session.title?.toLowerCase().includes('enterprise')) {
       planTier = 'ENTERPRISE';
     } else if (session.title?.toLowerCase().includes('pro')) {
@@ -1045,9 +1125,10 @@ export class TrafficDirectorBillingService {
 
     const dynamicPlans = await this.getPlans();
     const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
+    const isLifetime = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
 
     const startDate = session.completedAt ? new Date(session.completedAt) : new Date();
-    const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const endDate = isLifetime ? null : new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
     const nextBilling = endDate;
 
     const updateFields = {
@@ -1062,7 +1143,7 @@ export class TrafficDirectorBillingService {
       currentPeriodStart: startDate,
       currentPeriodEnd: endDate,
       nextBillingDate: nextBilling,
-      autoRenew: true,
+      autoRenew: !isLifetime,
     };
 
     const createFields = {
@@ -1101,12 +1182,15 @@ export class TrafficDirectorBillingService {
     if (!session) {
       if (sessionId.startsWith('dev_sub_')) {
         let devTier: TrafficDirectorTier = 'PRO';
-        if (sessionId.includes('_starter_')) devTier = 'STARTER';
+        if (sessionId.includes('_lifetime_')) devTier = 'LIFETIME';
+        else if (sessionId.includes('_starter_')) devTier = 'STARTER';
         else if (sessionId.includes('_enterprise_')) devTier = 'ENTERPRISE';
         else if (sessionId.includes('_pro_')) devTier = 'PRO';
 
         const dynamicPlans = await this.getPlans();
-        const tierPrice = dynamicPlans[devTier]?.price || (devTier === 'ENTERPRISE' ? 300 : devTier === 'STARTER' ? 50 : 100);
+        const tierPrice =
+          dynamicPlans[devTier]?.price ||
+          (devTier === 'LIFETIME' ? 1199 : devTier === 'ENTERPRISE' ? 119 : devTier === 'STARTER' ? 24 : 35);
 
         const updatedRecord = await this.activateSubscriptionFromSessionRecord(userId, {
           id: sessionId,
@@ -1236,9 +1320,12 @@ export class TrafficDirectorBillingService {
         planTier = String(rawTier).toUpperCase() as TrafficDirectorTier;
       } else if (rawCode) {
         const codeLower = String(rawCode).toLowerCase();
-        if (codeLower.includes('enterprise')) planTier = 'ENTERPRISE';
+        if (codeLower.includes('lifetime')) planTier = 'LIFETIME';
+        else if (codeLower.includes('enterprise')) planTier = 'ENTERPRISE';
         else if (codeLower.includes('pro')) planTier = 'PRO';
         else if (codeLower.includes('starter')) planTier = 'STARTER';
+      } else if (data.title?.toLowerCase().includes('lifetime')) {
+        planTier = 'LIFETIME';
       } else if (data.title?.toLowerCase().includes('enterprise')) {
         planTier = 'ENTERPRISE';
       } else if (data.title?.toLowerCase().includes('pro')) {
@@ -1249,16 +1336,19 @@ export class TrafficDirectorBillingService {
 
       const dynamicPlans = await this.getPlans();
       const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
+      const isLifetime = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
 
       const startDate = data.currentPeriodStart
         ? new Date(data.currentPeriodStart)
         : data.timestamp
         ? new Date(data.timestamp)
         : new Date();
-      const endDate = data.currentPeriodEnd
+      const endDate = isLifetime
+        ? null
+        : data.currentPeriodEnd
         ? new Date(data.currentPeriodEnd)
         : new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-      const nextBilling = data.nextBillingDate ? new Date(data.nextBillingDate) : endDate;
+      const nextBilling = isLifetime ? null : (data.nextBillingDate ? new Date(data.nextBillingDate) : endDate);
 
       const updateFields = {
         planTier,
@@ -1272,7 +1362,7 @@ export class TrafficDirectorBillingService {
         currentPeriodStart: startDate,
         currentPeriodEnd: endDate,
         nextBillingDate: nextBilling,
-        autoRenew: true,
+        autoRenew: !isLifetime,
       };
 
       const createFields = {
