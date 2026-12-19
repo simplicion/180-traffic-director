@@ -94,8 +94,8 @@ jobs:
           pnpm exec tsc --noEmit -p apps/backend/tsconfig.json
           pnpm exec tsc --noEmit -p apps/frontend/tsconfig.json
 
-          pnpm --filter @workspace/traffic-director exec tsx ../../packages/domains/advertising/tests/website-default-config.test.ts
-          pnpm --filter @workspace/image-manipulation exec tsx scripts/test_image_engine_and_security.ts
+          apps/backend/node_modules/.bin/tsx packages/domains/advertising/tests/website-default-config.test.ts
+          apps/backend/node_modules/.bin/tsx packages/image-manipulation/scripts/test_image_engine_and_security.ts
 
           for s in \
             packages/traffic-director/scripts/tests/test_14_custom_domain_centralized_manager.ts \
