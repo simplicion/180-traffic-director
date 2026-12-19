@@ -422,12 +422,63 @@ jobs:
                 { name: adminHost }
               );
               console.log(
-                `Pages custom domain bind ${adminHost} -> ${adminProject}: success=${pagesDomainRes?.success}`
+                `Pages custom domain bind ${adminHost} -> ${adminProject}: success=${pagesDomainRes?.success}`,
+                pagesDomainRes?.errors?.length ? JSON.stringify(pagesDomainRes.errors) : ''
               );
+
+              const pagesDomainInfo = await cfRequest(
+                `/accounts/${accountId}/pages/projects/${adminProject}/domains/${adminHost}`
+              );
+              const pd = pagesDomainInfo?.result || {};
+              console.log('Pages domain status:', JSON.stringify({
+                name: pd.name,
+                status: pd.status,
+                verification_data: pd.verification_data,
+                validation_data: pd.validation_data,
+                certificate_authority: pd.certificate_authority,
+              }));
+
+              // Trigger validation retry if still pending
+              if (pd.status && pd.status !== 'active') {
+                const retryRes = await cfRequest(
+                  `/accounts/${accountId}/pages/projects/${adminProject}/domains/${adminHost}`,
+                  'PATCH',
+                  {}
+                );
+                console.log('Pages domain PATCH validation retry:', JSON.stringify({
+                  success: retryRes?.success,
+                  status: retryRes?.result?.status,
+                  validation_data: retryRes?.result?.validation_data,
+                  errors: retryRes?.errors,
+                }));
+              }
+
+              // If TXT validation record is required by Cloudflare Pages, upsert it automatically
+              const txtName = pd.validation_data?.txt_name || pd.verification_data?.txt_name;
+              const txtVal = pd.validation_data?.txt_value || pd.verification_data?.txt_value;
+              if (txtName && txtVal) {
+                const existingTxt = await cfRequest(`/zones/${zoneId}/dns_records?type=TXT&name=${encodeURIComponent(txtName)}`);
+                const firstTxt = (existingTxt.result || [])[0];
+                const txtPayload = { type: 'TXT', name: txtName, content: txtVal, ttl: 1 };
+                if (firstTxt) {
+                  await cfRequest(`/zones/${zoneId}/dns_records/${firstTxt.id}`, 'PUT', txtPayload);
+                } else {
+                  await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', txtPayload);
+                }
+                console.log(`Upserted validation TXT record for ${txtName}`);
+              }
             }
 
             const adminDnsRes = await cfRequest(`/zones/${zoneId}/dns_records?name=${adminHost}`);
-            const existingAdmin = (adminDnsRes.result || [])[0];
+            const allAdminRecords = adminDnsRes.result || [];
+            console.log(`All DNS records for ${adminHost}:`, JSON.stringify(allAdminRecords.map(r => ({
+              id: r.id,
+              type: r.type,
+              name: r.name,
+              content: r.content,
+              proxied: r.proxied,
+            }))));
+
             const adminPayload = {
               type: 'CNAME',
               name: adminHost,
@@ -436,17 +487,52 @@ jobs:
               ttl: 1
             };
 
-            if (existingAdmin) {
-              if (existingAdmin.type === 'CNAME' && existingAdmin.content === adminPagesTarget && existingAdmin.proxied === true) {
-                console.log(`${adminHost} already points to ${adminPagesTarget}.`);
-              } else {
-                const updAdmin = await cfRequest(`/zones/${zoneId}/dns_records/${existingAdmin.id}`, 'PUT', adminPayload);
-                console.log(`Updated ${adminHost} -> ${adminPagesTarget}: success=${updAdmin?.success}`);
+            let keptPrimaryCname = false;
+            for (const rec of allAdminRecords) {
+              if (!keptPrimaryCname && rec.type === 'CNAME') {
+                keptPrimaryCname = true;
+                if (rec.content === adminPagesTarget && rec.proxied === true) {
+                  console.log(`${adminHost} already points to ${adminPagesTarget} (proxied).`);
+                } else {
+                  const updAdmin = await cfRequest(`/zones/${zoneId}/dns_records/${rec.id}`, 'PUT', adminPayload);
+                  console.log(`Updated ${adminHost} -> ${adminPagesTarget}: success=${updAdmin?.success}`);
+                }
+              } else if (rec.type === 'A' || rec.type === 'AAAA' || rec.type === 'CNAME') {
+                const delRes = await cfRequest(`/zones/${zoneId}/dns_records/${rec.id}`, 'DELETE');
+                console.log(`Deleted conflicting ${rec.type} record (${rec.content}) for ${adminHost}: success=${delRes?.success}`);
               }
-            } else {
+            }
+
+            if (!keptPrimaryCname) {
               const crtAdmin = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', adminPayload);
               console.log(`Created ${adminHost} -> ${adminPagesTarget}: success=${crtAdmin?.success}`);
             }
+
+            // Inspect wildcard DNS, Worker routes, Page Rules, Rulesets, and Custom Hostnames to catch any override routing to Render
+            const wildcardDns = await cfRequest(`/zones/${zoneId}/dns_records?name=${encodeURIComponent(`*.${rootDomain}`)}`);
+            console.log(`Wildcard DNS records:`, JSON.stringify((wildcardDns.result || []).map(r => ({
+              type: r.type, name: r.name, content: r.content, proxied: r.proxied
+            }))));
+
+            const workerRoutes = await cfRequest(`/zones/${zoneId}/workers/routes`);
+            console.log(`Worker routes:`, JSON.stringify((workerRoutes.result || []).map(r => ({
+              id: r.id, pattern: r.pattern, script: r.script
+            }))));
+
+            const pageRules = await cfRequest(`/zones/${zoneId}/pagerules`);
+            console.log(`Page rules:`, JSON.stringify((pageRules.result || []).map(r => ({
+              id: r.id, status: r.status, targets: r.targets, actions: (r.actions || []).map(a => a.id)
+            }))));
+
+            const rulesets = await cfRequest(`/zones/${zoneId}/rulesets`);
+            console.log(`Zone rulesets:`, JSON.stringify((rulesets.result || []).map(r => ({
+              id: r.id, name: r.name, phase: r.phase, kind: r.kind
+            }))));
+
+            const customHostnames = await cfRequest(`/zones/${zoneId}/custom_hostnames?hostname=${encodeURIComponent(adminHost)}`);
+            console.log(`Custom hostnames for ${adminHost}:`, JSON.stringify((customHostnames.result || []).map(r => ({
+              id: r.id, hostname: r.hostname, status: r.status, custom_origin_server: r.custom_origin_server
+            }))));
           }
 
           main().catch(err => {
