@@ -67,7 +67,6 @@ const routesConfig = {
     '/api/websites',
     '/api/websites/*',
     '/api/users',
-    '/api/public/frames/*',
     '/api/public/*',
     '/api/files/*',
     '/uploads/*',
