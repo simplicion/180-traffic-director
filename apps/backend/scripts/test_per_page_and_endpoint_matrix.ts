@@ -20,6 +20,8 @@ import { PublicRoutingController } from '../src/controllers/public-routing.contr
 
 process.env.TRAFFIC_DIRECTOR_SECRET_KEY =
   process.env.TRAFFIC_DIRECTOR_SECRET_KEY || 'phase7_matrix_test_secret_key_32chars';
+process.env.TRAFFIC_DIRECTOR_WEBHOOK_SECRET =
+  process.env.TRAFFIC_DIRECTOR_WEBHOOK_SECRET || 'phase7_matrix_test_webhook_secret_32chars';
 
 const db = prisma as any;
 
@@ -343,6 +345,7 @@ db.trafficDirectorSubscription = {
 
 db.form = { count: async () => 0 };
 db.website = { count: async () => 0 };
+db.imageFrame = { count: async () => 0 };
 db.trafficDirectorPaymentSession = { findFirst: async () => null };
 
 db.domainRegistry = {
