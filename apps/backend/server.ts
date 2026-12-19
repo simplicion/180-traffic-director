@@ -58,6 +58,19 @@ function isPlatformHostname(hostHeader: string): boolean {
   );
 }
 
+function resolveTargetDashboardUrl(req: express.Request): string {
+  const host = (req.headers['x-forwarded-host'] as string) || (req.headers.host as string) || '';
+  const cleanHost = host.toLowerCase().split(':')[0].trim();
+  if (cleanHost === 'admin.180trafficdirector.pro') {
+    const adminFallbackUrl = (
+      process.env.ADMIN_PORTAL_PREVIEW_URL || 'https://180-traffic-director-admin.pages.dev'
+    ).replace(/\/+$/, '');
+    return `${adminFallbackUrl}${req.path === '/' ? '' : req.path}`;
+  }
+  const webUrl = (process.env.TRAFFIC_DIRECTOR_WEB_URL || '').replace(/\/+$/, '');
+  return `${webUrl}/traffic-director/links`;
+}
+
 // Basic security headers
 app.use(helmet({
   contentSecurityPolicy: false,
@@ -118,8 +131,7 @@ app.get(['/', '/dashboard', '/links', '/traffic-director'], (req, res, next) => 
     return PublicRoutingController.handleRedirect(req, res);
   }
 
-  const webUrl = (process.env.TRAFFIC_DIRECTOR_WEB_URL || '').replace(/\/+$/, '');
-  const targetDashboard = `${webUrl}/traffic-director/links`;
+  const targetDashboard = resolveTargetDashboardUrl(req);
 
   // Return JSON if requested via format=json, Accept header, or curl/API client
   const acceptsHtml = req.accepts('html');
@@ -551,8 +563,7 @@ app.all('*', (req, res, next) => {
 
 // 404 Fallback for unmapped routes
 app.use((req, res) => {
-  const webUrl = (process.env.TRAFFIC_DIRECTOR_WEB_URL || '').replace(/\/+$/, '');
-  const targetDashboard = `${webUrl}/traffic-director/links`;
+  const targetDashboard = resolveTargetDashboardUrl(req);
 
   if (req.accepts('html')) {
     return res.status(404).send(`<!DOCTYPE html>

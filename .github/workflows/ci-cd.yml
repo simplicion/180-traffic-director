@@ -322,7 +322,7 @@ jobs:
   # ====================================================
   sync-cloudflare-dns:
     name: Synchronize Cloudflare DNS to Render Backend
-    needs: [deploy-backend-render]
+    needs: [deploy-backend-render, deploy-admin-cloudflare]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -332,13 +332,16 @@ jobs:
           CF_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           RENDER_SERVICE_HOST: ${{ vars.RENDER_SERVICE_HOST }}
+          ADMIN_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_ADMIN_PROJECT }}
         run: |
           node << 'EOF'
           const https = require('https');
 
           const authKey = (process.env.CF_KEY || '').trim();
           const authEmail = (process.env.CF_EMAIL || '').trim();
+          const accountId = (process.env.CF_ACCOUNT_ID || '').trim();
           const renderHost = (process.env.RENDER_SERVICE_HOST || 'traffic-director-backend.onrender.com').trim();
+          const adminProject = (process.env.ADMIN_PAGES_PROJECT || '180-traffic-director-admin').trim();
 
           if (!authKey || !authEmail || !renderHost) {
             console.log('Skipping DNS sync: Cloudflare credentials or Render host not configured.');
@@ -399,13 +402,50 @@ jobs:
             if (existing) {
               if (existing.type === 'CNAME' && existing.content === renderHost && existing.proxied === false) {
                 console.log(`${fullRecordName} already points to ${renderHost}.`);
-                return;
+              } else {
+                const updateRes = await cfRequest(`/zones/${zoneId}/dns_records/${existing.id}`, 'PUT', payload);
+                console.log(`Updated ${fullRecordName} -> ${renderHost}: success=${updateRes?.success}`);
               }
-              const updateRes = await cfRequest(`/zones/${zoneId}/dns_records/${existing.id}`, 'PUT', payload);
-              console.log(`Updated ${fullRecordName} -> ${renderHost}: success=${updateRes?.success}`);
             } else {
               const createRes = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', payload);
               console.log(`Created ${fullRecordName} -> ${renderHost}: success=${createRes?.success}`);
+            }
+
+            // Bind admin.180trafficdirector.pro to Cloudflare Pages & upsert CNAME (overrides *.180trafficdirector.pro wildcard)
+            const adminHost = `admin.${rootDomain}`;
+            const adminPagesTarget = `${adminProject}.pages.dev`;
+
+            if (accountId) {
+              const pagesDomainRes = await cfRequest(
+                `/accounts/${accountId}/pages/projects/${adminProject}/domains`,
+                'POST',
+                { name: adminHost }
+              );
+              console.log(
+                `Pages custom domain bind ${adminHost} -> ${adminProject}: success=${pagesDomainRes?.success}`
+              );
+            }
+
+            const adminDnsRes = await cfRequest(`/zones/${zoneId}/dns_records?name=${adminHost}`);
+            const existingAdmin = (adminDnsRes.result || [])[0];
+            const adminPayload = {
+              type: 'CNAME',
+              name: adminHost,
+              content: adminPagesTarget,
+              proxied: true,
+              ttl: 1
+            };
+
+            if (existingAdmin) {
+              if (existingAdmin.type === 'CNAME' && existingAdmin.content === adminPagesTarget && existingAdmin.proxied === true) {
+                console.log(`${adminHost} already points to ${adminPagesTarget}.`);
+              } else {
+                const updAdmin = await cfRequest(`/zones/${zoneId}/dns_records/${existingAdmin.id}`, 'PUT', adminPayload);
+                console.log(`Updated ${adminHost} -> ${adminPagesTarget}: success=${updAdmin?.success}`);
+              }
+            } else {
+              const crtAdmin = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', adminPayload);
+              console.log(`Created ${adminHost} -> ${adminPagesTarget}: success=${crtAdmin?.success}`);
             }
           }
 
