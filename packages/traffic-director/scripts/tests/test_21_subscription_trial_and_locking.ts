@@ -4,7 +4,7 @@ import { prisma as db } from '@workspace/db';
 
 async function runSubscriptionTrialAndLockingTest() {
   console.log('================================================================');
-  console.log('🧪 180 Traffic Director Subscription & 7-Day Free Trial Test');
+  console.log('🧪 180 Traffic Director Subscription Gate & Quota Locking Test');
   console.log('================================================================\n');
 
   const testUserId = `test-trial-user-${Date.now()}`;

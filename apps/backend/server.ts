@@ -16,6 +16,7 @@ import {
   advertisingProtectedRoutes,
   advertisingPublicRoutes,
   formBuilderRoutes,
+  developerFormsRoutes,
   websiteRoutes,
   mediaUploadRoutes,
   domainsRoutes,
@@ -23,6 +24,7 @@ import {
 } from './src/advertising';
 import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId } from '@workspace/traffic-director';
 import { FormCapiService } from '@workspace/advertising';
+import { registerFormLinkedPixelBridge } from './src/advertising/forms/linked-pixel-bridge';
 import { ImageFrameService, frameRealtimeManager } from '@workspace/image-manipulation';
 import { imageProtectedRoutes, imagePublicRoutes } from './src/image-manipulation/image-manipulation.routes';
 import { ImageManipulationController } from './src/image-manipulation/image-manipulation.controller';
@@ -289,13 +291,28 @@ app.post('/oauth/dev-token', async (req, res) => {
     });
 
     if (!user) {
-      user = await prisma.user.create({
-        data: {
-          email,
-          name: 'Simplicion Admin',
-          role: 'ADMIN',
+      try {
+        user = await prisma.user.create({
+          data: {
+            email,
+            name: 'Simplicion Admin',
+            role: 'ADMIN',
+          }
+        });
+      } catch (createErr: any) {
+        if (createErr?.code === 'P2002') {
+          await prisma.$executeRawUnsafe(
+            `UPDATE "User" SET "deletedAt" = NULL, "isActive" = true WHERE LOWER(email) = LOWER($1)`,
+            email
+          ).catch(() => {});
+          user = await prisma.user.findFirst({
+            where: { email: { equals: email, mode: 'insensitive' } }
+          });
         }
-      });
+        if (!user) {
+          throw createErr;
+        }
+      }
     }
 
     const secret = getJwtSecret();
@@ -461,6 +478,26 @@ app.use('/r', publicRoutingRoutes);
 // Static uploads for Website Builder & 180 Forms media
 app.use('/uploads', express.static(uploadDir));
 
+// Serve external website form embed script from backend origin as well as Cloudflare Pages root
+app.get('/form-embed.js', (_req, res) => {
+  const candidatePaths = [
+    path.resolve(__dirname, '../frontend/public/form-embed.js'),
+    path.resolve(process.cwd(), '../frontend/public/form-embed.js'),
+    path.resolve(process.cwd(), 'apps/frontend/public/form-embed.js'),
+  ];
+  const fs = require('fs');
+  const found = candidatePaths.find((p) => fs.existsSync(p));
+  if (!found) {
+    return res.status(404).type('application/javascript').send('/* form-embed.js not found */');
+  }
+  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  return res.sendFile(found);
+});
+
+registerFormLinkedPixelBridge();
+
 // ─── Public 180 Forms, Headless Capture & Website Builder Resolution ────────
 // These endpoints are unauthenticated and write to the DB (form submissions,
 // lead captures), so they are throttled per-IP to blunt spam / enumeration /
@@ -494,6 +531,7 @@ app.use('/api/v1/traffic-director', protect, trafficDirectorRoutes);
 app.use('/api/v1/support', protect, supportRoutes);
 app.use('/api/v1/image-manipulation', protect, imageProtectedRoutes);
 app.use('/api/v1/advertising', protect, advertisingProtectedRoutes);
+app.use('/api/v1/developer/forms', protect, developerFormsRoutes);
 app.use('/api/v1/domains', protect, domainsRoutes);
 app.use('/api/forms', protect, formBuilderRoutes);
 app.use('/api/websites', protect, websiteRoutes);

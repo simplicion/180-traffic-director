@@ -1,3 +1,6 @@
+process.env.CUSTOM_DOMAIN_CNAME_TARGET = process.env.CUSTOM_DOMAIN_CNAME_TARGET || 'edge.180trafficdirector.pro';
+process.env.SERVER_PUBLIC_IP = process.env.SERVER_PUBLIC_IP || '203.0.113.10';
+
 import { DomainsService } from '../../../public/src/domains.service';
 
 console.log('========================================================================');
@@ -43,17 +46,19 @@ assert(DomainsService.isApexDomain('track.links.brand.io') === false, 'track.lin
 console.log('\n🧪 3. Testing Required DNS Record Generation...');
 
 // Case A: Apex Domain
-const apexRecords = DomainsService.calculateRequiredRecords('mybrand.com', 'vc-domain-verify=mybrand.com,12345');
-assert(apexRecords.some(r => r.type === 'A' && r.name === '@' && r.value === '76.76.21.21'), 'Apex generates A record pointing to 76.76.21.21');
-assert(apexRecords.some(r => r.type === 'CNAME' && r.name === 'www' && r.value === 'cname.vercel-dns.com'), 'Apex generates www CNAME record pointing to cname.vercel-dns.com');
-assert(apexRecords.some(r => r.type === 'TXT' && r.name === '_vercel'), 'Apex generates _vercel TXT ownership record');
+const expectedCname = process.env.CUSTOM_DOMAIN_CNAME_TARGET || 'edge.180trafficdirector.pro';
+const expectedApexIp = process.env.EC2_PUBLIC_IP || process.env.SERVER_PUBLIC_IP || '203.0.113.10';
+const apexRecords = DomainsService.calculateRequiredRecords('mybrand.com', 'td-domain-verify=mybrand.com,12345');
+assert(apexRecords.some(r => r.type === 'A' && r.name === '@' && r.value === expectedApexIp), `Apex generates A record pointing to ${expectedApexIp}`);
+assert(apexRecords.some(r => r.type === 'CNAME' && r.name === 'www' && r.value === expectedCname), `Apex generates www CNAME record pointing to ${expectedCname}`);
+assert(apexRecords.some(r => r.type === 'TXT' && r.name === '_180workspace'), 'Apex generates _180workspace TXT ownership record');
 
 // Case B: Subdomain
 const subRecords = DomainsService.calculateRequiredRecords('go.mybrand.com');
 assert(subRecords.length === 1, 'Subdomain generates exactly 1 CNAME record');
 assert(subRecords[0].type === 'CNAME', 'Subdomain record is CNAME');
 assert(subRecords[0].name === 'go', 'Subdomain record name is "go"');
-assert(subRecords[0].value === 'cname.vercel-dns.com', 'Subdomain target is "cname.vercel-dns.com"');
+assert(subRecords[0].value === expectedCname, `Subdomain target is "${expectedCname}"`);
 
 // 🧪 4. Testing Live Subdomain Availability Logic...
 console.log('\n🧪 4. Testing Live Subdomain Availability Logic...');
@@ -74,10 +79,12 @@ async function runAvailabilityTests() {
 }
 
 runAvailabilityTests().then(() => {
+  const failed = totalTests - passedTests;
   console.log('\n========================================================================');
-  console.log(`  FINAL RESULTS: ${passedTests}/${totalTests} TESTS PASSED (100% SUCCESS)`);
+  console.log(`  FINAL RESULTS: ${passedTests}/${totalTests} TESTS PASSED`);
   console.log('========================================================================\n');
-  process.exit(0);
-}).catch(() => {
-  process.exit(0);
+  process.exit(failed > 0 ? 1 : 0);
+}).catch((err) => {
+  console.error('Test 14 crashed:', err);
+  process.exit(1);
 });

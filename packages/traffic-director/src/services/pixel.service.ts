@@ -588,6 +588,70 @@ export class PixelManagerService {
         .map((event: any) => String(event.eventName))
     );
     if (link.pixelConfig?.trackPageViews) enabledEvents.add('PageView');
+
+    // Resolve Forms connected to this Project Link so Pixel Manager counts & surfaces form conversions
+    let connectedForms: Array<{
+      id: string;
+      title: string;
+      slug: string;
+      formCode: string | null;
+      isActive: boolean;
+      eventName: string;
+      submissionsCount: number;
+      viewsCount: number;
+    }> = [];
+    try {
+      const formDelegate = (prisma as any).form;
+      if (formDelegate?.findMany) {
+        const userForms = await formDelegate.findMany({
+          where: { userId },
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            formCode: true,
+            isActive: true,
+            viewsCount: true,
+            settings: true,
+            _count: { select: { submissions: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 500,
+        });
+        connectedForms = (Array.isArray(userForms) ? userForms : [])
+          .filter((f: any) => f?.settings?.linkedTrafficLinkId === linkId)
+          .map((f: any) => {
+            const evtName = String(
+              f?.settings?.pixelEventName ||
+              f?.settings?.metaCapi?.eventName ||
+              'Lead'
+            ).trim() || 'Lead';
+            enabledEvents.add(evtName);
+            return {
+              id: f.id,
+              title: f.title,
+              slug: f.slug,
+              formCode: f.formCode || null,
+              isActive: Boolean(f.isActive),
+              eventName: evtName,
+              submissionsCount: f._count?.submissions || 0,
+              viewsCount: f.viewsCount || 0,
+            };
+          });
+      }
+    } catch {
+      connectedForms = [];
+    }
+
+    const formLogs = allLogs.filter((log) => String(log.deliverySource || '').startsWith('form_'));
+    const formConversionsSummary = {
+      totalConnectedForms: connectedForms.length,
+      totalFormSubmissions: connectedForms.reduce((acc, f) => acc + f.submissionsCount, 0),
+      formPixelEventsCount: formLogs.length,
+      formCapiSentCount: formLogs.filter((l) => l.capiFired).length,
+      lastFormConversionAt: formLogs[0]?.timestamp ?? null,
+    };
+
     const observedEvents = new Set(allLogs.map(log => log.eventName));
     const coveredEvents = [...enabledEvents].filter(name => observedEvents.has(name)).length;
     const signalLogs = logs.length > 0 ? logs : allLogs;
@@ -759,6 +823,8 @@ export class PixelManagerService {
         }
       },
       eventBreakdown,
+      connectedForms,
+      formConversionsSummary,
       metaDatasetQuality,
       metaDatasetQualityDestinations
     };

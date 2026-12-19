@@ -1,40 +1,41 @@
 import { Router } from 'express';
+import { requireScope } from '../../middleware/auth';
 import * as formBuilderController from './form-builder.controller';
 
 const router = Router();
 
 router.route('/')
-  .get(formBuilderController.getForms)
-  .post(formBuilderController.createForm);
+  .get(requireScope('forms:read'), formBuilderController.getForms)
+  .post(requireScope('forms:write'), formBuilderController.createForm);
 
 router.route('/:id')
-  .get(formBuilderController.getForm)
-  .patch(formBuilderController.updateForm)
-  .delete(formBuilderController.deleteForm);
+  .get(requireScope('forms:read'), formBuilderController.getForm)
+  .patch(requireScope('forms:write'), formBuilderController.updateForm)
+  .delete(requireScope('forms:write'), formBuilderController.deleteForm);
 
 router.route('/:id/api-key/regenerate')
-  .post(formBuilderController.regenerateApiKey);
+  .post(requireScope('forms:write'), formBuilderController.regenerateApiKey);
 
 router.route('/:id/payment-webhook-secret')
-  .post(formBuilderController.rotatePaymentWebhookSecret);
+  .post(requireScope('forms:write'), formBuilderController.rotatePaymentWebhookSecret);
 
 router.route('/:id/submissions')
-  .get(formBuilderController.getFormSubmissions)
-  .delete(formBuilderController.deleteAllSubmissions);
+  .get(requireScope('forms:read'), formBuilderController.getFormSubmissions)
+  .delete(requireScope('forms:write'), formBuilderController.deleteAllSubmissions);
 
 router.route('/:id/submissions/bulk-delete')
-  .post(formBuilderController.bulkDeleteSubmissions);
+  .post(requireScope('forms:write'), formBuilderController.bulkDeleteSubmissions);
 
 router.route('/submissions/:submissionId')
-  .delete(formBuilderController.deleteSubmission);
+  .delete(requireScope('forms:write'), formBuilderController.deleteSubmission);
 
 router.route('/submissions/:submissionId/status')
-  .patch(formBuilderController.updateSubmissionStatus);
+  .patch(requireScope('forms:write'), formBuilderController.updateSubmissionStatus);
 
 router.route('/:id/export/csv')
-  .get(formBuilderController.exportSubmissionsCsv);
+  .get(requireScope('forms:read'), formBuilderController.exportSubmissionsCsv);
 
 router.route('/:id/capi/test')
-  .post(formBuilderController.testFormCapi);
+  .post(requireScope('forms:write'), formBuilderController.testFormCapi);
 
 export default router;

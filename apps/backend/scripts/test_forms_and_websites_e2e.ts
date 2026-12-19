@@ -61,6 +61,17 @@ async function main() {
       data: { email: 'e2e-owner-b@180test.local', name: 'E2E Owner B', role: 'admin' },
     }));
 
+  await prisma.trafficDirectorSubscription.upsert({
+    where: { userId: userA.id },
+    update: { planTier: 'STARTER', maxLinks: 1, status: 'ACTIVE' },
+    create: { userId: userA.id, planTier: 'STARTER', maxLinks: 1, status: 'ACTIVE' },
+  });
+
+  // Clean up any leftover synthetic forms/websites from prior interrupted E2E runs
+  await (prisma as any).website.deleteMany({ where: { userId: { in: [userA.id, userB.id] } } }).catch(() => {});
+  await (prisma as any).form.deleteMany({ where: { userId: { in: [userA.id, userB.id] } } }).catch(() => {});
+  await (prisma as any).domainRegistry.deleteMany({ where: { userId: { in: [userA.id, userB.id] } } }).catch(() => {});
+
   const tokenA = jwt.sign({ id: userA.id, userId: userA.id, sub: userA.id, email: userA.email, name: userA.name, role: userA.role }, secret, { expiresIn: '1h' });
   const tokenB = jwt.sign({ id: userB.id, userId: userB.id, sub: userB.id, email: userB.email, name: userB.name, role: userB.role }, secret, { expiresIn: '1h' });
 
@@ -111,7 +122,7 @@ async function main() {
     check(
       secondFormRes.status === 403 && secondFormRes.data?.code === 'SUBSCRIPTION_REQUIRED',
       'Quota',
-      '7-day free trial blocks creating a 2nd Form (403 SUBSCRIPTION_REQUIRED)',
+      'STARTER plan blocks creating a 2nd Form (403 SUBSCRIPTION_REQUIRED)',
       { status: secondFormRes.status, data: secondFormRes.data }
     );
 
@@ -125,7 +136,7 @@ async function main() {
         subDataF?.currentFormsCount === 1 &&
         subDataF?.canCreateMoreForms === false,
       'Quota',
-      'GET /api/v1/traffic-director/billing/status reports unified 1/1/1 trial limits and form usage',
+      'GET /api/v1/traffic-director/billing/status reports unified 1/1/1 STARTER limits and form usage',
       subDataF
     );
 
@@ -244,7 +255,7 @@ async function main() {
     check(
       secondSiteRes.status === 403 && secondSiteRes.data?.code === 'SUBSCRIPTION_REQUIRED',
       'Quota',
-      '7-day free trial blocks creating a 2nd Website (403 SUBSCRIPTION_REQUIRED)',
+      'STARTER plan blocks creating a 2nd Website (403 SUBSCRIPTION_REQUIRED)',
       { status: secondSiteRes.status, data: secondSiteRes.data }
     );
 

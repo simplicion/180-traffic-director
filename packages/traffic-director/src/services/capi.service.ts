@@ -35,6 +35,7 @@ export interface IngestPixelEventParams {
   userAgent?: string;
   browserFired?: boolean;
   isBot?: boolean;
+  deliverySource?: string;
 }
 
 export interface CapiDispatchResult {
@@ -274,6 +275,7 @@ export class CapiDispatcherService {
       userAgent,
       browserFired = true,
       isBot = false,
+      deliverySource,
       optOut,
       originalEventData
     } = params;
@@ -348,7 +350,7 @@ export class CapiDispatcherService {
         pixelId: cfg.googleConversionId,
         eventId,
         eventName,
-        deliverySource: 'gtag_enhanced',
+        deliverySource: deliverySource ? `${deliverySource}_gtag` : 'gtag_enhanced',
         browserFired,
         capiFired: false,
         capiStatus: 'gtag_dispatched',
@@ -394,7 +396,7 @@ export class CapiDispatcherService {
         pixelId: cfg.masterPixelId,
         eventId,
         eventName,
-        deliverySource: 'browser_pixel',
+        deliverySource: deliverySource || 'browser_pixel',
         browserFired,
         capiFired: false,
         capiStatus: !cfg.enableCapi ? 'browser_only' : 'no_capi_token',
@@ -618,7 +620,7 @@ export class CapiDispatcherService {
               pixelId: destination.pixelId,
               eventId,
               eventName,
-              deliverySource: destination.pixelId === cfg.masterPixelId ? 'hybrid_dedup' : 'capi_fanout',
+              deliverySource: deliverySource || (destination.pixelId === cfg.masterPixelId ? 'hybrid_dedup' : 'capi_fanout'),
               browserFired,
               capiFired: dispatch.ok,
               capiStatus,

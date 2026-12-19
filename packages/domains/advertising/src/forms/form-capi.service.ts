@@ -589,6 +589,14 @@ export class FormCapiService {
     }
   }
 
+  public static async recordExternalCapiTelemetry(
+    submissionId: string,
+    status: 'sent' | 'failed' | 'skipped',
+    details: { eventsReceived?: number; error?: string; latencyMs?: number }
+  ): Promise<void> {
+    await this.updateSubmissionCapiTelemetry(submissionId, status, details, 'FormSubmission');
+  }
+
   private static async updateSubmissionCapiTelemetry(
     submissionId: string,
     status: 'sent' | 'failed' | 'skipped',

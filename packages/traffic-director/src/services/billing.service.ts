@@ -1123,7 +1123,7 @@ export class TrafficDirectorBillingService {
     }
 
     if (!session) {
-      if (sessionId.startsWith('dev_sub_')) {
+      if (sessionId.startsWith('dev_sub_') && process.env.NODE_ENV !== 'production') {
         let devTier: TrafficDirectorTier = 'PRO';
         if (sessionId.includes('_lifetime_')) devTier = 'LIFETIME';
         else if (sessionId.includes('_starter_')) devTier = 'STARTER';

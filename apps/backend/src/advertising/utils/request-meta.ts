@@ -74,12 +74,21 @@ export function extractMetaTrackingFromRequest(req: Request): SubmissionMeta {
   const fbp = metaObj.fbp || body._fbp || body.fbp || cookies._fbp || undefined;
   const fbcRaw = metaObj.fbc || body._fbc || body.fbc || cookies._fbc || undefined;
   const fbc = fbcRaw || FormCapiService.synthesizeFbc(fbclid);
-  const eventId =
+  const rawEventId =
     (typeof metaObj.eventId === 'string' && metaObj.eventId.trim()) ||
     (typeof body.eventId === 'string' && body.eventId.trim()) ||
     (typeof body.event_id === 'string' && body.event_id.trim()) ||
     (typeof body._event_id === 'string' && body._event_id.trim()) ||
-    crypto.randomUUID();
+    '';
+  const hasExplicitEventId = Boolean(rawEventId);
+  const eventId = rawEventId || crypto.randomUUID();
+  const idempotencyKey =
+    (typeof req.headers['x-idempotency-key'] === 'string' && req.headers['x-idempotency-key'].trim()) ||
+    (typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()) ||
+    (typeof body.idempotency_key === 'string' && body.idempotency_key.trim()) ||
+    (hasExplicitEventId ? rawEventId : undefined);
+  const rawBrowserFired = metaObj.browserFired ?? body.browserFired;
+  const browserFired = typeof rawBrowserFired === 'boolean' ? rawBrowserFired : undefined;
 
   return {
     ipAddress,
@@ -90,6 +99,9 @@ export function extractMetaTrackingFromRequest(req: Request): SubmissionMeta {
     fbc,
     fbclid,
     eventId,
+    idempotencyKey,
+    hasExplicitEventId,
+    browserFired,
     eventSourceUrl,
     currency: metaObj.currency || body.currency,
     value: metaObj.value ?? body.value,

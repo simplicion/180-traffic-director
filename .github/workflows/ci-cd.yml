@@ -73,22 +73,78 @@ jobs:
       - name: Generate Prisma Database Client
         run: pnpm --filter @workspace/db exec prisma generate
 
-      - name: Execute Live Endpoint Verification Battery
+      - name: Run Deterministic Unit, Contract & Security Suites
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci_ephemeral_jwt_secret_for_offline_tests_only' }}
+          TRAFFIC_DIRECTOR_SECRET_KEY: ${{ secrets.JWT_SECRET || 'ci_ephemeral_jwt_secret_for_offline_tests_only' }}
+        run: |
+          set -e
+          npx tsc --noEmit -p packages/db/tsconfig.json
+          npx tsc --noEmit -p packages/public/tsconfig.json
+          npx tsc --noEmit -p packages/traffic-director/tsconfig.json
+          npx tsc --noEmit -p packages/domains/advertising/tsconfig.json
+          npx tsc --noEmit -p packages/image-manipulation/tsconfig.json
+          npx tsc --noEmit -p apps/backend/tsconfig.json
+          npx tsc --noEmit -p apps/frontend/tsconfig.json
+
+          pnpm --filter @workspace/traffic-director exec tsx ../../packages/domains/advertising/tests/website-default-config.test.ts
+          pnpm --filter @workspace/image-manipulation exec tsx scripts/test_image_engine_and_security.ts
+
+          for s in \
+            packages/traffic-director/scripts/tests/test_14_custom_domain_centralized_manager.ts \
+            packages/traffic-director/scripts/tests/test_25_stealth_pixel_tag_generation.ts \
+            packages/traffic-director/scripts/tests/test_53_ip_ipv6_cidr_hardening.ts \
+            packages/traffic-director/scripts/tests/test_54_trusted_proxy_and_ip_spoofing.ts \
+            packages/traffic-director/scripts/tests/test_55_ssrf_dns_rebinding_and_redirect_security.ts \
+            packages/traffic-director/scripts/tests/test_56_network_intelligence_and_datasets.ts \
+            packages/traffic-director/scripts/tests/test_57_decision_engine_determinism_and_explainability.ts \
+            packages/traffic-director/scripts/tests/test_58_tenant_isolation_and_domains_security.ts \
+            packages/traffic-director/scripts/tests/test_59_cache_bounds_and_redis_resilience.ts \
+            packages/traffic-director/scripts/tests/test_60_observability_and_perf_benchmark.ts \
+            packages/traffic-director/scripts/tests/test_61_velocity_apikeys_wp_monitor_rbac.ts \
+            packages/traffic-director/scripts/tests/test_62_expansion_catalogs_firewall_splits_filters.ts \
+            packages/traffic-director/scripts/tests/test_63_creative_metadata_sanitizer.ts \
+            packages/traffic-director/scripts/tests/test_64_ad_networks_catalog.ts \
+            packages/traffic-director/scripts/tests/test_65_visitor_journey_and_redaction.ts \
+            packages/traffic-director/scripts/tests/test_66_capi_max_emq_and_test_event.ts \
+            packages/traffic-director/scripts/tests/test_67_links_campaign_summary.ts \
+            packages/traffic-director/scripts/tests/test_68_visitor_lifetime_profile_and_pagination.ts \
+            packages/traffic-director/scripts/tests/test_69_pricing_tiers_lifetime_and_quotas.ts
+          do
+            echo "Running $s"
+            apps/backend/node_modules/.bin/tsx "$s"
+          done
+
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_70_public_vanity_inquiries.ts)
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_71_support_email.ts)
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_phase24_http_contracts.ts)
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_per_page_and_endpoint_matrix.ts)
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_image_manipulation_e2e.ts)
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_both_systems_master_battery.ts)
+
+      - name: Execute DB-Backed & Live Endpoint Verification Battery
+        if: ${{ secrets.DATABASE_URL != '' && secrets.JWT_SECRET != '' }}
         env:
           PORT: 4005
           TD_PORT: 4005
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          set -e
           cd apps/backend
-          npx tsx scripts/test_live_backend_all_endpoints.ts || true
+          ./node_modules/.bin/tsx ../../packages/traffic-director/scripts/tests/test_42_forms_meta_capi_emq_simulation.ts
+          ./node_modules/.bin/tsx scripts/test_43_http_capi_routes_simulation.ts
+          ./node_modules/.bin/tsx scripts/test_44_universal_pixel_capi_v2_simulation.ts
+          ./node_modules/.bin/tsx scripts/test_72_developer_forms_and_schema_seeding.ts
+          ./node_modules/.bin/tsx scripts/test_73_forms_security_audit.ts
+          ./node_modules/.bin/tsx scripts/test_74_form_project_pixel_integration.ts
 
   # ====================================================
   # Phase 3: Deploy Frontend to Cloudflare Pages
   # ====================================================
   deploy-frontend-cloudflare:
     name: Build & Deploy Frontend to Cloudflare Pages
-    needs: [build-and-test]
+    needs: [build-and-test, run-backend-tests]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:

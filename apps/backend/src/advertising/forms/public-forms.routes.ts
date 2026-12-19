@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { RedisRateLimitStore } from '@workspace/traffic-director';
 import * as publicFormsController from './public-forms.controller';
+import { registerFormLinkedPixelBridge } from './linked-pixel-bridge';
+
+registerFormLinkedPixelBridge();
 
 const router = Router();
 const paymentConfirmationLimiter = rateLimit({
@@ -9,6 +13,15 @@ const paymentConfirmationLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, error: 'Too many payment confirmations. Retry shortly.' }
+});
+
+const publicSchemaLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisRateLimitStore('td:rl:forms_schema_public:'),
+  message: { success: false, error: 'Too many form schema requests. Retry shortly.' }
 });
 
 router.route('/inquiry')
@@ -34,5 +47,9 @@ router.route('/:idOrSlug/submissions')
 
 router.route('/:idOrSlug/api/submissions')
   .get(publicFormsController.getFormSubmissionsApi);
+
+router.route('/:idOrSlug/api/schema')
+  .get(publicSchemaLimiter, publicFormsController.getFormSchemaApi)
+  .put(publicSchemaLimiter, publicFormsController.upsertFormSchemaApi);
 
 export default router;

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { FormsService, FormCapiService } from '@workspace/advertising';
+import { FormsService, FormCapiService, FormValidationError } from '@workspace/advertising';
 import { TrafficDirectorBillingService } from '@workspace/traffic-director';
 
 const userOf = (req: Request): string => {
@@ -10,10 +10,15 @@ const userOf = (req: Request): string => {
 export const createForm = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = userOf(req);
-    await TrafficDirectorBillingService.assertCanCreateForm(userId);
-    const form = await FormsService.createForm({
-      ...req.body,
-      userId
+    const form = await FormsService.withUserCreateLock(userId, async () => {
+      await TrafficDirectorBillingService.assertCanCreateForm(userId);
+      const billingStatus = await TrafficDirectorBillingService.getSubscriptionStatus(userId);
+      const maxFormsQuota = billingStatus?.subscription?.maxForms;
+      return await FormsService.createForm({
+        ...req.body,
+        userId,
+        maxFormsQuota,
+      });
     });
 
     res.status(201).json({
@@ -21,6 +26,14 @@ export const createForm = async (req: Request, res: Response, next: NextFunction
       data: { form }
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error?.message && String(error.message).includes('SUBSCRIPTION_REQUIRED')) {
       return res.status(403).json({
         success: false,
@@ -60,6 +73,14 @@ export const getForm = async (req: Request, res: Response, next: NextFunction) =
       data: { form }
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message === 'No form found with that ID') {
       return res.status(404).json({ error: error.message });
     }
@@ -76,6 +97,14 @@ export const updateForm = async (req: Request, res: Response, next: NextFunction
       data: { form }
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message === 'No form found with that ID') {
       return res.status(404).json({ error: error.message });
     }
@@ -92,6 +121,14 @@ export const regenerateApiKey = async (req: Request, res: Response, next: NextFu
       data: { apiKey }
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message === 'No form found with that ID') {
       return res.status(404).json({ error: error.message });
     }
@@ -126,6 +163,14 @@ export const deleteForm = async (req: Request, res: Response, next: NextFunction
       data: null
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message === 'No form found with that ID') {
       return res.status(404).json({ error: error.message });
     }
@@ -143,6 +188,14 @@ export const getFormSubmissions = async (req: Request, res: Response, next: Next
       data: { submissions }
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message === 'No form found with that ID') {
       return res.status(404).json({ error: error.message });
     }
@@ -158,6 +211,14 @@ export const exportSubmissionsCsv = async (req: Request, res: Response, next: Ne
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.status(200).send(csv);
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message === 'No form found with that ID') {
       return res.status(404).json({ error: error.message });
     }
@@ -208,6 +269,14 @@ export const deleteAllSubmissions = async (req: Request, res: Response, next: Ne
       data: result
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message === 'No form found with that ID') {
       return res.status(404).json({ error: error.message });
     }

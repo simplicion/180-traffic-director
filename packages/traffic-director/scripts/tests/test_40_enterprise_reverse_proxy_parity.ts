@@ -20,6 +20,34 @@ async function runProxyParitySimulation() {
   console.log('🧪 Test 40: Enterprise Full-App Reverse Proxy Parity Simulation');
   console.log('========================================================================\n');
 
+  const originalFetch = globalThis.fetch;
+  const useLiveUpstream = process.env.TEST_ALLOW_LIVE_UPSTREAM === 'true';
+  if (!useLiveUpstream) {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const targetUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (targetUrl.startsWith('https://extra-works.vercel.app/api/create-order') && String(init?.method || 'GET').toUpperCase() === 'POST') {
+        const hdrs = (init?.headers as Record<string, string>) || {};
+        const forwardedCookie = hdrs.cookie || hdrs.Cookie || '';
+        if (forwardedCookie.includes('__td_route')) {
+          throw new Error('Internal __td_route cookie leaked to upstream');
+        }
+        return new Response(JSON.stringify({ success: true, sessionId: `sess_mock_${Date.now()}` }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (targetUrl.startsWith('https://extra-works.vercel.app')) {
+        return new Response(
+          '<!doctype html><html><head><title>Store</title></head><body><h1>4 E-Book Combo</h1><script src="/app.js"></script></body></html>',
+          { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }
+        );
+      }
+      throw new Error(`Unexpected offline fetch target: ${targetUrl}`);
+    }) as typeof globalThis.fetch;
+  }
+
+  try {
+
   // 1. Cookie filtering & Set-Cookie Domain stripping
   console.log('1️⃣ Testing Cookie Forwarding Filter & Set-Cookie Rewriting...');
   const filtered = ReverseProxyService.filterForwardCookies('__td_route=abc.sig; app_sid=user123; __td_sticky_1=foo; cart_id=c99');
@@ -200,6 +228,9 @@ async function runProxyParitySimulation() {
   console.log('\n========================================================================');
   console.log(`🎉 ALL ASSERTIONS PASSED: ${passed}/${total} Verified!`);
   console.log('========================================================================\n');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 }
 
 runProxyParitySimulation()

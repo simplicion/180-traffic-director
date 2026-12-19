@@ -6,13 +6,15 @@ import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { 
   Plus, Search, FileText, BarChart, Trash2, Edit, ExternalLink, X, 
-  Copy, Download, TrendingUp, Eye, Check, Sparkles, Layers, Zap, Tag, Clock, Lock, ArrowRight
+  Copy, Download, TrendingUp, Eye, Check, Sparkles, Layers, Zap, Tag, Clock, Lock, ArrowRight, ShieldCheck
 } from 'lucide-react';
 import api, { getApiBase, getAuthToken } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { ConfirmModal, LogoLoader } from "@workspace/ui";
 import { useSubscription } from '@/lib/useSubscription';
 import { AliveProgressBar, AliveListCard, AliveModal } from '@/components/ui/MotionPrimitives';
+import CustomSelect from '@/components/ui/CustomSelect';
+import { FORM_PIXEL_EVENT_OPTIONS, type ProjectLinkOption } from './_components/ProjectPixelConnectorCard';
 
 export default function FormsListPage() {
   const router = useRouter();
@@ -29,10 +31,12 @@ export default function FormsListPage() {
   
   // Create Form / Capture Data Modal
   const [createModalMode, setCreateModalMode] = useState<'FORM' | 'CAPTURE' | null>(null);
-  const [newCaptureMode, setNewCaptureMode] = useState<'SALES' | 'GENERAL'>('SALES');
+  const [trafficLinks, setTrafficLinks] = useState<ProjectLinkOption[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [selectedPixelEvent, setSelectedPixelEvent] = useState<string>('Lead');
   const [newFormTitle, setNewFormTitle] = useState('');
   const [newFormDescription, setNewFormDescription] = useState('');
-  const [newFormType, setNewFormType] = useState<'GENERAL_SURVEY' | 'SALES_ACTIVITY' | 'HEADLESS_ENDPOINT'>('SALES_ACTIVITY');
+  const [newFormType, setNewFormType] = useState<'GENERAL_SURVEY' | 'HEADLESS_ENDPOINT'>('GENERAL_SURVEY');
   const [isCreating, setIsCreating] = useState(false);
 
   // Universal Delete Modal State
@@ -68,8 +72,19 @@ export default function FormsListPage() {
     }
   };
 
+  const fetchTrafficLinks = async () => {
+    try {
+      const res = await api.get('/api/v1/traffic-director/links');
+      const list = res.data?.data?.links || res.data?.links || [];
+      setTrafficLinks(Array.isArray(list) ? list : []);
+    } catch {
+      // Non-fatal fallback
+    }
+  };
+
   useEffect(() => {
     fetchForms();
+    fetchTrafficLinks();
   }, []);
 
   const handleCreateForm = async () => {
@@ -81,15 +96,14 @@ export default function FormsListPage() {
     setIsCreating(true);
     try {
       const isHeadless = createModalMode === 'CAPTURE';
-      const isSales = isHeadless ? (newCaptureMode === 'SALES') : (newFormType === 'SALES_ACTIVITY');
-      const effectiveType = isHeadless ? 'HEADLESS_ENDPOINT' : newFormType;
+      const effectiveType = isHeadless ? 'HEADLESS_ENDPOINT' : 'GENERAL_SURVEY';
 
       const starterFields = isHeadless ? [] : [
         { label: 'Full Name', type: 'TEXT', required: true, placeholder: 'Jane Doe', mapping: 'name' },
         { label: 'Work Email', type: 'EMAIL', required: true, placeholder: 'jane@company.com', mapping: 'email' },
-        { label: 'Phone Number', type: 'PHONE', required: isSales ? true : false, placeholder: '+1 (555) 000-0000', mapping: 'phone' },
+        { label: 'Phone Number', type: 'PHONE', required: true, placeholder: '+91 98765 43210', mapping: 'phone' },
         { label: 'Company Name', type: 'TEXT', required: false, placeholder: 'Acme Inc.', mapping: 'company' },
-        { label: 'Estimated Budget ($)', type: 'NUMBER', required: false, placeholder: '5000', mapping: 'budget' },
+        { label: 'Estimated Budget', type: 'NUMBER', required: false, placeholder: '5000', mapping: 'budget' },
         { label: 'Project Details / Inquiry', type: 'TEXTAREA', required: false, placeholder: 'How can we help your business?' }
       ];
 
@@ -99,13 +113,9 @@ export default function FormsListPage() {
         formType: effectiveType,
         settings: {
           isHeadless,
-          isSalesActivity: isSales,
-          salesSettings: {
-            isSalesActivity: isSales,
-            targetStage: 'Lead',
-            defaultDealValue: isSales ? 2500 : 0,
-            autoCreateActivity: isSales
-          }
+          linkedTrafficLinkId: selectedProjectId || null,
+          pixelEventName: selectedPixelEvent || 'Lead',
+          pixelCurrency: 'INR',
         },
         fields: starterFields
       });
@@ -191,11 +201,22 @@ export default function FormsListPage() {
       router.push('/traffic-director/subscription');
       return;
     }
-    setNewFormType(mode === 'CAPTURE' ? 'HEADLESS_ENDPOINT' : 'SALES_ACTIVITY');
+    setNewFormType(mode === 'CAPTURE' ? 'HEADLESS_ENDPOINT' : 'GENERAL_SURVEY');
     setNewFormTitle('');
     setNewFormDescription('');
+    setSelectedProjectId('');
+    setSelectedPixelEvent('Lead');
     setCreateModalMode(mode);
   };
+
+  const projectSelectOptions = [
+    { value: '', label: 'None — Collect Form Submissions Only' },
+    ...trafficLinks.map((lk) => ({
+      value: lk.id,
+      label: `${lk.name} (/${lk.slug})${lk.pixelConfig?.masterPixelId ? ` · Pixel ${lk.pixelConfig.masterPixelId}` : ''}`,
+      displayLabel: `${lk.name} (/${lk.slug})`,
+    })),
+  ];
 
   return (
     <div className="flex-1 space-y-6 pb-16">
@@ -206,11 +227,11 @@ export default function FormsListPage() {
             <div className="flex items-center gap-2">
               <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">180 Forms</h2>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-500/20">
-                Enterprise Lead & Survey Engine
+                Pixel &amp; CAPI Connected Forms
               </span>
             </div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              Build high-converting forms with live CRM lead routing, Form ID attribution tags, and REST API access.
+              Build hosted or website capture forms connected straight to your Traffic Director Project Pixel &amp; Meta Conversions API.
             </p>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
@@ -341,7 +362,7 @@ export default function FormsListPage() {
           {filteredForms.map((form, idx) => {
             const effectiveCode = form.formCode || form.slug;
             const isHeadless = form.formType === 'HEADLESS_ENDPOINT' || form.settings?.isHeadless;
-            const isSales = form.formType === 'SALES_ACTIVITY' || form.settings?.isSalesActivity;
+            const linkedProject = form.linkedProject || trafficLinks.find((l) => l.id === form.settings?.linkedTrafficLinkId) || null;
             const captureUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/public/capture/${effectiveCode}` : `/api/public/capture/${effectiveCode}`;
             const publicUrl = isHeadless ? captureUrl : (typeof window !== 'undefined' ? `${window.location.origin}/f/${effectiveCode}` : `/f/${effectiveCode}`);
             const submissionsCount = form._count?.submissions || 0;
@@ -368,24 +389,16 @@ export default function FormsListPage() {
                         {form.isActive ? 'Live' : 'Draft'}
                       </span>
 
-                      {/* Form Type Badge */}
-                      {isHeadless ? (
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          isSales
-                            ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-500/30'
-                            : 'bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30'
-                        }`}>
-                          {isSales ? <Zap className="w-2.5 h-2.5 text-amber-500" /> : <FileText className="w-2.5 h-2.5 text-violet-500" />}
-                          <span>{isSales ? 'Sales Form' : 'Form'}</span>
-                        </span>
-                      ) : (
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          isSales 
-                            ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-500/30' 
-                            : 'bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30'
-                        }`}>
-                          {isSales ? <Zap className="w-2.5 h-2.5 text-amber-500" /> : <FileText className="w-2.5 h-2.5 text-violet-500" />}
-                          <span>{isSales ? 'Sales Form' : 'Form'}</span>
+                      {/* Form Type & Linked Project Badge */}
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30">
+                        {isHeadless ? <Sparkles className="w-2.5 h-2.5 text-violet-500" /> : <FileText className="w-2.5 h-2.5 text-violet-500" />}
+                        <span>{isHeadless ? 'Website Capture' : 'Hosted Form'}</span>
+                      </span>
+
+                      {linkedProject && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-500/25">
+                          <ShieldCheck className="w-2.5 h-2.5 text-emerald-500" />
+                          <span className="max-w-[110px] truncate">{linkedProject.name}</span>
                         </span>
                       )}
 
@@ -451,16 +464,20 @@ export default function FormsListPage() {
                       </div>
                     </div>
 
-                    {/* Metric 2: CRM Leads or Fields */}
+                    {/* Metric 2: Project Pixel Manager Link */}
                     <div className="flex items-center gap-2 p-2 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-100 dark:border-zinc-800">
                       <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-                        isSales ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400' : 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400'
+                        linkedProject ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400' : 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400'
                       }`}>
-                        {isSales ? <Zap className="w-3.5 h-3.5" /> : <Layers className="w-3.5 h-3.5" />}
+                        {linkedProject ? <Zap className="w-3.5 h-3.5" /> : <Layers className="w-3.5 h-3.5" />}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wider font-semibold truncate">{isSales ? 'CRM Leads' : 'Fields'}</div>
-                        <div className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">{isSales ? `${submissionsCount} Deals` : `${form.fields?.length || 0} Fields`}</div>
+                        <div className="text-[10px] text-zinc-400 uppercase tracking-wider font-semibold truncate">
+                          {linkedProject ? 'Pixel Manager' : 'Fields'}
+                        </div>
+                        <div className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">
+                          {linkedProject ? (form.settings?.pixelEventName || 'Lead') : `${form.fields?.length || 0} Fields`}
+                        </div>
                       </div>
                     </div>
 
@@ -590,56 +607,46 @@ export default function FormsListPage() {
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Capture Purpose & Pipeline Routing</label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setNewCaptureMode('SALES')}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      newCaptureMode === 'SALES'
-                        ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 font-bold shadow-xs'
-                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-xs mb-1">
-                      <Zap className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Sales Lead Capture</span>
-                    </div>
-                    <p className="text-[10px] font-normal leading-tight text-zinc-500 dark:text-zinc-400">
-                      Auto-route website leads into your live CRM Deal & Lead pipeline.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setNewCaptureMode('GENERAL')}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      newCaptureMode === 'GENERAL'
-                        ? 'border-violet-500 bg-violet-50/60 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200 font-bold shadow-xs'
-                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-xs mb-1">
-                      <FileText className="w-3.5 h-3.5 text-violet-500" />
-                      <span>General Data Capture</span>
-                    </div>
-                    <p className="text-[10px] font-normal leading-tight text-zinc-500 dark:text-zinc-400">
-                      Collect website submissions & CSV export without CRM Deals.
-                    </p>
-                  </button>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                    Connect to Project Link (Meta Pixel &amp; CAPI)
+                  </label>
+                  <CustomSelect
+                    searchable
+                    clearable
+                    value={selectedProjectId}
+                    onChange={(val: any) => setSelectedProjectId(typeof val === 'string' ? val : val?.target?.value ?? '')}
+                    onClear={() => setSelectedProjectId('')}
+                    options={projectSelectOptions}
+                    placeholder="Select a project link..."
+                  />
                 </div>
+
+                {selectedProjectId && (
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                      Conversion Event on Submit
+                    </label>
+                    <CustomSelect
+                      searchable
+                      value={selectedPixelEvent}
+                      onChange={(val: any) => setSelectedPixelEvent(typeof val === 'string' ? val : val?.target?.value ?? 'Lead')}
+                      options={FORM_PIXEL_EVENT_OPTIONS}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="p-3 bg-violet-50/50 dark:bg-violet-950/30 border border-violet-200/60 dark:border-violet-800/60 rounded-xl text-[11px] text-violet-900 dark:text-violet-200 space-y-1">
                 <p className="font-semibold flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                  Zero Configuration Required
+                  Automatic Pixel Manager Counting
                 </p>
                 <p className="text-violet-700/80 dark:text-violet-300/80">
-                  {newCaptureMode === 'SALES'
-                    ? 'When visitors submit your website form, 180workspace automatically discovers all fields and routes leads directly into your CRM pipeline.'
-                    : 'When visitors submit your website form, 180workspace automatically discovers all fields and stores submissions for CSV export and viewing.'}
+                  {selectedProjectId
+                    ? 'Every submission will automatically increment your connected Project Pixel Manager and fire Meta Pixel + CAPI + Google Ads.'
+                    : 'Connect any existing Project Link above or later in the Form Editor to push form fills straight to your Meta Pixel & CAPI.'}
                 </p>
               </div>
             </div>
@@ -705,45 +712,38 @@ export default function FormsListPage() {
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Form Type & Purpose</label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setNewFormType('SALES_ACTIVITY')}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      newFormType === 'SALES_ACTIVITY'
-                        ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 font-bold shadow-xs'
-                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-xs mb-1">
-                      <Zap className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Sales Form</span>
-                    </div>
-                    <p className="text-[10px] font-normal leading-tight text-zinc-500 dark:text-zinc-400">
-                      Visual form with live CRM Deal & Lead pipeline sync.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setNewFormType('GENERAL_SURVEY')}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      newFormType === 'GENERAL_SURVEY'
-                        ? 'border-violet-500 bg-violet-50/60 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200 font-bold shadow-xs'
-                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-xs mb-1">
-                      <FileText className="w-3.5 h-3.5 text-violet-500" />
-                      <span>Form</span>
-                    </div>
-                    <p className="text-[10px] font-normal leading-tight text-zinc-500 dark:text-zinc-400">
-                      Collect responses & CSV export without CRM.
-                    </p>
-                  </button>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                    Connect to Project Link (Meta Pixel &amp; CAPI)
+                  </label>
+                  <CustomSelect
+                    searchable
+                    clearable
+                    value={selectedProjectId}
+                    onChange={(val: any) => setSelectedProjectId(typeof val === 'string' ? val : val?.target?.value ?? '')}
+                    onClear={() => setSelectedProjectId('')}
+                    options={projectSelectOptions}
+                    placeholder="Select a project link..."
+                  />
+                  <p className="text-[11px] text-zinc-500 mt-1">
+                    Every submission on this form will automatically count in the selected project&apos;s Pixel Manager and trigger Meta Pixel + CAPI.
+                  </p>
                 </div>
+
+                {selectedProjectId && (
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                      Conversion Event on Submit
+                    </label>
+                    <CustomSelect
+                      searchable
+                      value={selectedPixelEvent}
+                      onChange={(val: any) => setSelectedPixelEvent(typeof val === 'string' ? val : val?.target?.value ?? 'Lead')}
+                      options={FORM_PIXEL_EVENT_OPTIONS}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">

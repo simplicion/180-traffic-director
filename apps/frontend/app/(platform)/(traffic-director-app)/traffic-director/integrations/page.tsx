@@ -31,6 +31,9 @@ const AVAILABLE_SCOPES = [
   { id: 'analytics:read', label: 'Read Analytics & Logs' },
   { id: 'postbacks:write', label: 'S2S Conversion Postbacks' },
   { id: 'monitor:read', label: 'Health Monitor Telemetry' },
+  { id: 'forms:read', label: 'Read Forms & Schemas' },
+  { id: 'forms:write', label: 'Create & Manage Forms' },
+  { id: 'forms:schema', label: 'Seed & Mutate Form Fields (/schema)' },
 ];
 
 export default function IntegrationsHubPage() {

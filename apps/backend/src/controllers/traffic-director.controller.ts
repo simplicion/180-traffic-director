@@ -392,6 +392,7 @@ export class TrafficDirectorController {
       const linkId = String(req.params.linkId);
 
       const result = await TrafficLinksService.updateLink(userId, linkId, req.body);
+      PublicRoutingController.clearTagCache();
       return res.json({ success: true, data: result });
     } catch (error: any) {
       console.error('[TrafficDirectorController.updateLink]', error);
@@ -405,6 +406,7 @@ export class TrafficDirectorController {
       const linkId = String(req.params.linkId);
 
       await TrafficLinksService.deleteLink(userId, linkId);
+      PublicRoutingController.clearTagCache();
       return res.json({ success: true, message: 'Link deleted successfully' });
     } catch (error: any) {
       console.error('[TrafficDirectorController.deleteLink]', error);
@@ -426,6 +428,9 @@ export class TrafficDirectorController {
           await TrafficLinksService.deleteLink(userId, linkId);
           deletedCount++;
         } catch (e) {}
+      }
+      if (deletedCount > 0) {
+        PublicRoutingController.clearTagCache();
       }
       return res.json({ success: true, message: `Successfully deleted ${deletedCount} links`, count: deletedCount });
     } catch (error: any) {
@@ -486,6 +491,7 @@ export class TrafficDirectorController {
         splitGroup,
       });
 
+      PublicRoutingController.clearTagCache();
       return res.status(201).json({ success: true, data: result });
     } catch (error: any) {
       console.error('[TrafficDirectorController.createRule]', error);
@@ -499,6 +505,7 @@ export class TrafficDirectorController {
       const ruleId = String(req.params.ruleId);
 
       const result = await TrafficRulesService.updateRule(userId, ruleId, req.body);
+      PublicRoutingController.clearTagCache();
       return res.json({ success: true, data: result });
     } catch (error: any) {
       console.error('[TrafficDirectorController.updateRule]', error);
@@ -512,6 +519,7 @@ export class TrafficDirectorController {
       const ruleId = String(req.params.ruleId);
 
       await TrafficRulesService.deleteRule(userId, ruleId);
+      PublicRoutingController.clearTagCache();
       return res.json({ success: true, message: 'Rule deleted successfully' });
     } catch (error: any) {
       console.error('[TrafficDirectorController.deleteRule]', error);
@@ -530,6 +538,7 @@ export class TrafficDirectorController {
       }
 
       const result = await TrafficRulesService.reorderRules(userId, linkId, orderedRuleIds.map(String));
+      PublicRoutingController.clearTagCache();
       return res.json({ success: true, data: result });
     } catch (error: any) {
       console.error('[TrafficDirectorController.reorderRules]', error);

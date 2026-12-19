@@ -85,6 +85,19 @@ async function runMasterTestBattery() {
   const token = auth.data.token;
   const authHeaders = { Authorization: `Bearer ${token}` };
 
+  // Ensure synthetic dev test account has an active PRO plan for link/rule CRUD suites
+  const preBilling = await req({ path: '/api/v1/traffic-director/billing/status', method: 'GET', headers: authHeaders });
+  const preTier = String(preBilling.data?.planTier || preBilling.data?.currentPlan?.tier || 'FREE').toUpperCase();
+  if (preTier === 'FREE' || Number(preBilling.data?.limits?.maxLinks || 0) < 2) {
+    await req({
+      path: '/api/v1/traffic-director/billing/confirm-session',
+      method: 'POST',
+      headers: authHeaders
+    }, {
+      sessionId: `dev_sub_pro_${Date.now()}_live_battery`
+    });
+  }
+
   // --- SUITE 2: Link Management Lifecycle (CRUD) -----------------------------
   console.log('\n[SUITE 2: Link Management Lifecycle (CRUD)]');
   const testSlug = `e2e_prod_${Date.now()}`;
@@ -232,26 +245,32 @@ async function runMasterTestBattery() {
   assert(getPixelRes.data?.data?.enableCapi === true, 'Pixel', 'CAPI flag enabled');
   assert(!getPixelRes.data?.data?.accessToken || getPixelRes.data?.data?.accessToken.includes('���'), 'Pixel', 'Access token is safely masked or encrypted');
 
-  // --- SUITE 5: Dynamic Script CDN Tag Engine (/tag/:slug.js) -----------------
-  console.log('\n[SUITE 5: Dynamic Script CDN Tag Engine]');
+  // --- SUITE 5: Dynamic Stealth Tag (/tag/:slug.js) & Universal Pixel (/pixel/:slug.js) ---
+  console.log('\n[SUITE 5: Dynamic Stealth Tag & Universal Pixel Engine]');
   const tagRes = await req({
     path: `/tag/${testSlug}.js`,
     method: 'GET'
   });
   assert(tagRes.status === 200, 'Tag', 'GET /tag/:slug.js returns 200');
   assert(tagRes.headers['content-type']?.includes('javascript'), 'Tag', 'Content-Type is application/javascript');
-  assert(typeof tagRes.data === 'string', 'Tag', 'Returns JavaScript string bundle');
-  assert(tagRes.data.includes('123456789012345'), 'Tag', 'Bundles Master Pixel ID into tag output');
-  assert(tagRes.data.includes('fbq(') || tagRes.data.includes('_180Pixel'), 'Tag', 'Contains Pixel beacon dispatcher');
+  assert(typeof tagRes.data === 'string' && tagRes.data.length > 500, 'Tag', 'Returns obfuscated stealth JS bundle');
+
+  const pixelJsRes = await req({
+    path: `/pixel/${testSlug}.js`,
+    method: 'GET'
+  });
+  assert(pixelJsRes.status === 200, 'Tag', 'GET /pixel/:slug.js returns 200');
+  assert(typeof pixelJsRes.data === 'string' && pixelJsRes.data.includes('123456789012345'), 'Tag', 'GET /pixel/:slug.js bundles Master Pixel ID');
+  assert(typeof pixelJsRes.data === 'string' && (pixelJsRes.data.includes('fbq(') || pixelJsRes.data.includes('fbevents.js') || pixelJsRes.data.includes('_180Pixel')), 'Tag', 'GET /pixel/:slug.js contains Pixel beacon dispatcher');
 
   // --- SUITE 6: Edge Decision & Evaluation (/evaluate/:slug) ------------------
   console.log('\n[SUITE 6: Edge Decision & Evaluation (/evaluate/:slug)]');
-  // Visitor 1: US Resident (should match US rule)
+  // Visitor 1: US Resident (73.162.112.1 = Comcast Cable US -> should match US rule)
   const evalUS = await req({
     path: `/evaluate/${testSlug}`,
     method: 'POST'
   }, {
-    clientIp: '24.48.0.1', // Clean residential US IP
+    clientIp: '73.162.112.1', // Real residential US ISP IP
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
   });
   assert(evalUS.status === 200, 'EdgeEval', 'POST /evaluate/:slug returns 200');

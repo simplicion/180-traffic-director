@@ -85,7 +85,7 @@ export class DomainsService {
     const clean = this.normalizeDomain(domain);
     const isApex = this.isApexDomain(clean);
     const cnameTarget = process.env.CUSTOM_DOMAIN_CNAME_TARGET || this.CLOUDFLARE_CNAME_TARGET;
-    const ipTarget = this.SERVER_PUBLIC_IP;
+    const ipTarget = process.env.EC2_PUBLIC_IP || process.env.SERVER_PUBLIC_IP || this.SERVER_PUBLIC_IP;
 
     if (isApex) {
       const records: DnsRecord[] = [

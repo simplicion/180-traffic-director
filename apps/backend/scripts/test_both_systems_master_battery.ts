@@ -30,6 +30,7 @@ dotenv.config();
 
 import assert from 'assert';
 import crypto from 'crypto';
+import express from 'express';
 import http from 'http';
 import https from 'https';
 import { URL } from 'url';
@@ -39,15 +40,22 @@ import {
   DecisionEngine,
   ThreatIntelligenceService,
   ClientShieldGenerator,
+  TrafficLinksService,
+  TrafficDirectorBillingService,
+  TrafficAnalyticsService,
   ExtractedSignals,
   RuleCondition
 } from '@workspace/traffic-director';
+import publicRoutingRoutes from '../src/routes/public-routing.routes';
 
 // Advertising & Forms Domain Primitives
 import { FormsService, WebsitesService } from '@workspace/advertising';
 
-const rawApiUrl = process.env.REMOTE_EDGE_URL || 'https://api.180trafficdirector.pro';
-const testApi = new URL(rawApiUrl);
+let testApi: URL | null = process.env.REMOTE_EDGE_URL
+  ? new URL(process.env.REMOTE_EDGE_URL)
+  : process.env.TEST_API_URL
+  ? new URL(process.env.TEST_API_URL)
+  : null;
 
 let passedCount = 0;
 let failedCount = 0;
@@ -67,6 +75,10 @@ function check(system: string, module: string, test: string, condition: boolean,
 
 function req(options: http.RequestOptions, postData?: any): Promise<{ status: number; data: any; headers: http.IncomingHttpHeaders; raw: string }> {
   return new Promise((resolve, reject) => {
+    if (!testApi) {
+      return resolve({ status: 503, data: { error: 'No target API server configured' }, headers: {}, raw: '' });
+    }
+    const targetUrl = testApi;
     const payload = typeof postData === 'object' ? JSON.stringify(postData) : postData;
     const reqHeaders: http.OutgoingHttpHeaders = {
       ...options.headers,
@@ -75,10 +87,10 @@ function req(options: http.RequestOptions, postData?: any): Promise<{ status: nu
       reqHeaders['Content-Type'] = reqHeaders['Content-Type'] || 'application/json';
       reqHeaders['Content-Length'] = Buffer.byteLength(payload);
     }
-    const transport = testApi.protocol === 'https:' ? https : http;
+    const transport = targetUrl.protocol === 'https:' ? https : http;
     const r = transport.request({
-      host: testApi.hostname,
-      port: Number(testApi.port) || (testApi.protocol === 'https:' ? 443 : 80),
+      host: targetUrl.hostname,
+      port: Number(targetUrl.port) || (targetUrl.protocol === 'https:' ? 443 : 80),
       ...options,
       headers: reqHeaders,
     }, (res) => {
@@ -102,6 +114,66 @@ function req(options: http.RequestOptions, postData?: any): Promise<{ status: nu
 }
 
 async function runMasterBattery() {
+  let localServer: http.Server | null = null;
+  const origGetLinkBySlug = TrafficLinksService.getLinkBySlug;
+  const origBillingStatus = TrafficDirectorBillingService.getSubscriptionStatus;
+  const origRecordTrafficLog = TrafficAnalyticsService.recordTrafficLog;
+
+  if (!testApi) {
+    const app = express();
+    app.use(express.json());
+    app.get('/health', (_req, res) => {
+      res.status(200).json({ status: 'healthy', service: '180 Traffic Director Edge Engine (Local Test)' });
+    });
+    app.use('/', publicRoutingRoutes);
+
+    const mockBooksellingLink: any = {
+      id: 'link_bookselling_local',
+      userId: 'user_master_battery',
+      name: 'Bookselling Campaign',
+      slug: 'bookselling',
+      customDomain: null,
+      fallbackUrl: 'https://safe.example.org/books',
+      isActive: true,
+      warmupUntil: null,
+      rampUpEnabled: false,
+      rampUpDurationHours: 24,
+      shieldMode: 'server_redirect',
+      datacenterBlocked: true,
+      safePageProxyMode: false,
+      reviewMode: false,
+      safePageSourceMode: 'url',
+      rules: [
+        {
+          id: 'rule_mobile_human',
+          linkId: 'link_bookselling_local',
+          name: 'US Mobile Target',
+          priority: 1,
+          isActive: true,
+          weight: 100,
+          actionType: 'redirect_302',
+          destinationUrl: 'https://www.180trafficdirector.pro/offer',
+          conditions: JSON.stringify([{ type: 'device_type', operator: 'equals', value: 'mobile' }]),
+          expiresAt: null,
+        },
+      ],
+      pixelConfig: null,
+    };
+
+    (TrafficLinksService as any).getLinkBySlug = async (slug: string) =>
+      slug === 'bookselling' ? mockBooksellingLink : null;
+    (TrafficDirectorBillingService as any).getSubscriptionStatus = async () => ({
+      success: true,
+      subscription: { isSubscriptionActive: true, cloakingEnabled: true, maxLinks: 50, planTier: 'PRO', status: 'ACTIVE' },
+    });
+    (TrafficAnalyticsService as any).recordTrafficLog = async () => {};
+
+    localServer = http.createServer(app);
+    await new Promise<void>((resolve) => localServer!.listen(0, '127.0.0.1', resolve));
+    const port = (localServer.address() as any).port;
+    testApi = new URL(`http://127.0.0.1:${port}`);
+  }
+
   console.log('\n========================================================================================');
   console.log('       180WORKSPACE DUAL-SYSTEM COMPLETE VERIFICATION & AUDIT SUITE                     ');
   console.log(`       Target Edge Backend: ${testApi.href}                                              `);
@@ -329,7 +401,7 @@ async function runMasterBattery() {
         'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
       }
     }, {
-      clientIp: '157.240.241.35',
+      clientIp: '73.162.112.1',
       deviceType: 'mobile',
       touchPoints: 5,
       hasTouch: true,
@@ -337,7 +409,7 @@ async function runMasterBattery() {
       batteryLevel: 0.85
     });
     check('Traffic Director', 'Edge API', 'POST /evaluate/bookselling returns 200 evaluation verdict', humanEvalRes.status === 200, true);
-    check('Traffic Director', 'Edge API', 'Evaluation response contains valid destinationUrl', typeof humanEvalRes.data?.destinationUrl === 'string', true);
+    check('Traffic Director', 'Edge API', 'Evaluation response contains valid destinationUrl', typeof humanEvalRes.data?.destinationUrl === 'string' && humanEvalRes.data?.destinationUrl.startsWith('http'), true);
 
     // Test Meta Reviewer bot cloaking via /evaluate/bookselling
     const botEvalRes = await req({
@@ -528,6 +600,13 @@ async function runMasterBattery() {
   // ====================================================================================
   // SUMMARY REPORT
   // ====================================================================================
+  if (localServer) {
+    await new Promise<void>((resolve) => localServer!.close(() => resolve()));
+  }
+  (TrafficLinksService as any).getLinkBySlug = origGetLinkBySlug;
+  (TrafficDirectorBillingService as any).getSubscriptionStatus = origBillingStatus;
+  (TrafficAnalyticsService as any).recordTrafficLog = origRecordTrafficLog;
+
   console.log('\n========================================================================================');
   console.log('                          DUAL-SYSTEM VERIFICATION SUMMARY                              ');
   console.log('========================================================================================');

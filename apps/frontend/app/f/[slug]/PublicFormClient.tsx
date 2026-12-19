@@ -90,38 +90,98 @@ export default function PublicFormClient() {
     fetchForm();
   }, [slug]);
 
+  const parentContextRef = useRef<{
+    fbp?: string;
+    fbc?: string;
+    fbclid?: string;
+    eventSourceUrl?: string;
+    referrer?: string;
+  } | null>(null);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const onMessage = (ev: MessageEvent) => {
+      if (ev?.data?.type === '180workspace:form:parent_context' && ev.data.context) {
+        parentContextRef.current = ev.data.context;
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !form) return;
+    const lp = (form as any)?.linkedPixel;
     const capi = form?.settings?.metaCapi;
-    if (!capi?.enabled || !capi?.pixelId) return;
-    const pixelId = String(capi.pixelId).replace(/[^0-9]/g, '');
-    if (!pixelId) return;
+
+    const pixelIdsToInit: string[] = [];
+    if (lp?.masterPixelId) {
+      const clean = String(lp.masterPixelId).replace(/[^0-9]/g, '');
+      if (clean) pixelIdsToInit.push(clean);
+      if (Array.isArray(lp.backupPixelIds)) {
+        for (const bp of lp.backupPixelIds) {
+          const cleanBp = String(bp || '').replace(/[^0-9]/g, '');
+          if (cleanBp && !pixelIdsToInit.includes(cleanBp)) pixelIdsToInit.push(cleanBp);
+        }
+      }
+    } else if (capi?.enabled && capi?.pixelId) {
+      const clean = String(capi.pixelId).replace(/[^0-9]/g, '');
+      if (clean) pixelIdsToInit.push(clean);
+    }
 
     const w = window as any;
-    if (!w.fbq) {
-      const n: any = function (...args: any[]) {
-        if (n.callMethod) n.callMethod.apply(n, args);
-        else n.queue.push(args);
-      };
-      if (!w._fbq) w._fbq = n;
-      n.push = n;
-      n.loaded = true;
-      n.version = '2.0';
-      n.queue = [];
-      w.fbq = n;
-      const script = document.createElement('script');
-      script.async = true;
-      script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-      document.head.appendChild(script);
+    const isEmbedded = window.parent && window.parent !== window;
+
+    if (pixelIdsToInit.length > 0 && !isEmbedded) {
+      if (!w.fbq) {
+        const n: any = function (...args: any[]) {
+          if (n.callMethod) n.callMethod.apply(n, args);
+          else n.queue.push(args);
+        };
+        if (!w._fbq) w._fbq = n;
+        n.push = n;
+        n.loaded = true;
+        n.version = '2.0';
+        n.queue = [];
+        w.fbq = n;
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+        document.head.appendChild(script);
+      }
+
+      w.__tdInitPixels = w.__tdInitPixels || {};
+      pixelIdsToInit.forEach((pixelId, idx) => {
+        if (!w.__tdInitPixels[pixelId]) {
+          w.__tdInitPixels[pixelId] = true;
+          w.fbq('init', pixelId);
+          if (idx === 0) w.fbq('track', 'PageView');
+        }
+      });
     }
 
-    w.__tdInitPixels = w.__tdInitPixels || {};
-    if (!w.__tdInitPixels[pixelId]) {
-      w.__tdInitPixels[pixelId] = true;
-      w.fbq('init', pixelId);
-      w.fbq('track', 'PageView');
+    if (lp?.googleConversionId && !isEmbedded) {
+      const gId = String(lp.googleConversionId).trim();
+      if (gId) {
+        w.__tdInitGtag = w.__tdInitGtag || {};
+        if (!w.__tdInitGtag[gId]) {
+          w.__tdInitGtag[gId] = true;
+          w.dataLayer = w.dataLayer || [];
+          if (!w.gtag) {
+            w.gtag = function () {
+              w.dataLayer.push(arguments);
+            };
+          }
+          const gs = document.createElement('script');
+          gs.async = true;
+          gs.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gId)}`;
+          document.head.appendChild(gs);
+          w.gtag('js', new Date());
+          w.gtag('config', gId, { allow_enhanced_conversions: Boolean(lp.enableGoogleEnhancedConversions) });
+        }
+      }
     }
-  }, [form?.settings?.metaCapi?.enabled, form?.settings?.metaCapi?.pixelId]);
+  }, [form]);
 
   const sendResizeMessage = () => {
     if (typeof window === 'undefined' || !window.parent || window.parent === window) return;
@@ -393,14 +453,35 @@ export default function PublicFormClient() {
     
     try {
       const processedData = { ...formData };
-      const metaCtx = getMetaTrackingContext();
+      const localCtx = getMetaTrackingContext();
+      const parentCtx = parentContextRef.current;
+      const metaCtx = {
+        ...localCtx,
+        fbp: localCtx.fbp || parentCtx?.fbp,
+        fbc: localCtx.fbc || parentCtx?.fbc,
+        fbclid: localCtx.fbclid || parentCtx?.fbclid,
+        eventSourceUrl: parentCtx?.eventSourceUrl || localCtx.eventSourceUrl,
+        referrer: parentCtx?.referrer || localCtx.referrer,
+      };
+
+      const isEmbedded = typeof window !== 'undefined' && window.parent && window.parent !== window;
+      const lp = (form as any)?.linkedPixel;
+      const willFireBrowserPixel = Boolean(
+        lp?.masterPixelId ||
+          (form?.settings?.metaCapi?.enabled && form?.settings?.metaCapi?.pixelId) ||
+          (typeof window !== 'undefined' && typeof (window as any).fbq === 'function')
+      );
 
       const apiBase = getApiBaseUrl();
       const primaryUrl = apiBase ? `${apiBase}/api/public/forms/${slug}/submit` : `/api/public/forms/${slug}/submit`;
       const submitPayload = {
         values: processedData,
         referrer: metaCtx.referrer || (typeof document !== 'undefined' ? document.referrer : ''),
-        meta: metaCtx,
+        meta: {
+          ...metaCtx,
+          browserFired: !isEmbedded && willFireBrowserPixel,
+        },
+        browserFired: !isEmbedded && willFireBrowserPixel,
         eventId: metaCtx.eventId,
       };
 
@@ -441,15 +522,17 @@ export default function PublicFormClient() {
       });
 
       // 1. Meta Pixel Tracking (deduplicated with server CAPI via identical eventID)
-      const pixelEvent = resData.pixelEventName || settings.pixelEventName || 'Lead';
+      const pixelEvent = resData.pixelEventName || lp?.eventName || settings.pixelEventName || 'Lead';
       const dedupEventId = resData.eventId || metaCtx.eventId;
-      fireMetaPixelWithEventId(pixelEvent, dedupEventId, {
-        ...(resData.customData || {}),
-        contentName: resData.customData?.contentName || form.title,
-      });
+      if (!isEmbedded) {
+        fireMetaPixelWithEventId(pixelEvent, dedupEventId, {
+          ...(resData.customData || {}),
+          contentName: resData.customData?.contentName || form.title,
+        });
+      }
 
       // 2. Google Analytics / GTag Event Tracking
-      if (typeof window !== 'undefined' && (window as any).gtag) {
+      if (!isEmbedded && typeof window !== 'undefined' && (window as any).gtag) {
         try {
           (window as any).gtag('event', 'generate_lead', {
             event_category: 'form',
@@ -460,13 +543,20 @@ export default function PublicFormClient() {
         }
       }
 
-      // 3. Post message to parent iframe if embedded
-      if (typeof window !== 'undefined' && window.parent) {
+      // 3. Post message to parent iframe (if embedded via form-embed.js) so parent website fires fbq/gtag with the exact same eventId
+      if (isEmbedded && typeof window !== 'undefined' && window.parent) {
         try {
           window.parent.postMessage({
             type: '180workspace:form:submitted',
             slug,
             submissionId: resData.submissionId,
+            eventId: dedupEventId,
+            eventName: pixelEvent,
+            customData: {
+              ...(resData.customData || {}),
+              contentName: resData.customData?.contentName || form.title,
+            },
+            pixelId: lp?.masterPixelId || form?.settings?.metaCapi?.pixelId || null,
             redirectUrl: targetRedirectUrl,
             target: '_top'
           }, '*');

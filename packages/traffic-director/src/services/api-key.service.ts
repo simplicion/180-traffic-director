@@ -8,7 +8,10 @@ export type DeveloperApiScope =
   | 'links:write'
   | 'analytics:read'
   | 'postbacks:write'
-  | 'monitor:read';
+  | 'monitor:read'
+  | 'forms:read'
+  | 'forms:write'
+  | 'forms:schema';
 
 export const ALL_DEVELOPER_SCOPES: DeveloperApiScope[] = [
   'evaluate:read',
@@ -17,6 +20,9 @@ export const ALL_DEVELOPER_SCOPES: DeveloperApiScope[] = [
   'analytics:read',
   'postbacks:write',
   'monitor:read',
+  'forms:read',
+  'forms:write',
+  'forms:schema',
 ];
 
 export interface StoredApiKeyRecord {

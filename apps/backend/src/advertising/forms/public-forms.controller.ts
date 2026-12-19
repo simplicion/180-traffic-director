@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { FormPaymentWebhookService, FormsService } from '@workspace/advertising';
+import { FormPaymentWebhookService, FormValidationError, FormsService } from '@workspace/advertising';
 import { extractMetaTrackingFromRequest } from '../utils/request-meta';
 import { PixelPaymentWebhookError, PixelPaymentWebhookService } from '@workspace/traffic-director';
 import { notifyOpsWebhookAsync } from '../../services/offering-catalog.shared';
@@ -35,22 +35,35 @@ export const getFormBySlug = async (req: Request, res: Response, next: NextFunct
 export const submitForm = async (req: Request, res: Response, _next: NextFunction) => {
   try {
     const meta = extractMetaTrackingFromRequest(req);
-    const result = await FormsService.submitForm(String(req.params.slug), req.body.values, meta);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const result = await FormsService.submitForm(String(req.params.slug), body, meta);
 
-    res.status(201).json({
+    res.status(result.deduplicated ? 200 : 201).json({
       success: true,
       data: {
         message: result.successMessage || 'Form submitted successfully',
         submissionId: result.submissionId,
         eventId: result.eventId,
+        deduplicated: Boolean(result.deduplicated),
         redirectUrl: result.redirectUrl,
         pixelEventName: result.pixelEventName,
         customData: result.customData,
       }
     });
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
+    if (error?.message?.includes('not authorized') || error?.message?.includes('Domain origin')) {
+      return res.status(403).json({ success: false, error: error.message });
+    }
     if (error.message === 'Form not found') {
-      return res.status(404).json({ error: error.message });
+      return res.status(404).json({ success: false, error: error.message });
     }
     return res.status(400).json({
       success: false,
@@ -61,7 +74,14 @@ export const submitForm = async (req: Request, res: Response, _next: NextFunctio
 
 export const getFormSubmissionsApi = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const apiKey = (req.headers['x-api-key'] as string) || (req.query.apiKey as string);
+    const headerKey = req.headers['x-api-key'];
+    const apiKey = typeof headerKey === 'string' ? headerKey.trim() : '';
+    if (!apiKey && req.query.apiKey) {
+      return res.status(401).json({
+        success: false,
+        error: 'API key must be provided via the X-API-Key header rather than URL query parameters.',
+      });
+    }
     const { page, limit, since } = req.query;
 
     const data = await FormsService.getFormSubmissionsByApiKey(
@@ -86,6 +106,60 @@ export const getFormSubmissionsApi = async (req: Request, res: Response, next: N
   }
 };
 
+export const getFormSchemaApi = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const headerKey = req.headers['x-api-key'];
+    const apiKey = typeof headerKey === 'string' ? headerKey.trim() : '';
+    if (!apiKey && req.query.apiKey) {
+      return res.status(401).json({
+        success: false,
+        error: 'API key must be provided via the X-API-Key header rather than URL query parameters.',
+      });
+    }
+    const schema = await FormsService.getFormSchemaPublic(String(req.params.idOrSlug), apiKey);
+    return res.status(200).json({ success: true, data: schema });
+  } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
+    next(error);
+  }
+};
+
+export const upsertFormSchemaApi = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const headerKey = req.headers['x-api-key'];
+    const apiKey = typeof headerKey === 'string' ? headerKey.trim() : '';
+    if (!apiKey && req.query.apiKey) {
+      return res.status(401).json({
+        success: false,
+        error: 'API key must be provided via the X-API-Key header; query-string credentials are rejected for schema mutations.',
+      });
+    }
+    const result = await FormsService.upsertFormSchemaByApiKey(
+      String(req.params.idOrSlug),
+      apiKey,
+      req.body
+    );
+    return res.status(200).json({ success: true, data: result });
+  } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
+    next(error);
+  }
+};
+
 export const captureHeadlessSubmission = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const slug = String(req.params.slug || req.params.idOrSlug || '');
@@ -101,12 +175,13 @@ export const captureHeadlessSubmission = async (req: Request, res: Response, nex
       (req.headers['content-type'] && req.headers['content-type'].includes('application/json'));
 
     if (acceptsJson || !result.redirectUrl) {
-      return res.status(201).json({
+      return res.status(result.deduplicated ? 200 : 201).json({
         success: true,
         data: {
           message: result.successMessage,
           submissionId: result.submissionId,
           eventId: result.eventId,
+          deduplicated: Boolean(result.deduplicated),
           formCode: result.formCode,
           dealId: result.dealId,
           redirectUrl: result.redirectUrl,
@@ -118,6 +193,14 @@ export const captureHeadlessSubmission = async (req: Request, res: Response, nex
 
     return res.redirect(303, result.redirectUrl);
   } catch (error: any) {
+    if (error instanceof FormValidationError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: error.message,
+        missingFields: error.missingFields,
+        invalidFields: error.invalidFields,
+      });
+    }
     if (error.message.includes('not authorized') || error.message.includes('Domain origin')) {
       return res.status(403).json({ error: error.message });
     }

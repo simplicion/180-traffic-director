@@ -199,13 +199,27 @@ async function run() {
     createdUserIds.push(testUserId);
     const slug = `test42-capi-${Date.now()}`;
 
+    // Verify SSRF webhook rejection on .internal before creating the production EMQ test form
+    let ssrfBlocked = false;
+    try {
+      await FormsService.createForm({
+        title: 'SSRF Blocked Form',
+        userId: testUserId,
+        slug: `test42-ssrf-${Date.now()}`,
+        settings: { webhookUrl: 'https://private-crm.internal/hook' },
+      });
+    } catch (e: any) {
+      ssrfBlocked = e?.statusCode === 400;
+    }
+    check(ssrfBlocked, 'createForm blocks .internal SSRF webhookUrl with 400');
+
     const form = await FormsService.createForm({
       title: 'Test 42 Meta CAPI Purchase Flow',
       userId: testUserId,
       slug,
       settings: {
         pixelEventName: 'Lead',
-        webhookUrl: 'https://private-crm.internal/hook',
+        webhookUrl: 'https://hooks.example.com/private-crm',
         metaCapi: {
           enabled: true,
           pixelId: '554433221100998',

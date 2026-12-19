@@ -1428,11 +1428,13 @@ export default async function middleware(request) {
         _processedOrders[orderKey] = true;
       }
       var isOrderEvent = (eventName === 'Purchase' || eventName === 'Donate') && customData.order_id;
-      var eventId = isOrderEvent
-        ? 'td_' + encodeURIComponent(String(_slug).replace(/\\.js$/, '').trim()) +
-          '_' + String(eventName).toLowerCase() +
-          '_' + encodeURIComponent(String(customData.order_id).trim())
-        : genEventId();
+      var eventId = (dispatchOpts && dispatchOpts.eventId)
+        ? String(dispatchOpts.eventId)
+        : isOrderEvent
+          ? 'td_' + encodeURIComponent(String(_slug).replace(/\\.js$/, '').trim()) +
+            '_' + String(eventName).toLowerCase() +
+            '_' + encodeURIComponent(String(customData.order_id).trim())
+          : genEventId();
       var suppliedUserData = extractedUser || {};
       extractedUser = mergeStoredUser(suppliedUserData);
       if (typeof suppliedUserData.optOut === 'boolean') extractedUser.optOut = suppliedUserData.optOut;
@@ -1759,7 +1761,23 @@ export default async function middleware(request) {
 
       var evName = matchedRule ? matchedRule.eventName : 'Lead';
       var resPayload = buildCommercePayload(matchedRule, qParams, form.id || form.action || 'Lead Form');
-      dispatchEvent(evName, resPayload.payloadData, identity);
+      var sharedEvtId = '';
+      try {
+        var evtField = form.querySelector('input[name="_event_id"], input[name="event_id"], input[name="eventId"]');
+        sharedEvtId = (evtField && evtField.value) ? String(evtField.value).trim() : '';
+        if (!sharedEvtId) {
+          sharedEvtId = genEventId();
+          var fAct = String((form.getAttribute && form.getAttribute('action')) || form.action || '');
+          if (fAct.indexOf('/api/public/capture/') !== -1 || fAct.indexOf('/api/public/forms/') !== -1) {
+            var hiddenEvt = d.createElement('input');
+            hiddenEvt.type = 'hidden';
+            hiddenEvt.name = '_event_id';
+            hiddenEvt.value = sharedEvtId;
+            form.appendChild(hiddenEvt);
+          }
+        }
+      } catch (evtErr) {}
+      dispatchEvent(evName, resPayload.payloadData, identity, sharedEvtId ? { eventId: sharedEvtId } : undefined);
     }, true);
 
     // Click Triggers, Auto-Intent Checkout/Cart Buttons & Outbound Gateway Tracking

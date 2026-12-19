@@ -335,7 +335,7 @@ db.trafficDirectorSubscription = {
     userId: where.userId,
     planTier: 'PRO',
     status: 'ACTIVE',
-    trialEndsAt: new Date(Date.now() + 7 * 86400_000),
+    trialEndsAt: null,
     currentPeriodEnd: new Date(Date.now() + 30 * 86400_000),
     maxLinks: 50,
   }),

@@ -92,6 +92,15 @@ async function runFullEndpointVerification() {
 
   const authHeaders = { Authorization: `Bearer ${token}` };
 
+  // Ensure the synthetic dev test user has an active PRO plan so link/rule CRUD tests work on fresh DBs
+  const preStatus = await req({ path: '/api/v1/traffic-director/billing/status', method: 'GET', headers: authHeaders });
+  const preTier = String(preStatus.data?.planTier || preStatus.data?.currentPlan?.tier || 'FREE').toUpperCase();
+  if (preTier === 'FREE' || Number(preStatus.data?.limits?.maxLinks || 0) < 2) {
+    await req({ path: '/api/v1/traffic-director/billing/confirm-session', method: 'POST', headers: authHeaders }, {
+      sessionId: `dev_sub_pro_${Date.now()}_exhaustive`
+    });
+  }
+
   // 3. Overview stats
   const overview = await req({ path: '/api/v1/traffic-director/overview', method: 'GET', headers: authHeaders });
   logResult({
@@ -134,12 +143,12 @@ async function runFullEndpointVerification() {
   });
 
   // 7. Threats toggle feed
-  const toggleFeed = await req({ path: '/api/v1/traffic-director/threats/toggle-feed', method: 'POST', headers: authHeaders }, {
+  const toggleFeed = await req({ path: '/api/v1/traffic-director/threats/toggle', method: 'POST', headers: authHeaders }, {
     feedKey: 'tor_exit_nodes',
     enabled: true
   });
   logResult({
-    endpoint: '/api/v1/traffic-director/threats/toggle-feed',
+    endpoint: '/api/v1/traffic-director/threats/toggle',
     method: 'POST',
     status: toggleFeed.status,
     passed: toggleFeed.status === 200 && toggleFeed.data?.success === true,
@@ -393,8 +402,8 @@ async function runFullEndpointVerification() {
     endpoint: '/api/v1/traffic-director/billing/status',
     method: 'GET',
     status: billingStatus.status,
-    passed: billingStatus.status === 200 && (billingStatus.data?.success === true || typeof billingStatus.data?.tier === 'string'),
-    notes: `Plan: ${billingStatus.data?.tier || billingStatus.data?.currentPlan?.tier}`
+    passed: billingStatus.status === 200 && (billingStatus.data?.success === true || typeof billingStatus.data?.planTier === 'string' || typeof billingStatus.data?.tier === 'string'),
+    notes: `Plan: ${billingStatus.data?.planTier || billingStatus.data?.tier || billingStatus.data?.currentPlan?.tier}`
   });
 
   // 29. Validate Coupon - POST /billing/validate-coupon
@@ -423,7 +432,7 @@ async function runFullEndpointVerification() {
     notes: `Checkout session created: ${checkoutSessionId}`
   });
 
-  // 31. Confirm Checkout Session - POST /billing/confirm-session
+  // 31. Confirm Checkout Session - POST /billing/confirm-session (Security: fail-closed when session is still PENDING)
   if (checkoutSessionId) {
     const confirmSub = await req({ path: '/api/v1/traffic-director/billing/confirm-session', method: 'POST', headers: authHeaders }, {
       sessionId: checkoutSessionId
@@ -432,8 +441,8 @@ async function runFullEndpointVerification() {
       endpoint: '/api/v1/traffic-director/billing/confirm-session',
       method: 'POST',
       status: confirmSub.status,
-      passed: confirmSub.status === 200 && confirmSub.data?.success === true,
-      notes: `Confirmed session: ${checkoutSessionId}`
+      passed: confirmSub.status === 400 && String(confirmSub.data?.error || '').toLowerCase().includes('not been captured'),
+      notes: `Fail-closed gate verified for uncaptured session (${confirmSub.status}): ${confirmSub.data?.error}`
     });
   }
 
@@ -475,14 +484,23 @@ async function runFullEndpointVerification() {
     notes: `Alias evaluated successfully`
   });
 
-  // 32. Dynamic Script Tag - GET /tag/:slug.js
+  // 32. Dynamic Script Tag - GET /tag/:slug.js & Universal Pixel - GET /pixel/:slug.js
   const tagJs = await req({ path: `/tag/${testSlug}.js`, method: 'GET' });
   logResult({
     endpoint: '/tag/:slug.js',
     method: 'GET',
     status: tagJs.status,
-    passed: tagJs.status === 200 && typeof tagJs.data === 'string' && tagJs.data.includes('112233445566778'),
-    notes: `JavaScript bundle generated with pixel ID`
+    passed: tagJs.status === 200 && typeof tagJs.data === 'string' && tagJs.data.length > 500,
+    notes: `Stealth JS preloader generated (${String(tagJs.data).length} chars)`
+  });
+
+  const pixelBundleJs = await req({ path: `/pixel/${testSlug}.js`, method: 'GET' });
+  logResult({
+    endpoint: '/pixel/:slug.js',
+    method: 'GET',
+    status: pixelBundleJs.status,
+    passed: pixelBundleJs.status === 200 && typeof pixelBundleJs.data === 'string' && pixelBundleJs.data.includes('112233445566778'),
+    notes: `Universal Pixel JS bundle generated with Master Pixel ID`
   });
 
   // 33. Dynamic Script Tag - GET /api/v1/traffic-director/tag/:slug (Alias)
@@ -553,24 +571,262 @@ async function runFullEndpointVerification() {
     notes: `Shield alias rendered`
   });
 
-  // 39. Reverse Proxy Stream - GET /stream-proxy
-  const streamProxy = await req({ path: '/stream-proxy?url=https%3A%2F%2Fexample.com', method: 'GET' });
+  // 39. Reverse Proxy Stream - SSRF protection on internal target
+  const streamProxy = await req({ path: '/stream-proxy?url=http%3A%2F%2F127.0.0.1%3A8080', method: 'GET' });
   logResult({
     endpoint: '/stream-proxy',
     method: 'GET',
     status: streamProxy.status,
-    passed: streamProxy.status === 200 || streamProxy.status === 302,
-    notes: `Stream proxy response: ${streamProxy.status}`
+    passed: streamProxy.status === 400 || streamProxy.status === 403,
+    notes: `Stream proxy SSRF guard response: ${streamProxy.status}`
   });
 
-  // 40. Reverse Proxy Asset - GET /asset-proxy
-  const assetProxy = await req({ path: '/asset-proxy?url=https%3A%2F%2Fexample.com', method: 'GET' });
+  // 40. Reverse Proxy Asset - SSRF protection on metadata IP
+  const assetProxy = await req({ path: '/asset-proxy?url=http%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data', method: 'GET' });
   logResult({
     endpoint: '/asset-proxy',
     method: 'GET',
     status: assetProxy.status,
-    passed: assetProxy.status === 200 || assetProxy.status === 302 || assetProxy.status === 400,
-    notes: `Asset proxy response: ${assetProxy.status}`
+    passed: assetProxy.status === 400 || assetProxy.status === 403,
+    notes: `Asset proxy SSRF guard response: ${assetProxy.status}`
+  });
+
+  // 40b. Phase 8-25 Exhaustive Coverage Sweep (Catalogs, Filter Lists, Developer Keys/Forms, Monitor, Team, Pixel Health, Support, Sanitizer)
+  const catOptions = await req({ path: '/api/v1/traffic-director/catalog/options', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/catalog/options',
+    method: 'GET',
+    status: catOptions.status,
+    passed: catOptions.status === 200 && catOptions.data?.success === true && Array.isArray(catOptions.data?.data?.countries),
+    notes: `Countries: ${catOptions.data?.data?.countries?.length || 0}`
+  });
+
+  const catGeo = await req({ path: '/api/v1/traffic-director/catalog/geo?type=cities&country=IN&q=Mum', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/catalog/geo',
+    method: 'GET',
+    status: catGeo.status,
+    passed: catGeo.status === 200 && catGeo.data?.success === true && Array.isArray(catGeo.data?.data?.items),
+    notes: `Geo matches: ${catGeo.data?.data?.items?.length || 0}`
+  });
+
+  const createFl = await req({ path: '/api/v1/traffic-director/filter-lists', method: 'POST', headers: authHeaders }, {
+    name: `Exhaustive Filter ${Date.now()}`,
+    listType: 'ALLOWLIST',
+    countries: ['US', 'CA']
+  });
+  const flId = createFl.data?.data?.list?.id || createFl.data?.data?.id;
+  logResult({
+    endpoint: '/api/v1/traffic-director/filter-lists',
+    method: 'POST',
+    status: createFl.status,
+    passed: (createFl.status === 200 || createFl.status === 201) && Boolean(flId),
+    notes: `Filter list: ${flId}`
+  });
+
+  const listFl = await req({ path: '/api/v1/traffic-director/filter-lists', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/filter-lists',
+    method: 'GET',
+    status: listFl.status,
+    passed: listFl.status === 200 && Array.isArray(listFl.data?.data?.lists),
+    notes: `Lists: ${listFl.data?.data?.lists?.length || 0}`
+  });
+
+  if (flId) {
+    const attachFl = await req({ path: `/api/v1/traffic-director/links/${linkId}/filter-lists`, method: 'POST', headers: authHeaders }, {
+      filterListIds: [flId]
+    });
+    logResult({
+      endpoint: '/api/v1/traffic-director/links/:linkId/filter-lists',
+      method: 'POST',
+      status: attachFl.status,
+      passed: attachFl.status === 200 && attachFl.data?.success === true,
+      notes: `Attached filter list`
+    });
+    const delFl = await req({ path: `/api/v1/traffic-director/filter-lists/${flId}`, method: 'DELETE', headers: authHeaders });
+    logResult({
+      endpoint: '/api/v1/traffic-director/filter-lists/:listId',
+      method: 'DELETE',
+      status: delFl.status,
+      passed: delFl.status === 200,
+      notes: `Deleted filter list`
+    });
+  }
+
+  const dimAnalytics = await req({ path: `/api/v1/traffic-director/links/${linkId}/analytics/dimension?dim=country`, method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/links/:linkId/analytics/dimension',
+    method: 'GET',
+    status: dimAnalytics.status,
+    passed: dimAnalytics.status === 200 && dimAnalytics.data?.success === true,
+    notes: `Dimension breakdown rows: ${dimAnalytics.data?.data?.rows?.length ?? 0}`
+  });
+
+  const pixelHealth = await req({ path: `/api/v1/traffic-director/links/${linkId}/pixel/health`, method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/links/:linkId/pixel/health',
+    method: 'GET',
+    status: pixelHealth.status,
+    passed: pixelHealth.status === 200 && pixelHealth.data?.success === true,
+    notes: `Pixel EMQ health fetched`
+  });
+
+  const wpZip = await req({ path: `/api/v1/traffic-director/links/${linkId}/wordpress-plugin.zip`, method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/links/:linkId/wordpress-plugin.zip',
+    method: 'GET',
+    status: wpZip.status,
+    passed: wpZip.status === 200 && String(wpZip.headers['content-type'] || '').includes('zip'),
+    notes: `WP plugin zip served`
+  });
+
+  const s2sPostback = await req({ path: `/postback/${testSlug}?click_id=ck_exh_1&event=Purchase&payout=199&currency=USD`, method: 'POST' }, {});
+  logResult({
+    endpoint: '/postback/:slug',
+    method: 'POST',
+    status: s2sPostback.status,
+    passed: s2sPostback.status === 200 && s2sPostback.data?.success === true,
+    notes: `S2S postback ingested`
+  });
+
+  const createDevKey = await req({ path: '/api/v1/traffic-director/developer/keys', method: 'POST', headers: authHeaders }, {
+    name: `Exhaustive Key ${Date.now()}`,
+    scopes: ['forms:read', 'forms:write', 'forms:schema']
+  });
+  const devKeyId = createDevKey.data?.data?.key?.id || createDevKey.data?.data?.id || createDevKey.data?.id;
+  const devKeySecret = createDevKey.data?.secret || createDevKey.data?.data?.secret;
+  logResult({
+    endpoint: '/api/v1/traffic-director/developer/keys',
+    method: 'POST',
+    status: createDevKey.status,
+    passed: (createDevKey.status === 200 || createDevKey.status === 201) && Boolean(devKeyId) && Boolean(devKeySecret),
+    notes: `Issued td_live_ key`
+  });
+
+  const listDevKeys = await req({ path: '/api/v1/traffic-director/developer/keys', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/developer/keys',
+    method: 'GET',
+    status: listDevKeys.status,
+    passed: listDevKeys.status === 200,
+    notes: `Listed developer keys`
+  });
+
+  if (devKeySecret) {
+    const devAuth = { Authorization: `Bearer ${devKeySecret}` };
+    const devCreateForm = await req({ path: '/api/v1/developer/forms', method: 'POST', headers: devAuth }, {
+      title: `Exhaustive Dev Form ${Date.now()}`,
+      fields: [{ label: 'Full Name', mapping: 'full_name', type: 'TEXT', required: true }, { label: 'Email', mapping: 'email', type: 'EMAIL', required: true }]
+    });
+    const exForm = devCreateForm.data?.data?.form;
+    logResult({
+      endpoint: '/api/v1/developer/forms',
+      method: 'POST',
+      status: devCreateForm.status,
+      passed: devCreateForm.status === 201 && Boolean(exForm?.id),
+      notes: `Created dev form ${exForm?.slug}`
+    });
+
+    if (exForm?.slug && exForm?.apiKey) {
+      const fkeyHeaders = { 'X-API-Key': exForm.apiKey };
+      const devListForms = await req({ path: '/api/v1/developer/forms', method: 'GET', headers: devAuth });
+      logResult({
+        endpoint: '/api/v1/developer/forms',
+        method: 'GET',
+        status: devListForms.status,
+        passed: devListForms.status === 200,
+        notes: `Listed developer forms`
+      });
+
+      const pubSchemaPut = await req({ path: `/api/public/forms/${exForm.slug}/api/schema`, method: 'PUT', headers: fkeyHeaders }, {
+        mode: 'merge',
+        fields: [{ label: 'Company', mapping: 'company', type: 'TEXT', required: false }]
+      });
+      logResult({
+        endpoint: '/api/public/forms/:idOrSlug/api/schema',
+        method: 'PUT',
+        status: pubSchemaPut.status,
+        passed: pubSchemaPut.status === 200 && pubSchemaPut.data?.data?.fields?.length === 3,
+        notes: `Seeded Company field`
+      });
+
+      const submitFormRes = await req({ path: `/api/public/forms/${exForm.slug}/submit`, method: 'POST' }, {
+        full_name: 'Exhaustive Lead',
+        email: 'exh@example.com',
+        company: 'Acme'
+      });
+      logResult({
+        endpoint: '/api/public/forms/:slug/submit',
+        method: 'POST',
+        status: submitFormRes.status,
+        passed: submitFormRes.status === 201,
+        notes: `Submitted flat JSON lead`
+      });
+
+      const pubSubsRes = await req({ path: `/api/public/forms/${exForm.slug}/api/submissions`, method: 'GET', headers: fkeyHeaders });
+      logResult({
+        endpoint: '/api/public/forms/:idOrSlug/api/submissions',
+        method: 'GET',
+        status: pubSubsRes.status,
+        passed: pubSubsRes.status === 200 && pubSubsRes.data?.submissions?.length === 1,
+        notes: `Fetched form submissions`
+      });
+
+      await req({ path: `/api/forms/${exForm.id}`, method: 'DELETE', headers: authHeaders });
+    }
+  }
+
+  if (devKeyId) {
+    const revokeKey = await req({ path: `/api/v1/traffic-director/developer/keys/${devKeyId}`, method: 'DELETE', headers: authHeaders });
+    logResult({
+      endpoint: '/api/v1/traffic-director/developer/keys/:keyId',
+      method: 'DELETE',
+      status: revokeKey.status,
+      passed: revokeKey.status === 200,
+      notes: `Revoked td_live_ key`
+    });
+  }
+
+  const monitorRes = await req({ path: '/api/v1/traffic-director/monitor/health', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/monitor/health',
+    method: 'GET',
+    status: monitorRes.status,
+    passed: monitorRes.status === 200 && monitorRes.data?.success === true,
+    notes: `Monitor overview fetched`
+  });
+
+  const teamRes = await req({ path: '/api/v1/traffic-director/team', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/team',
+    method: 'GET',
+    status: teamRes.status,
+    passed: teamRes.status === 200 && teamRes.data?.success === true,
+    notes: `Team roster fetched`
+  });
+
+  const supportRes = await req({ path: '/api/v1/support/tickets', method: 'POST', headers: authHeaders }, {
+    subject: 'Exhaustive Suite Support Check',
+    message: 'Verifying direct support email mailto generation.',
+    category: 'GENERAL'
+  });
+  const supportEmail = supportRes.data?.data?.supportEmail || supportRes.data?.supportEmail;
+  logResult({
+    endpoint: '/api/v1/support/tickets',
+    method: 'POST',
+    status: supportRes.status,
+    passed: supportRes.status === 201 && supportEmail === 'simplicion.com@gmail.com',
+    notes: `Support target: ${supportEmail}`
+  });
+
+  const sanitizerCaps = await req({ path: '/api/v1/public/creative-sanitizer/capabilities', method: 'GET' });
+  logResult({
+    endpoint: '/api/v1/public/creative-sanitizer/capabilities',
+    method: 'GET',
+    status: sanitizerCaps.status,
+    passed: sanitizerCaps.status === 200 && sanitizerCaps.data?.success === true,
+    notes: `Sanitizer capabilities fetched`
   });
 
   // 41. Rules - DELETE

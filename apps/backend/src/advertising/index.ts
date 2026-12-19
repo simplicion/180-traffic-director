@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import formBuilderRoutes from './forms/form-builder.routes';
+import developerFormsRoutes from './forms/developer-forms.routes';
 import publicFormsRoutes from './forms/public-forms.routes';
 import * as publicFormsController from './forms/public-forms.controller';
 import websiteRoutes from './websites/website.routes';
@@ -22,6 +23,7 @@ advertisingPublicRoutes.get('/domains/resolve', websiteController.publicResolveD
 
 export {
   formBuilderRoutes,
+  developerFormsRoutes,
   publicFormsRoutes,
   websiteRoutes,
   websitePublicRoutes,

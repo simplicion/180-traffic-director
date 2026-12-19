@@ -455,7 +455,8 @@ export function OfferingBottomSheetForm({
                         value={phone}
                         onChange={(fullVal) => setPhone(fullVal)}
                         required
-                        autoDetectLocation={false}
+                        companyCountry="IN"
+                        autoDetectLocation={true}
                         placeholder="98765 43210"
                       />
                     </div>

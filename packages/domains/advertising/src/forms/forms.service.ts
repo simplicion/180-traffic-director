@@ -2,6 +2,19 @@ import { prisma, requestContext } from '@workspace/db';
 import crypto from 'crypto';
 import axios from 'axios';
 import { FormCapiService, FormMetaCapiSettings } from './form-capi.service';
+import {
+  ALLOWED_FIELD_TYPES,
+  FormValidationError,
+  MAX_FORM_FIELDS_PER_FORM,
+  extractNormalizedSubmissionValues,
+  isSafeOriginMatch,
+  normalizeAndValidatePhoneDigits,
+  sanitizeFieldOptions,
+  sanitizeMappingKey,
+  sanitizeSchemaText,
+  timingSafeSecretEquals,
+  validateSafeWebhookUrl,
+} from './form-security';
 
 const db = prisma as any;
 
@@ -38,11 +51,17 @@ export interface FormSettings {
   salesSettings?: SalesSettings;
   isSalesActivity?: boolean;
   allowedDomains?: string[]; // Origin whitelist for Headless Endpoints
+  allowAutoSchema?: boolean; // Must be explicitly enabled; defaults to false to prevent unauthenticated schema pollution
   honeypotField?: string; // Custom honeypot field name (e.g. "_gotcha")
   isHeadless?: boolean; // Headless data capture endpoint mode
   pages?: FormPage[]; // Multi-step / Multi-page form sections
   disallowDuplicateSubmissions?: boolean;
   defaultCountryCode?: string;
+  linkedTrafficLinkId?: string | null;
+  pixelCurrency?: string;
+  pixelDefaultValue?: number;
+  pixelValueField?: string;
+  pixelOrderIdField?: string;
   metaCapi?: FormMetaCapiSettings;
 }
 
@@ -55,14 +74,234 @@ export interface SubmissionMeta {
   fbc?: string;
   fbclid?: string;
   eventId?: string;
+  idempotencyKey?: string;
+  hasExplicitEventId?: boolean;
+  browserFired?: boolean;
   eventSourceUrl?: string;
   currency?: string;
   value?: number | string;
   orderId?: string;
 }
 
+export interface LinkedPixelDispatchInput {
+  linkId: string;
+  formId: string;
+  formSlug: string;
+  formTitle: string;
+  submissionId: string;
+  eventName: string;
+  eventId: string;
+  eventSourceUrl?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  browserFired: boolean;
+  userData: {
+    email?: string;
+    phone?: string;
+    firstName?: string;
+    lastName?: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
+    country?: string;
+    externalId?: string;
+    fbp?: string;
+    fbc?: string;
+  };
+  customData: {
+    currency?: string;
+    value?: number;
+    order_id?: string;
+    content_name?: string;
+    form_id?: string;
+    form_slug?: string;
+  };
+}
+
+export type LinkedPixelDispatcherFn = (
+  input: LinkedPixelDispatchInput
+) => Promise<{
+  success: boolean;
+  capiFired?: boolean;
+  eventsReceived?: number;
+  latencyMs?: number;
+  error?: string;
+}>;
+
 export class FormsService {
   private static formCache: Map<string, { form: any; cachedAt: number }> = new Map();
+  private static userCreateLocks: Map<string, Promise<unknown>> = new Map();
+  private static inFlightIdempotency: Map<string, Promise<any>> = new Map();
+  private static completedIdempotency: Map<string, { result: any; cachedAt: number }> = new Map();
+  private static linkedPixelDispatcher: LinkedPixelDispatcherFn | null = null;
+
+  static registerLinkedPixelDispatcher(handler: LinkedPixelDispatcherFn | null) {
+    this.linkedPixelDispatcher = handler;
+  }
+
+  private static async resolveAndValidateLinkedTrafficLink(
+    linkedTrafficLinkId: unknown,
+    userId: string
+  ): Promise<string | null | undefined> {
+    if (linkedTrafficLinkId === undefined) return undefined;
+    if (linkedTrafficLinkId === null) return null;
+    const trimmed = typeof linkedTrafficLinkId === 'string' ? linkedTrafficLinkId.trim() : '';
+    if (!trimmed) return null;
+
+    if (!db.trafficLink?.findFirst) {
+      return trimmed;
+    }
+    const owned = await db.trafficLink.findFirst({
+      where: { id: trimmed, userId },
+      select: { id: true },
+    });
+    if (!owned) {
+      throw new FormValidationError('Linked project link not found or access denied.', { statusCode: 400 });
+    }
+    return owned.id;
+  }
+
+  private static async fetchLinkedProjectsMap(linkIds: string[], userId?: string): Promise<Map<string, any>> {
+    const map = new Map<string, any>();
+    const uniqueIds = [...new Set(linkIds.filter((id) => typeof id === 'string' && id.trim().length > 0))];
+    if (uniqueIds.length === 0 || !db.trafficLink?.findMany) {
+      return map;
+    }
+    try {
+      const links = await db.trafficLink.findMany({
+        where: {
+          id: { in: uniqueIds },
+          ...(userId ? { userId } : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          customDomain: true,
+          isActive: true,
+          pixelConfig: {
+            select: {
+              activePlatform: true,
+              masterPixelId: true,
+              backupPixelIds: true,
+              enableCapi: true,
+              capiTokenEnc: true,
+              googleConversionId: true,
+              testEventCode: true,
+            },
+          },
+        },
+      });
+      for (const link of links || []) {
+        const cfg = link.pixelConfig;
+        map.set(link.id, {
+          id: link.id,
+          name: link.name,
+          slug: link.slug,
+          customDomain: link.customDomain || null,
+          isActive: Boolean(link.isActive),
+          activePlatform: cfg?.activePlatform || 'both',
+          masterPixelId: cfg?.masterPixelId || null,
+          backupPixelIds: Array.isArray(cfg?.backupPixelIds) ? cfg.backupPixelIds : [],
+          hasMetaPixel: Boolean(cfg?.masterPixelId),
+          hasCapiToken: Boolean(cfg?.capiTokenEnc),
+          enableCapi: cfg ? Boolean(cfg.enableCapi) : false,
+          hasGoogleAds: Boolean(cfg?.googleConversionId),
+          googleConversionId: cfg?.googleConversionId || null,
+          testEventCode: cfg?.testEventCode || null,
+        });
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+    return map;
+  }
+
+  private static async getPublicLinkedPixel(linkedTrafficLinkId?: string | null, eventName?: string, currency?: string) {
+    if (!linkedTrafficLinkId || !db.trafficLink?.findFirst) return null;
+    try {
+      const link = await db.trafficLink.findFirst({
+        where: { id: linkedTrafficLinkId },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          pixelConfig: {
+            select: {
+              activePlatform: true,
+              masterPixelId: true,
+              backupPixelIds: true,
+              googleConversionId: true,
+              googleConversionLabels: true,
+              enableGoogleEnhancedConversions: true,
+              enableCapi: true,
+            },
+          },
+        },
+      });
+      if (!link || !link.pixelConfig) return null;
+      const cfg = link.pixelConfig;
+      return {
+        linkId: link.id,
+        linkSlug: link.slug,
+        linkName: link.name,
+        activePlatform: cfg.activePlatform || 'both',
+        masterPixelId: cfg.masterPixelId || null,
+        backupPixelIds: Array.isArray(cfg.backupPixelIds) ? cfg.backupPixelIds : [],
+        googleConversionId: cfg.googleConversionId || null,
+        googleConversionLabels: cfg.googleConversionLabels || null,
+        enableGoogleEnhancedConversions: Boolean(cfg.enableGoogleEnhancedConversions),
+        enableCapi: Boolean(cfg.enableCapi),
+        eventName: FormCapiService.getFormSubmissionEventName(eventName || 'Lead'),
+        currency: (currency || 'INR').trim().toUpperCase().slice(0, 3),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Serializes form creation per userId inside the current process to complement
+   * the PostgreSQL transaction advisory lock (`pg_advisory_xact_lock`).
+   */
+  static async withUserCreateLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+    const key = (userId || '').trim() || '__anonymous__';
+    const prev = this.userCreateLocks.get(key) || Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = prev.catch(() => undefined).then(() => gate);
+    this.userCreateLocks.set(key, tail);
+
+    await prev.catch(() => undefined);
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.userCreateLocks.get(key) === tail) {
+        this.userCreateLocks.delete(key);
+      }
+    }
+  }
+
+  private static getCachedIdempotentResult(cacheKey: string): any | null {
+    const entry = this.completedIdempotency.get(cacheKey);
+    if (!entry) return null;
+    if (Date.now() - entry.cachedAt > 60_000) {
+      this.completedIdempotency.delete(cacheKey);
+      return null;
+    }
+    return { ...entry.result, deduplicated: true };
+  }
+
+  private static setCachedIdempotentResult(cacheKey: string, result: any) {
+    if (this.completedIdempotency.size > 1000) {
+      const oldestKey = this.completedIdempotency.keys().next().value;
+      if (oldestKey) this.completedIdempotency.delete(oldestKey);
+    }
+    this.completedIdempotency.set(cacheKey, { result, cachedAt: Date.now() });
+  }
 
   private static resolveUserId(providedUserId?: string): string | undefined {
     return providedUserId || requestContext.getStore()?.userId;
@@ -162,15 +401,19 @@ export class FormsService {
     const fieldNameNorm = field.name ? FormsService.normalizeKey(field.name) : '';
     const fieldLabelNorm = field.label ? FormsService.normalizeKey(field.label) : '';
 
+    const leafOf = (k: string) =>
+      k.includes('.') ? FormsService.normalizeKey(k.split('.').pop() || '') : FormsService.normalizeKey(k);
+
     for (const key of keys) {
       const val = values[key];
       if (val === undefined || val === null || val === '') continue;
 
       const normKey = FormsService.normalizeKey(key);
+      const leafKey = leafOf(key);
       if (
-        (fieldMappingNorm && normKey === fieldMappingNorm) ||
-        (fieldNameNorm && normKey === fieldNameNorm) ||
-        (fieldLabelNorm && normKey === fieldLabelNorm)
+        (fieldMappingNorm && (normKey === fieldMappingNorm || leafKey === fieldMappingNorm)) ||
+        (fieldNameNorm && (normKey === fieldNameNorm || leafKey === fieldNameNorm)) ||
+        (fieldLabelNorm && (normKey === fieldLabelNorm || leafKey === fieldLabelNorm))
       ) {
         return val;
       }
@@ -187,13 +430,27 @@ export class FormsService {
     else if (fieldTag.includes('message') || fieldTag.includes('note') || fieldTag.includes('comment') || fieldTag.includes('inquiry')) targetCategory = 'message';
     else if (fieldType === 'NUMBER' || fieldTag.includes('budget') || fieldTag.includes('amount') || fieldTag.includes('price')) targetCategory = 'budget';
 
+    if (targetCategory === 'name') {
+      let fname = '';
+      let lname = '';
+      for (const key of keys) {
+        const val = values[key];
+        if (typeof val !== 'string' || !val.trim()) continue;
+        const leafKey = leafOf(key);
+        if (!fname && (leafKey === 'firstname' || leafKey === 'fname')) fname = val.trim();
+        if (!lname && (leafKey === 'lastname' || leafKey === 'lname')) lname = val.trim();
+      }
+      if (fname && lname) return `${fname} ${lname}`;
+    }
+
     if (targetCategory && FormsService.FIELD_ALIASES[targetCategory]) {
       const aliases = FormsService.FIELD_ALIASES[targetCategory].map((a) => FormsService.normalizeKey(a));
       for (const key of keys) {
         const val = values[key];
         if (val === undefined || val === null || val === '') continue;
         const normKey = FormsService.normalizeKey(key);
-        if (aliases.includes(normKey)) {
+        const leafKey = leafOf(key);
+        if (aliases.includes(normKey) || aliases.includes(leafKey)) {
           return val;
         }
       }
@@ -246,11 +503,13 @@ export class FormsService {
     let value: number | undefined = undefined;
     let orderId = '';
 
-    const capiValueFieldNorm = settings.metaCapi?.valueField
-      ? FormsService.normalizeKey(settings.metaCapi.valueField)
+    const rawValueField = settings.pixelValueField || settings.metaCapi?.valueField;
+    const capiValueFieldNorm = rawValueField
+      ? FormsService.normalizeKey(rawValueField)
       : '';
-    const capiOrderFieldNorm = settings.metaCapi?.orderIdField
-      ? FormsService.normalizeKey(settings.metaCapi.orderIdField)
+    const rawOrderField = settings.pixelOrderIdField || settings.metaCapi?.orderIdField;
+    const capiOrderFieldNorm = rawOrderField
+      ? FormsService.normalizeKey(rawOrderField)
       : '';
 
     const assignByKey = (rawKey: string, rawVal: any, fieldType = '') => {
@@ -373,7 +632,7 @@ export class FormsService {
       orderId = String(meta.orderId).trim();
     }
     if (!currency) {
-      currency = (meta?.currency || settings.metaCapi?.currency || 'INR').trim().toUpperCase().slice(0, 3);
+      currency = (meta?.currency || settings.pixelCurrency || settings.metaCapi?.currency || 'INR').trim().toUpperCase().slice(0, 3);
     }
 
     return {
@@ -427,6 +686,66 @@ export class FormsService {
         fbc: resolvedFbc,
         eventSourceUrl: resolvedEventSourceUrl,
       });
+
+      const resolvedValue = capiSignals.value ?? settings.pixelDefaultValue ?? settings.metaCapi?.defaultValue;
+
+      if (settings.linkedTrafficLinkId && this.linkedPixelDispatcher) {
+        try {
+          const startedAt = Date.now();
+          const result = await this.linkedPixelDispatcher({
+            linkId: settings.linkedTrafficLinkId,
+            formId: form.id,
+            formSlug: form.slug || form.formCode || form.id,
+            formTitle: form.title || '180 Form',
+            submissionId: submission.id,
+            eventName: effectiveEventName,
+            eventId,
+            eventSourceUrl: resolvedEventSourceUrl,
+            ipAddress: meta?.ipAddress,
+            userAgent: meta?.userAgent,
+            browserFired: Boolean(meta?.browserFired),
+            userData: {
+              email: capiSignals.email,
+              phone: capiSignals.phone,
+              firstName: capiSignals.firstName,
+              lastName: capiSignals.lastName,
+              city: capiSignals.city,
+              state: capiSignals.state,
+              postalCode: capiSignals.postalCode,
+              country: capiSignals.country,
+              externalId: submission.id,
+              fbp: resolvedFbp,
+              fbc: resolvedFbc,
+            },
+            customData: {
+              currency: capiSignals.currency,
+              value: resolvedValue,
+              order_id: capiSignals.orderId,
+              content_name: form.title,
+              form_id: form.id,
+              form_slug: form.slug || form.formCode || form.id,
+            },
+          });
+
+          const status: 'sent' | 'failed' | 'skipped' = result?.capiFired
+            ? 'sent'
+            : result?.success === false
+            ? 'failed'
+            : 'skipped';
+          await FormCapiService.recordExternalCapiTelemetry(submission.id, status, {
+            eventsReceived: result?.eventsReceived,
+            error: result?.error,
+            latencyMs: result?.latencyMs ?? Date.now() - startedAt,
+          });
+          return;
+        } catch (err: any) {
+          await FormCapiService.recordExternalCapiTelemetry(submission.id, 'failed', {
+            error: err?.message || 'Linked Project Pixel dispatch failed',
+          });
+          return;
+        }
+      }
+
       await FormCapiService.dispatchSubmissionEvent({
         formId: form.id,
         submissionId: submission.id,
@@ -457,7 +776,7 @@ export class FormsService {
         },
         customData: {
           currency: capiSignals.currency,
-          value: capiSignals.value,
+          value: resolvedValue,
           contentName: form.title,
           orderId: capiSignals.orderId,
         },
@@ -474,25 +793,46 @@ export class FormsService {
     formType?: 'GENERAL_SURVEY' | 'SALES_ACTIVITY' | 'HEADLESS_ENDPOINT';
     formCode?: string;
     slug?: string;
+    strictSlug?: boolean;
+    maxFormsQuota?: number;
     settings?: FormSettings;
   }) {
     const { title, description, fields, formType, formCode, settings } = data;
-    const effectiveUserId = this.resolveUserId(data.userId);
+    const effectiveUserId = this.requireUserId(data.userId);
     if (!effectiveUserId) {
       throw new Error('Authentication required to create a form');
+    }
+
+    if (settings?.webhookUrl !== undefined) {
+      validateSafeWebhookUrl(settings.webhookUrl);
+    }
+
+    let sanitizedSettings = settings ? { ...settings } : undefined;
+    if (sanitizedSettings?.linkedTrafficLinkId !== undefined) {
+      sanitizedSettings.linkedTrafficLinkId = await this.resolveAndValidateLinkedTrafficLink(
+        sanitizedSettings.linkedTrafficLinkId,
+        effectiveUserId
+      );
     }
 
     let resolvedFormCode = formCode && formCode.length === 10 ? formCode : this.generate10CharId();
     let slug = data.slug || resolvedFormCode;
 
-    // Guard against slug collisions (slug is unique in the DB). Retry with freshly
-    // generated codes a bounded number of times so a rare collision does not surface
-    // as a raw unique-constraint error.
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const existing = await db.form.findUnique({ where: { slug } });
-      if (!existing) break;
-      resolvedFormCode = this.generate10CharId();
-      slug = resolvedFormCode;
+    if (data.strictSlug && data.slug) {
+      const existing = await db.form.findUnique({ where: { slug }, select: { id: true } });
+      if (existing) {
+        throw new FormValidationError(`Slug "${slug}" is already in use.`, { statusCode: 409 });
+      }
+    } else {
+      // Guard against slug collisions (slug is unique in the DB). Retry with freshly
+      // generated codes a bounded number of times so a rare collision does not surface
+      // as a raw unique-constraint error.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const existing = await db.form.findUnique({ where: { slug } });
+        if (!existing) break;
+        resolvedFormCode = this.generate10CharId();
+        slug = resolvedFormCode;
+      }
     }
 
     const apiKey = this.generateApiKey();
@@ -504,45 +844,76 @@ export class FormsService {
         ? 'SALES_ACTIVITY'
         : 'GENERAL_SURVEY');
 
-    const form = await db.form.create({
-      data: {
-        userId: effectiveUserId,
-        companyId: data.companyId || null,
-        title,
-        description: description || null,
-        slug,
-        apiKey,
-        formType: resolvedFormType,
-        formCode: resolvedFormCode,
-        settings: FormCapiService.prepareSettingsForStorage(settings || {}) as any,
-        fields: {
-          create: (fields || []).map((field, index) => ({
-            label: field.label || 'Untitled Field',
-            type: field.type || 'TEXT',
-            required: field.required || false,
-            placeholder: field.placeholder || null,
-            description: field.description || null,
-            options: field.options || null,
-            validation: {
-              ...(typeof field.validation === 'object' && field.validation !== null ? field.validation : {}),
-              pageId: field.pageId || field.validation?.pageId || 'page_1'
-            },
-            order: index,
-            mapping: field.mapping || null
-          }))
+    const form = await db.$transaction(
+      async (tx: any) => {
+        if (typeof tx.$executeRaw === 'function') {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`td_form_create:${effectiveUserId}`}))`;
         }
-      },
-      include: {
-        fields: {
-          orderBy: { order: 'asc' }
+        if (typeof data.maxFormsQuota === 'number' && data.maxFormsQuota >= 0) {
+          const currentCount = await tx.form.count({ where: { userId: effectiveUserId } });
+          if (currentCount >= data.maxFormsQuota) {
+            throw new Error(
+              `SUBSCRIPTION_REQUIRED: Plan form limit reached (${currentCount}/${data.maxFormsQuota} used). Please upgrade your plan to create more forms.`
+            );
+          }
         }
-      }
-    });
+        if (data.strictSlug && data.slug) {
+          const dupCheck = await tx.form.findUnique({ where: { slug }, select: { id: true } });
+          if (dupCheck) {
+            throw new FormValidationError(`Slug "${slug}" is already in use.`, { statusCode: 409 });
+          }
+        }
 
+        return await tx.form.create({
+          data: {
+            userId: effectiveUserId,
+            companyId: data.companyId || null,
+            title,
+            description: description || null,
+            slug,
+            apiKey,
+            formType: resolvedFormType,
+            formCode: resolvedFormCode,
+            settings: FormCapiService.prepareSettingsForStorage(sanitizedSettings || {}) as any,
+            fields: {
+              create: (fields || []).map((field, index) => ({
+                label: field.label || 'Untitled Field',
+                type: field.type || 'TEXT',
+                required: field.required || false,
+                placeholder: field.placeholder || null,
+                description: field.description || null,
+                options: field.options || null,
+                validation: {
+                  ...(typeof field.validation === 'object' && field.validation !== null ? field.validation : {}),
+                  pageId: field.pageId || field.validation?.pageId || 'page_1'
+                },
+                order: index,
+                mapping: field.mapping || null
+              }))
+            }
+          },
+          include: {
+            fields: {
+              orderBy: { order: 'asc' }
+            }
+          }
+        });
+      },
+      { maxWait: 10000, timeout: 15000 }
+    );
+
+    const cleanSettings = FormCapiService.sanitizeSettingsForClient(form.settings);
+    const linkedProjects = await this.fetchLinkedProjectsMap(
+      cleanSettings?.linkedTrafficLinkId ? [cleanSettings.linkedTrafficLinkId] : [],
+      effectiveUserId
+    );
     const { paymentWebhookSecretEnc: _paymentWebhookSecretEnc, ...safeForm } = form;
     return {
       ...safeForm,
-      settings: FormCapiService.sanitizeSettingsForClient(form.settings)
+      settings: cleanSettings,
+      linkedProject: cleanSettings?.linkedTrafficLinkId
+        ? linkedProjects.get(cleanSettings.linkedTrafficLinkId) || null
+        : null,
     };
   }
 
@@ -560,15 +931,24 @@ export class FormsService {
       orderBy: { createdAt: 'desc' }
     });
 
+    const linkedIds = forms
+      .map((f: any) => f?.settings?.linkedTrafficLinkId)
+      .filter((id: any): id is string => typeof id === 'string' && id.trim().length > 0);
+    const linkedProjects = await this.fetchLinkedProjectsMap(linkedIds, effectiveUserId);
+
     return forms.map((f: any) => {
       const submissions = f._count?.submissions || 0;
       const views = f.viewsCount || 0;
       const conversionRate = views > 0 ? Number(((submissions / views) * 100).toFixed(1)) : 0;
       const { paymentWebhookSecretEnc, ...safeForm } = f;
+      const cleanSettings = FormCapiService.sanitizeSettingsForClient(f.settings);
       return {
         ...safeForm,
         hasPaymentWebhookSecret: Boolean(paymentWebhookSecretEnc),
-        settings: FormCapiService.sanitizeSettingsForClient(f.settings),
+        settings: cleanSettings,
+        linkedProject: cleanSettings?.linkedTrafficLinkId
+          ? linkedProjects.get(cleanSettings.linkedTrafficLinkId) || null
+          : null,
         conversionRate,
         apiKey: f.apiKey || null
       };
@@ -629,11 +1009,19 @@ export class FormsService {
       pageId: (f.validation as any)?.pageId || (f.options as any)?.pageId || 'page_1'
     }));
 
+    const cleanSettings = FormCapiService.sanitizeSettingsForClient(form.settings);
+    const linkedProjects = await this.fetchLinkedProjectsMap(
+      cleanSettings?.linkedTrafficLinkId ? [cleanSettings.linkedTrafficLinkId] : [],
+      effectiveUserId
+    );
     const { paymentWebhookSecretEnc, ...safeForm } = form;
     return {
       ...safeForm,
       hasPaymentWebhookSecret: Boolean(paymentWebhookSecretEnc),
-      settings: FormCapiService.sanitizeSettingsForClient(form.settings),
+      settings: cleanSettings,
+      linkedProject: cleanSettings?.linkedTrafficLinkId
+        ? linkedProjects.get(cleanSettings.linkedTrafficLinkId) || null
+        : null,
       fields: mappedFields,
       conversionRate
     };
@@ -654,6 +1042,18 @@ export class FormsService {
   ) {
     const { title, description, isActive, formType, formCode, fields, settings } = data;
     const effectiveUserId = this.requireUserId(userId);
+
+    if (settings?.webhookUrl !== undefined) {
+      validateSafeWebhookUrl(settings.webhookUrl);
+    }
+
+    let sanitizedSettings = settings ? { ...settings } : undefined;
+    if (sanitizedSettings?.linkedTrafficLinkId !== undefined) {
+      sanitizedSettings.linkedTrafficLinkId = await this.resolveAndValidateLinkedTrafficLink(
+        sanitizedSettings.linkedTrafficLinkId,
+        effectiveUserId
+      );
+    }
 
     const existingForm = await db.form.findFirst({
       where: {
@@ -726,8 +1126,8 @@ export class FormsService {
           formType: formType !== undefined ? formType : undefined,
           formCode: formCode !== undefined ? formCode : undefined,
           settings:
-            settings !== undefined
-              ? (FormCapiService.prepareSettingsForStorage(settings, existingForm.settings) as any)
+            sanitizedSettings !== undefined
+              ? (FormCapiService.prepareSettingsForStorage(sanitizedSettings, existingForm.settings) as any)
               : undefined
         },
         include: {
@@ -736,17 +1136,25 @@ export class FormsService {
           }
         }
       });
-    });
+    }, { maxWait: 10000, timeout: 15000 });
 
     this.invalidateFormCache(targetId);
     if (updatedForm.slug) this.invalidateFormCache(updatedForm.slug);
     if (updatedForm.formCode) this.invalidateFormCache(updatedForm.formCode);
 
+    const cleanSettings = FormCapiService.sanitizeSettingsForClient(updatedForm.settings);
+    const linkedProjects = await this.fetchLinkedProjectsMap(
+      cleanSettings?.linkedTrafficLinkId ? [cleanSettings.linkedTrafficLinkId] : [],
+      effectiveUserId
+    );
     const { paymentWebhookSecretEnc, ...safeUpdatedForm } = updatedForm;
     return {
       ...safeUpdatedForm,
       hasPaymentWebhookSecret: Boolean(paymentWebhookSecretEnc),
-      settings: FormCapiService.sanitizeSettingsForClient(updatedForm.settings),
+      settings: cleanSettings,
+      linkedProject: cleanSettings?.linkedTrafficLinkId
+        ? linkedProjects.get(cleanSettings.linkedTrafficLinkId) || null
+        : null,
       fields: updatedForm.fields.map((f: any) => ({
         ...f,
         pageId: (f.validation as any)?.pageId || (f.options as any)?.pageId || 'page_1'
@@ -1045,14 +1453,13 @@ export class FormsService {
     const form = await db.form.findFirst({
       where: {
         OR: [{ id: formIdOrSlug }, { slug: formIdOrSlug }, { formCode: formIdOrSlug }],
-        apiKey
       },
       include: {
         fields: { orderBy: { order: 'asc' } }
       }
     });
 
-    if (!form) {
+    if (!form || !form.apiKey || !timingSafeSecretEquals(apiKey, form.apiKey)) {
       throw new Error('Unauthorized: Invalid API key for this form');
     }
 
@@ -1155,229 +1562,361 @@ export class FormsService {
     }));
 
     const { paymentWebhookSecretEnc: _paymentWebhookSecretEnc, ...safeForm } = form;
+    const sanitizedSettings = this.sanitizePublicFormSettings(form.settings);
+    const linkedPixel = await this.getPublicLinkedPixel(
+      sanitizedSettings?.linkedTrafficLinkId,
+      sanitizedSettings?.pixelEventName || sanitizedSettings?.metaCapi?.eventName || 'Lead',
+      sanitizedSettings?.pixelCurrency || sanitizedSettings?.metaCapi?.currency || 'INR'
+    );
     return {
       ...safeForm,
-      settings: this.sanitizePublicFormSettings(form.settings),
+      settings: sanitizedSettings,
+      linkedPixel,
       fields: mappedFields
     };
   }
 
+  static async findExistingIdempotentSubmission(
+    formId: string,
+    idempotencyKey?: string
+  ): Promise<any | null> {
+    if (!idempotencyKey || !idempotencyKey.trim()) return null;
+    try {
+      const existing = await db.formSubmission.findFirst({
+        where: { formId, eventId: idempotencyKey.trim().slice(0, 120) },
+        select: { id: true, eventId: true, submittedAt: true },
+      });
+      return existing || null;
+    } catch {
+      return null;
+    }
+  }
+
   static async submitForm(
     slug: string,
-    values: Record<string, any>,
+    rawPayload: Record<string, any>,
     meta?: SubmissionMeta
   ) {
-    if (!values || typeof values !== 'object') {
+    if (!rawPayload || typeof rawPayload !== 'object' || Array.isArray(rawPayload)) {
       throw new Error('Invalid submission format');
     }
+
+    const values = extractNormalizedSubmissionValues(rawPayload);
 
     const form = await db.form.findFirst({
       where: {
         OR: [{ slug }, { formCode: slug }, { id: slug }]
       },
-      include: { fields: true }
+      include: { fields: { orderBy: { order: 'asc' } } }
     });
 
     if (!form) throw new Error('Form not found');
     if (!form.isActive) throw new Error('This form is currently inactive');
 
-    const resolveFieldValue = (field: any) => FormsService.resolveFieldValueFromObject(field, values);
+    const settings = (form.settings as FormSettings) || {};
 
-    const missingFields: string[] = [];
-    form.fields.forEach((field: any) => {
-      if (field.required && !['HEADING', 'PARAGRAPH', 'DIVIDER'].includes(field.type)) {
-        const val = resolveFieldValue(field);
-        if (val === undefined || val === null || val === '') {
-          missingFields.push(field.label);
+    const allowedDomains = Array.isArray(settings.allowedDomains) ? settings.allowedDomains : [];
+    if (allowedDomains.length > 0) {
+      const incomingOrigin =
+        meta?.origin ||
+        (meta?.referrer
+          ? (() => {
+              try {
+                return new URL(meta.referrer).origin;
+              } catch {
+                return '';
+              }
+            })()
+          : '');
+      if (incomingOrigin && !allowedDomains.some((d) => isSafeOriginMatch(d, incomingOrigin))) {
+        throw new Error(`Domain origin '${incomingOrigin}' is not authorized to submit to this form`);
+      }
+    }
+
+    const idempKey = meta?.idempotencyKey || (meta?.hasExplicitEventId ? meta.eventId : undefined);
+    const idempCacheKey = idempKey ? `submit:${form.id}:${idempKey}` : '';
+    if (idempCacheKey) {
+      const cached = this.getCachedIdempotentResult(idempCacheKey);
+      if (cached) return cached;
+
+      const inFlight = this.inFlightIdempotency.get(idempCacheKey);
+      if (inFlight) {
+        const settled = await inFlight;
+        return { ...settled, deduplicated: true };
+      }
+    }
+
+    const executeSubmission = async () => {
+      if (idempKey) {
+        const existingSub = await this.findExistingIdempotentSubmission(form.id, idempKey);
+        if (existingSub) {
+          return {
+            success: true,
+            deduplicated: true,
+            submissionId: existingSub.id,
+            eventId: existingSub.eventId || idempKey,
+            redirectUrl: settings.redirectUrl || null,
+            pixelEventName: FormCapiService.getFormSubmissionEventName(
+              settings.metaCapi?.enabled && settings.metaCapi?.eventName
+                ? settings.metaCapi.eventName
+                : settings.pixelEventName || 'Lead'
+            ),
+            customData: {
+              currency: settings.metaCapi?.currency || 'INR',
+              value: settings.metaCapi?.defaultValue,
+              orderId: undefined,
+              contentName: form.title,
+            },
+            successMessage: settings.successMessage || 'Thank you! Your submission has been received.',
+          };
         }
       }
-    });
 
-    if (missingFields.length > 0) {
-      throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
-    }
+      const resolveFieldValue = (field: any) => FormsService.resolveFieldValueFromObject(field, values);
 
-    const settings = (form.settings as FormSettings) || {};
-    const capiSignals = FormsService.extractCapiUserAndCommerceData(form.fields, values, meta, settings);
-
-    const leadData: Record<string, any> = {
-      email: capiSignals.email,
-      name: capiSignals.fullName,
-      phone: capiSignals.phone,
-      company: capiSignals.company,
-      budget: capiSignals.value ?? 0,
-      source: `Web Form: ${form.title} (${form.formCode || form.id})`
-    };
-
-    if (leadData.email) {
-      const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      if (!emailPattern.test(leadData.email.trim())) {
-        throw new Error('Please enter a valid email address (e.g. user@gmail.com)');
-      }
-    }
-
-    if (leadData.phone) {
-      const digitsOnly = leadData.phone.replace(/\D/g, '');
-      if (digitsOnly.length < 10) {
-        throw new Error('Please enter a valid 10-digit phone number');
-      }
-    }
-
-    if (settings.disallowDuplicateSubmissions && (leadData.email || leadData.phone)) {
-      const duplicateConditions: any[] = [];
-      if (leadData.email) {
-        duplicateConditions.push({
-          value: { equals: leadData.email.trim(), mode: 'insensitive' as const }
-        });
-      }
-      if (leadData.phone) {
-        const phoneDigits = leadData.phone.replace(/\D/g, '');
-        const last10 = phoneDigits.slice(-10);
-        duplicateConditions.push({ value: { equals: leadData.phone.trim() } });
-        if (last10.length >= 7) {
-          duplicateConditions.push({ value: { contains: last10 } });
-          if (last10.length === 10) {
-            duplicateConditions.push({ value: { contains: `${last10.slice(0, 5)} ${last10.slice(5)}` } });
-            duplicateConditions.push({ value: { contains: `${last10.slice(0, 3)} ${last10.slice(3, 6)} ${last10.slice(6)}` } });
+      const missingFields: Array<{ key: string; label: string }> = [];
+      form.fields.forEach((field: any) => {
+        if (field.required && !['HEADING', 'PARAGRAPH', 'DIVIDER'].includes(field.type)) {
+          const val = resolveFieldValue(field);
+          if (val === undefined || val === null || val === '') {
+            const preferredKey =
+              field.mapping ||
+              String(field.label || 'field')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_+|_+$/g, '');
+            missingFields.push({ key: preferredKey, label: field.label });
           }
         }
-      }
-
-      const existingSubmissionValue = await db.formSubmissionValue.findFirst({
-        where: {
-          submission: { formId: form.id },
-          OR: duplicateConditions
-        },
-        select: { id: true }
       });
 
-      if (existingSubmissionValue) {
-        throw new Error('A submission with this contact information (phone number or email) already exists. Multiple submissions are not allowed for this form.');
-      }
-    }
+      const capiSignals = FormsService.extractCapiUserAndCommerceData(form.fields, values, meta, settings);
 
-    const submissionValues = form.fields
-      .filter((f: any) => !['HEADING', 'PARAGRAPH', 'DIVIDER'].includes(f.type))
-      .map((field: any) => {
-        const val = resolveFieldValue(field);
-        let fileUrl: string | null = null;
-        let fileName: string | null = null;
-        let textValue = '';
-
-        if (typeof val === 'object' && val !== null && val.url) {
-          fileUrl = val.url;
-          fileName = val.name || 'attachment';
-          textValue = val.url;
-        } else if (Array.isArray(val)) {
-          textValue = val.join(', ');
-        } else {
-          textValue = String(val ?? '');
-        }
-
-        return {
-          fieldId: field.id,
-          value: textValue,
-          fileUrl,
-          fileName
-        };
-      });
-
-    const submission = await db.formSubmission.create({
-      data: {
-        formId: form.id,
-        userId: form.userId,
-        companyId: form.companyId || null,
-        status: 'new',
-        ipAddress: meta?.ipAddress || null,
-        userAgent: meta?.userAgent || null,
-        referrer: meta?.referrer || null,
-        paymentOrderId: capiSignals.orderId || null,
-        values: {
-          create: submissionValues
-        }
-      },
-      select: {
-        id: true,
-        submittedAt: true
-      }
-    });
-
-    // Non-blocking outbound webhook dispatch
-    if (settings.webhookUrl && typeof settings.webhookUrl === 'string' && settings.webhookUrl.startsWith('http')) {
-      const salesSettings = settings.salesSettings || {};
-      const isSalesForm = form.formType === 'SALES_ACTIVITY' || settings.isSalesActivity === true || salesSettings.isSalesActivity === true;
-      const webhookPayload = {
-        event: 'form.submitted',
-        formId: form.id,
-        formCode: form.formCode || form.id,
-        formType: form.formType,
-        isSalesActivity: isSalesForm,
-        formTitle: form.title,
-        submissionId: submission.id,
-        submittedAt: submission.submittedAt,
-        lead: leadData,
-        answers: submissionValues,
-        meta: {
-          ipAddress: meta?.ipAddress || null,
-          userAgent: meta?.userAgent || null,
-          referrer: meta?.referrer || null
-        }
+      const leadData: Record<string, any> = {
+        email: capiSignals.email,
+        name: capiSignals.fullName,
+        phone: capiSignals.phone,
+        company: capiSignals.company,
+        budget: capiSignals.value ?? 0,
+        source: `Web Form: ${form.title} (${form.formCode || form.id})`
       };
 
-      setImmediate(() => {
-        axios
-          .post(settings.webhookUrl!, webhookPayload, {
-            headers: {
-              'Content-Type': 'application/json',
-              'X-180workspace-Event': 'form.submitted',
-              'X-180workspace-Form-Id': form.id
-            },
-            timeout: 5000
-          })
-          .catch((err: any) => {
-            console.warn(`[Webhook Error] Failed to post form submission to ${settings.webhookUrl}:`, err?.message || err);
+      const invalidFields: Array<{ key: string; label: string; reason: string }> = [];
+      if (leadData.email) {
+        const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+        if (!emailPattern.test(leadData.email.trim())) {
+          invalidFields.push({
+            key: 'email',
+            label: 'Email',
+            reason: 'Please enter a valid email address (e.g. user@gmail.com)',
           });
+        }
+      }
+
+      if (leadData.phone) {
+        const phoneCheck = normalizeAndValidatePhoneDigits(leadData.phone);
+        if (!phoneCheck.valid) {
+          invalidFields.push({
+            key: 'phone',
+            label: 'Phone',
+            reason: 'Please enter a valid phone number (7 to 15 digits)',
+          });
+        }
+      }
+
+      if (missingFields.length > 0 || invalidFields.length > 0) {
+        const summaryParts: string[] = [];
+        if (missingFields.length > 0) {
+          summaryParts.push(
+            `Missing required fields: ${missingFields.map((f) => `${f.label} (${f.key})`).join(', ')}`
+          );
+        }
+        if (invalidFields.length > 0) {
+          summaryParts.push(
+            `Invalid fields: ${invalidFields.map((f) => `${f.label} (${f.reason})`).join('; ')}`
+          );
+        }
+        throw new FormValidationError(summaryParts.join(' | '), {
+          statusCode: 422,
+          missingFields,
+          invalidFields,
+        });
+      }
+
+      if (settings.disallowDuplicateSubmissions && (leadData.email || leadData.phone)) {
+        const duplicateConditions: any[] = [];
+        if (leadData.email) {
+          duplicateConditions.push({
+            value: { equals: leadData.email.trim(), mode: 'insensitive' as const }
+          });
+        }
+        if (leadData.phone) {
+          const phoneDigits = leadData.phone.replace(/\D/g, '');
+          const last10 = phoneDigits.slice(-10);
+          duplicateConditions.push({ value: { equals: leadData.phone.trim() } });
+          if (last10.length >= 7) {
+            duplicateConditions.push({ value: { contains: last10 } });
+            if (last10.length === 10) {
+              duplicateConditions.push({ value: { contains: `${last10.slice(0, 5)} ${last10.slice(5)}` } });
+              duplicateConditions.push({ value: { contains: `${last10.slice(0, 3)} ${last10.slice(3, 6)} ${last10.slice(6)}` } });
+            }
+          }
+        }
+
+        const existingSubmissionValue = await db.formSubmissionValue.findFirst({
+          where: {
+            submission: { formId: form.id },
+            OR: duplicateConditions
+          },
+          select: { id: true }
+        });
+
+        if (existingSubmissionValue) {
+          throw new Error('A submission with this contact information (phone number or email) already exists. Multiple submissions are not allowed for this form.');
+        }
+      }
+
+      const submissionValues = form.fields
+        .filter((f: any) => !['HEADING', 'PARAGRAPH', 'DIVIDER'].includes(f.type))
+        .map((field: any) => {
+          const val = resolveFieldValue(field);
+          let fileUrl: string | null = null;
+          let fileName: string | null = null;
+          let textValue = '';
+
+          if (typeof val === 'object' && val !== null && val.url) {
+            fileUrl = val.url;
+            fileName = val.name || 'attachment';
+            textValue = val.url;
+          } else if (Array.isArray(val)) {
+            textValue = val.join(', ');
+          } else {
+            textValue = String(val ?? '');
+          }
+
+          return {
+            fieldId: field.id,
+            value: textValue,
+            fileUrl,
+            fileName
+          };
+        });
+
+      const eventId = (meta?.idempotencyKey || meta?.eventId || '').trim() || crypto.randomUUID();
+
+      const submission = await db.formSubmission.create({
+        data: {
+          formId: form.id,
+          userId: form.userId,
+          companyId: form.companyId || null,
+          status: 'new',
+          ipAddress: meta?.ipAddress || null,
+          userAgent: meta?.userAgent || null,
+          referrer: meta?.referrer || null,
+          eventId,
+          paymentOrderId: capiSignals.orderId || null,
+          values: {
+            create: submissionValues
+          }
+        },
+        select: {
+          id: true,
+          submittedAt: true
+        }
       });
+
+      // Non-blocking outbound webhook dispatch
+      if (settings.webhookUrl && typeof settings.webhookUrl === 'string' && settings.webhookUrl.startsWith('http')) {
+        const salesSettings = settings.salesSettings || {};
+        const isSalesForm = form.formType === 'SALES_ACTIVITY' || settings.isSalesActivity === true || salesSettings.isSalesActivity === true;
+        const webhookPayload = {
+          event: 'form.submitted',
+          formId: form.id,
+          formCode: form.formCode || form.id,
+          formType: form.formType,
+          isSalesActivity: isSalesForm,
+          formTitle: form.title,
+          submissionId: submission.id,
+          submittedAt: submission.submittedAt,
+          lead: leadData,
+          answers: submissionValues,
+          meta: {
+            ipAddress: meta?.ipAddress || null,
+            userAgent: meta?.userAgent || null,
+            referrer: meta?.referrer || null
+          }
+        };
+
+        setImmediate(() => {
+          axios
+            .post(settings.webhookUrl!, webhookPayload, {
+              headers: {
+                'Content-Type': 'application/json',
+                'X-180workspace-Event': 'form.submitted',
+                'X-180workspace-Form-Id': form.id
+              },
+              timeout: 5000
+            })
+            .catch((err: any) => {
+              console.warn(`[Webhook Error] Failed to post form submission to ${settings.webhookUrl}:`, err?.message || err);
+            });
+        });
+      }
+
+      const fbclid = meta?.fbclid || (typeof values._fbclid === 'string' ? values._fbclid : typeof values.fbclid === 'string' ? values.fbclid : undefined);
+      const resolvedFbc = meta?.fbc || FormCapiService.synthesizeFbc(fbclid);
+      const resolvedEventSourceUrl = meta?.eventSourceUrl || meta?.referrer || undefined;
+      const effectiveEventName = FormCapiService.getFormSubmissionEventName(
+        settings.metaCapi?.enabled && settings.metaCapi?.eventName
+          ? settings.metaCapi.eventName
+          : settings.pixelEventName || 'Lead'
+      );
+
+      this.queueCapiDispatch({
+        form,
+        submission,
+        settings,
+        meta,
+        capiSignals,
+        eventId,
+        fbclid,
+        resolvedFbp: meta?.fbp,
+        resolvedFbc,
+        resolvedEventSourceUrl,
+        effectiveEventName,
+      });
+
+      const responseData = {
+        success: true,
+        submissionId: submission.id,
+        eventId,
+        successMessage: settings.successMessage || 'Thank you! Your submission has been received.',
+        redirectUrl: settings.redirectUrl || null,
+        pixelEventName: effectiveEventName,
+        customData: {
+          currency: capiSignals.currency,
+          value: capiSignals.value ?? settings.pixelDefaultValue ?? settings.metaCapi?.defaultValue,
+          orderId: capiSignals.orderId,
+          contentName: form.title,
+        }
+      };
+      if (idempCacheKey) {
+        this.setCachedIdempotentResult(idempCacheKey, responseData);
+      }
+      return responseData;
+    };
+
+    if (!idempCacheKey) {
+      return await executeSubmission();
     }
 
-    const eventId = (meta?.eventId && meta.eventId.trim()) || crypto.randomUUID();
-    const fbclid = meta?.fbclid || (typeof values._fbclid === 'string' ? values._fbclid : typeof values.fbclid === 'string' ? values.fbclid : undefined);
-    const resolvedFbc = meta?.fbc || FormCapiService.synthesizeFbc(fbclid);
-    const resolvedEventSourceUrl = meta?.eventSourceUrl || meta?.referrer || undefined;
-    const effectiveEventName = FormCapiService.getFormSubmissionEventName(
-      settings.metaCapi?.enabled && settings.metaCapi?.eventName
-        ? settings.metaCapi.eventName
-        : settings.pixelEventName || 'Lead'
-    );
-
-    this.queueCapiDispatch({
-      form,
-      submission,
-      settings,
-      meta,
-      capiSignals,
-      eventId,
-      fbclid,
-      resolvedFbp: meta?.fbp,
-      resolvedFbc,
-      resolvedEventSourceUrl,
-      effectiveEventName,
-    });
-
-    return {
-      success: true,
-      submissionId: submission.id,
-      eventId,
-      successMessage: settings.successMessage || 'Thank you! Your submission has been received.',
-      redirectUrl: settings.redirectUrl || null,
-      pixelEventName: effectiveEventName,
-      customData: {
-        currency: capiSignals.currency,
-        value: capiSignals.value ?? settings.metaCapi?.defaultValue,
-        orderId: capiSignals.orderId,
-        contentName: form.title,
-      }
-    };
+    const promise = executeSubmission();
+    this.inFlightIdempotency.set(idempCacheKey, promise);
+    try {
+      return await promise;
+    } finally {
+      this.inFlightIdempotency.delete(idempCacheKey);
+    }
   }
 
   public static flattenPayload(obj: any, prefix = ''): Record<string, any> {
@@ -1501,11 +2040,7 @@ export class FormsService {
           : '');
 
       if (incomingOrigin) {
-        const isAllowed = allowedDomains.some((domain) => {
-          const cleanDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-          const cleanIncoming = incomingOrigin.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-          return cleanIncoming === cleanDomain || cleanIncoming.endsWith('.' + cleanDomain);
-        });
+        const isAllowed = allowedDomains.some((domain) => isSafeOriginMatch(domain, incomingOrigin));
 
         if (!isAllowed) {
           throw new Error(`Domain origin '${incomingOrigin}' is not authorized to submit to this endpoint`);
@@ -1513,222 +2048,349 @@ export class FormsService {
       }
     }
 
-    const flattened = this.flattenPayload(rawPayload);
-    const discoveredFieldKeys = Object.keys(flattened);
+    const idempKey = meta?.idempotencyKey || (meta?.hasExplicitEventId ? meta.eventId : undefined);
+    const idempCacheKey = idempKey ? `capture:${form.id}:${idempKey}` : '';
+    if (idempCacheKey) {
+      const cached = this.getCachedIdempotentResult(idempCacheKey);
+      if (cached) return cached;
 
-    const currentFields = [...(form.fields || [])];
-    const nextOrder = currentFields.length;
-
-    const allUnmappedKeys = discoveredFieldKeys.filter((key) => {
-      const isAlreadyMapped = currentFields.some((f) => {
-        const val = FormsService.resolveFieldValueFromObject(f, { [key]: flattened[key] });
-        return val !== undefined && val !== null && val !== '';
-      });
-      return !isAlreadyMapped;
-    });
-
-    // Cap auto-discovered schema growth so a crafted payload with many keys
-    // cannot create unbounded FormField rows. Keys beyond the cap are still
-    // persisted in the raw submission values; they just aren't promoted to
-    // form-schema fields.
-    const MAX_TOTAL_AUTO_FIELDS = 100;
-    const remainingCapacity = Math.max(0, MAX_TOTAL_AUTO_FIELDS - currentFields.length);
-    const unmappedKeys = allUnmappedKeys.slice(0, remainingCapacity);
-    if (allUnmappedKeys.length > unmappedKeys.length) {
-      console.warn(
-        `[FormsService.ingestHeadlessSubmission] field cap reached for form ${form.id}: ` +
-          `${allUnmappedKeys.length - unmappedKeys.length} key(s) not promoted to schema`
-      );
+      const inFlight = this.inFlightIdempotency.get(idempCacheKey);
+      if (inFlight) {
+        const settled = await inFlight;
+        return { ...settled, deduplicated: true };
+      }
     }
 
-    if (unmappedKeys.length > 0) {
-      const createdFields = await Promise.all(
-        unmappedKeys.map((key, idx) => {
-          const inferredType = this.inferFieldType(key, flattened[key]);
-          const humanLabel = this.humanizeKey(key);
-          return db.formField
-            .create({
-              data: {
-                formId: form.id,
-                label: humanLabel,
-                type: inferredType,
-                mapping: key,
-                required: false,
-                order: nextOrder + idx
-              }
+    const executeCapture = async () => {
+      if (idempKey) {
+        const existingSub = await this.findExistingIdempotentSubmission(form.id, idempKey);
+        if (existingSub) {
+          return {
+            success: true,
+            deduplicated: true,
+            submissionId: existingSub.id,
+            eventId: existingSub.eventId || idempKey,
+            formCode: form.formCode || form.id,
+            dealId: null,
+            leadId: null,
+            clientId: null,
+            redirectUrl: rawPayload._next || rawPayload._redirect || settings.redirectUrl || null,
+            pixelEventName: FormCapiService.getFormSubmissionEventName(
+              settings.metaCapi?.enabled && settings.metaCapi?.eventName
+                ? settings.metaCapi.eventName
+                : settings.pixelEventName || 'Lead'
+            ),
+            customData: {
+              currency: settings.metaCapi?.currency || 'INR',
+              value: settings.metaCapi?.defaultValue,
+              orderId: undefined,
+              contentName: form.title,
+            },
+            successMessage: settings.successMessage || 'Thank you! Your submission has been captured.',
+            data: this.flattenPayload(rawPayload),
+          };
+        }
+      }
+
+      const normalizedValues = extractNormalizedSubmissionValues(rawPayload);
+      const flattened = this.flattenPayload(normalizedValues);
+      const discoveredFieldKeys = Object.keys(flattened);
+
+      const currentFields = [...(form.fields || [])];
+      const nextOrder = currentFields.length;
+
+      // Schema Lock Security Guard: Unauthenticated public capture endpoints MUST NOT
+      // mutate FormField schema rows unless `settings.allowAutoSchema === true`.
+      if (settings.allowAutoSchema === true) {
+        const allUnmappedKeys = discoveredFieldKeys.filter((key) => {
+          if (!sanitizeMappingKey(key)) return false;
+          const isAlreadyMapped = currentFields.some((f) => {
+            const val = FormsService.resolveFieldValueFromObject(f, { [key]: flattened[key] });
+            return val !== undefined && val !== null && val !== '';
+          });
+          return !isAlreadyMapped;
+        });
+
+        const remainingCapacity = Math.max(0, MAX_FORM_FIELDS_PER_FORM - currentFields.length);
+        const unmappedKeys = allUnmappedKeys.slice(0, remainingCapacity);
+        if (allUnmappedKeys.length > unmappedKeys.length) {
+          console.warn(
+            `[FormsService.ingestHeadlessSubmission] field cap reached for form ${form.id}: ` +
+              `${allUnmappedKeys.length - unmappedKeys.length} key(s) not promoted to schema`
+          );
+        }
+
+        if (unmappedKeys.length > 0) {
+          const createdFields = await Promise.all(
+            unmappedKeys.map((key, idx) => {
+              const safeMapping = sanitizeMappingKey(key) || key.slice(0, 64);
+              const inferredType = ALLOWED_FIELD_TYPES.has(this.inferFieldType(key, flattened[key]))
+                ? this.inferFieldType(key, flattened[key])
+                : 'TEXT';
+              const humanLabel = sanitizeSchemaText(this.humanizeKey(key), 120) || 'Field';
+              return db.formField
+                .create({
+                  data: {
+                    formId: form.id,
+                    label: humanLabel,
+                    type: inferredType,
+                    mapping: safeMapping,
+                    required: false,
+                    order: nextOrder + idx
+                  }
+                })
+                .catch(() => null);
             })
-            .catch(() => null);
-        })
-      );
-      createdFields.filter(Boolean).forEach((f: any) => {
-        currentFields.push(f);
-        if (!form.fields.some((ef: any) => ef.id === f.id)) {
-          form.fields.push(f);
+          );
+          createdFields.filter(Boolean).forEach((f: any) => {
+            currentFields.push(f);
+            if (!form.fields.some((ef: any) => ef.id === f.id)) {
+              form.fields.push(f);
+            }
+          });
+          this.invalidateFormCache(form.id);
+          this.formCache.set(identifier, { form, cachedAt: Date.now() });
+        }
+      }
+
+      // Structured HTTP 422 validation parity for forms with configured required fields / email / phone
+      const missingFields: Array<{ key: string; label: string }> = [];
+      currentFields.forEach((field: any) => {
+        if (field.required && !['HEADING', 'PARAGRAPH', 'DIVIDER'].includes(field.type)) {
+          const matchedVal = FormsService.resolveFieldValueFromObject(field, flattened);
+          if (matchedVal === undefined || matchedVal === null || String(matchedVal).trim() === '') {
+            const preferredKey =
+              field.mapping ||
+              String(field.label || 'field')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_+|_+$/g, '');
+            missingFields.push({ key: preferredKey, label: field.label });
+          }
         }
       });
-      this.invalidateFormCache(form.id);
-      this.formCache.set(identifier, { form, cachedAt: Date.now() });
-    }
 
-    const capiSignals = FormsService.extractCapiUserAndCommerceData(currentFields, flattened, meta, settings);
+      const capiSignals = FormsService.extractCapiUserAndCommerceData(currentFields, flattened, meta, settings);
 
-    const leadData: Record<string, any> = {
-      email: capiSignals.email,
-      name: capiSignals.fullName,
-      phone: capiSignals.phone,
-      company: capiSignals.company,
-      budget: capiSignals.value ?? 0,
-      source: `Website Capture: ${form.title} (#${form.formCode || form.id})`
-    };
-
-    /* Lead summary fields are populated above from capiSignals */
-
-    if (settings.disallowDuplicateSubmissions && (leadData.email || leadData.phone)) {
-      const duplicateConditions: any[] = [];
-      if (leadData.email) {
-        duplicateConditions.push({ value: { equals: leadData.email.trim(), mode: 'insensitive' as const } });
-      }
-      if (leadData.phone) {
-        const phoneDigits = leadData.phone.replace(/\D/g, '');
-        const last10 = phoneDigits.slice(-10);
-        duplicateConditions.push({ value: { equals: leadData.phone.trim() } });
-        if (last10.length === 10) {
-          duplicateConditions.push({ value: { contains: last10 } });
-        }
-      }
-
-      const existingSubmissionValue = await db.formSubmissionValue.findFirst({
-        where: {
-          submission: { formId: form.id },
-          OR: duplicateConditions
-        },
-        select: { id: true }
-      });
-
-      if (existingSubmissionValue) {
-        throw new Error('A submission with this contact information (email or phone) already exists. Multiple submissions are not allowed.');
-      }
-    }
-
-    const submissionValues = currentFields
-      .filter((f: any) => !['HEADING', 'PARAGRAPH', 'DIVIDER'].includes(f.type))
-      .map((field: any) => {
-        const matchedVal = FormsService.resolveFieldValueFromObject(field, flattened);
-        const strVal =
-          matchedVal !== undefined && matchedVal !== null
-            ? typeof matchedVal === 'object'
-              ? JSON.stringify(matchedVal)
-              : String(matchedVal)
-            : '';
-        return {
-          fieldId: field.id,
-          value: strVal,
-          fileUrl: null,
-          fileName: null
-        };
-      })
-      .filter((sv) => sv.value !== '');
-
-    const submission = await db.formSubmission.create({
-      data: {
-        formId: form.id,
-        userId: form.userId,
-        companyId: form.companyId || null,
-        status: 'new',
-        ipAddress: meta?.ipAddress || null,
-        userAgent: meta?.userAgent || null,
-        referrer: meta?.referrer || meta?.origin || null,
-        values: {
-          create: submissionValues
-        }
-      }
-    });
-
-    if (settings.webhookUrl && typeof settings.webhookUrl === 'string' && settings.webhookUrl.startsWith('http')) {
-      const webhookPayload = {
-        event: 'form.submitted',
-        endpointType: 'HEADLESS_ENDPOINT',
-        formId: form.id,
-        formCode: form.formCode || form.id,
-        formTitle: form.title,
-        submissionId: submission.id,
-        submittedAt: submission.submittedAt,
-        lead: leadData,
-        data: flattened
+      const leadData: Record<string, any> = {
+        email: capiSignals.email,
+        name: capiSignals.fullName,
+        phone: capiSignals.phone,
+        company: capiSignals.company,
+        budget: capiSignals.value ?? 0,
+        source: `Website Capture: ${form.title} (#${form.formCode || form.id})`
       };
 
-      axios
-        .post(settings.webhookUrl, webhookPayload, {
-          timeout: 5000,
-          headers: { 'Content-Type': 'application/json', 'User-Agent': '180workspace-Webhook/1.0' }
-        })
-        .catch((err: any) => {
-          console.error(`Webhook delivery failed for form ${form.id} to ${settings.webhookUrl}:`, err.message);
+      const invalidFields: Array<{ key: string; label: string; reason: string }> = [];
+      if (leadData.email) {
+        const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+        if (!emailPattern.test(leadData.email.trim())) {
+          invalidFields.push({
+            key: 'email',
+            label: 'Email',
+            reason: 'Please enter a valid email address (e.g. user@gmail.com)',
+          });
+        }
+      }
+
+      if (leadData.phone) {
+        const phoneCheck = normalizeAndValidatePhoneDigits(leadData.phone);
+        if (!phoneCheck.valid) {
+          invalidFields.push({
+            key: 'phone',
+            label: 'Phone',
+            reason: 'Please enter a valid phone number (7 to 15 digits)',
+          });
+        }
+      }
+
+      if (missingFields.length > 0 || invalidFields.length > 0) {
+        const summaryParts: string[] = [];
+        if (missingFields.length > 0) {
+          summaryParts.push(
+            `Missing required fields: ${missingFields.map((f) => `${f.label} (${f.key})`).join(', ')}`
+          );
+        }
+        if (invalidFields.length > 0) {
+          summaryParts.push(
+            `Invalid fields: ${invalidFields.map((f) => `${f.label} (${f.reason})`).join('; ')}`
+          );
+        }
+        throw new FormValidationError(summaryParts.join(' | '), {
+          statusCode: 422,
+          missingFields,
+          invalidFields,
         });
+      }
+
+      /* Lead summary fields are populated above from capiSignals */
+
+      if (settings.disallowDuplicateSubmissions && (leadData.email || leadData.phone)) {
+        const duplicateConditions: any[] = [];
+        if (leadData.email) {
+          duplicateConditions.push({ value: { equals: leadData.email.trim(), mode: 'insensitive' as const } });
+        }
+        if (leadData.phone) {
+          const phoneDigits = leadData.phone.replace(/\D/g, '');
+          const last10 = phoneDigits.slice(-10);
+          duplicateConditions.push({ value: { equals: leadData.phone.trim() } });
+          if (last10.length >= 7) {
+            duplicateConditions.push({ value: { contains: last10 } });
+          }
+        }
+
+        const existingSubmissionValue = await db.formSubmissionValue.findFirst({
+          where: {
+            submission: { formId: form.id },
+            OR: duplicateConditions
+          },
+          select: { id: true }
+        });
+
+        if (existingSubmissionValue) {
+          throw new Error('A submission with this contact information (email or phone) already exists. Multiple submissions are not allowed.');
+        }
+      }
+
+      const submissionValues = currentFields
+        .filter((f: any) => !['HEADING', 'PARAGRAPH', 'DIVIDER'].includes(f.type))
+        .map((field: any) => {
+          const matchedVal = FormsService.resolveFieldValueFromObject(field, flattened);
+          const strVal =
+            matchedVal !== undefined && matchedVal !== null
+              ? typeof matchedVal === 'object'
+                ? JSON.stringify(matchedVal)
+                : String(matchedVal)
+              : '';
+          return {
+            fieldId: field.id,
+            value: strVal,
+            fileUrl: null,
+            fileName: null
+          };
+        })
+        .filter((sv) => sv.value !== '');
+
+      const eventId =
+        (meta?.idempotencyKey && meta.idempotencyKey.trim()) ||
+        (meta?.eventId && meta.eventId.trim()) ||
+        (typeof rawPayload._event_id === 'string' && rawPayload._event_id.trim()) ||
+        (typeof rawPayload.eventId === 'string' && rawPayload.eventId.trim()) ||
+        (typeof rawPayload.event_id === 'string' && rawPayload.event_id.trim()) ||
+        crypto.randomUUID();
+
+      const submission = await db.formSubmission.create({
+        data: {
+          formId: form.id,
+          userId: form.userId,
+          companyId: form.companyId || null,
+          status: 'new',
+          ipAddress: meta?.ipAddress || null,
+          userAgent: meta?.userAgent || null,
+          referrer: meta?.referrer || meta?.origin || null,
+          eventId,
+          values: {
+            create: submissionValues
+          }
+        }
+      });
+
+      if (settings.webhookUrl && typeof settings.webhookUrl === 'string' && settings.webhookUrl.startsWith('http')) {
+        const webhookPayload = {
+          event: 'form.submitted',
+          endpointType: 'HEADLESS_ENDPOINT',
+          formId: form.id,
+          formCode: form.formCode || form.id,
+          formTitle: form.title,
+          submissionId: submission.id,
+          submittedAt: submission.submittedAt,
+          lead: leadData,
+          data: flattened
+        };
+
+        axios
+          .post(settings.webhookUrl, webhookPayload, {
+            timeout: 5000,
+            headers: { 'Content-Type': 'application/json', 'User-Agent': '180workspace-Webhook/1.0' }
+          })
+          .catch((err: any) => {
+            console.error(`Webhook delivery failed for form ${form.id} to ${settings.webhookUrl}:`, err.message);
+          });
+      }
+
+      const fbclid =
+        meta?.fbclid ||
+        (typeof rawPayload.fbclid === 'string' ? rawPayload.fbclid : undefined) ||
+        (typeof rawPayload._fbclid === 'string' ? rawPayload._fbclid : undefined);
+      const resolvedFbp = meta?.fbp || (typeof rawPayload._fbp === 'string' ? rawPayload._fbp : typeof rawPayload.fbp === 'string' ? rawPayload.fbp : undefined);
+      const resolvedFbc =
+        meta?.fbc ||
+        (typeof rawPayload._fbc === 'string' ? rawPayload._fbc : typeof rawPayload.fbc === 'string' ? rawPayload.fbc : undefined) ||
+        FormCapiService.synthesizeFbc(fbclid);
+      const resolvedEventSourceUrl =
+        meta?.eventSourceUrl ||
+        (typeof rawPayload._event_source_url === 'string' ? rawPayload._event_source_url : undefined) ||
+        meta?.referrer ||
+        meta?.origin ||
+        undefined;
+      const effectiveEventName = FormCapiService.getFormSubmissionEventName(
+        settings.metaCapi?.enabled && settings.metaCapi?.eventName
+          ? settings.metaCapi.eventName
+          : settings.pixelEventName || 'Lead'
+      );
+
+      this.queueCapiDispatch({
+        form,
+        submission,
+        settings,
+        meta,
+        capiSignals,
+        eventId,
+        fbclid,
+        resolvedFbp,
+        resolvedFbc,
+        resolvedEventSourceUrl,
+        effectiveEventName,
+      });
+
+      const redirectUrl = rawPayload._next || rawPayload._redirect || settings.redirectUrl || null;
+
+      const responseData = {
+        success: true,
+        submissionId: submission.id,
+        eventId,
+        formCode: form.formCode || form.id,
+        dealId: null,
+        leadId: null,
+        clientId: null,
+        redirectUrl,
+        pixelEventName: effectiveEventName,
+        customData: {
+          currency: capiSignals.currency,
+          value: capiSignals.value ?? settings.pixelDefaultValue ?? settings.metaCapi?.defaultValue,
+          orderId: capiSignals.orderId,
+          contentName: form.title,
+        },
+        successMessage: settings.successMessage || 'Thank you! Your submission has been captured.',
+        data: flattened
+      };
+      if (idempCacheKey) {
+        this.setCachedIdempotentResult(idempCacheKey, responseData);
+      }
+      return responseData;
+    };
+
+    if (!idempCacheKey) {
+      return await executeCapture();
     }
 
-    const eventId =
-      (meta?.eventId && meta.eventId.trim()) ||
-      (typeof rawPayload._event_id === 'string' && rawPayload._event_id.trim()) ||
-      (typeof rawPayload.eventId === 'string' && rawPayload.eventId.trim()) ||
-      (typeof rawPayload.event_id === 'string' && rawPayload.event_id.trim()) ||
-      crypto.randomUUID();
-    const fbclid =
-      meta?.fbclid ||
-      (typeof rawPayload.fbclid === 'string' ? rawPayload.fbclid : undefined) ||
-      (typeof rawPayload._fbclid === 'string' ? rawPayload._fbclid : undefined);
-    const resolvedFbp = meta?.fbp || (typeof rawPayload._fbp === 'string' ? rawPayload._fbp : typeof rawPayload.fbp === 'string' ? rawPayload.fbp : undefined);
-    const resolvedFbc =
-      meta?.fbc ||
-      (typeof rawPayload._fbc === 'string' ? rawPayload._fbc : typeof rawPayload.fbc === 'string' ? rawPayload.fbc : undefined) ||
-      FormCapiService.synthesizeFbc(fbclid);
-    const resolvedEventSourceUrl =
-      meta?.eventSourceUrl ||
-      (typeof rawPayload._event_source_url === 'string' ? rawPayload._event_source_url : undefined) ||
-      meta?.referrer ||
-      meta?.origin ||
-      undefined;
-    const effectiveEventName = FormCapiService.getFormSubmissionEventName(
-      settings.metaCapi?.enabled && settings.metaCapi?.eventName
-        ? settings.metaCapi.eventName
-        : settings.pixelEventName || 'Lead'
-    );
-
-    this.queueCapiDispatch({
-      form,
-      submission,
-      settings,
-      meta,
-      capiSignals,
-      eventId,
-      fbclid,
-      resolvedFbp,
-      resolvedFbc,
-      resolvedEventSourceUrl,
-      effectiveEventName,
-    });
-
-    const redirectUrl = rawPayload._next || rawPayload._redirect || settings.redirectUrl || null;
-
-    return {
-      success: true,
-      submissionId: submission.id,
-      eventId,
-      formCode: form.formCode || form.id,
-      dealId: null,
-      leadId: null,
-      clientId: null,
-      redirectUrl,
-      pixelEventName: effectiveEventName,
-      customData: {
-        currency: capiSignals.currency,
-        value: capiSignals.value ?? settings.metaCapi?.defaultValue,
-        orderId: capiSignals.orderId,
-        contentName: form.title,
-      },
-      successMessage: settings.successMessage || 'Thank you! Your submission has been captured.',
-      data: flattened
-    };
+    const promise = executeCapture();
+    this.inFlightIdempotency.set(idempCacheKey, promise);
+    try {
+      return await promise;
+    } finally {
+      this.inFlightIdempotency.delete(idempCacheKey);
+    }
   }
 
   /**
@@ -1770,10 +2432,10 @@ export class FormsService {
       throw new Error('Please enter a valid work or personal email address.');
     }
 
+    const phoneCheck = normalizeAndValidatePhoneDigits(rawPayload.phone || rawPayload.whatsapp);
     const phone = trimStr(rawPayload.phone || rawPayload.whatsapp, 40);
-    const phoneDigits = phone.replace(/\D/g, '');
-    if (!honeypotTriggered && (phoneDigits.length < 7 || phoneDigits.length > 20)) {
-      throw new Error('Please enter a valid mobile or WhatsApp number.');
+    if (!honeypotTriggered && !phoneCheck.valid) {
+      throw new Error('Please enter a valid mobile or WhatsApp number (7 to 15 digits).');
     }
 
     const agreedToTerms =
@@ -1912,6 +2574,569 @@ export class FormsService {
       offeringType: validated.offeringType,
       selectedOffering: validated.normalizedPayload.selected_offering,
       sourcePage: validated.normalizedPayload.source_page,
+    };
+  }
+
+  // ─── Developer Schema Seeding & Terminal Form API ────────────────────────
+
+  private static buildFormSchemaDto(form: any) {
+    const rawSettings = (form.settings as FormSettings) || {};
+    return {
+      id: form.id,
+      slug: form.slug,
+      formCode: form.formCode,
+      title: form.title,
+      description: form.description,
+      formType: form.formType,
+      isActive: Boolean(form.isActive),
+      settings: {
+        allowAutoSchema: Boolean(rawSettings.allowAutoSchema),
+        allowedDomains: Array.isArray(rawSettings.allowedDomains) ? rawSettings.allowedDomains : [],
+        submitButtonText: rawSettings.submitButtonText || 'Submit',
+        pixelEventName: rawSettings.pixelEventName || 'Lead',
+        defaultCountryCode: rawSettings.defaultCountryCode || undefined,
+      },
+      fields: (form.fields || []).map((f: any) => ({
+        id: f.id,
+        label: f.label,
+        type: f.type,
+        required: Boolean(f.required),
+        placeholder: f.placeholder || null,
+        description: f.description || null,
+        options: f.options || null,
+        mapping: f.mapping || sanitizeMappingKey(f.label) || null,
+        order: f.order ?? 0,
+        pageId: (f.validation as any)?.pageId || (f.options as any)?.pageId || 'page_1',
+      })),
+      endpoints: {
+        submit: `/api/public/forms/${form.slug}/submit`,
+        capture: `/api/public/capture/${form.slug}`,
+        schema: `/api/public/forms/${form.slug}/api/schema`,
+        submissions: `/api/public/forms/${form.slug}/api/submissions`,
+      },
+    };
+  }
+
+  private static normalizeIncomingSchemaFields(rawFields: unknown, requireNonEmpty = true) {
+    if (!Array.isArray(rawFields)) {
+      throw new FormValidationError('fields must be an array of field definitions.', { statusCode: 400 });
+    }
+    if (requireNonEmpty && rawFields.length === 0) {
+      throw new FormValidationError('fields must contain at least one field definition.', { statusCode: 400 });
+    }
+    if (rawFields.length > MAX_FORM_FIELDS_PER_FORM) {
+      throw new FormValidationError(
+        `A form cannot have more than ${MAX_FORM_FIELDS_PER_FORM} fields.`,
+        { statusCode: 400 }
+      );
+    }
+
+    const UNSAFE_RAW_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+    const seenMappings = new Set<string>();
+    const normalized: Array<{
+      id?: string;
+      label: string;
+      type: string;
+      required: boolean;
+      placeholder: string | null;
+      description: string | null;
+      options: string[] | null;
+      mapping: string;
+      pageId: string;
+    }> = [];
+
+    for (let i = 0; i < rawFields.length; i++) {
+      const raw = rawFields[i];
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw new FormValidationError(`Invalid field object at index ${i}.`, { statusCode: 400 });
+      }
+
+      for (const candidateKey of [raw.mapping, raw.name, raw.key]) {
+        if (typeof candidateKey === 'string' && UNSAFE_RAW_KEYS.has(candidateKey.trim().toLowerCase())) {
+          throw new FormValidationError(`Reserved key "${candidateKey}" is not allowed.`, { statusCode: 400 });
+        }
+      }
+
+      const rawType = typeof raw.type === 'string' ? raw.type.trim().toUpperCase() : 'TEXT';
+      if (!ALLOWED_FIELD_TYPES.has(rawType)) {
+        throw new FormValidationError(
+          `Invalid field type "${raw.type}" at index ${i}. Allowed types: ${Array.from(ALLOWED_FIELD_TYPES).join(', ')}`,
+          { statusCode: 400 }
+        );
+      }
+
+      const label = sanitizeSchemaText(raw.label ?? raw.title ?? raw.mapping ?? raw.name, 120);
+      if (!label) {
+        throw new FormValidationError(`Field at index ${i} must provide a valid non-empty label.`, {
+          statusCode: 400,
+        });
+      }
+
+      const mapping =
+        sanitizeMappingKey(raw.mapping ?? raw.name ?? raw.key ?? label) || `field_${i + 1}`;
+      if (seenMappings.has(mapping)) {
+        throw new FormValidationError(`Duplicate field mapping "${mapping}" in schema payload.`, {
+          statusCode: 400,
+        });
+      }
+      seenMappings.add(mapping);
+
+      normalized.push({
+        id: typeof raw.id === 'string' && raw.id.trim().length > 0 ? raw.id.trim().slice(0, 64) : undefined,
+        label,
+        type: rawType,
+        required: Boolean(raw.required),
+        placeholder: raw.placeholder ? sanitizeSchemaText(raw.placeholder, 200) : null,
+        description: raw.description ? sanitizeSchemaText(raw.description, 300) : null,
+        options: sanitizeFieldOptions(raw.options),
+        mapping,
+        pageId: sanitizeMappingKey(raw.pageId) || 'page_1',
+      });
+    }
+
+    return normalized;
+  }
+
+  private static extractSafeDeveloperSettingsPatch(
+    rawSettings: unknown,
+    existingSettings: Record<string, any> = {}
+  ): FormSettings {
+    const merged: Record<string, any> = {
+      ...(existingSettings && typeof existingSettings === 'object' ? existingSettings : {}),
+    };
+
+    if (!rawSettings || typeof rawSettings !== 'object' || Array.isArray(rawSettings)) {
+      return merged;
+    }
+    const src = rawSettings as Record<string, any>;
+
+    if (src.allowAutoSchema !== undefined) {
+      merged.allowAutoSchema = Boolean(src.allowAutoSchema);
+    }
+
+    if (src.allowedDomains !== undefined) {
+      if (!Array.isArray(src.allowedDomains)) {
+        throw new FormValidationError('settings.allowedDomains must be an array of domains.', {
+          statusCode: 400,
+        });
+      }
+      merged.allowedDomains = src.allowedDomains
+        .slice(0, 25)
+        .map((d: any) => sanitizeSchemaText(String(d || ''), 120).toLowerCase())
+        .filter(Boolean);
+    }
+
+    if (src.submitButtonText !== undefined) {
+      const btn = sanitizeSchemaText(src.submitButtonText, 60);
+      if (btn) merged.submitButtonText = btn;
+    }
+
+    if (src.successMessage !== undefined) {
+      merged.successMessage = sanitizeSchemaText(src.successMessage, 500);
+    }
+
+    if (src.defaultCountryCode !== undefined) {
+      merged.defaultCountryCode = sanitizeSchemaText(src.defaultCountryCode, 10).toUpperCase();
+    }
+
+    if (src.pixelEventName !== undefined) {
+      const evt = sanitizeSchemaText(src.pixelEventName, 40);
+      if (evt) merged.pixelEventName = evt;
+    }
+
+    if (src.linkedTrafficLinkId !== undefined) {
+      merged.linkedTrafficLinkId =
+        src.linkedTrafficLinkId === null
+          ? null
+          : sanitizeSchemaText(String(src.linkedTrafficLinkId || ''), 80) || null;
+    }
+
+    if (src.pixelCurrency !== undefined) {
+      const cur = sanitizeSchemaText(src.pixelCurrency, 3).toUpperCase();
+      if (cur) merged.pixelCurrency = cur;
+    }
+
+    if (src.isHeadless !== undefined) {
+      merged.isHeadless = Boolean(src.isHeadless);
+    }
+
+    if (src.redirectUrl !== undefined) {
+      const trimmedRedirect = typeof src.redirectUrl === 'string' ? src.redirectUrl.trim() : '';
+      if (!trimmedRedirect) {
+        merged.redirectUrl = '';
+      } else {
+        let parsedRedirect: URL;
+        try {
+          parsedRedirect = new URL(trimmedRedirect);
+        } catch {
+          throw new FormValidationError('Invalid redirectUrl format.', { statusCode: 400 });
+        }
+        if (parsedRedirect.protocol !== 'http:' && parsedRedirect.protocol !== 'https:') {
+          throw new FormValidationError('redirectUrl must use http:// or https://.', { statusCode: 400 });
+        }
+        merged.redirectUrl = parsedRedirect.toString();
+      }
+    }
+
+    if (src.webhookUrl !== undefined) {
+      validateSafeWebhookUrl(src.webhookUrl);
+      merged.webhookUrl = typeof src.webhookUrl === 'string' ? src.webhookUrl.trim() : '';
+    }
+
+    return merged;
+  }
+
+  private static async applySchemaUpsert(existingForm: any, payload: any) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new FormValidationError('Invalid schema payload.', { statusCode: 400 });
+    }
+
+    const mode = payload.mode === 'replace' ? 'replace' : 'merge';
+    const hasFieldsArray = payload.fields !== undefined;
+    const incomingFields = hasFieldsArray ? this.normalizeIncomingSchemaFields(payload.fields, true) : [];
+    const confirmDeleteData = payload.confirmDeleteData === true;
+    const nextTitle =
+      typeof payload.title === 'string' ? sanitizeSchemaText(payload.title, 120) : undefined;
+    if (payload.title !== undefined && (!nextTitle || nextTitle.length < 2)) {
+      throw new FormValidationError('Form title must be between 2 and 120 characters.', { statusCode: 400 });
+    }
+    const nextDescription =
+      typeof payload.description === 'string'
+        ? sanitizeSchemaText(payload.description, 400)
+        : undefined;
+    const nextSettings =
+      payload.settings !== undefined
+        ? this.extractSafeDeveloperSettingsPatch(payload.settings, existingForm.settings || {})
+        : undefined;
+
+    if (nextSettings?.linkedTrafficLinkId !== undefined && existingForm.userId) {
+      nextSettings.linkedTrafficLinkId = await this.resolveAndValidateLinkedTrafficLink(
+        nextSettings.linkedTrafficLinkId,
+        existingForm.userId
+      );
+    }
+
+    if (!hasFieldsArray && !nextTitle && nextDescription === undefined && nextSettings === undefined) {
+      throw new FormValidationError('Schema update payload must specify fields, settings, title, or description.', {
+        statusCode: 400,
+      });
+    }
+
+    let createdCount = 0;
+    let updatedCount = 0;
+    let deletedCount = 0;
+
+    const updatedForm = await db.$transaction(
+      async (tx: any) => {
+        if (hasFieldsArray) {
+          const existingFields = await tx.formField.findMany({
+            where: { formId: existingForm.id },
+            orderBy: { order: 'asc' },
+          });
+
+          const byId = new Map<string, any>(existingFields.map((f: any) => [f.id, f]));
+          const byMapping = new Map<string, any>();
+          for (const f of existingFields) {
+            const mKey = (f.mapping || sanitizeMappingKey(f.label) || '').toLowerCase();
+            if (mKey && !byMapping.has(mKey)) {
+              byMapping.set(mKey, f);
+            }
+          }
+
+          const matchedIds = new Set<string>();
+          const operations: Array<{ existing?: any; incoming: (typeof incomingFields)[number]; order: number }> = [];
+
+          incomingFields.forEach((incoming, idx) => {
+            const matched =
+              (incoming.id ? byId.get(incoming.id) : undefined) ||
+              byMapping.get(incoming.mapping.toLowerCase());
+            if (matched) {
+              matchedIds.add(matched.id);
+            }
+            operations.push({
+              existing: matched,
+              incoming,
+              order: mode === 'replace' ? idx : matched ? matched.order : existingFields.length + idx,
+            });
+          });
+
+          if (mode === 'merge') {
+            const newCreates = operations.filter((op) => !op.existing).length;
+            if (existingFields.length + newCreates > MAX_FORM_FIELDS_PER_FORM) {
+              throw new FormValidationError(
+                `Resulting form schema would exceed the ${MAX_FORM_FIELDS_PER_FORM} field limit.`,
+                { statusCode: 400 }
+              );
+            }
+          }
+
+          if (mode === 'replace') {
+            const toDelete = existingFields.filter((f: any) => !matchedIds.has(f.id));
+            if (toDelete.length > 0) {
+              const deleteIds = toDelete.map((f: any) => f.id);
+              if (!confirmDeleteData) {
+                const referencedCounts = await tx.formSubmissionValue.groupBy({
+                  by: ['fieldId'],
+                  where: { fieldId: { in: deleteIds } },
+                  _count: { _all: true },
+                });
+                const referencedIds = new Set(
+                  (referencedCounts || [])
+                    .filter((r: any) => (r._count?._all || 0) > 0)
+                    .map((r: any) => r.fieldId)
+                );
+                const protectedFields = toDelete.filter((f: any) => referencedIds.has(f.id));
+                if (protectedFields.length > 0) {
+                  const labels = protectedFields
+                    .map((f: any) => f.mapping || f.label)
+                    .join(', ');
+                  throw new FormValidationError(
+                    `Replace mode would delete fields containing historical lead data (${labels}). Use mode: "merge" or pass confirmDeleteData: true.`,
+                    { statusCode: 409 }
+                  );
+                }
+              }
+
+              deletedCount = toDelete.length;
+              await tx.formField.deleteMany({
+                where: { id: { in: deleteIds } },
+              });
+            }
+          }
+
+          for (const op of operations) {
+            const { existing, incoming, order } = op;
+            if (existing) {
+              updatedCount++;
+              await tx.formField.update({
+                where: { id: existing.id },
+                data: {
+                  label: incoming.label,
+                  type: incoming.type,
+                  required: incoming.required,
+                  placeholder: incoming.placeholder,
+                  description: incoming.description,
+                  options: incoming.options ?? existing.options ?? null,
+                  mapping: incoming.mapping,
+                  validation: {
+                    ...(typeof existing.validation === 'object' && existing.validation !== null
+                      ? existing.validation
+                      : {}),
+                    pageId: incoming.pageId,
+                  },
+                  order,
+                },
+              });
+            } else {
+              createdCount++;
+              await tx.formField.create({
+                data: {
+                  formId: existingForm.id,
+                  label: incoming.label,
+                  type: incoming.type,
+                  required: incoming.required,
+                  placeholder: incoming.placeholder,
+                  description: incoming.description,
+                  options: incoming.options ?? null,
+                  mapping: incoming.mapping,
+                  validation: { pageId: incoming.pageId },
+                  order,
+                },
+              });
+            }
+          }
+        }
+
+        const updateData: any = {};
+        if (nextTitle) updateData.title = nextTitle;
+        if (nextDescription !== undefined) updateData.description = nextDescription || null;
+        if (nextSettings !== undefined) {
+          updateData.settings = FormCapiService.prepareSettingsForStorage(
+            nextSettings,
+            existingForm.settings
+          );
+        }
+
+        if (Object.keys(updateData).length > 0) {
+          return await tx.form.update({
+            where: { id: existingForm.id },
+            data: updateData,
+            include: { fields: { orderBy: { order: 'asc' } } },
+          });
+        }
+
+        return await tx.form.findUnique({
+          where: { id: existingForm.id },
+          include: { fields: { orderBy: { order: 'asc' } } },
+        });
+      },
+      { maxWait: 10000, timeout: 15000 }
+    );
+
+    this.invalidateFormCache(existingForm.id);
+    if (existingForm.slug) this.invalidateFormCache(existingForm.slug);
+    if (existingForm.formCode) this.invalidateFormCache(existingForm.formCode);
+
+    return {
+      ...this.buildFormSchemaDto(updatedForm),
+      mode,
+      stats: {
+        created: createdCount,
+        updated: updatedCount,
+        deleted: deletedCount,
+        total: (updatedForm?.fields || []).length,
+      },
+    };
+  }
+
+  static async getFormSchemaPublic(formIdOrSlug: string, apiKey: string) {
+    if (!apiKey || typeof apiKey !== 'string' || !apiKey.startsWith('fkey_')) {
+      throw new FormValidationError('Invalid or missing X-API-Key header.', { statusCode: 401 });
+    }
+
+    const form = await db.form.findFirst({
+      where: {
+        OR: [{ id: formIdOrSlug }, { slug: formIdOrSlug }, { formCode: formIdOrSlug }],
+      },
+      include: {
+        fields: { orderBy: { order: 'asc' } },
+      },
+    });
+
+    if (!form || !form.apiKey || !timingSafeSecretEquals(apiKey, form.apiKey)) {
+      throw new FormValidationError('Unauthorized: Invalid API key for this form.', { statusCode: 401 });
+    }
+
+    return this.buildFormSchemaDto(form);
+  }
+
+  static async upsertFormSchemaByApiKey(formIdOrSlug: string, apiKey: string, payload: any) {
+    if (!apiKey || typeof apiKey !== 'string' || !apiKey.startsWith('fkey_')) {
+      throw new FormValidationError('Invalid or missing X-API-Key header.', { statusCode: 401 });
+    }
+
+    const form = await db.form.findFirst({
+      where: {
+        OR: [{ id: formIdOrSlug }, { slug: formIdOrSlug }, { formCode: formIdOrSlug }],
+      },
+      include: {
+        fields: { orderBy: { order: 'asc' } },
+      },
+    });
+
+    if (!form || !form.apiKey || !timingSafeSecretEquals(apiKey, form.apiKey)) {
+      throw new FormValidationError('Unauthorized: Invalid API key for this form.', { statusCode: 401 });
+    }
+
+    return this.applySchemaUpsert(form, payload);
+  }
+
+  static async getFormSchemaForOwner(formIdOrSlug: string, userId?: string) {
+    const effectiveUserId = this.requireUserId(userId);
+    const form = await db.form.findFirst({
+      where: {
+        OR: [{ id: formIdOrSlug }, { slug: formIdOrSlug }, { formCode: formIdOrSlug }],
+        userId: effectiveUserId,
+      },
+      include: {
+        fields: { orderBy: { order: 'asc' } },
+      },
+    });
+
+    if (!form) {
+      throw new Error('No form found with that ID');
+    }
+
+    return this.buildFormSchemaDto(form);
+  }
+
+  static async upsertFormSchemaForOwner(formIdOrSlug: string, userId: string, payload: any) {
+    const effectiveUserId = this.requireUserId(userId);
+    const form = await db.form.findFirst({
+      where: {
+        OR: [{ id: formIdOrSlug }, { slug: formIdOrSlug }, { formCode: formIdOrSlug }],
+        userId: effectiveUserId,
+      },
+      include: {
+        fields: { orderBy: { order: 'asc' } },
+      },
+    });
+
+    if (!form) {
+      throw new Error('No form found with that ID');
+    }
+
+    return this.applySchemaUpsert(form, payload);
+  }
+
+  static async createDeveloperForm(
+    userId: string,
+    payload: any,
+    options?: { maxFormsQuota?: number }
+  ) {
+    const effectiveUserId = this.requireUserId(userId);
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new FormValidationError('Invalid request payload.', { statusCode: 400 });
+    }
+
+    const title = sanitizeSchemaText(payload.title, 120);
+    if (!title || title.length < 2) {
+      throw new FormValidationError('Form title must be between 2 and 120 characters.', {
+        statusCode: 400,
+      });
+    }
+
+    let customSlug: string | undefined;
+    if (payload.slug !== undefined && payload.slug !== null && String(payload.slug).trim() !== '') {
+      const candidateSlug = String(payload.slug).trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(candidateSlug)) {
+        throw new FormValidationError(
+          'Invalid slug format. Use 3-61 lowercase letters, numbers, or hyphens starting with an alphanumeric character.',
+          { statusCode: 400 }
+        );
+      }
+      customSlug = candidateSlug;
+    }
+
+    const description =
+      typeof payload.description === 'string'
+        ? sanitizeSchemaText(payload.description, 400) || undefined
+        : undefined;
+
+    const ALLOWED_TYPES = new Set(['GENERAL_SURVEY', 'SALES_ACTIVITY', 'HEADLESS_ENDPOINT']);
+    const formType =
+      typeof payload.formType === 'string' && ALLOWED_TYPES.has(payload.formType.trim().toUpperCase())
+        ? (payload.formType.trim().toUpperCase() as
+            | 'GENERAL_SURVEY'
+            | 'SALES_ACTIVITY'
+            | 'HEADLESS_ENDPOINT')
+        : 'HEADLESS_ENDPOINT';
+
+    const fields =
+      payload.fields !== undefined
+        ? this.normalizeIncomingSchemaFields(payload.fields, false)
+        : [];
+
+    const safeSettings = this.extractSafeDeveloperSettingsPatch(payload.settings, {
+      allowAutoSchema: false,
+      isHeadless: formType === 'HEADLESS_ENDPOINT',
+    });
+
+    const created = await this.createForm({
+      title,
+      description,
+      slug: customSlug,
+      strictSlug: Boolean(customSlug),
+      maxFormsQuota: options?.maxFormsQuota,
+      formType,
+      fields,
+      settings: safeSettings,
+      userId: effectiveUserId,
+    });
+
+    return {
+      ...this.buildFormSchemaDto(created),
+      apiKey: created.apiKey,
     };
   }
 }

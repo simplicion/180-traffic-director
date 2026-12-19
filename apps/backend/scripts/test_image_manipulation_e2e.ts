@@ -41,8 +41,69 @@ function installInMemoryImageDb() {
   const auditLogs: any[] = [];
 
   db.$executeRawUnsafe = async () => 0;
+  db.$queryRawUnsafe = async () => [];
   db.$transaction = async (fn: any) => fn(db);
-  db.user = { findFirst: async () => null };
+  db.user = {
+    findFirst: async () => null,
+    findUnique: async ({ where }: any) => {
+      if (where?.id === 'user-owner-A') {
+        return { id: 'user-owner-A', email: 'a@example.com', country: 'US', isActive: true, deletedAt: null };
+      }
+      if (where?.id === 'user-owner-B') {
+        return { id: 'user-owner-B', email: 'b@example.com', country: 'US', isActive: true, deletedAt: null };
+      }
+      return null;
+    },
+  };
+
+  const subs: Record<string, any> = {
+    'user-owner-A': {
+      id: 'sub-owner-a',
+      userId: 'user-owner-A',
+      planTier: 'PRO',
+      maxLinks: 3,
+      status: 'ACTIVE',
+      amountCharged: 35,
+      currency: 'USD',
+      currentPeriodStart: new Date(),
+      autoRenew: true,
+    },
+    'user-owner-B': {
+      id: 'sub-owner-b',
+      userId: 'user-owner-B',
+      planTier: 'FREE',
+      maxLinks: 0,
+      status: 'INACTIVE',
+      amountCharged: 0,
+      currency: 'USD',
+      currentPeriodStart: new Date(),
+      autoRenew: false,
+    },
+  };
+
+  db.trafficDirectorSubscription = {
+    findUnique: async ({ where }: any) => subs[where?.userId] || null,
+    create: async ({ data }: any) => {
+      subs[data.userId] = { id: crypto.randomUUID(), ...data };
+      return subs[data.userId];
+    },
+    update: async ({ where, data }: any) => {
+      if (subs[where?.userId]) Object.assign(subs[where.userId], data);
+      return subs[where?.userId] || null;
+    },
+    upsert: async ({ where, create, update }: any) => {
+      if (subs[where?.userId]) {
+        Object.assign(subs[where.userId], update);
+        return subs[where.userId];
+      }
+      subs[create.userId] = { id: crypto.randomUUID(), ...create };
+      return subs[create.userId];
+    },
+  };
+
+  db.trafficLink = { count: async () => 0 };
+  db.form = { count: async () => 0 };
+  db.website = { count: async () => 0 };
 
   db.imageFrame = {
     findMany: async ({ where }: any = {}) => {
@@ -345,6 +406,18 @@ async function run() {
     const frameCode = created.frame.frameCode;
     assert(/^MF-\d{16}$/.test(frameCode), `Expected 16-digit frameCode, got ${frameCode}`);
     console.log(`  [PASS] 1. Auth guard + Created 16-digit ${frameCode}`);
+
+    // Free-tier billing gate verification (userId B with FREE inactive plan cannot create frame)
+    const freeQuotaRes = await fetch(`${baseUrl}/api/v1/image-manipulation/frames`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerJwtB}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Blocked Free Frame',
+        imageBase64: `data:image/png;base64,${v1Png.toString('base64')}`,
+      }),
+    });
+    assert.strictEqual(freeQuotaRes.status, 403, 'FREE plan must be blocked from creating frames (403)');
+    console.log('  [PASS] 1b. Subscription quota gate verified (FREE tier returns 403)');
 
     // 2. Strict User Isolation (userId B cannot access userId A's frame)
     const crossUser = await fetch(`${baseUrl}/api/v1/image-manipulation/frames/${frameId}`, {

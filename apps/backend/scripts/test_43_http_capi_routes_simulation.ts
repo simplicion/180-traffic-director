@@ -115,7 +115,7 @@ async function run() {
       body: JSON.stringify({
         settings: {
           pixelEventName: 'Lead',
-          webhookUrl: 'https://secret.webhook.internal/crm',
+          webhookUrl: 'https://hooks.example.com/secret-crm',
           metaCapi: {
             enabled: true,
             pixelId: '112233445566778',
@@ -179,9 +179,9 @@ async function run() {
     check(
       submitRes.status === 201 &&
         submitJson?.data?.eventId === 'http_dedup_evt_1' &&
-        submitJson?.data?.pixelEventName === 'Purchase' &&
+        submitJson?.data?.pixelEventName === 'Lead' &&
         submitJson?.data?.customData?.value === 1499,
-      'POST /api/public/forms/:slug/submit returns deduplicated eventId & customData'
+      'POST /api/public/forms/:slug/submit returns deduplicated eventId, coerced Lead event & customData'
     );
 
     for (let i = 0; i < 20 && capturedMetaPosts.length < 1; i++) {
@@ -354,7 +354,7 @@ async function run() {
     check(
       siteLeadRes.status === 201 &&
         siteLeadJson?.data?.eventId === 'site_dedup_evt_77' &&
-        siteLeadJson?.data?.pixelEventName === 'Purchase' &&
+        siteLeadJson?.data?.pixelEventName === 'Lead' &&
         siteLeadJson?.data?.customData?.value === 5999,
       'POST /api/public/websites/resolve/lead returns eventId & customData'
     );

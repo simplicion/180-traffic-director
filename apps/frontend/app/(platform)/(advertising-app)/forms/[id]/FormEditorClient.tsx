@@ -18,6 +18,8 @@ import api, { getApiBase, getAuthToken } from '@/lib/api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { ConfirmModal, LogoLoader } from "@workspace/ui";
 import { LeadSubmissionsManager } from './_components/LeadSubmissionsManager';
+import FormDeveloperAssistantCard from './_components/FormDeveloperAssistantCard';
+import ProjectPixelConnectorCard, { type ProjectLinkOption } from '../_components/ProjectPixelConnectorCard';
 import CountryPhoneInput from '@/components/ui/CountryPhoneInput';
 
 type FieldType = 
@@ -58,14 +60,6 @@ interface FormField {
   pageId?: string;
 }
 
-interface SalesSettings {
-  isSalesActivity?: boolean;
-  targetStage?: string;
-  defaultDealValue?: number;
-  assignedSalesRepId?: string;
-  autoCreateActivity?: boolean;
-}
-
 interface FormSettings {
   buttonColor?: string;
   buttonTextColor?: string;
@@ -78,48 +72,25 @@ interface FormSettings {
   footerText?: string;
   redirectUrl?: string;
   pixelEventName?: string;
+  linkedTrafficLinkId?: string | null;
+  pixelCurrency?: string;
+  pixelDefaultValue?: number;
+  pixelValueField?: string;
+  pixelOrderIdField?: string;
   webhookUrl?: string;
   notificationEmails?: string[];
   successMessage?: string;
   showCompanyLogo?: boolean;
-  salesSettings?: SalesSettings;
-  isSalesActivity?: boolean;
   allowedDomains?: string[];
+  allowAutoSchema?: boolean;
   honeypotField?: string;
   isHeadless?: boolean;
   pages?: FormPage[];
   disallowDuplicateSubmissions?: boolean;
-  metaCapi?: {
-    enabled?: boolean;
-    pixelId?: string;
-    accessToken?: string;
-    clearAccessToken?: boolean;
-    accessTokenMasked?: string;
-    hasAccessToken?: boolean;
-    eventName?: string;
-    currency?: string;
-    defaultValue?: number;
-    valueField?: string;
-    orderIdField?: string;
-    testEventCode?: string;
-    defaultCountry?: string;
-    defaultPhoneCountryCode?: string;
-  };
 }
 
 const PRESET_COLORS = [
   '#4f46e5', '#059669', '#2563eb', '#7c3aed', '#db2777', '#ea580c', '#18181b',
-];
-
-const LEAD_PIPELINE_STAGES = [
-  { value: 'Lead', label: 'New Leads (Default)' },
-  { value: 'Contacted', label: 'Contacted' },
-  { value: 'Qualified', label: 'Qualified' },
-  { value: 'Demo', label: 'Demo / Meeting' },
-  { value: 'Proposal', label: 'Proposal' },
-  { value: 'Negotiation', label: 'Negotiating' },
-  { value: 'ClosedWon', label: 'Won (Closed Won)' },
-  { value: 'ClosedLost', label: 'Lost (Closed Lost)' }
 ];
 
 const FIELD_TYPE_OPTIONS: { value: FieldType; label: string }[] = [
@@ -167,8 +138,6 @@ export default function FormEditorClient() {
   const [isPublishing, setIsPublishing] = useState(false);
   const [isRegeneratingKey, setIsRegeneratingKey] = useState(false);
   const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
-  const [isRotatingPaymentSecret, setIsRotatingPaymentSecret] = useState(false);
-  const [showPaymentSecretConfirm, setShowPaymentSecretConfirm] = useState(false);
   const [activeTab, setActiveTab] = useState<'editor' | 'integrations' | 'submissions'>('editor');
   const [showDesignPanel, setShowDesignPanel] = useState<boolean>(true);
   const [hoveredFieldIndex, setHoveredFieldIndex] = useState<number | null>(null);
@@ -196,12 +165,11 @@ export default function FormEditorClient() {
   const [formType, setFormType] = useState<'GENERAL_SURVEY' | 'SALES_ACTIVITY' | 'HEADLESS_ENDPOINT'>('GENERAL_SURVEY');
   const [formCode, setFormCode] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [hasPaymentWebhookSecret, setHasPaymentWebhookSecret] = useState(false);
-  const [paymentWebhookSecret, setPaymentWebhookSecret] = useState('');
   const [viewsCount, setViewsCount] = useState(0);
   const [conversionRate, setConversionRate] = useState(0);
   const [fields, setFields] = useState<FormField[]>([]);
-  const [users, setUsers] = useState<any[]>([]);
+  const [trafficLinks, setTrafficLinks] = useState<ProjectLinkOption[]>([]);
+  const [linkedProjectFromForm, setLinkedProjectFromForm] = useState<any | null>(null);
   const [settings, setSettings] = useState<FormSettings>({
     buttonColor: '#4f46e5',
     buttonTextColor: '#ffffff',
@@ -211,6 +179,11 @@ export default function FormEditorClient() {
     backgroundImage: '',
     redirectUrl: '',
     pixelEventName: 'Lead',
+    linkedTrafficLinkId: null,
+    pixelCurrency: 'INR',
+    pixelDefaultValue: undefined,
+    pixelValueField: '',
+    pixelOrderIdField: '',
     successMessage: 'Thank you! Your submission has been received.',
     headerImage: '',
     footerImage: '',
@@ -219,42 +192,7 @@ export default function FormEditorClient() {
     disallowDuplicateSubmissions: false,
     allowedDomains: [],
     honeypotField: '_gotcha',
-    salesSettings: {
-      isSalesActivity: false,
-      targetStage: 'Lead',
-      defaultDealValue: 0,
-      autoCreateActivity: true
-    },
-    metaCapi: {
-      enabled: false,
-      pixelId: '',
-      accessToken: '',
-      eventName: 'Lead',
-      currency: 'INR',
-      defaultValue: undefined,
-      valueField: '',
-      orderIdField: '',
-      testEventCode: '',
-      defaultCountry: 'IN',
-      defaultPhoneCountryCode: '91',
-      hasAccessToken: false,
-      accessTokenMasked: '',
-    }
   });
-
-  // Meta CAPI Diagnostic State
-  const [isTestingCapi, setIsTestingCapi] = useState(false);
-  const [capiTestResult, setCapiTestResult] = useState<{
-    success: boolean;
-    httpStatus?: number;
-    eventsReceived?: number;
-    fbtraceId?: string;
-    eventId?: string;
-    latencyMs?: number;
-    error?: string;
-    usedTestEventCode?: boolean;
-    hashedKeysSent?: string[];
-  } | null>(null);
 
   // Headless Endpoint State
   const [headlessSnippetTab, setHeadlessSnippetTab] = useState<'html' | 'react' | 'webflow' | 'curl' | 'python'>('html');
@@ -270,7 +208,6 @@ export default function FormEditorClient() {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubmission, setSelectedSubmission] = useState<any | null>(null);
-  const [codeLang, setCodeLang] = useState<'curl' | 'javascript' | 'python'>('curl');
   
   // Submissions Selection & Delete State
   const [selectedSubIds, setSelectedSubIds] = useState<string[]>([]);
@@ -342,110 +279,6 @@ export default function FormEditorClient() {
     setPages(updated.map((p, idx) => ({ ...p, order: idx })));
   };
 
-  const isSalesActivityActive = (formType === 'HEADLESS_ENDPOINT' || settings.isHeadless)
-    ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false)
-    : (formType === 'SALES_ACTIVITY' || settings.isSalesActivity === true || settings.salesSettings?.isSalesActivity === true);
-
-  const isMandatoryLeadField = (field: FormField) => {
-    if (!isSalesActivityActive) return false;
-    const mapping = (field.mapping || '').toLowerCase();
-    const label = (field.label || '').toLowerCase().trim();
-    const type = field.type;
-
-    // Full Name / Client Name is always mandatory
-    if (mapping === 'name' || /^(full\s*name|name|client\s*name)$/i.test(label)) {
-      return true;
-    }
-
-    const hasPhoneField = fields.some(f => (f.mapping || '').toLowerCase() === 'phone' || f.type === 'PHONE' || /^(phone|phone\s*number|mobile)$/i.test((f.label || '').trim()));
-    const isPhone = mapping === 'phone' || type === 'PHONE' || /^(phone|phone\s*number|mobile)$/i.test(label);
-    const isEmail = mapping === 'email' || type === 'EMAIL' || /^(email|email\s*address|work\s*email)$/i.test(label);
-
-    // Phone is the default mandatory contact field
-    if (isPhone) return true;
-
-    // If form has no Phone field, Email becomes mandatory
-    if (isEmail && !hasPhoneField) return true;
-
-    return false;
-  };
-
-  const handleToggleSalesActivity = (checked: boolean) => {
-    const isHeadlessMode = formType === 'HEADLESS_ENDPOINT' || settings.isHeadless;
-    if (isHeadlessMode) {
-      setSettings(prev => ({
-        ...prev,
-        isSalesActivity: checked,
-        salesSettings: {
-          ...(prev.salesSettings || {}),
-          isSalesActivity: checked
-        }
-      }));
-    } else {
-      setFormType(checked ? 'SALES_ACTIVITY' : 'GENERAL_SURVEY');
-      setSettings(prev => ({
-        ...prev,
-        isSalesActivity: checked,
-        salesSettings: {
-          ...(prev.salesSettings || {}),
-          isSalesActivity: checked
-        }
-      }));
-    }
-
-    if (checked) {
-      setFields(prev => {
-        let updated = [...prev];
-        const hasName = updated.some(f => (f.mapping || '').toLowerCase() === 'name' || (f.type === 'TEXT' && /^(full\s*name|name|client\s*name)$/i.test((f.label || '').trim())));
-        const hasPhone = updated.some(f => (f.mapping || '').toLowerCase() === 'phone' || f.type === 'PHONE' || /^(phone|phone\s*number|mobile)$/i.test((f.label || '').trim()));
-
-        const firstPageId = pages[0]?.id || 'page_1';
-
-        if (!hasName) {
-          updated.unshift({
-            name: 'name',
-            label: 'Full Name',
-            type: 'TEXT',
-            required: true,
-            placeholder: 'Jane Doe',
-            order: 0,
-            mapping: 'name',
-            pageId: firstPageId
-          });
-        }
-
-        if (!hasPhone) {
-          const nameIdx = updated.findIndex(f => (f.mapping || '').toLowerCase() === 'name' || /name/i.test(f.label || ''));
-          const insertIdx = nameIdx >= 0 ? nameIdx + 1 : 0;
-          updated.splice(insertIdx, 0, {
-            name: 'phone',
-            label: 'Phone Number',
-            type: 'PHONE',
-            required: true,
-            placeholder: '+1 (555) 000-0000',
-            order: insertIdx,
-            mapping: 'phone',
-            pageId: firstPageId
-          });
-        }
-
-        return updated.map((f, idx) => {
-          const isName = (f.mapping || '').toLowerCase() === 'name' || /^(full\s*name|name|client\s*name)$/i.test((f.label || '').trim());
-          const isPhone = (f.mapping || '').toLowerCase() === 'phone' || f.type === 'PHONE' || /^(phone|phone\s*number|mobile)$/i.test((f.label || '').trim());
-          return {
-            ...f,
-            order: idx,
-            required: (isName || isPhone) ? true : f.required
-          };
-        });
-      });
-
-      toast.success('Lead Pipeline Engine enabled! Contact fields (Full Name, Phone Number) are configured.');
-    } else {
-      toast('Lead Pipeline sync disabled');
-    }
-  };
-
   const serializeFormState = (t: string, d: string, act: boolean, ft: any, fc: string, s: any, f: any[], pgs: FormPage[]) => {
     return JSON.stringify({
       title: t,
@@ -476,7 +309,7 @@ export default function FormEditorClient() {
   useEffect(() => {
     if (!formId || formId === 'default') return;
     fetchForm();
-    fetchUsers();
+    fetchTrafficLinks();
   }, [formId]);
 
   useEffect(() => {
@@ -487,12 +320,13 @@ export default function FormEditorClient() {
     if (editingDescription && descRef.current) descRef.current.focus();
   }, [editingDescription]);
 
-  const fetchUsers = async () => {
+  const fetchTrafficLinks = async () => {
     try {
-      const res = await api.get('/api/users', { params: { limit: 100 } });
-      setUsers(res.data?.users || res.data?.data?.users || []);
-    } catch (e) {
-      console.error('Failed to load users for sales rep assignment', e);
+      const res = await api.get('/api/v1/traffic-director/links');
+      const list = res.data?.data?.links || res.data?.links || [];
+      setTrafficLinks(Array.isArray(list) ? list : []);
+    } catch {
+      // Non-fatal fallback
     }
   };
 
@@ -517,8 +351,7 @@ export default function FormEditorClient() {
       setFormType(resolvedFormType);
       setFormCode(form.formCode || '');
       setApiKey(form.apiKey || '');
-      setHasPaymentWebhookSecret(Boolean(form.hasPaymentWebhookSecret));
-      setPaymentWebhookSecret('');
+      setLinkedProjectFromForm(form.linkedProject || null);
       setViewsCount(form.viewsCount || 0);
       setConversionRate(form.conversionRate || 0);
 
@@ -529,29 +362,12 @@ export default function FormEditorClient() {
       setPages(loadedPages);
       setActivePageId(loadedPages[0].id);
 
-      const isSalesActiveOnLoad = (resolvedFormType === 'SALES_ACTIVITY') || form.settings?.isSalesActivity === true || form.settings?.salesSettings?.isSalesActivity === true;
-
-      const mappedLoadedFields: FormField[] = (form.fields || []).map((field: any, idx: number) => {
-        const mapping = (field.mapping || '').toLowerCase();
-        const label = (field.label || '').toLowerCase().trim();
-        const isMandatory = isSalesActiveOnLoad && (
-          mapping === 'name' ||
-          mapping === 'phone' ||
-          mapping === 'email' ||
-          field.type === 'PHONE' ||
-          field.type === 'EMAIL' ||
-          /^(full\s*name|name|client\s*name)$/i.test(label) ||
-          /^(phone|phone\s*number|mobile)$/i.test(label) ||
-          /^(email|email\s*address|work\s*email)$/i.test(label)
-        );
-
-        return {
-          ...field,
-          required: isMandatory ? true : Boolean(field.required),
-          order: field.order !== undefined ? field.order : idx,
-          pageId: field.pageId || (field.validation as any)?.pageId || (field.options as any)?.pageId || 'page_1'
-        };
-      });
+      const mappedLoadedFields: FormField[] = (form.fields || []).map((field: any, idx: number) => ({
+        ...field,
+        required: Boolean(field.required),
+        order: field.order !== undefined ? field.order : idx,
+        pageId: field.pageId || (field.validation as any)?.pageId || (field.options as any)?.pageId || 'page_1'
+      }));
       setFields(mappedLoadedFields);
 
       if (resolvedFormType === 'HEADLESS_ENDPOINT' || form.settings?.isHeadless) {
@@ -567,7 +383,12 @@ export default function FormEditorClient() {
         backgroundColor: form.settings?.backgroundColor || '#f8fafc',
         backgroundImage: form.settings?.backgroundImage || '',
         redirectUrl: form.settings?.redirectUrl || '',
-        pixelEventName: form.settings?.pixelEventName || 'Lead',
+        pixelEventName: form.settings?.pixelEventName || form.settings?.metaCapi?.eventName || 'Lead',
+        linkedTrafficLinkId: form.settings?.linkedTrafficLinkId || null,
+        pixelCurrency: form.settings?.pixelCurrency || form.settings?.metaCapi?.currency || 'INR',
+        pixelDefaultValue: form.settings?.pixelDefaultValue ?? form.settings?.metaCapi?.defaultValue,
+        pixelValueField: form.settings?.pixelValueField || form.settings?.metaCapi?.valueField || '',
+        pixelOrderIdField: form.settings?.pixelOrderIdField || form.settings?.metaCapi?.orderIdField || '',
         successMessage: form.settings?.successMessage || 'Thank you! Your submission has been received.',
         headerImage: form.settings?.headerImage || '',
         footerImage: form.settings?.footerImage || '',
@@ -578,29 +399,6 @@ export default function FormEditorClient() {
         allowedDomains: form.settings?.allowedDomains || [],
         honeypotField: form.settings?.honeypotField || '_gotcha',
         pages: loadedPages,
-        salesSettings: {
-          ...(form.settings?.salesSettings || {}),
-          isSalesActivity: resolvedFormType === 'SALES_ACTIVITY' || resolvedFormType === 'HEADLESS_ENDPOINT' || form.settings?.isSalesActivity || form.settings?.salesSettings?.isSalesActivity || false,
-          targetStage: form.settings?.salesSettings?.targetStage || 'Lead',
-          defaultDealValue: form.settings?.salesSettings?.defaultDealValue || 0,
-          assignedSalesRepId: form.settings?.salesSettings?.assignedSalesRepId || '',
-          autoCreateActivity: form.settings?.salesSettings?.autoCreateActivity !== false
-        },
-        metaCapi: {
-          enabled: Boolean(form.settings?.metaCapi?.enabled),
-          pixelId: form.settings?.metaCapi?.pixelId || '',
-          accessToken: '',
-          hasAccessToken: Boolean(form.settings?.metaCapi?.hasAccessToken),
-          accessTokenMasked: form.settings?.metaCapi?.accessTokenMasked || '',
-          eventName: form.settings?.metaCapi?.eventName || 'Lead',
-          currency: form.settings?.metaCapi?.currency || 'INR',
-          defaultValue: form.settings?.metaCapi?.defaultValue,
-          valueField: form.settings?.metaCapi?.valueField || '',
-          orderIdField: form.settings?.metaCapi?.orderIdField || '',
-          testEventCode: form.settings?.metaCapi?.testEventCode || '',
-          defaultCountry: form.settings?.metaCapi?.defaultCountry || 'IN',
-          defaultPhoneCountryCode: form.settings?.metaCapi?.defaultPhoneCountryCode || '91',
-        }
       };
 
       setSettings(resolvedSettings);
@@ -637,9 +435,6 @@ export default function FormEditorClient() {
     if (isInitialLoadRef.current || !formId || formId === 'default' || isLoading) return;
 
     const isHeadlessMode = formType === 'HEADLESS_ENDPOINT' || settings.isHeadless;
-    const isSalesMode = isHeadlessMode
-      ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false)
-      : (formType === 'SALES_ACTIVITY');
 
     const currentSnapshot = serializeFormState(title, description, isActive, formType, formCode, settings, fields, pages);
 
@@ -661,20 +456,17 @@ export default function FormEditorClient() {
         title,
         description,
         isActive,
-        formType: isHeadlessMode ? 'HEADLESS_ENDPOINT' : formType,
+        formType: isHeadlessMode ? 'HEADLESS_ENDPOINT' : (formType === 'SALES_ACTIVITY' ? 'GENERAL_SURVEY' : formType),
         formCode,
         settings: {
           ...settings,
           isHeadless: isHeadlessMode,
-          isSalesActivity: isSalesMode,
           pages,
           disallowDuplicateSubmissions: Boolean(settings.disallowDuplicateSubmissions),
           redirectUrl: settings.redirectUrl || '',
+          linkedTrafficLinkId: settings.linkedTrafficLinkId || null,
           pixelEventName: settings.pixelEventName || 'Lead',
-          salesSettings: {
-            ...(settings.salesSettings || {}),
-            isSalesActivity: isSalesMode
-          }
+          pixelCurrency: settings.pixelCurrency || 'INR',
         },
         fields: fields.map((f, index) => {
           const autoKey = f.name || f.label.toLowerCase().replace(/[^a-z0-9]/g, '_') || `field_${index + 1}`;
@@ -683,42 +475,11 @@ export default function FormEditorClient() {
       };
 
       const saveRes = await api.patch(`/api/forms/${formId}`, payload);
-      const savedCapi = saveRes.data?.data?.form?.settings?.metaCapi;
-      if (savedCapi && settings.metaCapi) {
-        const submittedToken = payload.settings?.metaCapi?.accessToken || '';
-        const nextSettings: FormSettings = {
-          ...settings,
-          metaCapi: {
-            ...settings.metaCapi,
-            hasAccessToken: Boolean(savedCapi.hasAccessToken),
-            accessTokenMasked: savedCapi.accessTokenMasked || '',
-            clearAccessToken: false,
-            accessToken: settings.metaCapi.accessToken === submittedToken ? '' : settings.metaCapi.accessToken,
-          },
-        };
-        lastSavedStateRef.current = serializeFormState(
-          title,
-          description,
-          isActive,
-          formType,
-          formCode,
-          nextSettings,
-          fields,
-          pages
-        );
-        setSettings(prev => ({
-          ...prev,
-          metaCapi: {
-            ...(prev.metaCapi || {}),
-            hasAccessToken: Boolean(savedCapi.hasAccessToken),
-            accessTokenMasked: savedCapi.accessTokenMasked || '',
-            clearAccessToken: false,
-            accessToken: prev.metaCapi?.accessToken === submittedToken ? '' : prev.metaCapi?.accessToken,
-          },
-        }));
-      } else {
-        lastSavedStateRef.current = currentSnapshot;
+      const savedLinkedProject = saveRes.data?.data?.form?.linkedProject;
+      if (savedLinkedProject !== undefined) {
+        setLinkedProjectFromForm(savedLinkedProject || null);
       }
+      lastSavedStateRef.current = currentSnapshot;
       setSaveStatus('saved');
     } catch (err) {
       console.error('Auto-save error:', err);
@@ -772,27 +533,21 @@ export default function FormEditorClient() {
       const currentSnapshot = serializeFormState(title, description, isActive, formType, formCode, settings, fields, pages);
       if (currentSnapshot !== lastSavedStateRef.current) {
         const isHeadlessMode = formType === 'HEADLESS_ENDPOINT' || settings.isHeadless;
-        const isSalesMode = isHeadlessMode
-          ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false)
-          : (formType === 'SALES_ACTIVITY');
         const payload = {
           title,
           description,
           isActive,
-          formType: isHeadlessMode ? 'HEADLESS_ENDPOINT' : formType,
+          formType: isHeadlessMode ? 'HEADLESS_ENDPOINT' : (formType === 'SALES_ACTIVITY' ? 'GENERAL_SURVEY' : formType),
           formCode,
           settings: {
             ...settings,
             isHeadless: isHeadlessMode,
-            isSalesActivity: isSalesMode,
             pages,
             disallowDuplicateSubmissions: Boolean(settings.disallowDuplicateSubmissions),
             redirectUrl: settings.redirectUrl || '',
+            linkedTrafficLinkId: settings.linkedTrafficLinkId || null,
             pixelEventName: settings.pixelEventName || 'Lead',
-            salesSettings: {
-              ...(settings.salesSettings || {}),
-              isSalesActivity: isSalesMode
-            }
+            pixelCurrency: settings.pixelCurrency || 'INR',
           },
           fields: fields.map((f, index) => {
             const autoKey = f.name || f.label.toLowerCase().replace(/[^a-z0-9]/g, '_') || `field_${index + 1}`;
@@ -860,40 +615,6 @@ export default function FormEditorClient() {
     }
   };
 
-  const handleTestMetaCapi = async () => {
-    const capi = settings.metaCapi || {};
-    if (!capi.pixelId?.trim()) {
-      toast.error('Enter a Meta Pixel / Dataset ID first');
-      return;
-    }
-    if (!capi.accessToken?.trim() && !capi.hasAccessToken) {
-      toast.error('Paste your Meta CAPI Access Token first');
-      return;
-    }
-    setIsTestingCapi(true);
-    setCapiTestResult(null);
-    try {
-      const response = await api.post(`/api/forms/${formId}/capi/test`, {
-        pixelId: capi.pixelId.trim(),
-        accessToken: capi.accessToken?.trim() || undefined,
-        testEventCode: capi.testEventCode?.trim() || undefined,
-        eventName: capi.eventName || 'Lead',
-        currency: capi.currency || 'INR',
-        value: capi.defaultValue !== undefined ? Number(capi.defaultValue) : undefined,
-      });
-      const resData = response.data?.data || response.data;
-      setCapiTestResult(resData);
-      toast.success(`Meta CAPI test event received (${resData.eventsReceived ?? 1} event)`);
-    } catch (err: any) {
-      const resData = err.response?.data?.data;
-      const errMsg = err.response?.data?.error || err.message || 'Meta CAPI test request failed';
-      setCapiTestResult(resData || { success: false, error: errMsg });
-      toast.error(errMsg);
-    } finally {
-      setIsTestingCapi(false);
-    }
-  };
-
   const handlePublish = async () => {
     if (autoSaveTimeoutRef.current) clearTimeout(autoSaveTimeoutRef.current);
     if (maxWaitTimeoutRef.current) clearTimeout(maxWaitTimeoutRef.current);
@@ -912,28 +633,22 @@ export default function FormEditorClient() {
       setIsActive(true);
 
       const isHeadlessMode = formType === 'HEADLESS_ENDPOINT' || settings.isHeadless;
-      const isSalesMode = isHeadlessMode
-        ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false)
-        : (formType === 'SALES_ACTIVITY');
 
       const payload = {
         title,
         description,
         isActive: true,
-        formType: isHeadlessMode ? 'HEADLESS_ENDPOINT' : formType,
+        formType: isHeadlessMode ? 'HEADLESS_ENDPOINT' : (formType === 'SALES_ACTIVITY' ? 'GENERAL_SURVEY' : formType),
         formCode,
         settings: {
           ...settings,
           isHeadless: isHeadlessMode,
-          isSalesActivity: isSalesMode,
           pages,
           disallowDuplicateSubmissions: Boolean(settings.disallowDuplicateSubmissions),
           redirectUrl: settings.redirectUrl || '',
+          linkedTrafficLinkId: settings.linkedTrafficLinkId || null,
           pixelEventName: settings.pixelEventName || 'Lead',
-          salesSettings: {
-            ...(settings.salesSettings || {}),
-            isSalesActivity: isSalesMode
-          }
+          pixelCurrency: settings.pixelCurrency || 'INR',
         },
         fields: fields.map((f, index) => {
           const autoKey = f.name || f.label.toLowerCase().replace(/[^a-z0-9]/g, '_') || `field_${index + 1}`;
@@ -943,18 +658,15 @@ export default function FormEditorClient() {
 
       const res = await api.patch(`/api/forms/${formId}`, payload);
       const updatedForm = res.data?.data?.form;
+      if (updatedForm?.linkedProject !== undefined) {
+        setLinkedProjectFromForm(updatedForm.linkedProject || null);
+      }
       if (updatedForm?.settings) {
         setSettings(prev => ({
           ...prev,
           ...(updatedForm.settings || {}),
           disallowDuplicateSubmissions: Boolean(updatedForm.settings.disallowDuplicateSubmissions),
           redirectUrl: updatedForm.settings.redirectUrl || prev.redirectUrl || '',
-          metaCapi: {
-            ...(prev.metaCapi || {}),
-            ...(updatedForm.settings.metaCapi || {}),
-            accessToken: '',
-            clearAccessToken: false,
-          }
         }));
       }
       lastSavedStateRef.current = serializeFormState(title, description, true, formType, formCode, payload.settings, fields, pages);
@@ -1007,21 +719,6 @@ export default function FormEditorClient() {
     }
   };
 
-  const handleRotatePaymentSecret = async () => {
-    setIsRotatingPaymentSecret(true);
-    try {
-      const res = await api.post(`/api/forms/${formId}/payment-webhook-secret`);
-      setPaymentWebhookSecret(res.data.data.secret);
-      setHasPaymentWebhookSecret(true);
-      setShowPaymentSecretConfirm(false);
-      toast.success('Payment webhook secret generated. Copy it now; it will not be shown again.');
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Failed to generate payment webhook secret');
-    } finally {
-      setIsRotatingPaymentSecret(false);
-    }
-  };
-
   const handleExportCsv = () => {
     const token = getAuthToken();
     const qs = token ? `?token=${encodeURIComponent(token)}` : '';
@@ -1047,19 +744,13 @@ export default function FormEditorClient() {
   const promptDeleteSubmissions = (ids: string[]) => {
     if (!ids || ids.length === 0) return;
     const isSingle = ids.length === 1;
-    const linkedLeadsCount = submissions.filter(s => ids.includes(s.id) && Boolean(s.leadId)).length;
-    
-    let leadWarning = '';
-    if (linkedLeadsCount > 0) {
-      leadWarning = ` (${linkedLeadsCount} of these submissions are synced to the CRM Lead Pipeline. The linked Lead and Sales Activity logs will also be permanently deleted from the pipeline).`;
-    }
 
     setConfirmDeleteModal({
       open: true,
       title: isSingle ? 'Delete Form Submission' : `Delete ${ids.length} Selected Submissions`,
       description: isSingle
-        ? `Are you sure you want to delete this submission?${leadWarning} This action cannot be undone.`
-        : `Are you sure you want to delete ${ids.length} selected submissions?${leadWarning} This action cannot be undone.`,
+        ? 'Are you sure you want to delete this submission? This action cannot be undone.'
+        : `Are you sure you want to delete ${ids.length} selected submissions? This action cannot be undone.`,
       idsToDelete: ids
     });
   };
@@ -1154,21 +845,11 @@ export default function FormEditorClient() {
   };
 
   const removeField = (index: number) => {
-    const field = fields[index];
-    if (field && isMandatoryLeadField(field)) {
-      toast.error('This field is mandatory for Lead Pipeline sync and cannot be removed.');
-      return;
-    }
     setFields(fields.filter((_, i) => i !== index));
     if (activeFieldIndex === index) setActiveFieldIndex(null);
   };
 
   const updateField = (index: number, key: keyof FormField, value: any) => {
-    const field = fields[index];
-    if (key === 'required' && !value && field && isMandatoryLeadField(field)) {
-      toast.error('This field must remain required for Lead Pipeline sync.');
-      return;
-    }
     const newFields = [...fields];
     if (key === 'label') {
       const sanitizedKey = value.toLowerCase().replace(/[^a-z0-9]/g, '_');
@@ -1441,9 +1122,47 @@ export default function FormEditorClient() {
 
   const effectiveId = formCode || slug;
   const isHeadless = formType === 'HEADLESS_ENDPOINT' || settings.isHeadless;
+  const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const selectedLinkObj = trafficLinks.find((l) => l.id === settings.linkedTrafficLinkId) || null;
+  const activeLinkedProject = selectedLinkObj
+    ? {
+        id: selectedLinkObj.id,
+        slug: selectedLinkObj.slug,
+        name: selectedLinkObj.name,
+        masterPixelId: selectedLinkObj.pixelConfig?.masterPixelId || null,
+        googleConversionId: selectedLinkObj.pixelConfig?.googleConversionId || null,
+      }
+    : linkedProjectFromForm && (!settings.linkedTrafficLinkId || linkedProjectFromForm.id === settings.linkedTrafficLinkId)
+      ? {
+          id: linkedProjectFromForm.id,
+          slug: linkedProjectFromForm.slug,
+          name: linkedProjectFromForm.name,
+          masterPixelId: linkedProjectFromForm.masterPixelId || null,
+          googleConversionId: linkedProjectFromForm.googleConversionId || null,
+        }
+      : null;
+
+  const handleLinkedProjectChange = (nextLinkId: string | null) => {
+    setSettings((prev) => ({ ...prev, linkedTrafficLinkId: nextLinkId || null }));
+    if (!nextLinkId) {
+      setLinkedProjectFromForm(null);
+    } else {
+      const matched = trafficLinks.find((l) => l.id === nextLinkId);
+      if (matched) {
+        setLinkedProjectFromForm({
+          id: matched.id,
+          name: matched.name,
+          slug: matched.slug,
+          masterPixelId: matched.pixelConfig?.masterPixelId || null,
+          googleConversionId: matched.pixelConfig?.googleConversionId || null,
+        });
+      }
+    }
+  };
+
   const captureUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/public/capture/${effectiveId}` : `/api/public/capture/${effectiveId}`;
   const publicUrl = isHeadless ? captureUrl : (typeof window !== 'undefined' ? `${window.location.origin}/f/${effectiveId}` : `/f/${effectiveId}`);
-  const jsEmbedCode = `<div id="form-container-${effectiveId}"></div>\n<script src="${typeof window !== 'undefined' ? window.location.origin : ''}/form-embed.js" data-form-slug="${effectiveId}" data-target="#form-container-${effectiveId}" async></script>`;
+  const jsEmbedCode = `<div id="form-container-${effectiveId}"></div>\n<script src="${appOrigin}/form-embed.js" data-form-slug="${effectiveId}" data-target="#form-container-${effectiveId}"${activeLinkedProject?.masterPixelId ? ` data-pixel-id="${activeLinkedProject.masterPixelId}"` : ''}${settings.pixelEventName ? ` data-event-name="${settings.pixelEventName}"` : ''} async></script>`;
   const iframeEmbedCode = `<iframe src="${publicUrl}?embed=true" width="100%" height="600" frameborder="0" style="border:none; border-radius:12px; overflow:hidden;" allow="camera; microphone; autoplay; encrypted-media;"></iframe>`;
 
   return (
@@ -1465,24 +1184,33 @@ export default function FormEditorClient() {
                   <span>#{effectiveId}</span>
                 </button>
               )}
-              {/* Form Purpose Badge */}
+              {/* Form Mode Badge */}
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                (isHeadless ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) : formType === 'SALES_ACTIVITY')
-                  ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-500/30'
+                isHeadless
+                  ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-500/30'
                   : 'bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30'
               }`}>
-                {(isHeadless ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) : formType === 'SALES_ACTIVITY') ? (
+                {isHeadless ? (
                   <>
-                    <Zap className="w-3 h-3 text-amber-500" />
-                    <span>Sales Form</span>
+                    <Sparkles className="w-3 h-3 text-emerald-500" />
+                    <span>Website Capture</span>
                   </>
                 ) : (
                   <>
                     <FileText className="w-3 h-3 text-violet-500" />
-                    <span>Form</span>
+                    <span>Hosted Form</span>
                   </>
                 )}
               </span>
+              {activeLinkedProject && (
+                <Link
+                  href={`/traffic-director/links/${activeLinkedProject.id}?tab=pixel`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/25 hover:bg-primary-500/15 transition-colors"
+                >
+                  <Zap className="w-3 h-3" />
+                  <span>Pixel: {activeLinkedProject.name} ({settings.pixelEventName || 'Lead'})</span>
+                </Link>
+              )}
             </div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Form ID: <span className="font-mono text-zinc-700 dark:text-zinc-300">#{effectiveId}</span> • Views: <strong>{viewsCount}</strong> • Submissions: <strong>{submissions.length}</strong> ({conversionRate}% CVR)
@@ -1592,7 +1320,7 @@ export default function FormEditorClient() {
           { id: 'submissions', label: `Submissions (${submissions.length})`, icon: Download },
         ] : [
           { id: 'editor', label: 'Form Builder', icon: FileText },
-          { id: 'integrations', label: 'Developer API & Sales Engine', icon: Code },
+          { id: 'integrations', label: 'Project Pixel & Developer API', icon: Code },
           { id: 'submissions', label: `Submissions (${submissions.length})`, icon: Download },
         ]).map(tab => {
           const Icon = tab.icon;
@@ -1623,11 +1351,11 @@ export default function FormEditorClient() {
                   #{effectiveId}
                 </span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                  (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false)
-                    ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-500/30'
-                    : 'bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30'
+                  activeLinkedProject
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
                 }`}>
-                  {(settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) ? 'Sales Pipeline Sync' : 'General Data Collection'}
+                  {activeLinkedProject ? `Pixel Connected: ${activeLinkedProject.name}` : 'Data Capture Only'}
                 </span>
               </div>
             </div>
@@ -1691,14 +1419,30 @@ export default function FormEditorClient() {
               <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl border border-zinc-100 dark:border-zinc-800 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 dark:text-zinc-200">
                   <span className="w-5 h-5 rounded-full bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400 text-[11px] flex items-center justify-center font-black">3</span>
-                  <span>Instant CRM & Leads</span>
+                  <span>Pixel &amp; CAPI Auto-Sync</span>
                 </div>
                 <p className="text-[11px] text-zinc-500 leading-tight">
-                  Submissions flow directly into your CRM Deals & Submissions table.
+                  Every form submission counts directly in your Project Pixel Manager and fires deduplicated Meta CAPI + gtag events.
                 </p>
               </div>
             </div>
           </div>
+
+          <ProjectPixelConnectorCard
+            trafficLinks={trafficLinks}
+            linkedProjectFromForm={linkedProjectFromForm}
+            linkedTrafficLinkId={settings.linkedTrafficLinkId}
+            pixelEventName={settings.pixelEventName}
+            pixelCurrency={settings.pixelCurrency}
+            pixelDefaultValue={settings.pixelDefaultValue}
+            pixelValueField={settings.pixelValueField}
+            pixelOrderIdField={settings.pixelOrderIdField}
+            formSlugOrCode={effectiveId}
+            appOrigin={appOrigin}
+            onChangeLink={handleLinkedProjectChange}
+            onChangeSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+            onCopy={copyToClipboard}
+          />
 
           {/* ── 1-CLICK INTEGRATION CODE GENERATOR ── */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs p-6 space-y-4">
@@ -1777,7 +1521,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 
   const result = await response.json();
   if (result.success) {
-    alert('Lead captured and Deal created in CRM!');
+    alert('Form submitted and synced!');
   }
 };`}
                 </pre>
@@ -1838,18 +1582,18 @@ print(response.json())`}
             </div>
           </div>
 
-          {/* ── AUTO-DISCOVERED SCHEMA & CRM FIELD MAPPING TABLE ── */}
+          {/* ── AUTO-DISCOVERED SCHEMA & FIELD MAPPING TABLE ── */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                   <Layers className="w-4 h-4 text-violet-600" />
-                  Auto-Discovered Schema & CRM Field Mappings
+                  Auto-Discovered Schema &amp; Field Mappings
                 </h3>
                 <p className="text-xs text-zinc-500">
                   {fields.length === 0 
                     ? "No fields captured yet. Send a test payload or connect your form to auto-discover keys."
-                    : `${fields.length} dynamic fields registered. You can customize field names and target CRM attributes.`}
+                    : `${fields.length} dynamic fields registered. Map field keys cleanly for Pixel EMQ & Submissions.`}
                 </p>
               </div>
 
@@ -1881,7 +1625,7 @@ print(response.json())`}
                       <th className="px-4 py-2.5">Field Label</th>
                       <th className="px-4 py-2.5">Discovered Payload Key</th>
                       <th className="px-4 py-2.5">Inferred Type</th>
-                      <th className="px-4 py-2.5">CRM Lead Mapping</th>
+                      <th className="px-4 py-2.5">Field Mapping</th>
                       <th className="px-4 py-2.5 text-right">Action</th>
                     </tr>
                   </thead>
@@ -1937,6 +1681,18 @@ print(response.json())`}
             )}
           </div>
 
+          {/* ── AI INTEGRATION PROMPT & DEVELOPER API DOCS ── */}
+          <FormDeveloperAssistantCard
+            apiBase={getApiBase()}
+            effectiveId={effectiveId}
+            formTitle={title || 'Untitled Form'}
+            fields={fields}
+            allowAutoSchema={Boolean(settings.allowAutoSchema)}
+            linkedProject={activeLinkedProject}
+            pixelEventName={settings.pixelEventName || 'Lead'}
+            onCopy={copyToClipboard}
+          />
+
           {/* ── SPAM SHIELD & SECURITY WHITELIST ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs p-6 space-y-4">
@@ -1979,7 +1735,7 @@ print(response.json())`}
             <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs p-6 space-y-4">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-violet-600" />
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Spam Bot Shield (Honeypot)</h3>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Spam &amp; Schema Security</h3>
               </div>
               <div className="space-y-3">
                 <div>
@@ -1997,6 +1753,23 @@ print(response.json())`}
                     Any automated spam bots filling this hidden input will be silently quarantined without polluting your CRM pipeline.
                   </p>
                 </div>
+
+                <label className="flex items-start gap-2.5 cursor-pointer select-none pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.allowAutoSchema)}
+                    onChange={(e) => setSettings(prev => ({ ...prev, allowAutoSchema: e.target.checked }))}
+                    className="mt-0.5 w-4 h-4 text-violet-600 rounded border-zinc-300 dark:border-zinc-700 focus:ring-violet-500 cursor-pointer"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="block text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                      Allow Unauthenticated Auto-Field Discovery
+                    </span>
+                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 leading-tight">
+                      Off by default (Recommended). Enable only if legacy anonymous HTML forms should auto-create new fields without calling <code className="font-mono">PUT /api/schema</code>.
+                    </p>
+                  </div>
+                </label>
               </div>
             </div>
           </div>
@@ -2316,11 +2089,6 @@ print(response.json())`}
                                 className="w-full text-sm font-semibold text-zinc-900 dark:text-white bg-transparent border-b-2 border-violet-500 focus:outline-none pb-1 placeholder:text-zinc-300"
                                 autoFocus
                               />
-                              {isMandatoryLeadField(field) && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
-                                  <Lock className="w-3 h-3" /> Mandatory for Lead Pipeline
-                                </span>
-                              )}
                             </div>
                           ) : (
                             <div className="flex items-center gap-2 flex-wrap">
@@ -2328,11 +2096,6 @@ print(response.json())`}
                                 {field.label || <span className="text-zinc-300">Question</span>}
                                 {field.required && <span className="text-red-500 ml-0.5">*</span>}
                               </label>
-                              {isMandatoryLeadField(field) && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
-                                  <Lock className="w-3 h-3" /> Mandatory for Lead Pipeline
-                                </span>
-                              )}
                             </div>
                           )}
 
@@ -2398,14 +2161,13 @@ print(response.json())`}
                           <div className="flex items-center gap-3">
                             {/* Required toggle */}
                             {!isStructural && (
-                              <label className={`flex items-center gap-2 select-none ${isMandatoryLeadField(field) ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'}`} title={isMandatoryLeadField(field) ? 'Mandatory for Lead Pipeline sync' : undefined}>
+                              <label className="flex items-center gap-2 select-none cursor-pointer">
                                 <span className="text-xs font-medium text-zinc-500">Required</span>
                                 <div className="relative">
                                   <input 
                                     type="checkbox" 
                                     className="sr-only peer" 
-                                    checked={isMandatoryLeadField(field) ? true : field.required} 
-                                    disabled={isMandatoryLeadField(field)}
+                                    checked={field.required} 
                                     onChange={(e) => updateField(originalIndex, 'required', e.target.checked)} 
                                   />
                                   <div className="w-8 h-[18px] bg-gray-200 dark:bg-zinc-700 rounded-full peer-checked:bg-violet-600 transition-colors" />
@@ -2415,23 +2177,9 @@ print(response.json())`}
                             )}
 
                             {/* Delete */}
-                            {isMandatoryLeadField(field) ? (
-                              <button 
-                                type="button"
-                                onClick={(e) => { 
-                                  e.stopPropagation(); 
-                                  toast.error('This field is mandatory for Lead Pipeline sync and cannot be removed.'); 
-                                }} 
-                                className="p-1.5 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition-colors cursor-not-allowed" 
-                                title="Mandatory Lead Pipeline field (Cannot be removed)"
-                              >
-                                <Lock className="w-4 h-4" />
-                              </button>
-                            ) : (
-                              <button onClick={(e) => { e.stopPropagation(); removeField(originalIndex); }} className="p-1.5 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors" title="Delete field">
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
+                            <button onClick={(e) => { e.stopPropagation(); removeField(originalIndex); }} className="p-1.5 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors" title="Delete field">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         </div>
                       )}
@@ -2783,7 +2531,7 @@ print(response.json())`}
                 </div>
 
                 {/* Contact Deduplication & Security Settings */}
-                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5">
                   <label className="flex items-start gap-2.5 cursor-pointer select-none group p-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
                     <input
                       type="checkbox"
@@ -2800,6 +2548,23 @@ print(response.json())`}
                       </p>
                     </div>
                   </label>
+
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none group p-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.allowAutoSchema)}
+                      onChange={(e) => setSettings(prev => ({ ...prev, allowAutoSchema: e.target.checked }))}
+                      className="mt-0.5 w-4 h-4 text-violet-600 rounded border-zinc-300 dark:border-zinc-700 focus:ring-violet-500 cursor-pointer"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+                        Allow Unauthenticated Auto-Field Discovery
+                      </span>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
+                        Keep off (Recommended) to lock form fields against unauthenticated payload keys. Seed fields safely via authenticated <code className="font-mono">PUT /api/schema</code> instead.
+                      </p>
+                    </div>
+                  </label>
                 </div>
               </div>
             </div>
@@ -2808,520 +2573,25 @@ print(response.json())`}
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════════
-          TAB 3: DEVELOPER API & SALES ENGINE (Hosted Forms Only)
+          TAB 3: PROJECT PIXEL & DEVELOPER API (Hosted Forms Only)
           ══════════════════════════════════════════════════════════════════════════ */}
       {!isHeadless && activeTab === 'integrations' && (
         <div className="space-y-6">
-          {/* Lead Pipeline & Sales Activity Engine Card */}
-          <div className="bg-gradient-to-br from-amber-500/5 via-transparent to-transparent bg-white dark:bg-zinc-900 rounded-2xl border border-amber-500/30 dark:border-amber-500/20 shadow-sm p-6 space-y-6">
-            <div className="flex items-center justify-between flex-wrap gap-2 pb-4 border-b border-zinc-100 dark:border-zinc-800">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 rounded-xl"><Zap className="w-5 h-5" /></div>
-                <div>
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">Lead Pipeline & Sales Activity Engine <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200">Live Kanban Sync</span></h3>
-                  <p className="text-xs text-zinc-500">Automatically push form respondents into your Lead Pipeline, tag with Form ID, and assign sales reps.</p>
-                </div>
-              </div>
-              <label className="flex items-center gap-2 cursor-pointer bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700">
-                <input
-                  type="checkbox"
-                  checked={isHeadless ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) : (formType === 'SALES_ACTIVITY')}
-                  onChange={(e) => handleToggleSalesActivity(e.target.checked)}
-                  className="w-4 h-4 text-amber-600 rounded border-zinc-300 focus:ring-amber-500"
-                />
-                <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">Enable Lead Pipeline Engine</span>
-              </label>
-            </div>
-            {(isHeadless ? (settings.isSalesActivity !== false && settings.salesSettings?.isSalesActivity !== false) : (formType === 'SALES_ACTIVITY')) ? (
-              <div className="space-y-4 max-w-2xl">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Target Lead Pipeline Stage</label>
-                  <CustomSelect
-                    searchable={false}
-                    className="w-full text-xs"
-                    value={settings.salesSettings?.targetStage || 'Lead'}
-                    onChange={(val: any) => {
-                      const actual = val?.target?.value ?? String(val);
-                      setSettings(prev => ({ ...prev, salesSettings: { ...(prev.salesSettings || {}), targetStage: actual } }));
-                    }}
-                    options={LEAD_PIPELINE_STAGES}
-                  />
-                  <p className="text-[11px] text-zinc-400 mt-1">New submissions will automatically enter your Lead Pipeline in this chosen stage.</p>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Default Lead Value ($)</label>
-                    <div className="relative">
-                      <DollarSign className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
-                      <input 
-                        type="number" 
-                        value={settings.salesSettings?.defaultDealValue ?? ''} 
-                        onChange={(e) => setSettings(prev => ({ ...prev, salesSettings: { ...(prev.salesSettings || {}), defaultDealValue: Number(e.target.value) || 0 } }))} 
-                        placeholder="e.g. 2500" 
-                        className="w-full pl-8 pr-3 py-2 bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs" 
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Assign Sales Rep</label>
-                    <CustomSelect
-                      searchable={true}
-                      className="w-full text-xs"
-                      value={settings.salesSettings?.assignedSalesRepId || ''}
-                      onChange={(val: any) => {
-                        const actual = val?.target?.value ?? String(val);
-                        setSettings(prev => ({ ...prev, salesSettings: { ...(prev.salesSettings || {}), assignedSalesRepId: actual } }));
-                      }}
-                      options={[
-                        { label: 'Unassigned (Team Pool)', value: '' },
-                        ...users.map(u => ({ label: u.name || u.email, value: u.id }))
-                      ]}
-                    />
-                  </div>
-                </div>
-                <label className="flex items-center gap-2 cursor-pointer pt-1">
-                  <input 
-                    type="checkbox" 
-                    checked={settings.salesSettings?.autoCreateActivity !== false} 
-                    onChange={(e) => setSettings(prev => ({ ...prev, salesSettings: { ...(prev.salesSettings || {}), autoCreateActivity: e.target.checked } }))} 
-                    className="w-4 h-4 text-violet-600 rounded border-zinc-300" 
-                  />
-                  <span className="text-xs text-zinc-700 dark:text-zinc-300">Auto-create <strong>SalesActivity</strong> note in Lead timeline</span>
-                </label>
-              </div>
-            ) : (
-              <p className="text-xs text-zinc-500 italic py-2">Lead Pipeline engine is disabled. Submissions are stored as survey responses.</p>
-            )}
-          </div>
-
-          {/* Meta Conversions API (Direct Server Push for High EMQ) */}
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-5">
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-              <div className="flex items-start gap-3">
-                <div className="p-2.5 bg-primary-500/10 text-primary-600 dark:text-primary-400 rounded-xl border border-primary-500/20">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Meta Conversions API (Server Push)</h3>
-                    <Link
-                      href="/docs/meta-ads"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Open Full Meta Ads & CAPI Integration Guide"
-                      aria-label="Open Full Meta Ads & CAPI Integration Guide"
-                      className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-                    >
-                      <Info className="w-3 h-3" />
-                    </Link>
-                    <span
-                      className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full border ${
-                        settings.metaCapi?.enabled
-                          ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400 border-primary-500/25'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border-zinc-200 dark:border-zinc-700'
-                      }`}
-                    >
-                      {settings.metaCapi?.enabled ? 'Active · Graph v22.0' : 'Disabled'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
-                    Automatically hashes customer PII (Email, Phone, Name, City, State, ZIP, External ID) with SHA-256 and pushes server-side POST events to Meta alongside matching <code className="text-[11px] font-mono text-zinc-700 dark:text-zinc-300">event_id</code> Pixel deduplication.
-                  </p>
-                </div>
-              </div>
-
-              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700">
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.metaCapi?.enabled)}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: { ...(prev.metaCapi || {}), enabled: e.target.checked }
-                    }))
-                  }
-                  className="w-4 h-4 rounded border-zinc-300 text-primary-600 focus:ring-primary-500"
-                />
-                <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                  {settings.metaCapi?.enabled ? 'CAPI Push Enabled' : 'Enable Server Push'}
-                </span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Meta Pixel / Dataset ID
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={settings.metaCapi?.pixelId || ''}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: { ...(prev.metaCapi || {}), pixelId: e.target.value.replace(/[^0-9]/g, '') }
-                    }))
-                  }
-                  placeholder="e.g. 123456789012345"
-                  className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Conversions API Access Token
-                  </label>
-                  {settings.metaCapi?.hasAccessToken && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-600 dark:text-primary-400">
-                      <Lock className="w-3 h-3" /> Encrypted ({settings.metaCapi.accessTokenMasked || 'Stored'})
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={settings.metaCapi?.accessToken || ''}
-                    onChange={(e) =>
-                      setSettings(prev => ({
-                        ...prev,
-                        metaCapi: {
-                          ...(prev.metaCapi || {}),
-                          accessToken: e.target.value,
-                          clearAccessToken: false,
-                        }
-                      }))
-                    }
-                    placeholder={
-                      settings.metaCapi?.hasAccessToken
-                        ? `Stored (${settings.metaCapi.accessTokenMasked}) · paste to replace`
-                        : 'EAAG... (encrypted AES-256-GCM at rest)'
-                    }
-                    className="flex-1 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
-                  />
-                  {settings.metaCapi?.hasAccessToken && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSettings(prev => ({
-                          ...prev,
-                          metaCapi: {
-                            ...(prev.metaCapi || {}),
-                            accessToken: '',
-                            clearAccessToken: true,
-                            hasAccessToken: false,
-                            accessTokenMasked: '',
-                          }
-                        }))
-                      }
-                      className="px-2.5 py-2.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-xl transition-colors"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Server Event Name
-                </label>
-                <select
-                  value={settings.metaCapi?.eventName || 'Lead'}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: { ...(prev.metaCapi || {}), eventName: e.target.value }
-                    }))
-                  }
-                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30"
-                >
-                  <option value="Lead">Lead</option>
-                  <option value="CompleteRegistration">CompleteRegistration</option>
-                  <option value="Subscribe">Subscribe</option>
-                  <option value="InitiateCheckout">InitiateCheckout</option>
-                  <option value="Contact">Contact</option>
-                </select>
-                <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
-                  Form submission events cannot confirm payment. Send Purchase only after a trusted payment confirmation.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Currency (ISO)
-                </label>
-                <input
-                  type="text"
-                  maxLength={3}
-                  value={settings.metaCapi?.currency || 'INR'}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: { ...(prev.metaCapi || {}), currency: e.target.value.toUpperCase() }
-                    }))
-                  }
-                  placeholder="INR"
-                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono uppercase text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Default Order Value
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={settings.metaCapi?.defaultValue ?? ''}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: {
-                        ...(prev.metaCapi || {}),
-                        defaultValue: e.target.value === '' ? undefined : Number(e.target.value),
-                      }
-                    }))
-                  }
-                  placeholder="e.g. 999"
-                  className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/30"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Default Country / Phone Prefix
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    maxLength={2}
-                    value={settings.metaCapi?.defaultCountry || 'IN'}
-                    onChange={(e) =>
-                      setSettings(prev => ({
-                        ...prev,
-                        metaCapi: { ...(prev.metaCapi || {}), defaultCountry: e.target.value.toUpperCase() }
-                      }))
-                    }
-                    placeholder="IN"
-                    className="w-16 px-2.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono uppercase text-center text-zinc-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={settings.metaCapi?.defaultPhoneCountryCode || '91'}
-                    onChange={(e) =>
-                      setSettings(prev => ({
-                        ...prev,
-                        metaCapi: { ...(prev.metaCapi || {}), defaultPhoneCountryCode: e.target.value.replace(/[^0-9]/g, '') }
-                      }))
-                    }
-                    placeholder="91"
-                    className="flex-1 px-2.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Custom Value Field Key (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={settings.metaCapi?.valueField || ''}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: { ...(prev.metaCapi || {}), valueField: e.target.value }
-                    }))
-                  }
-                  placeholder="amount / total / budget"
-                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Order ID Field Key (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={settings.metaCapi?.orderIdField || ''}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: { ...(prev.metaCapi || {}), orderIdField: e.target.value }
-                    }))
-                  }
-                  placeholder="order_id / transaction_id"
-                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Meta Test Event Code (Verification Only)
-                </label>
-                <input
-                  type="text"
-                  value={settings.metaCapi?.testEventCode || ''}
-                  onChange={(e) =>
-                    setSettings(prev => ({
-                      ...prev,
-                      metaCapi: { ...(prev.metaCapi || {}), testEventCode: e.target.value.trim() }
-                    }))
-                  }
-                  placeholder="e.g. TEST12345 (clear for live ads)"
-                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between flex-wrap gap-3 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-              <p className="text-[11px] text-zinc-500">
-                For highest Event Match Quality (9.0+), capture Email, Phone, Name, City/State/ZIP, and pass <code className="font-mono">fbclid</code> URL parameters.
-              </p>
-              <button
-                type="button"
-                onClick={handleTestMetaCapi}
-                disabled={isTestingCapi}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-xl transition-all shadow-sm disabled:opacity-60 cursor-pointer"
-              >
-                {isTestingCapi ? (
-                  <LogoLoader size={14} className="w-3.5 h-3.5 animate-spin text-white" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
-                )}
-                <span>{isTestingCapi ? 'Sending to Meta...' : 'Send Test Event to Meta'}</span>
-              </button>
-            </div>
-
-            {capiTestResult && (
-              <div
-                className={`p-4 rounded-xl border text-xs space-y-2 ${
-                  capiTestResult.success
-                    ? 'bg-primary-500/5 border-primary-500/25 text-zinc-800 dark:text-zinc-200'
-                    : 'bg-zinc-100 dark:bg-zinc-800/70 border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-bold flex items-center gap-1.5">
-                    <CheckCircle className={`w-4 h-4 ${capiTestResult.success ? 'text-primary-600 dark:text-primary-400' : 'text-zinc-500'}`} />
-                    {capiTestResult.success ? 'Meta Graph API Accepted Event' : 'Meta Graph API Rejected Event'}
-                  </span>
-                  <span className="font-mono text-[11px] text-zinc-500">
-                    HTTP {capiTestResult.httpStatus || 'ERR'} · {capiTestResult.latencyMs ?? 0}ms
-                  </span>
-                </div>
-                {capiTestResult.error && (
-                  <p className="text-[11px] text-zinc-700 dark:text-zinc-300 font-mono bg-white/80 dark:bg-zinc-900/80 p-2 rounded-lg border border-zinc-200 dark:border-zinc-700">
-                    {capiTestResult.error}
-                  </p>
-                )}
-                {capiTestResult.success && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono pt-1">
-                    <div>
-                      <span className="text-zinc-500 block font-sans">Events Received</span>
-                      <strong>{capiTestResult.eventsReceived ?? 1}</strong>
-                    </div>
-                    <div>
-                      <span className="text-zinc-500 block font-sans">Event ID (Dedup)</span>
-                      <strong className="truncate block">{capiTestResult.eventId}</strong>
-                    </div>
-                    <div>
-                      <span className="text-zinc-500 block font-sans">Meta Trace ID</span>
-                      <strong className="truncate block">{capiTestResult.fbtraceId || 'Verified'}</strong>
-                    </div>
-                  </div>
-                )}
-                {capiTestResult.hashedKeysSent && capiTestResult.hashedKeysSent.length > 0 && (
-                  <div className="pt-1 text-[11px] text-zinc-500">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">Match Signals Dispatched: </span>
-                    <span className="font-mono">{capiTestResult.hashedKeysSent.join(', ')}</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Gateway-neutral verified payment callback */}
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Verified Payment Callback</h3>
-                <p className="text-xs text-zinc-500 mt-1 max-w-3xl">
-                  Works with any gateway. Your server must verify the provider payment first, then sign this callback. The thank-you page or browser must never call it directly.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => hasPaymentWebhookSecret ? setShowPaymentSecretConfirm(true) : handleRotatePaymentSecret()}
-                disabled={isRotatingPaymentSecret}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl hover:bg-amber-100 transition-colors disabled:opacity-60"
-              >
-                {isRotatingPaymentSecret
-                  ? <LogoLoader size={14} className="w-3.5 h-3.5 animate-spin" />
-                  : <RefreshCw className="w-3.5 h-3.5" />}
-                {hasPaymentWebhookSecret ? 'Rotate signing secret' : 'Generate signing secret'}
-              </button>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Callback URL</label>
-              <div className="flex items-center gap-2">
-                <input
-                  readOnly
-                  value={`${getApiBase()}/api/public/forms/${encodeURIComponent(slug || formCode || formId)}/payment-confirmation`}
-                  className="flex-1 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-800 dark:text-zinc-200"
-                />
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(`${getApiBase()}/api/public/forms/${encodeURIComponent(slug || formCode || formId)}/payment-confirmation`, 'Callback URL')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl"
-                >
-                  <Copy className="w-3.5 h-3.5" /> Copy
-                </button>
-              </div>
-            </div>
-            {paymentWebhookSecret ? (
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">One-time signing secret</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    readOnly
-                    type="password"
-                    value={paymentWebhookSecret}
-                    className="flex-1 px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-800 dark:text-zinc-200"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(paymentWebhookSecret, 'Signing secret')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl"
-                  >
-                    <Copy className="w-3.5 h-3.5" /> Copy
-                  </button>
-                </div>
-                <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-300">
-                  Store this only on your server. It is encrypted at rest and shown here only until you leave or reload this page.
-                </p>
-              </div>
-            ) : (
-              <p className="text-[11px] text-zinc-500">
-                {hasPaymentWebhookSecret
-                  ? 'A secret is configured. It is never retrievable; rotate it to issue a new one.'
-                  : 'Generate a secret to enable signed server-to-server payment confirmations.'}
-              </p>
-            )}
-            <p className="text-[11px] text-zinc-500">
-              Sign <code className="font-mono">timestamp + "." + exactRawJsonBody</code> with HMAC-SHA256 and send <code className="font-mono">X-TD-Payment-Timestamp</code> and <code className="font-mono">X-TD-Payment-Signature</code>. Signatures expire after five minutes.
-            </p>
-          </div>
+          <ProjectPixelConnectorCard
+            trafficLinks={trafficLinks}
+            linkedProjectFromForm={linkedProjectFromForm}
+            linkedTrafficLinkId={settings.linkedTrafficLinkId}
+            pixelEventName={settings.pixelEventName}
+            pixelCurrency={settings.pixelCurrency}
+            pixelDefaultValue={settings.pixelDefaultValue}
+            pixelValueField={settings.pixelValueField}
+            pixelOrderIdField={settings.pixelOrderIdField}
+            formSlugOrCode={effectiveId}
+            appOrigin={appOrigin}
+            onChangeLink={handleLinkedProjectChange}
+            onChangeSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+            onCopy={copyToClipboard}
+          />
 
           {/* API Key */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
@@ -3342,33 +2612,17 @@ print(response.json())`}
             </div>
           </div>
 
-          {/* Code Snippets */}
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Developer REST API Docs</h3>
-                  <Link
-                    href="/docs/meta-ads"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open Meta Ads & CAPI Integration Guide"
-                    aria-label="Open Meta Ads & CAPI Integration Guide"
-                    className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
-                  >
-                    <Info className="w-3 h-3" />
-                  </Link>
-                </div>
-                <p className="text-xs text-zinc-500">Query form leads programmatically.</p>
-              </div>
-              <div className="flex gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg">{(['curl', 'javascript', 'python'] as const).map(lang => (<button key={lang} onClick={() => setCodeLang(lang)} className={`px-3 py-1 text-xs font-medium rounded-md uppercase transition-all ${codeLang === lang ? 'bg-white dark:bg-zinc-900 text-violet-600 shadow-xs font-bold' : 'text-zinc-500'}`}>{lang}</button>))}</div>
-            </div>
-            <div className="relative bg-zinc-950 rounded-xl p-4 border border-zinc-800 text-xs font-mono text-zinc-200 overflow-x-auto">
-              {codeLang === 'curl' && <pre className="leading-relaxed">{`curl -X GET "${getApiBase()}/api/public/forms/${effectiveId}/api/submissions" \\\n  -H "X-API-Key: ${apiKey || 'fkey_YOUR_API_KEY'}"`}</pre>}
-              {codeLang === 'javascript' && <pre className="leading-relaxed">{`const response = await fetch('${getApiBase()}/api/public/forms/${effectiveId}/api/submissions', {\n  headers: { 'X-API-Key': '${apiKey || 'fkey_YOUR_API_KEY'}' }\n});\nconst data = await response.json();\nconsole.log('Submissions:', data.submissions);`}</pre>}
-              {codeLang === 'python' && <pre className="leading-relaxed">{`import requests\n\nurl = "${getApiBase()}/api/public/forms/${effectiveId}/api/submissions"\nheaders = {"X-API-Key": "${apiKey || 'fkey_YOUR_API_KEY'}"}\n\nresponse = requests.get(url, headers=headers)\nprint(response.json())`}</pre>}
-            </div>
-          </div>
+          {/* AI Prompt & Expanded Developer REST API Docs */}
+          <FormDeveloperAssistantCard
+            apiBase={getApiBase()}
+            effectiveId={effectiveId}
+            formTitle={title || 'Untitled Form'}
+            fields={fields}
+            allowAutoSchema={Boolean(settings.allowAutoSchema)}
+            linkedProject={activeLinkedProject}
+            pixelEventName={settings.pixelEventName || 'Lead'}
+            onCopy={copyToClipboard}
+          />
 
           {/* Outbound Webhook */}
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-6 space-y-4">
@@ -3376,7 +2630,7 @@ print(response.json())`}
               <Webhook className="w-5 h-5 text-violet-600" />
               <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Outbound Webhook</h3>
             </div>
-            <p className="text-xs text-zinc-500">Push real-time lead payloads to Zapier, Make.com, n8n, or your custom CRM endpoints on every submission.</p>
+            <p className="text-xs text-zinc-500">Push real-time form payloads to Zapier, Make.com, n8n, or your custom endpoints on every submission.</p>
             <input 
               className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono" 
               value={settings.webhookUrl || ''} 
@@ -3434,18 +2688,6 @@ print(response.json())`}
         variant="warning"
         onConfirm={handleConfirmRegenerateKey}
         onCancel={() => setShowRegenerateConfirm(false)}
-      />
-
-      <ConfirmModal
-        isOpen={showPaymentSecretConfirm}
-        title="Rotate Payment Signing Secret"
-        message="The current secret will stop working immediately. Update your server configuration before sending another payment confirmation."
-        confirmText="Rotate Secret"
-        cancelText="Keep Current Secret"
-        loading={isRotatingPaymentSecret}
-        variant="warning"
-        onConfirm={handleRotatePaymentSecret}
-        onCancel={() => setShowPaymentSecretConfirm(false)}
       />
 
     </div>

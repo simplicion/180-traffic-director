@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import {
   Activity,
   Check,
   Code2,
   Copy,
+  ExternalLink,
+  FileText,
   Globe,
   Play,
   Plus,
@@ -79,6 +82,23 @@ interface PixelHealthMetrics {
     };
   };
   eventBreakdown?: PixelEventBreakdownItem[];
+  connectedForms?: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    formCode: string | null;
+    isActive: boolean;
+    eventName: string;
+    submissionsCount: number;
+    viewsCount: number;
+  }>;
+  formConversionsSummary?: {
+    totalConnectedForms: number;
+    totalFormSubmissions: number;
+    formPixelEventsCount: number;
+    formCapiSentCount: number;
+    lastFormConversionAt: string | null;
+  };
   metaDatasetQuality?: {
     status: 'available' | 'unavailable';
     apiVersion: string;
@@ -767,6 +787,87 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
             </div>
           </div>
 
+          {/* Connected 180 Forms & Live Form Conversions */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-3.5 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-white/5 pb-3">
+              <div>
+                <h4 className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                  Connected Forms &amp; Lead Conversions ({healthMetrics?.formConversionsSummary?.totalConnectedForms ?? 0})
+                </h4>
+                <p className="text-[11px] text-gray-500">
+                  Every submission on a connected 180 Form automatically fires &amp; counts here in Pixel Manager
+                </p>
+              </div>
+              <Link
+                href="/forms"
+                className="px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold transition flex items-center gap-1 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Connect Form
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-zinc-800 p-2.5">
+                <span className="block text-[10px] text-gray-500">Forms Connected</span>
+                <strong className="text-sm text-gray-900 dark:text-white">
+                  {healthMetrics?.formConversionsSummary?.totalConnectedForms ?? 0}
+                </strong>
+              </div>
+              <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-zinc-800 p-2.5">
+                <span className="block text-[10px] text-gray-500">Form Submissions</span>
+                <strong className="text-sm text-gray-900 dark:text-white">
+                  {healthMetrics?.formConversionsSummary?.totalFormSubmissions ?? 0}
+                </strong>
+              </div>
+              <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-zinc-800 p-2.5">
+                <span className="block text-[10px] text-gray-500">CAPI Dispatched</span>
+                <strong className="text-sm text-emerald-600 dark:text-emerald-400">
+                  {healthMetrics?.formConversionsSummary?.formCapiSentCount ?? 0} / {healthMetrics?.formConversionsSummary?.formPixelEventsCount ?? 0}
+                </strong>
+              </div>
+            </div>
+
+            {healthMetrics?.connectedForms && healthMetrics.connectedForms.length > 0 ? (
+              <div className="space-y-2">
+                {healthMetrics.connectedForms.map((cf) => (
+                  <div
+                    key={cf.id}
+                    className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/80 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-gray-900 dark:text-white truncate">{cf.title}</span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-200/70 dark:bg-zinc-700 text-gray-700 dark:text-gray-300">
+                          #{cf.formCode || cf.slug}
+                        </span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary-500/10 text-primary-600 dark:text-primary-400">
+                          Event: {cf.eventName}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-gray-500 mt-0.5">
+                        {cf.submissionsCount} submission{cf.submissionsCount === 1 ? '' : 's'} · {cf.viewsCount} views ·{' '}
+                        {cf.isActive ? 'Live' : 'Draft'}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/forms/${cf.id}`}
+                      className="text-[11px] font-semibold text-primary-600 dark:text-primary-400 hover:underline flex items-center gap-1 shrink-0"
+                    >
+                      <span>Open Form</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl border border-dashed border-gray-200 dark:border-zinc-800 text-center text-xs text-gray-500">
+                No forms connected to this project yet. Open or create a form in 180 Forms and select this project link to count form fills here automatically.
+              </div>
+            )}
+          </div>
+
           {/* Active Conversion Events & Triggers */}
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 space-y-4 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-white/5 pb-3">
@@ -1225,6 +1326,11 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
                         {log.platform && (
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-violet-500/10 text-violet-600 border border-violet-500/20 font-bold uppercase">
                             {log.platform}
+                          </span>
+                        )}
+                        {String(log.deliverySource || '').startsWith('form_') && (
+                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 font-bold">
+                            {log.deliverySource === 'form_hybrid' ? 'Form Hybrid' : 'Form → CAPI'}
                           </span>
                         )}
                         {log.isBotFiltered && (

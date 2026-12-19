@@ -53,6 +53,12 @@ export default function SmartLinkRuleCanvasPage() {
     if (currentId && currentId !== linkId) {
       setLinkId(currentId);
     }
+    if (typeof window !== 'undefined') {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam === 'pixel' || tabParam === 'analytics' || tabParam === 'rules') {
+        setActiveTab(tabParam);
+      }
+    }
   }, [params?.linkId]);
 
   const { cloakingEnabled, isSubscriptionActive, isTrialExpired } = useSubscription();

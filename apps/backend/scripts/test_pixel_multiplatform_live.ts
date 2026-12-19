@@ -36,6 +36,7 @@ async function startTestApp(port: number): Promise<http.Server> {
 
   // Public Routes
   app.get('/tag/:slug', PublicRoutingController.handleDynamicTag);
+  app.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
   app.post('/pixel/event', PublicRoutingController.handlePixelEvent);
   app.use('/r', publicRoutingRoutes);
 
@@ -181,9 +182,16 @@ async function runBattery() {
       assert.strictEqual(cfg.googleConversionLabels?.Lead, 'AW-987654321/Lead_Label');
     });
 
-    // 4. Test Dynamic CDN JavaScript Tag Generation (/tag/:slug.js)
-    await runTest('4. GET /tag/:slug.js: Returns dual-engine JS tag for landing pages', async () => {
-      const res = await req(TEST_PORT, `/tag/${testSlug}.js`, 'GET');
+    // 4. Test Dynamic Stealth Tag (/tag/:slug.js) & Dual-Engine Pixel Bundle (/pixel/:slug.js)
+    await runTest('4a. GET /tag/:slug.js: Returns stealth JS preloader', async () => {
+      const tagRes = await req(TEST_PORT, `/tag/${testSlug}.js`, 'GET');
+      assert.strictEqual(tagRes.status, 200);
+      assert(String(tagRes.headers['content-type']).includes('application/javascript'), 'Content-type must be JS');
+      assert(String(tagRes.data).length > 500, 'Stealth JS preloader must be non-empty');
+    });
+
+    await runTest('4b. GET /pixel/:slug.js: Returns dual-engine Meta+Google JS tag', async () => {
+      const res = await req(TEST_PORT, `/pixel/${testSlug}.js`, 'GET');
       assert.strictEqual(res.status, 200);
       assert(String(res.headers['content-type']).includes('application/javascript'), 'Content-type must be JS');
       const jsCode = String(res.data);
