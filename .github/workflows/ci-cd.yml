@@ -73,19 +73,26 @@ jobs:
       - name: Generate Prisma Database Client
         run: pnpm --filter @workspace/db exec prisma generate
 
+      - name: Install FFmpeg for Creative Sanitizer Suites
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -y
+            sudo apt-get install -y ffmpeg
+          fi
+
       - name: Run Deterministic Unit, Contract & Security Suites
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci_ephemeral_jwt_secret_for_offline_tests_only' }}
           TRAFFIC_DIRECTOR_SECRET_KEY: ${{ secrets.JWT_SECRET || 'ci_ephemeral_jwt_secret_for_offline_tests_only' }}
         run: |
           set -e
-          npx tsc --noEmit -p packages/db/tsconfig.json
-          npx tsc --noEmit -p packages/public/tsconfig.json
-          npx tsc --noEmit -p packages/traffic-director/tsconfig.json
-          npx tsc --noEmit -p packages/domains/advertising/tsconfig.json
-          npx tsc --noEmit -p packages/image-manipulation/tsconfig.json
-          npx tsc --noEmit -p apps/backend/tsconfig.json
-          npx tsc --noEmit -p apps/frontend/tsconfig.json
+          pnpm exec tsc --noEmit -p packages/db/tsconfig.json
+          pnpm exec tsc --noEmit -p packages/public/tsconfig.json
+          pnpm exec tsc --noEmit -p packages/traffic-director/tsconfig.json
+          pnpm exec tsc --noEmit -p packages/domains/advertising/tsconfig.json
+          pnpm exec tsc --noEmit -p packages/image-manipulation/tsconfig.json
+          pnpm exec tsc --noEmit -p apps/backend/tsconfig.json
+          pnpm exec tsc --noEmit -p apps/frontend/tsconfig.json
 
           pnpm --filter @workspace/traffic-director exec tsx ../../packages/domains/advertising/tests/website-default-config.test.ts
           pnpm --filter @workspace/image-manipulation exec tsx scripts/test_image_engine_and_security.ts
@@ -123,13 +130,16 @@ jobs:
           (cd apps/backend && ./node_modules/.bin/tsx scripts/test_both_systems_master_battery.ts)
 
       - name: Execute DB-Backed & Live Endpoint Verification Battery
-        if: ${{ secrets.DATABASE_URL != '' && secrets.JWT_SECRET != '' }}
         env:
           PORT: 4005
           TD_PORT: 4005
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          if [ -z "${DATABASE_URL:-}" ] || [ -z "${JWT_SECRET:-}" ]; then
+            echo "DATABASE_URL or JWT_SECRET is not configured; skipping live DB-backed suites."
+            exit 0
+          fi
           set -e
           cd apps/backend
           ./node_modules/.bin/tsx ../../packages/traffic-director/scripts/tests/test_42_forms_meta_capi_emq_simulation.ts
