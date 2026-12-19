@@ -25,7 +25,7 @@ export default function TermsPage() {
         {
           heading: '3. Subscriptions, Quotas & Billing',
           body: [
-            'New accounts receive a 7-day free trial limited to 1 Smart Link, 1 Form, 1 Website, and 1 Creative Cloaking Frame. Paid tiers—Starter Edge ($24/mo for 1 each), Pro Armor ($35/mo for 3 each), Enterprise Sovereign ($119/mo for 11 each), and Lifetime Sovereign ($1,199 one-time for 33 each)—are processed through 180 Pay in your local currency.',
+            'Paid tiers—Starter Edge ($24/mo), Pro Armor ($35/mo), Enterprise Sovereign ($119/mo), and Lifetime Sovereign ($1,199 one-time)—are processed through 180 Pay in your local currency.',
             'If a subscription expires or is canceled, active conditional routing automatically pauses and falls back to your configured safe page until restored.',
           ],
         },

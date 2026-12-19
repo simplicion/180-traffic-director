@@ -33,9 +33,9 @@ export function MarketingFooter() {
     {
       title: 'Architecture',
       links: [
-        { label: 'Documentation', href: '/docs' },
+        { label: 'Docs', href: '/docs' },
         { label: 'Meta Ads & CAPI Guide', href: '/docs/meta-ads' },
-        { label: 'Security & Encryption', href: '/security' },
+        { label: 'Security', href: '/security' },
         { label: 'API Status', href: 'https://api.180trafficdirector.pro/health', external: true },
       ],
     },
@@ -43,7 +43,6 @@ export function MarketingFooter() {
       title: 'Company',
       links: [
         { label: 'Contact Us', href: '/contact' },
-        { label: 'Capabilities', href: '/capabilities' },
         { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
       ],
     },

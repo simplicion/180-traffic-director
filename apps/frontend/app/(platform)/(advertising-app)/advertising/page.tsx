@@ -108,7 +108,7 @@ function AdvertisingPageContent() {
 
     const handleOpenCreateModal = () => {
         if (isTrialExpired) {
-            toast.error('Your 7-day free trial has expired. Upgrade your subscription to create new websites.');
+            toast.error('An active subscription is required to create new websites.');
             router.push('/traffic-director/subscription');
             return;
         }

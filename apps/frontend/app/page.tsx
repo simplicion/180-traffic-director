@@ -148,7 +148,7 @@ export default function TrafficDirectorLandingPage() {
                   disabled={isOpeningIdentity}
                   className="btn-primary"
                 >
-                  <span>Start Protecting Ads Free</span>
+                  <span>Get Started</span>
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </button>
               )}
@@ -328,7 +328,7 @@ export default function TrafficDirectorLandingPage() {
           <div className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[520px] h-[260px] bg-primary-600/10 blur-[100px] rounded-full -z-10" />
           <div className="max-w-2xl mx-auto">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-primary-400 mb-3">
-              7-Day Free Trial Included
+              Sovereign Edge Architecture
             </p>
             <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-950 dark:text-white mb-4">
               Built for High-Volume Performance Advertisers
@@ -349,7 +349,7 @@ export default function TrafficDirectorLandingPage() {
                   disabled={isOpeningIdentity}
                   className="btn-primary"
                 >
-                  <span>Start Protecting Ads Free</span>
+                  <span>Get Started</span>
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </button>
               )}

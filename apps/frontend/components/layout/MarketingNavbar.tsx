@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Sun, Moon, Menu, X, ArrowRight } from 'lucide-react';
+import { Sun, Moon, Menu, X, ArrowRight, ChevronDown, Link2, ShieldOff } from 'lucide-react';
 
 interface MarketingNavbarProps {
   isAuthenticated?: boolean | null;
@@ -23,6 +23,28 @@ export function MarketingNavbar({
   isOpeningIdentity,
 }: MarketingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setToolsOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
+        setToolsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-50 border-b border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-[#090a0f]/85 backdrop-blur-xl transition-colors duration-200">
@@ -41,7 +63,7 @@ export function MarketingNavbar({
         </Link>
 
         {/* Center: Dedicated Page Navigation */}
-        <nav className="hidden lg:flex items-center space-x-5 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+        <nav className="hidden lg:flex items-center space-x-6 text-sm font-medium text-zinc-600 dark:text-zinc-300">
           <Link href="/capabilities" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Capabilities
           </Link>
@@ -51,23 +73,77 @@ export function MarketingNavbar({
           <Link href="/courses" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Courses
           </Link>
-          <Link href="/utm-builder" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
-            UTM Builder
-          </Link>
-          <Link href="/metadata-remover" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
-            Metadata Remover
-          </Link>
-          <Link href="/docs" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
-            Docs
-          </Link>
+
+          {/* Tools Dropdown Menu (Hover + Click) */}
+          <div
+            ref={toolsRef}
+            className="relative"
+            onMouseEnter={() => setToolsOpen(true)}
+            onMouseLeave={() => setToolsOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setToolsOpen((prev) => !prev)}
+              aria-expanded={toolsOpen}
+              aria-haspopup="menu"
+              className="inline-flex items-center gap-1 py-2 hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap cursor-pointer"
+            >
+              <span>Tools</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-150 ${toolsOpen ? 'rotate-180 text-primary-600 dark:text-primary-400' : ''}`}
+              />
+            </button>
+
+            {toolsOpen && (
+              <div className="absolute left-0 top-full pt-1.5 w-72 z-50">
+                <div
+                  role="menu"
+                  className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-[#101117]/95 backdrop-blur-xl shadow-xl p-2 space-y-1"
+                >
+                  <Link
+                    href="/utm-builder"
+                    role="menuitem"
+                    onClick={() => setToolsOpen(false)}
+                    className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100/90 dark:hover:bg-white/5 transition group"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-800/50 flex items-center justify-center shrink-0 mt-0.5">
+                      <Link2 className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-zinc-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
+                        UTM Builder
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                        Build &amp; parse dynamic ad tracking tags
+                      </p>
+                    </div>
+                  </Link>
+
+                  <Link
+                    href="/metadata-remover"
+                    role="menuitem"
+                    onClick={() => setToolsOpen(false)}
+                    className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100/90 dark:hover:bg-white/5 transition group"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-800/50 flex items-center justify-center shrink-0 mt-0.5">
+                      <ShieldOff className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-zinc-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
+                        Metadata Remover
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                        Strip EXIF, XMP, C2PA &amp; creative headers
+                      </p>
+                    </div>
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+
           <Link href="/pricing" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Pricing
-          </Link>
-          <Link href="/security" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
-            Security
-          </Link>
-          <Link href="/contact" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
-            Contact
           </Link>
         </nav>
 
@@ -137,26 +213,24 @@ export function MarketingNavbar({
           >
             Courses
           </Link>
+          <div className="px-3 pt-2 pb-1">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Tools
+            </p>
+          </div>
           <Link
             href="/utm-builder"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+            className="block pl-6 pr-3 py-2 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
             UTM Builder
           </Link>
           <Link
             href="/metadata-remover"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+            className="block pl-6 pr-3 py-2 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
             Metadata Remover
-          </Link>
-          <Link
-            href="/docs"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
-          >
-            Docs
           </Link>
           <Link
             href="/pricing"
@@ -164,20 +238,6 @@ export function MarketingNavbar({
             className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
             Pricing
-          </Link>
-          <Link
-            href="/security"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
-          >
-            Security
-          </Link>
-          <Link
-            href="/contact"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
-          >
-            Contact
           </Link>
           {isAuthenticated === true ? (
             <Link

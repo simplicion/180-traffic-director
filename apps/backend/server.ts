@@ -11,9 +11,6 @@ import trafficDirectorRoutes from './src/routes/traffic-director.routes';
 import publicRoutingRoutes from './src/routes/public-routing.routes';
 import creativeSanitizerRoutes from './src/routes/creative-sanitizer.routes';
 import supportRoutes from './src/routes/support.routes';
-import adminPortalRoutes from './src/routes/admin-portal.routes';
-import { AdminAuthService } from './src/services/admin-auth.service';
-import { AdminOpsService } from './src/services/admin-ops.service';
 import { PublicRoutingController } from './src/controllers/public-routing.controller';
 import {
   advertisingProtectedRoutes,
@@ -50,7 +47,6 @@ function isPlatformHostname(hostHeader: string): boolean {
   return (
     cleanHost === '180trafficdirector.pro' ||
     cleanHost === 'www.180trafficdirector.pro' ||
-    cleanHost === 'admin.180trafficdirector.pro' ||
     cleanHost === 'api.180trafficdirector.pro' ||
     cleanHost === 'localhost' ||
     cleanHost === '127.0.0.1' ||
@@ -58,15 +54,7 @@ function isPlatformHostname(hostHeader: string): boolean {
   );
 }
 
-function resolveTargetDashboardUrl(req: express.Request): string {
-  const host = (req.headers['x-forwarded-host'] as string) || (req.headers.host as string) || '';
-  const cleanHost = host.toLowerCase().split(':')[0].trim();
-  if (cleanHost === 'admin.180trafficdirector.pro') {
-    const adminFallbackUrl = (
-      process.env.ADMIN_PORTAL_PREVIEW_URL || 'https://180-traffic-director-admin.pages.dev'
-    ).replace(/\/+$/, '');
-    return `${adminFallbackUrl}${req.path === '/' ? '' : req.path}`;
-  }
+function resolveTargetDashboardUrl(_req: express.Request): string {
   const webUrl = (process.env.TRAFFIC_DIRECTOR_WEB_URL || '').replace(/\/+$/, '');
   return `${webUrl}/traffic-director/links`;
 }
@@ -504,7 +492,6 @@ app.use(
 // ─── Authenticated Management API ───────────────────────────────────────────
 app.use('/api/v1/traffic-director', protect, trafficDirectorRoutes);
 app.use('/api/v1/support', protect, supportRoutes);
-app.use('/api/v1/admin', adminPortalRoutes);
 app.use('/api/v1/image-manipulation', protect, imageProtectedRoutes);
 app.use('/api/v1/advertising', protect, advertisingProtectedRoutes);
 app.use('/api/v1/domains', protect, domainsRoutes);
@@ -651,11 +638,6 @@ const httpServer = app.listen(PORT, () => {
   // Start daily CAPI access-token health sweep (expiry alerting)
   CapiTokenHealthService.startScheduledSweep();
   DestinationHealthMonitorService.startScheduledSweep();
-  AdminOpsService.ensureSchema()
-    .then(() => AdminAuthService.ensureSeededAdmin())
-    .catch((e: any) => {
-      console.warn('[AdminAuth] Initial admin schema/seed warning:', e?.message || e);
-    });
   console.log(' 🩺 CAPI token-health & destination uptime sweeps scheduled');
 });
 frameRealtimeManager.attachToServer(httpServer);

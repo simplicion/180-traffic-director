@@ -71,9 +71,6 @@ model User {
   apiKey           String?
   apiKeyEnabled    Boolean   @default(false)
   deletedAt        DateTime?
-  blockedReason    String?
-  blockedAt        DateTime?
-  deletedByAdminId String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -82,7 +79,6 @@ model User {
   forms                       Form[]
   websites                    Website[]
   imageFrames                 ImageFrame[]
-  supportTickets              SupportTicket[]
 
   @@index([email])
 }
@@ -487,9 +483,8 @@ model FormSubmission {
   paymentCurrency    String?
   paidAt             DateTime?
 
-  form            Form                   @relation(fields: [formId], references: [id], onDelete: Cascade)
-  values          FormSubmissionValue[]
-  offeringPayment OfferingPaymentRecord?
+  form   Form                  @relation(fields: [formId], references: [id], onDelete: Cascade)
+  values FormSubmissionValue[]
 
   @@index([formId])
   @@index([userId])
@@ -712,87 +707,4 @@ model TrafficLinkFilterList {
   @@unique([linkId, filterListId])
   @@index([linkId])
   @@index([filterListId])
-}
-
-model AdminAccount {
-  id             String    @id @default(uuid())
-  email          String    @unique
-  name           String    @default("180 Operations Admin")
-  passwordHash   String
-  role           String    @default("SUPER_ADMIN") // SUPER_ADMIN | OPS_SUPPORT
-  isActive       Boolean   @default(true)
-  failedAttempts Int       @default(0)
-  lockedUntil    DateTime?
-  lastLoginAt    DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-
-  @@index([email])
-}
-
-model SupportTicket {
-  id                String    @id @default(uuid())
-  ticketNumber      String    @unique
-  userId            String
-  userEmail         String
-  userName          String
-  planTierSnapshot  String    @default("FREE")
-  category          String    @default("GENERAL") // BUG | CAPI_TRACKING | BILLING | DOMAIN_SSL | FEATURE | GENERAL
-  priority          String    @default("NORMAL")  // LOW | NORMAL | HIGH | URGENT
-  status            String    @default("OPEN")    // OPEN | IN_PROGRESS | RESOLVED | CLOSED
-  subject           String
-  message           String
-  pagePath          String?
-  linkId            String?
-  userAgent         String?
-  adminReply        String?
-  internalNote      String?
-  resolvedByAdminId String?
-  resolvedAt        DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-  @@index([status, priority])
-  @@index([createdAt])
-}
-
-model OfferingPaymentRecord {
-  id               String    @id @default(uuid())
-  submissionId     String    @unique
-  offeringType     String    // 'course' | 'service'
-  offeringSlug     String
-  paymentStatus    String    @default("UNPAID") // 'UNPAID' | 'PAID'
-  amount           Float     @default(0)
-  currency         String    @default("INR")    // 'INR' | 'USD'
-  pipelineStage    String    @default("NEW")    // 'NEW' | 'CONTACTED' | 'PROPOSAL_SENT' | 'PAID' | 'ARCHIVED'
-  paymentReference String?
-  adminNote        String?
-  markedPaidAt     DateTime?
-  updatedByAdminId String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-
-  submission FormSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-
-  @@index([offeringType, offeringSlug])
-  @@index([paymentStatus])
-}
-
-model AdminAuditLog {
-  id         String   @id @default(uuid())
-  adminId    String
-  adminEmail String
-  action     String   // LOGIN | USER_BLOCK | USER_UNBLOCK | USER_SOFT_DELETE | USER_RESTORE | USER_PLAN_OVERRIDE | PAYMENT_MARK_PAID | PAYMENT_MARK_UNPAID | TICKET_UPDATE
-  targetType String
-  targetId   String
-  details    Json?
-  ipAddress  String?
-  createdAt  DateTime @default(now())
-
-  @@index([adminId, createdAt])
-  @@index([action, createdAt])
-  @@index([targetType, targetId])
 }

@@ -373,7 +373,7 @@ export default function SmartLinkRuleCanvasPage() {
               if (!linkData.isActive && !cloakingEnabled) {
                 toast.error(
                   isTrialExpired 
-                    ? 'Your 7-day free trial has expired. Upgrade your subscription to activate cloaking.' 
+                    ? 'An active subscription is required to activate cloaking.' 
                     : 'Active subscription required: Activate a plan in Billing to enable cloaking routing.'
                 );
                 router.push('/traffic-director/subscription');
@@ -439,7 +439,7 @@ export default function SmartLinkRuleCanvasPage() {
               if (!cloakingEnabled) {
                 toast.error(
                   isTrialExpired 
-                    ? 'Your 7-day free trial has expired. Upgrade your subscription to add routing rules.' 
+                    ? 'An active subscription is required to add routing rules.' 
                     : 'Active subscription required to add routing rules.'
                 );
                 router.push('/traffic-director/subscription');

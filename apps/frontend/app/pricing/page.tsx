@@ -23,7 +23,6 @@ export default function PricingPage() {
       inrHint: '~₹2,000/mo',
       period: '/month',
       summary: 'For solo media buyers running one dedicated campaign end-to-end.',
-      quota: '1 Smart Link · 1 Form · 1 Website · 1 Creative Cloaking',
       featured: false,
       badge: undefined,
       features: [
@@ -39,7 +38,6 @@ export default function PricingPage() {
       inrHint: '~₹3,000/mo',
       period: '/month',
       summary: 'For performance buyers scaling multiple offers & ad accounts.',
-      quota: '3 Smart Links · 3 Forms · 3 Websites · 3 Creative Cloaking',
       featured: true,
       badge: 'Most Popular',
       features: [
@@ -55,7 +53,6 @@ export default function PricingPage() {
       inrHint: '~₹10,000/mo',
       period: '/month',
       summary: 'For high-volume teams & agencies scaling 11 full-stack funnels.',
-      quota: '11 Smart Links · 11 Forms · 11 Websites · 11 Creative Cloaking',
       featured: false,
       badge: 'Agency Scale',
       features: [
@@ -71,7 +68,6 @@ export default function PricingPage() {
       inrHint: '~₹1,00,000 one-time',
       period: ' lifetime',
       summary: 'One-time sovereign license with 33 of every core module forever.',
-      quota: '33 Smart Links · 33 Forms · 33 Websites · 33 Creative Cloaking',
       featured: false,
       badge: 'Lifetime',
       features: [
@@ -122,7 +118,7 @@ export default function PricingPage() {
               Simple Plans Built for ROI
             </h1>
             <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Start with a <span className="font-semibold text-zinc-900 dark:text-white">7-day free trial</span> (1 Smart Link, 1 Form, 1 Website &amp; 1 Creative Cloaking), then scale with live INR &amp; local currency conversion at checkout.
+              Select the plan built for your campaign volume, with live INR &amp; local currency conversion at checkout.
             </p>
           </div>
 
@@ -169,13 +165,9 @@ export default function PricingPage() {
                     </p>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mb-5">
+                  <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mb-6">
                     {tier.summary}
                   </p>
-
-                  <div className="font-mono text-xs font-semibold text-primary-600 dark:text-primary-400 py-2.5 px-3 rounded-xl bg-primary-50/70 dark:bg-primary-950/40 border border-primary-200/70 dark:border-primary-800/50 mb-6">
-                    {tier.quota}
-                  </div>
 
                   <ul className="space-y-3 text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 mb-8">
                     {tier.features.map((feat) => (
@@ -202,7 +194,7 @@ export default function PricingPage() {
                     disabled={isOpeningIdentity}
                     className={tier.featured ? 'btn-primary w-full' : 'btn-secondary w-full'}
                   >
-                    <span>Start 7-Day Free Trial</span>
+                    <span>Get Started</span>
                     <ArrowRight className="ml-2 w-4 h-4" />
                   </button>
                 )}

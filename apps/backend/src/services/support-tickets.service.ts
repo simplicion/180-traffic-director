@@ -1,9 +1,12 @@
 import crypto from 'crypto';
 import { prisma } from '@workspace/db';
-import { AdminAuthService, AdminPrincipal } from './admin-auth.service';
 import { notifyOpsWebhookAsync } from './offering-catalog.shared';
 
 const db = prisma as any;
+
+export const SUPPORT_RECIPIENT_EMAIL = (
+  process.env.SUPPORT_EMAIL || 'simplicion.com@gmail.com'
+).trim();
 
 const ALLOWED_CATEGORIES = new Set([
   'BUG',
@@ -14,7 +17,6 @@ const ALLOWED_CATEGORIES = new Set([
   'GENERAL',
 ]);
 const ALLOWED_PRIORITIES = new Set(['LOW', 'NORMAL', 'HIGH', 'URGENT']);
-const ALLOWED_STATUSES = new Set(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']);
 
 export class SupportTicketsService {
   private static generateTicketNumber(): string {
@@ -46,6 +48,36 @@ export class SupportTicketsService {
     };
   }
 
+  static buildSupportMailtoUrl(params: {
+    ticketNumber: string;
+    category: string;
+    priority: string;
+    subject: string;
+    message: string;
+    userEmail?: string;
+    userName?: string;
+    planTierSnapshot?: string;
+    pagePath?: string | null;
+    linkId?: string | null;
+  }): string {
+    const emailSubject = `[180 Support][${params.priority}][${params.category}] ${params.subject} (${params.ticketNumber})`;
+    const bodyLines = [
+      `Ticket Ref: ${params.ticketNumber}`,
+      `Category: ${params.category}`,
+      `Priority: ${params.priority}`,
+      params.userName ? `Name: ${params.userName}` : null,
+      params.userEmail ? `Account Email: ${params.userEmail}` : null,
+      params.planTierSnapshot ? `Plan Tier: ${params.planTierSnapshot}` : null,
+      params.pagePath ? `Page Route: ${params.pagePath}` : null,
+      params.linkId ? `Smart Link ID: ${params.linkId}` : null,
+      '',
+      'Details:',
+      params.message,
+    ].filter((line): line is string => line !== null);
+
+    return `mailto:${SUPPORT_RECIPIENT_EMAIL}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+  }
+
   static async createTicket(
     userId: string,
     userFallback: { email?: string; name?: string; userAgent?: string },
@@ -53,168 +85,91 @@ export class SupportTicketsService {
   ) {
     const validated = this.validateCreateInput(input);
 
-    const [user, sub] = await Promise.all([
-      db.user.findUnique({
-        where: { id: userId },
-        select: { id: true, email: true, name: true },
-      }),
-      db.trafficDirectorSubscription.findUnique({
-        where: { userId },
-        select: { planTier: true, status: true },
-      }),
-    ]);
+    let user: any = null;
+    let sub: any = null;
+    try {
+      [user, sub] = await Promise.all([
+        db.user?.findUnique
+          ? db.user.findUnique({
+              where: { id: userId },
+              select: { id: true, email: true, name: true },
+            }).catch(() => null)
+          : Promise.resolve(null),
+        db.trafficDirectorSubscription?.findUnique
+          ? db.trafficDirectorSubscription.findUnique({
+              where: { userId },
+              select: { planTier: true, status: true },
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+    } catch {
+      // Non-blocking profile lookup fallback
+    }
 
+    const ticketNumber = this.generateTicketNumber();
     const userEmail = user?.email || userFallback.email || `${userId}@180user.local`;
     const userName = user?.name || userFallback.name || '180 Platform User';
     const planTierSnapshot = sub?.planTier || 'FREE';
 
-    const ticket = await db.supportTicket.create({
-      data: {
-        ticketNumber: this.generateTicketNumber(),
-        userId,
-        userEmail,
-        userName,
-        planTierSnapshot,
-        category: validated.category,
-        priority: validated.priority,
-        status: 'OPEN',
-        subject: validated.subject,
-        message: validated.message,
-        pagePath: validated.pagePath,
-        linkId: validated.linkId,
-        userAgent: userFallback.userAgent ? userFallback.userAgent.slice(0, 300) : null,
-      },
+    const mailtoUrl = this.buildSupportMailtoUrl({
+      ticketNumber,
+      category: validated.category,
+      priority: validated.priority,
+      subject: validated.subject,
+      message: validated.message,
+      userEmail,
+      userName,
+      planTierSnapshot,
+      pagePath: validated.pagePath,
+      linkId: validated.linkId,
     });
+
+    // Best-effort server email dispatch when SMTP is configured
+    let emailDispatched = false;
+    try {
+      const { EmailService } = require('@workspace/backend-common');
+      if (EmailService?.sendEmail) {
+        const res = await EmailService.sendEmail({
+          to: SUPPORT_RECIPIENT_EMAIL,
+          subject: `[180 Support][${validated.priority}][${validated.category}] ${validated.subject} (${ticketNumber})`,
+          html: `<div style="font-family:sans-serif;line-height:1.5;color:#111">
+            <h2>New 180 Traffic Director Support Request (${ticketNumber})</h2>
+            <p><strong>From:</strong> ${userName} (${userEmail})</p>
+            <p><strong>Plan:</strong> ${planTierSnapshot} &bull; <strong>Category:</strong> ${validated.category} &bull; <strong>Priority:</strong> ${validated.priority}</p>
+            ${validated.pagePath ? `<p><strong>Route:</strong> ${validated.pagePath}</p>` : ''}
+            ${validated.linkId ? `<p><strong>Link ID:</strong> ${validated.linkId}</p>` : ''}
+            <hr />
+            <p style="white-space:pre-wrap">${validated.message.replace(/</g, '&lt;')}</p>
+          </div>`,
+          category: EmailService.CATEGORIES?.SYSTEM || 'SYSTEM',
+        });
+        emailDispatched = Boolean(res?.success);
+      }
+    } catch {
+      // Fall back cleanly to direct client mailto composer
+    }
 
     notifyOpsWebhookAsync('support_ticket_created', {
-      ticketNumber: ticket.ticketNumber,
-      priority: ticket.priority,
-      category: ticket.category,
-      userEmail: ticket.userEmail,
-      subject: ticket.subject,
+      ticketNumber,
+      priority: validated.priority,
+      category: validated.category,
+      userEmail,
+      subject: validated.subject,
+      supportEmail: SUPPORT_RECIPIENT_EMAIL,
     });
-
-    return ticket;
-  }
-
-  static async listUserTickets(userId: string) {
-    return db.supportTicket.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
-  }
-
-  static async listAdminTickets(filters: {
-    status?: string;
-    priority?: string;
-    category?: string;
-    q?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    const page = Math.max(1, Number(filters.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(filters.limit) || 25));
-    const where: any = {};
-
-    if (filters.status && filters.status !== 'ALL' && ALLOWED_STATUSES.has(filters.status.toUpperCase())) {
-      where.status = filters.status.toUpperCase();
-    }
-    if (filters.priority && filters.priority !== 'ALL' && ALLOWED_PRIORITIES.has(filters.priority.toUpperCase())) {
-      where.priority = filters.priority.toUpperCase();
-    }
-    if (filters.category && filters.category !== 'ALL' && ALLOWED_CATEGORIES.has(filters.category.toUpperCase())) {
-      where.category = filters.category.toUpperCase();
-    }
-    const q = (filters.q || '').trim();
-    if (q) {
-      where.OR = [
-        { ticketNumber: { contains: q, mode: 'insensitive' } },
-        { userEmail: { contains: q, mode: 'insensitive' } },
-        { userName: { contains: q, mode: 'insensitive' } },
-        { subject: { contains: q, mode: 'insensitive' } },
-      ];
-    }
-
-    const [tickets, total, openCount, urgentCount] = await Promise.all([
-      db.supportTicket.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-      db.supportTicket.count({ where }),
-      db.supportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
-      db.supportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] }, priority: 'URGENT' } }),
-    ]);
 
     return {
-      tickets,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / limit)),
-      },
-      summary: {
-        openCount,
-        urgentCount,
-      },
+      ticketNumber,
+      supportEmail: SUPPORT_RECIPIENT_EMAIL,
+      mailtoUrl,
+      emailDispatched,
+      category: validated.category,
+      priority: validated.priority,
+      subject: validated.subject,
+      message: validated.message,
+      pagePath: validated.pagePath,
+      linkId: validated.linkId,
+      createdAt: new Date().toISOString(),
     };
-  }
-
-  static async updateAdminTicket(
-    ticketId: string,
-    admin: AdminPrincipal,
-    payload: Record<string, any>,
-    ipAddress?: string
-  ) {
-    const existing = await db.supportTicket.findUnique({ where: { id: ticketId } });
-    if (!existing) {
-      throw new Error('Support ticket not found.');
-    }
-
-    const data: Record<string, any> = {};
-    if (typeof payload.status === 'string') {
-      const nextStatus = payload.status.trim().toUpperCase();
-      if (!ALLOWED_STATUSES.has(nextStatus)) {
-        throw new Error('Invalid support ticket status.');
-      }
-      data.status = nextStatus;
-      if (nextStatus === 'RESOLVED' || nextStatus === 'CLOSED') {
-        data.resolvedAt = existing.resolvedAt || new Date();
-        data.resolvedByAdminId = admin.id;
-      } else {
-        data.resolvedAt = null;
-      }
-    }
-    if (typeof payload.priority === 'string') {
-      const nextPriority = payload.priority.trim().toUpperCase();
-      if (ALLOWED_PRIORITIES.has(nextPriority)) {
-        data.priority = nextPriority;
-      }
-    }
-    if (typeof payload.adminReply === 'string') {
-      data.adminReply = payload.adminReply.trim().slice(0, 4000);
-    }
-    if (typeof payload.internalNote === 'string') {
-      data.internalNote = payload.internalNote.trim().slice(0, 2000);
-    }
-
-    const updated = await db.supportTicket.update({
-      where: { id: ticketId },
-      data,
-    });
-
-    await AdminAuthService.recordAudit(
-      admin,
-      'TICKET_UPDATE',
-      'SupportTicket',
-      ticketId,
-      { status: updated.status, priority: updated.priority, ticketNumber: updated.ticketNumber },
-      ipAddress
-    );
-
-    return updated;
   }
 }

@@ -141,7 +141,7 @@ export default function SmartLinksDirectoryPage() {
 
   const handleToggleActive = async (link: any) => {
     if (!link.isActive && !cloakingEnabled) {
-      toast.error('Subscription required: Activate a plan or free trial to enable cloaking routing.');
+      toast.error('Subscription required: Activate a plan to enable cloaking routing.');
       router.push('/traffic-director/subscription');
       return;
     }
@@ -294,7 +294,7 @@ export default function SmartLinksDirectoryPage() {
             <button
               onClick={() => {
                 if (isTrialExpired) {
-                  toast.error('Your 7-day free trial has expired. Upgrade your subscription to create new links.');
+                  toast.error('An active subscription is required to create new links.');
                   router.push('/traffic-director/subscription');
                   return;
                 }
@@ -587,7 +587,7 @@ export default function SmartLinksDirectoryPage() {
             <button
               onClick={() => {
                 if (isTrialExpired) {
-                  toast.error('Your 7-day free trial has expired. Upgrade your subscription to create new links.');
+                  toast.error('An active subscription is required to create new links.');
                   router.push('/traffic-director/subscription');
                   return;
                 }

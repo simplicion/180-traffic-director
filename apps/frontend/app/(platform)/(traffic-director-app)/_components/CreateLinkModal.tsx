@@ -127,7 +127,7 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
 
     const isLimitReached = !isUnlimited && currentLinksCount >= maxLinks;
     if (isTrialExpired) {
-      toast.error('Your 7-day free trial has expired. Upgrade your subscription to create new links.');
+      toast.error('An active subscription is required to create new links.');
       onClose();
       router.push('/traffic-director/subscription');
       return;
@@ -246,12 +246,12 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
             <div className="text-xs space-y-2 flex-1">
               <p className="font-bold text-amber-900 dark:text-amber-200">
                 {isTrialExpired
-                  ? '7-Day Free Trial Expired'
+                  ? 'Active Subscription Required'
                   : 'Smart Link Quota Limit Reached'}
               </p>
               <p className="text-amber-700 dark:text-amber-300">
                 {isTrialExpired
-                  ? 'Your 7-day free trial has expired. Upgrade your subscription in Billing to create new Smart Links and activate live edge cloaking.'
+                  ? 'An active paid subscription is required to create new Smart Links and activate live edge cloaking.'
                   : `Your ${planName} allows a maximum of ${maxLinks} links (${currentLinksCount}/${maxLinks} used). Upgrade your plan to create more links.`}
               </p>
               <button

@@ -246,7 +246,7 @@ function ImageManipulationHubContent() {
           onClick={() => {
             const quotaLimit = isUnlimited ? 999999 : (maxImageFrames ?? 1);
             if (isTrialExpired) {
-              toast.error('Your 7-day free trial has expired. Upgrade your subscription to create new frames.');
+              toast.error('An active subscription is required to create new frames.');
               router.push('/traffic-director/subscription');
               return;
             }

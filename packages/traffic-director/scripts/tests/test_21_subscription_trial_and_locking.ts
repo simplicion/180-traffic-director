@@ -35,43 +35,62 @@ async function runSubscriptionTrialAndLockingTest() {
     );
 
     // -------------------------------------------------------------
-    // Test 1: First-Time User Login / Auto-Provision 7-Day Trial
+    // Test 1: First-Time User Login (No 7-Day Free Trial -> INACTIVE)
     // -------------------------------------------------------------
-    console.log('1️⃣ Testing First-Time Login 7-Day Free Trial Auto-Provisioning...');
+    console.log('1️⃣ Testing First-Time Login Subscription Gate (No Free Trial)...');
     const status1 = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
 
     assert(status1.success === true, 'getSubscriptionStatus returns success: true');
-    assert(status1.subscription.status === 'TRIALING', `status is TRIALING (got: ${status1.subscription.status})`);
+    assert(status1.subscription.status === 'INACTIVE', `status is INACTIVE (got: ${status1.subscription.status})`);
     assert(status1.subscription.planTier === 'FREE', `planTier is FREE (got: ${status1.subscription.planTier})`);
-    assert(status1.subscription.isTrialing === true, 'isTrialing is true');
-    assert(status1.subscription.isTrialExpired === false, 'isTrialExpired is false');
-    assert(status1.subscription.trialDaysLeft >= 6 && status1.subscription.trialDaysLeft <= 7, `trialDaysLeft is between 6 and 7 (got: ${status1.subscription.trialDaysLeft})`);
-    assert(status1.subscription.isSubscriptionActive === true, 'isSubscriptionActive is true during trial');
-    assert(status1.subscription.canCreateMoreLinks === true, 'canCreateMoreLinks is true during trial');
-    assert(status1.subscription.cloakingEnabled === true, 'cloakingEnabled is true during trial');
-    assert(status1.subscription.hasAdvancedAnalytics === false, 'hasAdvancedAnalytics is false for Free Trial');
-    assert(status1.subscription.maxLinks === 1, `Trial maxLinks is 1 (got: ${status1.subscription.maxLinks})`);
+    assert(status1.subscription.isTrialing === false, 'isTrialing is false');
+    assert(status1.subscription.isSubscriptionActive === false, 'isSubscriptionActive is false until paid plan activated');
+    assert(status1.subscription.canCreateMoreLinks === false, 'canCreateMoreLinks is false without active plan');
+    assert(status1.subscription.cloakingEnabled === false, 'cloakingEnabled is false without active plan');
+    assert(status1.subscription.maxLinks === 0, `Unpaid maxLinks is 0 (got: ${status1.subscription.maxLinks})`);
+
+    // Attempting to create Link without plan must be blocked
+    let unpaidBlocked = false;
+    try {
+      await TrafficLinksService.createLink(testUserId, {
+        name: 'Unpaid Test Link',
+        slug: `unpaid-link-${Date.now()}`,
+        fallbackUrl: 'https://example.com/safe',
+        userId: testUserId,
+      });
+    } catch (err: any) {
+      unpaidBlocked = true;
+      assert(err.message.includes('SUBSCRIPTION_REQUIRED'), `Unpaid create blocked: "${err.message}"`);
+    }
+    assert(unpaidBlocked, 'Link creation blocked for unpaid account');
 
     // -------------------------------------------------------------
-    // Test 2: Link Quota Enforcement Under Trial (Limit = 1 Link)
+    // Test 2: Activate STARTER Plan ($24, Limit = 1 Link)
     // -------------------------------------------------------------
-    console.log('\n2️⃣ Testing Link Quota Enforcement Under Trial (Limit = 1)...');
-    
+    console.log('\n2️⃣ Testing Link Quota Enforcement Under STARTER Plan (Limit = 1)...');
+    await (db as any).$executeRawUnsafe(
+      `UPDATE "TrafficDirectorSubscription"
+       SET "planTier" = 'STARTER', "maxLinks" = 1, "status" = 'ACTIVE', "amountCharged" = 24.0, "updatedAt" = NOW()
+       WHERE "userId" = $1`,
+      testUserId
+    );
+    TrafficDirectorBillingService.invalidateSubscriptionCache(testUserId);
+
     // Create 1st Link (Allowed)
     const { link: link1 } = await TrafficLinksService.createLink(testUserId, {
-      name: 'Trial Test Link 1',
-      slug: `trial-link-1-${Date.now()}`,
+      name: 'Starter Test Link 1',
+      slug: `starter-link-1-${Date.now()}`,
       fallbackUrl: 'https://example.com/safe',
       userId: testUserId,
     });
-    assert(Boolean(link1?.id), 'Successfully created Link 1 under trial');
+    assert(Boolean(link1?.id), 'Successfully created Link 1 under STARTER');
 
     // Attempt 2nd Link (Must be BLOCKED on server side)
     let link2Blocked = false;
     try {
       await TrafficLinksService.createLink(testUserId, {
-        name: 'Trial Test Link 2',
-        slug: `trial-link-2-${Date.now()}`,
+        name: 'Starter Test Link 2',
+        slug: `starter-link-2-${Date.now()}`,
         fallbackUrl: 'https://example.com/safe',
         userId: testUserId,
       });
@@ -79,32 +98,27 @@ async function runSubscriptionTrialAndLockingTest() {
       link2Blocked = true;
       assert(err.message.includes('SUBSCRIPTION_REQUIRED') || err.message.includes('limit reached'), `Link 2 blocked with quota message: "${err.message}"`);
     }
-    assert(link2Blocked, 'Link 2 was properly blocked by server-side quota limit for Free accounts');
+    assert(link2Blocked, 'Link 2 was properly blocked by server-side quota limit for Starter');
 
     // -------------------------------------------------------------
-    // Test 3: Trial Expiration Scenario & Feature Locking
+    // Test 3: Subscription Expiration Scenario & Feature Locking
     // -------------------------------------------------------------
-    console.log('\n3️⃣ Testing Trial Expiration & Auto-Locking...');
-    
-    // Artificially expire the trial
-    const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000); // 1 day ago
-    try {
-      await (db as any).$executeRawUnsafe(
-        `UPDATE "TrafficDirectorSubscription" SET "trialEndsAt" = $1, "status" = 'TRIALING' WHERE "userId" = $2`,
-        pastDate,
-        testUserId
-      );
-    } catch (e) {}
+    console.log('\n3️⃣ Testing Subscription Expiration & Auto-Locking...');
+
+    await (db as any).$executeRawUnsafe(
+      `UPDATE "TrafficDirectorSubscription" SET "status" = 'EXPIRED', "updatedAt" = NOW() WHERE "userId" = $1`,
+      testUserId
+    );
+    TrafficDirectorBillingService.invalidateSubscriptionCache(testUserId);
 
     // Check status after expiry
     const expiredStatus = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
-    assert(expiredStatus.subscription.isTrialExpired === true, 'isTrialExpired is true after trialEndsAt elapsed');
-    assert(expiredStatus.subscription.status === 'EXPIRED', `status auto-updated to EXPIRED (got: ${expiredStatus.subscription.status})`);
-    assert(expiredStatus.subscription.isSubscriptionActive === false, 'isSubscriptionActive is false after trial expired');
+    assert(expiredStatus.subscription.status === 'EXPIRED', `status is EXPIRED (got: ${expiredStatus.subscription.status})`);
+    assert(expiredStatus.subscription.isSubscriptionActive === false, 'isSubscriptionActive is false after expiration');
     assert(expiredStatus.subscription.canCreateMoreLinks === false, 'canCreateMoreLinks is false when expired');
     assert(expiredStatus.subscription.cloakingEnabled === false, 'cloakingEnabled is false when expired');
 
-    // Test: New link creation blocked with expired message
+    // Test: New link creation blocked with active subscription required message
     let expiredCreateBlocked = false;
     try {
       await TrafficLinksService.createLink(testUserId, {
@@ -115,9 +129,9 @@ async function runSubscriptionTrialAndLockingTest() {
       });
     } catch (err: any) {
       expiredCreateBlocked = true;
-      assert(err.message.includes('expired'), `New link blocked with expiration message: "${err.message}"`);
+      assert(err.message.includes('SUBSCRIPTION_REQUIRED'), `New link blocked: "${err.message}"`);
     }
-    assert(expiredCreateBlocked, 'New link creation blocked when trial expired');
+    assert(expiredCreateBlocked, 'New link creation blocked when subscription expired');
 
     // Test: Cloaking power activation toggle blocked when expired
     let cloakingActivationBlocked = false;
@@ -125,9 +139,9 @@ async function runSubscriptionTrialAndLockingTest() {
       await TrafficLinksService.updateLink(testUserId, link1.id, { isActive: true });
     } catch (err: any) {
       cloakingActivationBlocked = true;
-      assert(err.message.includes('subscription') || err.message.includes('trial'), `Cloaking activation blocked with message: "${err.message}"`);
+      assert(err.message.includes('subscription'), `Cloaking activation blocked with message: "${err.message}"`);
     }
-    assert(cloakingActivationBlocked, 'Cloaking power toggle is locked when trial expired');
+    assert(cloakingActivationBlocked, 'Cloaking power toggle is locked when subscription expired');
 
     // -------------------------------------------------------------
     // Test 4: Upgrade to PRO Plan ($35, 3 Links, Advanced Analytics)

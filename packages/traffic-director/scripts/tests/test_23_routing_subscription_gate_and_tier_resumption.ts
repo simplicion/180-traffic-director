@@ -36,12 +36,27 @@ async function runEdgeCloakingSubscriptionGateTest() {
     );
 
     // -------------------------------------------------------------
-    // 1. First-Time Auto Provisioned Trial -> Active Cloaking
+    // 1. Unpaid New User -> Cloaking Disabled Until Plan Activated
     // -------------------------------------------------------------
-    console.log('1️⃣ Verifying Trial Active Cloaking Evaluation...');
-    const statusTrial = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
-    assert(statusTrial.subscription.status === 'TRIALING', 'User auto-provisioned in TRIALING status');
-    assert(statusTrial.subscription.cloakingEnabled === true, 'Cloaking enabled during 7-day trial');
+    console.log('1️⃣ Verifying Unpaid Default & Starter Active Cloaking Evaluation...');
+    const statusUnpaid = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
+    assert(statusUnpaid.subscription.status === 'INACTIVE', 'User starts in INACTIVE status (no free trial)');
+    assert(statusUnpaid.subscription.cloakingEnabled === false, 'Cloaking disabled before paid plan');
+
+    await TrafficDirectorBillingService.handleWebhookEvent({
+      event: 'subscription.activated',
+      data: {
+        subscriptionId: `sub_starter_init_${Date.now()}`,
+        planCode: 'starter-monthly',
+        amount: 24,
+        currency: 'USD',
+        metadata: { userId: testUserId, planTier: 'STARTER' },
+      },
+    });
+    TrafficDirectorBillingService.invalidateSubscriptionCache(testUserId);
+
+    const statusActive = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
+    assert(statusActive.subscription.cloakingEnabled === true, 'Cloaking enabled once Starter plan is ACTIVE');
 
     const { link } = await TrafficLinksService.createLink(testUserId, {
       name: 'Money Offer Alpha',

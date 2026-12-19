@@ -303,7 +303,7 @@ export default function SubscriptionPage() {
             Subscription & Resource Quota Management
           </h1>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-2xl">
-            Every account starts with a 7-day free trial including 1 Smart Link, 1 Form, 1 Website, and 1 Creative Cloaking Frame. Upgrade anytime to expand your unified Limits across all modules.
+            Activate Starter Edge, Pro Armor, Enterprise Sovereign, or Lifetime Sovereign to unlock Smart Links, 180 Forms, Websites, and Creative Cloaking.
           </p>
         </div>
 
@@ -341,17 +341,15 @@ export default function SubscriptionPage() {
               <span className="text-xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
                 {isPaid
                   ? (subData?.planName || (currentTier === 'LIFETIME' ? 'Lifetime Sovereign' : currentTier === 'ENTERPRISE' ? 'Enterprise Sovereign' : currentTier === 'PRO' ? 'Pro Armor' : 'Starter Edge'))
-                  : '7-Day Free Trial'}
+                  : 'No Active Plan'}
               </span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
                 isPaid
                   ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50'
-                  : subData?.isTrialExpired
-                  ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50'
-                  : 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200 dark:border-violet-800/50'
+                  : 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50'
               }`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500 animate-pulse' : subData?.isTrialExpired ? 'bg-rose-500' : 'bg-violet-500 animate-pulse'}`} />
-                {isPaid ? (isLifetime ? 'LIFETIME' : 'ACTIVE') : subData?.isTrialExpired ? 'EXPIRED' : 'TRIAL ACTIVE'}
+                <span className={`w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+                {isPaid ? (isLifetime ? 'LIFETIME' : 'ACTIVE') : 'INACTIVE'}
               </span>
             </div>
             <p className="text-[11px] text-zinc-500">
@@ -360,7 +358,7 @@ export default function SubscriptionPage() {
                     const m = subData?.maxLinks ?? (currentTier === 'LIFETIME' ? 33 : currentTier === 'ENTERPRISE' ? 11 : currentTier === 'PRO' ? 3 : 1);
                     return `${m} Links · ${subData?.maxForms ?? m} Forms · ${subData?.maxWebsites ?? m} Websites · ${subData?.maxImageFrames ?? m} Creative`;
                   })()
-                : `${subData?.trialDaysLeft ?? 7} Days Remaining · 1 Link · 1 Form · 1 Website · 1 Creative`}
+                : 'Select a plan below to activate quotas'}
             </p>
           </div>
 
@@ -377,7 +375,7 @@ export default function SubscriptionPage() {
               ) : (
                 <>
                   $0.00
-                  <span className="text-xs text-zinc-400 font-normal"> / trial period</span>
+                  <span className="text-xs text-zinc-400 font-normal"> / inactive</span>
                 </>
               )}
             </div>
@@ -389,8 +387,8 @@ export default function SubscriptionPage() {
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-violet-500" />
-                  <span>Free Trial (No Card Required)</span>
+                  <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>No Active Subscription</span>
                 </>
               )}
             </div>
@@ -399,7 +397,7 @@ export default function SubscriptionPage() {
           {/* Renewal Date */}
           <div className="space-y-1">
             <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
-              {isLifetime ? 'License Validity' : isPaid ? 'Next Billing Date' : 'Trial Status'}
+              {isLifetime ? 'License Validity' : isPaid ? 'Next Billing Date' : 'Subscription Status'}
             </span>
             <div className="text-base font-bold text-zinc-900 dark:text-white tracking-tight flex items-center gap-1.5">
               <Clock className="w-4 h-4 text-violet-500" />
@@ -414,9 +412,7 @@ export default function SubscriptionPage() {
                         year: 'numeric',
                       })
                     : '30 Days From Activation')
-                  : subData?.isTrialExpired
-                  ? 'Trial Period Expired'
-                  : `${subData?.trialDaysLeft ?? 7} Days Remaining`}
+                  : 'Activation Required'}
               </span>
             </div>
             <p className="text-[11px] text-zinc-500">
@@ -424,7 +420,7 @@ export default function SubscriptionPage() {
                 ? 'Never expires — zero recurring fees'
                 : isPaid
                 ? 'Automatic renewal from sovereign wallet'
-                : 'Upgrade below to unlock unlimited links & cloaking'}
+                : 'Select a plan below to unlock Smart Links & cloaking'}
             </p>
           </div>
 
@@ -432,7 +428,7 @@ export default function SubscriptionPage() {
           <div className="space-y-2">
             <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">Plan Quota Usage</span>
             {(() => {
-              const fallbackMax = currentTier === 'LIFETIME' ? 33 : currentTier === 'ENTERPRISE' ? 11 : currentTier === 'PRO' ? 3 : 1;
+              const fallbackMax = currentTier === 'LIFETIME' ? 33 : currentTier === 'ENTERPRISE' ? 11 : currentTier === 'PRO' ? 3 : currentTier === 'STARTER' ? 1 : 0;
               return [
                 {
                   label: 'Smart Links',
@@ -487,10 +483,6 @@ export default function SubscriptionPage() {
       {/* 4-Tier Pricing Plan Matrix */}
       <div>
         <div className="text-center max-w-2xl mx-auto mb-8 space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold mb-1">
-            <Sparkles className="w-3.5 h-3.5" />
-            7-Day Free Trial: 1 Link · 1 Form · 1 Website · 1 Creative Cloaking Free
-          </div>
           <h2 className="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">
             Choose Your Edge Routing, Forms, Websites &amp; Creative Cloaking Tier
           </h2>
@@ -534,17 +526,9 @@ export default function SubscriptionPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
                   Ideal for solo campaign arbitrage with 1 complete funnel stack.
                 </p>
-              </div>
-
-              {/* Quota highlight */}
-              <div className="p-2.5 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-4">
-                <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 shrink-0" />
-                  1 Link · 1 Form · 1 Website · 1 Creative
-                </span>
               </div>
 
               {/* Features */}
@@ -632,17 +616,9 @@ export default function SubscriptionPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
                   Engineered for performance buyers running multi-ad network funnels.
                 </p>
-              </div>
-
-              {/* Quota highlight */}
-              <div className="p-2.5 rounded-2xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200/50 dark:border-violet-800/40 mb-4">
-                <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 shrink-0" />
-                  3 Links · 3 Forms · 3 Websites · 3 Creative
-                </span>
               </div>
 
               {/* Features */}
@@ -727,17 +703,9 @@ export default function SubscriptionPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
                   Full agency allocation with 11 funnels, Tor RAM sets &amp; team RBAC.
                 </p>
-              </div>
-
-              {/* Quota highlight */}
-              <div className="p-2.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/50 dark:border-purple-800/40 mb-4">
-                <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  11 Links · 11 Forms · 11 Websites · 11 Creative
-                </span>
               </div>
 
               {/* Features */}
@@ -826,17 +794,9 @@ export default function SubscriptionPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
                   Pay once, own 33 slots across all modules permanently with zero renewals.
                 </p>
-              </div>
-
-              {/* Quota highlight */}
-              <div className="p-2.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/40 mb-4">
-                <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  33 Links · 33 Forms · 33 Websites · 33 Creative
-                </span>
               </div>
 
               {/* Features */}

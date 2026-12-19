@@ -204,7 +204,9 @@ export function OfferingBottomSheetForm({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          formSlug: activeOffering.vanityFormSlug || undefined,
+          formSlug:
+            activeOffering.vanityFormSlug ||
+            (offeringType === 'course' ? 'ecmxay55mh' : 'dashw592sn'),
           offeringType,
           selectedOffering: activeOffering.slug,
           offeringTitle: activeOffering.title,
@@ -251,7 +253,8 @@ export function OfferingBottomSheetForm({
 
       setSubmittedResult({
         submissionId: json.data?.submissionId || eventId.slice(0, 12),
-        formSlug: json.data?.formSlug || (offeringType === 'course' ? '180-courses-inquiry' : '180-services-inquiry'),
+        formSlug:
+          json.data?.formSlug || (offeringType === 'course' ? 'ecmxay55mh' : 'dashw592sn'),
         message:
           json.data?.message ||
           'Thank you! Your inquiry is logged in our team queue. Expect a reply via WhatsApp or Email shortly.',

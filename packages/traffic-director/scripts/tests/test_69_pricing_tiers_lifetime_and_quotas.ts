@@ -21,30 +21,16 @@ async function run() {
   const origImageFrameCount = dbAny.imageFrame?.count;
 
   const userId = 'user_pricing_69';
-  let activeSub: any = {
-    id: 'sub_69',
-    userId,
-    planTier: 'FREE',
-    maxLinks: 1,
-    status: 'TRIALING',
-    amountCharged: 0,
-    currency: 'INR',
-    trialStartedAt: new Date(),
-    trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    currentPeriodStart: new Date(),
-    currentPeriodEnd: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    nextBillingDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    autoRenew: false,
-  };
+  let activeSub: any = null;
 
   let counts = { links: 0, forms: 0, websites: 0, imageFrames: 0 };
 
   try {
-    // 1. Validate canonical default plans (USD base + exact 1 / 3 / 11 / 33 across all 4 modules)
-    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxLinks, 1);
-    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxForms, 1);
-    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxWebsites, 1);
-    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxImageFrames, 1);
+    // 1. Validate canonical default plans (no free trial; exact 1 / 3 / 11 / 33 across all 4 modules)
+    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxLinks, 0);
+    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxForms, 0);
+    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxWebsites, 0);
+    assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.FREE.maxImageFrames, 0);
 
     assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.STARTER.price, 24);
     assert.strictEqual(DEFAULT_TRAFFIC_DIRECTOR_PLANS.STARTER.maxLinks, 1);
@@ -78,8 +64,12 @@ async function run() {
     dbAny.user.findUnique = async () => ({ id: userId, country: 'IN' });
     if (dbAny.trafficDirectorSubscription) {
       dbAny.trafficDirectorSubscription.findUnique = async () => activeSub;
+      dbAny.trafficDirectorSubscription.create = async ({ data }: any) => {
+        activeSub = { id: 'sub_69', ...data };
+        return activeSub;
+      };
       dbAny.trafficDirectorSubscription.upsert = async ({ update, create }: any) => {
-        activeSub = { ...activeSub, ...(update || create) };
+        activeSub = { ...(activeSub || { id: 'sub_69' }), ...(update || create) };
         return activeSub;
       };
     }
@@ -88,8 +78,16 @@ async function run() {
     if (dbAny.website) dbAny.website.count = async () => counts.websites;
     if (dbAny.imageFrame) dbAny.imageFrame.count = async () => counts.imageFrames;
 
-    // 2. Verify INR localization on availablePlans (~₹2052, ~₹2993, ~₹10175, ~₹102515)
+    // 2. Verify new unpaid account has no 7-day trial and cannot create resources before activating a paid plan
     const statusRes = await TrafficDirectorBillingService.getSubscriptionStatus(userId);
+    assert.strictEqual(statusRes.subscription.isTrialing, false);
+    assert.strictEqual(statusRes.subscription.isSubscriptionActive, false);
+    assert.strictEqual(statusRes.subscription.maxLinks, 0);
+    await assert.rejects(
+      () => TrafficDirectorBillingService.assertCanCreateLink(userId),
+      /SUBSCRIPTION_REQUIRED/i
+    );
+
     const byTier = Object.fromEntries(statusRes.availablePlans.map((p: any) => [p.tier, p]));
     assert.strictEqual(byTier.STARTER.currency, 'INR');
     assert.strictEqual(byTier.STARTER.basePriceUsd, 24);
@@ -99,13 +97,25 @@ async function run() {
     assert.strictEqual(byTier.LIFETIME.price, Math.round(1199 * 85.5));
     assert.strictEqual(byTier.LIFETIME.interval, 'lifetime');
 
-    // 3. Verify 4-module quota enforcement (Creative Cloaking gatekeeper included!)
+    // 3. Activate STARTER ($24/mo -> 1/1/1/1) & verify 4-module quota enforcement
+    await TrafficDirectorBillingService.handleWebhookEvent({
+      event: 'payment.captured',
+      data: {
+        sessionId: 'sess_starter_69',
+        planCode: 'traffic-starter',
+        amount: Math.round(24 * 85.5),
+        currency: 'INR',
+        metadata: { userId, planTier: 'STARTER' },
+      },
+    });
+    TrafficDirectorBillingService.invalidateSubscriptionCache(userId);
+
     counts.imageFrames = 0;
     await TrafficDirectorBillingService.assertCanCreateImageFrame(userId);
     counts.imageFrames = 1;
     await assert.rejects(
       () => TrafficDirectorBillingService.assertCanCreateImageFrame(userId),
-      /SUBSCRIPTION_REQUIRED.*Creative Cloaking limit reached|1 Creative Cloaking frame/i
+      /SUBSCRIPTION_REQUIRED.*Creative Cloaking limit reached/i
     );
 
     // 4. Verify LIFETIME webhook activation grants 33 of all 4 modules, advanced analytics, and zero recurring billing

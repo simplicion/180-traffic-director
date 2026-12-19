@@ -85,14 +85,14 @@ export function useSubscription() {
   }, [fetchStatus]);
 
   const planTier = subscription?.planTier || 'FREE';
-  const status = subscription?.status || 'TRIALING';
-  const isTrialing = Boolean(subscription?.isTrialing);
+  const status = subscription?.status || 'INACTIVE';
+  const isTrialing = false;
   const isTrialExpired = Boolean(subscription?.isTrialExpired);
   const isSubscriptionActive = Boolean(subscription?.isSubscriptionActive);
-  const canCreateMoreLinks = subscription !== null 
-    ? Boolean(subscription?.canCreateMoreLinks) 
-    : true; // Graceful optimistic default for new/loading accounts
-  const maxLimit = subscription?.maxLinks ?? 1;
+  const canCreateMoreLinks = subscription !== null
+    ? Boolean(subscription?.canCreateMoreLinks)
+    : false;
+  const maxLimit = subscription?.maxLinks ?? 0;
   const maxForms = subscription?.maxForms ?? maxLimit;
   const maxWebsites = subscription?.maxWebsites ?? maxLimit;
   const maxImageFrames = subscription?.maxImageFrames ?? maxLimit;
@@ -115,7 +115,7 @@ export function useSubscription() {
     subscription,
     currentSubscription: subscription,
     planTier,
-    planName: subscription?.planName || '7-Day Free Trial',
+    planName: subscription?.planName || 'No Active Plan',
     status,
     isSubscriptionActive,
     isTrialing,

@@ -1407,15 +1407,18 @@ export class FormsService {
     if (lowerKey.includes('phone') || lowerKey.includes('mobile') || lowerKey.includes('tel') || lowerKey.includes('whatsapp') || /^(\+?\d{1,4}[-.\s]?)?\(?\d{2,4}\)?[-.\s]?\d{3,4}[-.\s]?\d{3,4}$/.test(strVal)) {
       return 'PHONE';
     }
+    const isNumericLiteral = strVal !== '' && /^[-+]?\d+(\.\d+)?$/.test(strVal);
     if (
       typeof value === 'number' ||
-      lowerKey.includes('budget') ||
-      lowerKey.includes('price') ||
-      lowerKey.includes('amount') ||
-      lowerKey.includes('cost') ||
-      lowerKey.includes('quantity') ||
-      lowerKey.includes('deal_value') ||
-      lowerKey.includes('dealvalue')
+      (isNumericLiteral && (
+        lowerKey.includes('budget') ||
+        lowerKey.includes('price') ||
+        lowerKey.includes('amount') ||
+        lowerKey.includes('cost') ||
+        lowerKey.includes('quantity') ||
+        lowerKey.includes('deal_value') ||
+        lowerKey.includes('dealvalue')
+      ))
     ) {
       return 'NUMBER';
     }
@@ -1784,8 +1787,8 @@ export class FormsService {
     const requestedSlug = trimStr(rawPayload.formSlug, 64);
     const defaultSlug =
       offeringType === 'course'
-        ? process.env.PUBLIC_COURSE_INQUIRY_FORM_SLUG || '180-courses-inquiry'
-        : process.env.PUBLIC_SERVICE_INQUIRY_FORM_SLUG || '180-services-inquiry';
+        ? process.env.PUBLIC_COURSE_INQUIRY_FORM_SLUG || 'ecmxay55mh'
+        : process.env.PUBLIC_SERVICE_INQUIRY_FORM_SLUG || 'dashw592sn';
     const targetFormSlug =
       requestedSlug && /^[a-z0-9][a-z0-9-_]{2,63}$/.test(requestedSlug)
         ? requestedSlug
@@ -1828,8 +1831,8 @@ export class FormsService {
   }
 
   /**
-   * Routes public Services/Courses bottom-sheet inquiries into a canonical 180 Forms
-   * vanity endpoint (`180-services-inquiry` / `180-courses-inquiry` or custom `formSlug`).
+   * Routes public Services/Courses bottom-sheet inquiries into the configured 180 Forms
+   * endpoints (`dashw592sn` for Services / `ecmxay55mh` for Courses, or custom `formSlug`).
    */
   static async submitPublicVanityInquiry(
     rawPayload: Record<string, any>,

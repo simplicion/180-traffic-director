@@ -7,8 +7,7 @@ let passed = 0;
 
 function check(cond: unknown, label: string, detail?: string) {
   if (!cond) {
-    console.error(`❌ FAIL: ${label}${detail ? ` — ${detail}` : ''}`);
-    process.exit(1);
+    throw new Error(`${label}${detail ? ` — ${detail}` : ''}`);
   }
   passed++;
   console.log(`✅ PASS [${passed}]: ${label}${detail ? ` (${detail})` : ''}`);
@@ -39,8 +38,8 @@ async function run() {
 
   check(!serviceValidated.honeypotTriggered, 'Valid service inquiry does not trigger honeypot');
   check(
-    serviceValidated.targetFormSlug === (process.env.PUBLIC_SERVICE_INQUIRY_FORM_SLUG || '180-services-inquiry'),
-    'Default service inquiry routes to canonical 180-services-inquiry vanity slug',
+    serviceValidated.targetFormSlug === (process.env.PUBLIC_SERVICE_INQUIRY_FORM_SLUG || 'dashw592sn'),
+    'Default service inquiry routes to canonical dashw592sn service form slug',
     serviceValidated.targetFormSlug
   );
   check(serviceValidated.normalizedPayload.email === 'aarav@brandscale.in', 'Email is trimmed and lowercased');
@@ -72,8 +71,8 @@ async function run() {
     formSlug: '../bad/slug!!',
   });
   check(
-    invalidSlugFallback.targetFormSlug === (process.env.PUBLIC_COURSE_INQUIRY_FORM_SLUG || '180-courses-inquiry'),
-    'Malformed custom formSlug safely falls back to canonical course vanity slug',
+    invalidSlugFallback.targetFormSlug === (process.env.PUBLIC_COURSE_INQUIRY_FORM_SLUG || 'ecmxay55mh'),
+    'Malformed custom formSlug safely falls back to canonical course form slug (ecmxay55mh)',
     invalidSlugFallback.targetFormSlug
   );
 
@@ -162,7 +161,7 @@ async function run() {
     });
     const svcJson: any = await svcRes.json();
     check(svcRes.status === 201 && svcJson.success === true, 'POST /api/public/forms/inquiry returns 201 for valid service inquiry');
-    check(svcJson.data?.formSlug === '180-services-inquiry', 'Response returns canonical service formSlug');
+    check(svcJson.data?.formSlug === 'dashw592sn', 'Response returns canonical service formSlug (dashw592sn)');
     check(svcJson.data?.eventId === 'evt_custom_70_service', 'Event ID propagated for CAPI dedup');
     check(capturedCalls.length === 1 && capturedCalls[0].payload.source_page === '/services/compliant-high-scrutiny-advertising', 'Source page captured in ingested payload');
 
@@ -183,7 +182,11 @@ async function run() {
       }),
     });
     const courseJson: any = await courseRes.json();
-    check(courseRes.status === 201 && courseJson.data?.formSlug === '180-courses-inquiry', 'POST /api/public/inquiry alias routes course inquiry to 180-courses-inquiry');
+    check(
+      courseRes.status === 201 && courseJson.data?.formSlug === 'ecmxay55mh',
+      'POST /api/public/inquiry alias routes course inquiry to ecmxay55mh',
+      `status=${courseRes.status} slug=${courseJson.data?.formSlug}`
+    );
 
     // 2c. Honeypot trap returns 201 quarantined without calling ingest
     const trapRes = await fetch(`${baseUrl}/api/public/forms/inquiry`, {

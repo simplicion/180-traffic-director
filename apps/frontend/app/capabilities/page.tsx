@@ -153,7 +153,7 @@ export default function CapabilitiesPage() {
                 disabled={isOpeningIdentity}
                 className="btn-primary"
               >
-                <span>Start Protecting Ads Free</span>
+                <span>Get Started</span>
                 <ArrowRight className="ml-2 w-4 h-4" />
               </button>
             )}
@@ -250,13 +250,13 @@ export default function CapabilitiesPage() {
         <section className="pb-20 px-4 sm:px-6 max-w-5xl mx-auto">
           <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-8 sm:p-12 text-center">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-primary-400 mb-3">
-              7-Day Free Trial Included
+              Production Edge Infrastructure
             </p>
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-zinc-950 dark:text-white mb-4">
               Deploy Your First Protected Link in Minutes
             </h2>
             <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-xl mx-auto mb-7">
-              Start with 1 Smart Link free for 7 days, or scale to Starter, Pro, and Enterprise quotas anytime.
+              Activate Starter, Pro, Enterprise, or Lifetime Sovereign plans and scale across all modules anytime.
             </p>
             {isAuthenticated ? (
               <Link href="/traffic-director/links" className="btn-primary">
@@ -270,7 +270,7 @@ export default function CapabilitiesPage() {
                 disabled={isOpeningIdentity}
                 className="btn-primary"
               >
-                <span>Start Protecting Ads Free</span>
+                <span>Get Started</span>
                 <ArrowRight className="ml-2 w-4 h-4" />
               </button>
             )}

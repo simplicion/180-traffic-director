@@ -182,7 +182,7 @@ export default function FormsListPage() {
 
   const openCreateFormWithGuard = (mode: 'FORM' | 'CAPTURE') => {
     if (isTrialExpired) {
-      toast.error('Your 7-day free trial has expired. Upgrade your subscription to create new forms.');
+      toast.error('An active subscription is required to create new forms.');
       router.push('/traffic-director/subscription');
       return;
     }

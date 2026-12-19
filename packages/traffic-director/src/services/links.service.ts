@@ -942,7 +942,7 @@ export class TrafficLinksService {
         if (targetUserId) {
           const billingStatus = await TrafficDirectorBillingService.getSubscriptionStatus(targetUserId);
           if (!billingStatus?.subscription?.isSubscriptionActive || !billingStatus?.subscription?.cloakingEnabled) {
-            throw new Error('Active subscription or 7-day free trial required to activate Smart Link cloaking.');
+            throw new Error('An active subscription is required to activate Smart Link cloaking.');
           }
         }
       }

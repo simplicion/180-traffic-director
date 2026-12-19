@@ -136,51 +136,6 @@ jobs:
           npx -y wrangler pages deploy apps/frontend/out --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main --commit-dirty=true
 
   # ====================================================
-  # Phase 3B: Deploy Operations Admin Portal to Cloudflare Pages
-  # ====================================================
-  deploy-admin-cloudflare:
-    name: Build & Deploy Admin Portal to Cloudflare Pages
-    needs: [build-and-test]
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: 9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Build Admin Next.js Static Export
-        env:
-          NEXT_PUBLIC_API_URL: ${{ vars.PUBLIC_EDGE_URL }}
-          NEXT_PUBLIC_SITE_URL: "https://admin.180trafficdirector.pro"
-          CF_PAGES: "true"
-          NEXT_EXPORT: "true"
-        run: pnpm --filter traffic-director-admin build
-
-      - name: Deploy Admin Portal to Cloudflare Pages
-        env:
-          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
-          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          ADMIN_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_ADMIN_PROJECT }}
-        run: |
-          PROJECT_NAME="${ADMIN_PAGES_PROJECT:-180-traffic-director-admin}"
-          npx -y wrangler pages project create "$PROJECT_NAME" --production-branch=main || true
-          npx -y wrangler pages deploy apps/admin/out --project-name="$PROJECT_NAME" --branch=main --commit-dirty=true
-
-  # ====================================================
   # Phase 4: Deploy Edge Backend to Render
   # ====================================================
   deploy-backend-render:
@@ -206,12 +161,6 @@ jobs:
           AVAILABLE_EDGE_DOMAINS: ${{ vars.AVAILABLE_EDGE_DOMAINS }}
           CORE_BACKEND_URL: ${{ vars.CORE_BACKEND_URL }}
           AUTH_SERVER_URL: ${{ vars.AUTH_SERVER_URL }}
-          ADMIN_EMAIL: ${{ vars.ADMIN_SEED_EMAIL }}
-          ADMIN_SEED_EMAIL: ${{ vars.ADMIN_SEED_EMAIL }}
-          ADMIN_SEED_PASSWORD: ${{ secrets.ADMIN_SEED_PASSWORD }}
-          ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
-          ADMIN_JWT_SECRET: ${{ secrets.ADMIN_JWT_SECRET }}
-          ADMIN_PORTAL_URL: "https://admin.180trafficdirector.pro"
           OPS_ALERT_WEBHOOK_URL: ${{ secrets.OPS_ALERT_WEBHOOK_URL }}
         run: |
           node << 'EOF'
@@ -247,12 +196,6 @@ jobs:
             { key: 'CORE_BACKEND_URL', value: process.env.CORE_BACKEND_URL },
             { key: 'ONE_EIGHTY_PAY_CORE_URL', value: process.env.CORE_BACKEND_URL },
             { key: 'AUTH_SERVER_URL', value: process.env.AUTH_SERVER_URL },
-            { key: 'ADMIN_EMAIL', value: process.env.ADMIN_EMAIL },
-            { key: 'ADMIN_SEED_EMAIL', value: process.env.ADMIN_SEED_EMAIL },
-            { key: 'ADMIN_SEED_PASSWORD', value: process.env.ADMIN_SEED_PASSWORD },
-            { key: 'ADMIN_PASSWORD_HASH', value: process.env.ADMIN_PASSWORD_HASH },
-            { key: 'ADMIN_JWT_SECRET', value: process.env.ADMIN_JWT_SECRET },
-            { key: 'ADMIN_PORTAL_URL', value: process.env.ADMIN_PORTAL_URL },
             { key: 'OPS_ALERT_WEBHOOK_URL', value: process.env.OPS_ALERT_WEBHOOK_URL },
           ].filter((e) => e.value !== undefined && e.value !== '');
 
@@ -322,7 +265,7 @@ jobs:
   # ====================================================
   sync-cloudflare-dns:
     name: Synchronize Cloudflare DNS to Render Backend
-    needs: [deploy-backend-render, deploy-admin-cloudflare]
+    needs: [deploy-backend-render]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -411,137 +354,38 @@ jobs:
               console.log(`Created ${fullRecordName} -> ${renderHost}: success=${createRes?.success}`);
             }
 
-            // Bind admin.180trafficdirector.pro to Cloudflare Pages & upsert CNAME (overrides *.180trafficdirector.pro wildcard)
-            const adminHost = `admin.${rootDomain}`;
-            const adminPagesTarget = `${adminProject}.pages.dev`;
-
-            if (accountId) {
-              const pagesDomainRes = await cfRequest(
-                `/accounts/${accountId}/pages/projects/${adminProject}/domains`,
-                'POST',
-                { name: adminHost }
-              );
-              console.log(
-                `Pages custom domain bind ${adminHost} -> ${adminProject}: success=${pagesDomainRes?.success}`,
-                pagesDomainRes?.errors?.length ? JSON.stringify(pagesDomainRes.errors) : ''
-              );
-
-              const pagesDomainInfo = await cfRequest(
-                `/accounts/${accountId}/pages/projects/${adminProject}/domains/${adminHost}`
-              );
-              const pd = pagesDomainInfo?.result || {};
-              console.log('Pages domain status:', JSON.stringify({
-                name: pd.name,
-                status: pd.status,
-                verification_data: pd.verification_data,
-                validation_data: pd.validation_data,
-                certificate_authority: pd.certificate_authority,
-              }));
-
-              // Trigger validation retry if still pending
-              if (pd.status && pd.status !== 'active') {
-                const retryRes = await cfRequest(
-                  `/accounts/${accountId}/pages/projects/${adminProject}/domains/${adminHost}`,
-                  'PATCH',
-                  {}
-                );
-                console.log('Pages domain PATCH validation retry:', JSON.stringify({
-                  success: retryRes?.success,
-                  status: retryRes?.result?.status,
-                  validation_data: retryRes?.result?.validation_data,
-                  errors: retryRes?.errors,
-                }));
-              }
-
-              // If TXT validation record is required by Cloudflare Pages, upsert it automatically
-              const txtName = pd.validation_data?.txt_name || pd.verification_data?.txt_name;
-              const txtVal = pd.validation_data?.txt_value || pd.verification_data?.txt_value;
-              if (txtName && txtVal) {
-                const existingTxt = await cfRequest(`/zones/${zoneId}/dns_records?type=TXT&name=${encodeURIComponent(txtName)}`);
-                const firstTxt = (existingTxt.result || [])[0];
-                const txtPayload = { type: 'TXT', name: txtName, content: txtVal, ttl: 1 };
-                if (firstTxt) {
-                  await cfRequest(`/zones/${zoneId}/dns_records/${firstTxt.id}`, 'PUT', txtPayload);
-                } else {
-                  await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', txtPayload);
-                }
-                console.log(`Upserted validation TXT record for ${txtName}`);
-              }
-            }
-
-            const adminDnsRes = await cfRequest(`/zones/${zoneId}/dns_records?name=${adminHost}`);
-            const allAdminRecords = adminDnsRes.result || [];
-            console.log(`All DNS records for ${adminHost}:`, JSON.stringify(allAdminRecords.map(r => ({
-              id: r.id,
-              type: r.type,
-              name: r.name,
-              content: r.content,
-              proxied: r.proxied,
-            }))));
-
-            const adminPayload = {
-              type: 'CNAME',
-              name: adminHost,
-              content: adminPagesTarget,
-              proxied: true,
-              ttl: 1
-            };
-
-            let keptPrimaryCname = false;
-            for (const rec of allAdminRecords) {
-              if (!keptPrimaryCname && rec.type === 'CNAME') {
-                keptPrimaryCname = true;
-                if (rec.content === adminPagesTarget && rec.proxied === true) {
-                  console.log(`${adminHost} already points to ${adminPagesTarget} (proxied).`);
-                } else {
-                  const updAdmin = await cfRequest(`/zones/${zoneId}/dns_records/${rec.id}`, 'PUT', adminPayload);
-                  console.log(`Updated ${adminHost} -> ${adminPagesTarget}: success=${updAdmin?.success}`);
-                }
-              } else if (rec.type === 'A' || rec.type === 'AAAA' || rec.type === 'CNAME') {
-                const delRes = await cfRequest(`/zones/${zoneId}/dns_records/${rec.id}`, 'DELETE');
-                console.log(`Deleted conflicting ${rec.type} record (${rec.content}) for ${adminHost}: success=${delRes?.success}`);
-              }
-            }
-
-            if (!keptPrimaryCname) {
-              const crtAdmin = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', adminPayload);
-              console.log(`Created ${adminHost} -> ${adminPagesTarget}: success=${crtAdmin?.success}`);
-            }
-
-            // Bypass wildcard *.180trafficdirector.pro/* worker (traffic-director-edge-proxy) for admin.180trafficdirector.pro/*
-            // so Cloudflare Pages serves apps/admin directly instead of proxying to Render.
-            const adminRoutePattern = `${adminHost}/*`;
+            // Idempotently remove retired admin.180trafficdirector.pro & 180-traffic-director-admin resources from Cloudflare
+            const retiredAdminHost = `admin.${rootDomain}`;
             const workerRoutes = await cfRequest(`/zones/${zoneId}/workers/routes`);
-            const routesList = workerRoutes.result || [];
-            const existingAdminRoute = routesList.find(r => r.pattern === adminRoutePattern);
-
-            if (existingAdminRoute) {
-              if (existingAdminRoute.script !== null) {
-                const updRoute = await cfRequest(`/zones/${zoneId}/workers/routes/${existingAdminRoute.id}`, 'PUT', {
-                  pattern: adminRoutePattern,
-                  script: null,
-                });
-                console.log(`Updated worker bypass route ${adminRoutePattern}: success=${updRoute?.success}`);
-              } else {
-                console.log(`Worker bypass route ${adminRoutePattern} already disabled (script=null).`);
+            for (const route of (workerRoutes.result || [])) {
+              if (route.pattern === `${retiredAdminHost}/*`) {
+                const delRoute = await cfRequest(`/zones/${zoneId}/workers/routes/${route.id}`, 'DELETE');
+                console.log(`Deleted Cloudflare worker route ${route.pattern}: success=${delRoute?.success}`);
               }
-            } else {
-              let crtRoute = await cfRequest(`/zones/${zoneId}/workers/routes`, 'POST', {
-                pattern: adminRoutePattern,
-                script: null,
-              });
-              if (!crtRoute?.success) {
-                crtRoute = await cfRequest(`/zones/${zoneId}/workers/routes`, 'POST', {
-                  pattern: adminRoutePattern,
-                });
-              }
-              console.log(`Created worker bypass route ${adminRoutePattern}: success=${crtRoute?.success}`, crtRoute?.errors?.length ? JSON.stringify(crtRoute.errors) : '');
             }
 
-            const refreshedRoutes = await cfRequest(`/zones/${zoneId}/workers/routes`);
-            console.log(`Worker routes:`, JSON.stringify((refreshedRoutes.result || []).map(r => ({
-              id: r.id, pattern: r.pattern, script: r.script
-            }))));
+            for (const hostToDelete of [retiredAdminHost, `_cf-custom-hostname.${retiredAdminHost}`]) {
+              const recs = await cfRequest(`/zones/${zoneId}/dns_records?name=${encodeURIComponent(hostToDelete)}`);
+              for (const rec of (recs.result || [])) {
+                const delRec = await cfRequest(`/zones/${zoneId}/dns_records/${rec.id}`, 'DELETE');
+                console.log(`Deleted Cloudflare DNS ${rec.type} ${rec.name}: success=${delRec?.success}`);
+              }
+            }
+
+            if (accountId && adminProject) {
+              const delDomain = await cfRequest(
+                `/accounts/${accountId}/pages/projects/${adminProject}/domains/${retiredAdminHost}`,
+                'DELETE'
+              );
+              if (delDomain?.success) {
+                console.log(`Removed custom domain ${retiredAdminHost} from Pages project ${adminProject}`);
+              }
+              const delProj = await cfRequest(
+                `/accounts/${accountId}/pages/projects/${adminProject}`,
+                'DELETE'
+              );
+              console.log(`Delete Cloudflare Pages project ${adminProject}: success=${delProj?.success}`);
+            }
           }
 
           main().catch(err => {

@@ -6,12 +6,12 @@ export default function RefundPolicyPage() {
     <DocumentPageLayout
       category="Compliance"
       title="Billing, Subscriptions & Refund Policy"
-      subtitle="Clear terms for 7-day free trials, monthly plan upgrades, cancellations, and refund eligibility via 180 Pay."
+      subtitle="Clear terms for paid plans, monthly upgrades, lifetime licenses, cancellations, and refund eligibility via 180 Pay."
       sections={[
         {
-          heading: '1. 7-Day Free Trial',
+          heading: '1. Account Activation & Plans',
           body: [
-            'Every new account starts with a 7-day free trial including 1 Smart Link, 1 Form, and 1 Website so you can test edge routing, reverse proxying, and pixel tracking before upgrading.',
+            'Paid subscription plans—Starter Edge, Pro Armor, Enterprise Sovereign, and Lifetime Sovereign—unlock Smart Links, 180 Forms, Websites, Creative Cloaking, reverse proxying, and pixel CAPI dispatching immediately upon checkout completion.',
           ],
         },
         {

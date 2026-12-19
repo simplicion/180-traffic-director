@@ -84,21 +84,16 @@ export function resolveCurrencySymbol(currencyCode: string): string {
 export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDefinition> = {
   FREE: {
     tier: 'FREE',
-    name: '7-Day Free Trial',
+    name: 'No Active Plan',
     price: 0,
     currency: 'USD',
-    interval: '7_days',
-    maxLinks: 1,
-    maxForms: 1,
-    maxWebsites: 1,
-    maxImageFrames: 1,
+    interval: 'none',
+    maxLinks: 0,
+    maxForms: 0,
+    maxWebsites: 0,
+    maxImageFrames: 0,
     features: [
-      '7-Day Full Platform Trial (All Apps Included)',
-      '1 Active Smart Link',
-      '1 180 Form & Headless Capture Endpoint',
-      '1 Marketing Website (Website Builder)',
-      '1 Creative Cloaking Image Frame',
-      'Zero-Latency Anycast Routing & Basic Shields',
+      'Select Starter, Pro, Enterprise, or Lifetime to activate quotas',
     ],
   },
   STARTER: {
@@ -274,7 +269,7 @@ export class TrafficDirectorBillingService {
   }
 
   /**
-   * Fast edge check if user has an active subscription or unexpired 7-day free trial.
+   * Fast edge check if user has an active paid subscription.
    * Cached for 30 seconds for high throughput, invalidated on billing webhooks.
    */
   static async isUserSubscriptionActive(userId: string): Promise<boolean> {
@@ -349,18 +344,18 @@ export class TrafficDirectorBillingService {
          RETURNING *`,
         data.userId,
         data.planTier || 'FREE',
-        data.maxLinks !== undefined ? data.maxLinks : 2,
-        data.status || 'TRIALING',
+        data.maxLinks !== undefined ? data.maxLinks : 0,
+        data.status || 'INACTIVE',
         data.oneEightySubId || null,
         data.amountCharged || 0,
         data.currency || 'USD',
         data.couponApplied || null,
         data.discountAmount || 0,
-        data.trialStartedAt || new Date(),
-        data.trialEndsAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        data.trialStartedAt || null,
+        data.trialEndsAt || null,
         data.currentPeriodStart || new Date(),
-        data.currentPeriodEnd || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        data.nextBillingDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        data.currentPeriodEnd || null,
+        data.nextBillingDate || null,
         data.autoRenew !== undefined ? data.autoRenew : false
       );
       return rows?.[0] || null;
@@ -505,21 +500,20 @@ export class TrafficDirectorBillingService {
     let sub = await this.getSubscriptionRecord(userId);
 
     if (!sub) {
-      // Auto-provision 7-Day Free Trial for first-time login
+      // No free trial: new accounts start INACTIVE until a paid plan is activated
       const now = new Date();
-      const trialEndsAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
       sub = await this.createSubscriptionRecord({
         userId,
         planTier: 'FREE',
-        maxLinks: 1,
-        status: 'TRIALING',
+        maxLinks: 0,
+        status: 'INACTIVE',
         amountCharged: 0,
         currency: 'USD',
-        trialStartedAt: now,
-        trialEndsAt: trialEndsAt,
+        trialStartedAt: null,
+        trialEndsAt: null,
         currentPeriodStart: now,
-        currentPeriodEnd: trialEndsAt,
-        nextBillingDate: trialEndsAt,
+        currentPeriodEnd: null,
+        nextBillingDate: null,
         autoRenew: false,
       });
 
@@ -527,41 +521,28 @@ export class TrafficDirectorBillingService {
         sub = {
           userId,
           planTier: 'FREE',
-          maxLinks: 1,
-          status: 'TRIALING',
+          maxLinks: 0,
+          status: 'INACTIVE',
           amountCharged: 0,
           currency: 'USD',
-          trialStartedAt: now,
-          trialEndsAt: trialEndsAt,
+          trialStartedAt: null,
+          trialEndsAt: null,
           currentPeriodStart: now,
-          currentPeriodEnd: trialEndsAt,
-          nextBillingDate: trialEndsAt,
+          currentPeriodEnd: null,
+          nextBillingDate: null,
           autoRenew: false,
         };
       }
     }
 
-    // Determine trial validity
-    const now = new Date();
-    let isTrialing = sub.status === 'TRIALING';
-    let isTrialExpired = false;
-    let trialDaysLeft = 0;
+    // Free trial feature removed: only PAID ACTIVE plans grant active status
+    const isTrialing = false;
+    const isTrialExpired = false;
+    const trialDaysLeft = 0;
 
-    if (isTrialing) {
-      const trialEnds = sub.trialEndsAt ? new Date(sub.trialEndsAt) : null;
-      if (trialEnds && trialEnds.getTime() <= now.getTime()) {
-        isTrialExpired = true;
-        isTrialing = false;
-        if (sub.status !== 'EXPIRED') {
-          await this.updateSubscriptionStatusRecord(userId, 'EXPIRED');
-          sub.status = 'EXPIRED';
-        }
-      } else if (trialEnds) {
-        const msLeft = trialEnds.getTime() - now.getTime();
-        trialDaysLeft = Math.max(1, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
-      }
-    } else if (sub.status === 'EXPIRED') {
-      isTrialExpired = true;
+    if (sub.status === 'TRIALING') {
+      await this.updateSubscriptionStatusRecord(userId, 'INACTIVE');
+      sub.status = 'INACTIVE';
     }
 
     // ─── Self-Healing Auto-Sync: Recover active subscriptions from 180 Pay captured sessions ───
@@ -586,8 +567,6 @@ export class TrafficDirectorBillingService {
             String(capturedSession.title || '').toLowerCase().includes('lifetime');
           if (isLifetimeSess || Date.now() - completedTime < thirtyDaysMs) {
             sub = await this.activateSubscriptionFromSessionRecord(userId, capturedSession);
-            isTrialing = false;
-            isTrialExpired = false;
           }
         }
       } catch (healErr) {
@@ -595,7 +574,7 @@ export class TrafficDirectorBillingService {
       }
     }
 
-    const isSubscriptionActive = sub.status === 'ACTIVE' || (sub.status === 'TRIALING' && !isTrialExpired);
+    const isSubscriptionActive = sub.status === 'ACTIVE' && (sub.planTier?.toUpperCase() || 'FREE') !== 'FREE';
 
     const [currentLinksCount, activeLinksCount, currentFormsCount, currentWebsitesCount, currentImageFramesCount] = await Promise.all([
       (db as any).trafficLink.count({ where: { userId } }),
@@ -609,10 +588,10 @@ export class TrafficDirectorBillingService {
     const dynamicPlans = await this.getPlans();
     const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
     const isLifetime = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
-    // Free 7-day trial & Starter accounts get 1 each. Pro gets 3, Enterprise gets 11, Lifetime gets 33.
+    // Starter gets 1, Pro gets 3, Enterprise gets 11, Lifetime gets 33. Unpaid accounts get 0.
     const maxLinks =
       planTier === 'FREE'
-        ? 1
+        ? 0
         : planMeta.maxLinks === -1
         ? -1
         : Math.max(sub.maxLinks !== undefined ? sub.maxLinks : 0, planMeta.maxLinks);
@@ -629,7 +608,7 @@ export class TrafficDirectorBillingService {
     const websitesQuotaUsedPercent = isUnlimited ? 0 : usedPercent(currentWebsitesCount, maxWebsites);
     const imageFramesQuotaUsedPercent = isUnlimited ? 0 : usedPercent(currentImageFramesCount, maxImageFrames);
 
-    // canCreateMore*: active subscription or unexpired 7-day trial AND quota available
+    // canCreateMore*: active paid subscription AND quota available
     const canCreateMoreLinks = isSubscriptionActive && (isUnlimited || currentLinksCount < maxLinks);
     const canCreateMoreForms = isSubscriptionActive && (isUnlimited || currentFormsCount < maxForms);
     const canCreateMoreWebsites = isSubscriptionActive && (isUnlimited || currentWebsitesCount < maxWebsites);
@@ -724,20 +703,11 @@ export class TrafficDirectorBillingService {
       throw new Error('SUBSCRIPTION_REQUIRED: Unable to verify billing account status.');
     }
 
-    if (sub.isTrialExpired) {
-      throw new Error('SUBSCRIPTION_REQUIRED: Your 7-day free trial has expired. Upgrade your subscription in Billing to create new Smart Links and restore live edge routing.');
-    }
-
     if (!sub.isSubscriptionActive) {
       throw new Error('SUBSCRIPTION_REQUIRED: An active subscription is required to create Smart Links. Please select a plan in Billing.');
     }
 
     if (!sub.canCreateMoreLinks) {
-      if (sub.planTier === 'FREE') {
-        throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free accounts can create only 1 Smart Link (${sub.currentLinksCount}/${sub.maxLinks} used). Upgrade to Starter ($24/mo), Pro ($35/mo), Enterprise ($119/mo), or Lifetime ($1,199) to expand your quota.`
-        );
-      }
       throw new Error(
         `SUBSCRIPTION_REQUIRED: Plan link limit reached: Your ${sub.planName || sub.planTier} plan allows a maximum of ${sub.maxLinks} Smart Links (${sub.currentLinksCount}/${sub.maxLinks} used). Please upgrade your subscription in Billing to create more links.`
       );
@@ -745,7 +715,7 @@ export class TrafficDirectorBillingService {
   }
 
   /**
-   * Server-side gatekeeper for 180 Forms creation (mirrors Smart Link tier limits & 7-day free trial).
+   * Server-side gatekeeper for 180 Forms creation.
    */
   static async assertCanCreateForm(userId: string): Promise<void> {
     if (!userId) {
@@ -759,20 +729,11 @@ export class TrafficDirectorBillingService {
       throw new Error('SUBSCRIPTION_REQUIRED: Unable to verify billing account status.');
     }
 
-    if (sub.isTrialExpired) {
-      throw new Error('SUBSCRIPTION_REQUIRED: Your 7-day free trial has expired. Upgrade your plan in Subscription to create new Forms.');
-    }
-
     if (!sub.isSubscriptionActive) {
       throw new Error('SUBSCRIPTION_REQUIRED: An active subscription is required to create Forms. Please select a plan in Subscription.');
     }
 
     if (!sub.canCreateMoreForms) {
-      if (sub.planTier === 'FREE') {
-        throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Form (${sub.currentFormsCount}/${sub.maxForms} used). Upgrade to Pro ($35/mo for 3), Enterprise ($119/mo for 11), or Lifetime ($1,199 for 33) to create more forms.`
-        );
-      }
       throw new Error(
         `SUBSCRIPTION_REQUIRED: Plan form limit reached: Your ${sub.planName || sub.planTier} plan allows a maximum of ${sub.maxForms} Forms (${sub.currentFormsCount}/${sub.maxForms} used). Please upgrade your plan to create more forms.`
       );
@@ -780,7 +741,7 @@ export class TrafficDirectorBillingService {
   }
 
   /**
-   * Server-side gatekeeper for Website Builder creation (mirrors Smart Link tier limits & 7-day free trial).
+   * Server-side gatekeeper for Website Builder creation.
    */
   static async assertCanCreateWebsite(userId: string): Promise<void> {
     if (!userId) {
@@ -794,20 +755,11 @@ export class TrafficDirectorBillingService {
       throw new Error('SUBSCRIPTION_REQUIRED: Unable to verify billing account status.');
     }
 
-    if (sub.isTrialExpired) {
-      throw new Error('SUBSCRIPTION_REQUIRED: Your 7-day free trial has expired. Upgrade your plan in Subscription to create new Websites.');
-    }
-
     if (!sub.isSubscriptionActive) {
       throw new Error('SUBSCRIPTION_REQUIRED: An active subscription is required to create Websites. Please select a plan in Subscription.');
     }
 
     if (!sub.canCreateMoreWebsites) {
-      if (sub.planTier === 'FREE') {
-        throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Website (${sub.currentWebsitesCount}/${sub.maxWebsites} used). Upgrade to Pro ($35/mo for 3), Enterprise ($119/mo for 11), or Lifetime ($1,199 for 33) to create more websites.`
-        );
-      }
       throw new Error(
         `SUBSCRIPTION_REQUIRED: Plan website limit reached: Your ${sub.planName || sub.planTier} plan allows a maximum of ${sub.maxWebsites} Websites (${sub.currentWebsitesCount}/${sub.maxWebsites} used). Please upgrade your plan to create more websites.`
       );
@@ -829,20 +781,11 @@ export class TrafficDirectorBillingService {
       throw new Error('SUBSCRIPTION_REQUIRED: Unable to verify billing account status.');
     }
 
-    if (sub.isTrialExpired) {
-      throw new Error('SUBSCRIPTION_REQUIRED: Your 7-day free trial has expired. Upgrade your plan in Subscription to create new Creative Cloaking frames.');
-    }
-
     if (!sub.isSubscriptionActive) {
       throw new Error('SUBSCRIPTION_REQUIRED: An active subscription is required to create Creative Cloaking frames. Please select a plan in Subscription.');
     }
 
     if (!sub.canCreateMoreImageFrames) {
-      if (sub.planTier === 'FREE') {
-        throw new Error(
-          `SUBSCRIPTION_REQUIRED: Free 7-day trial includes 1 Creative Cloaking frame (${sub.currentImageFramesCount}/${sub.maxImageFrames} used). Upgrade to Pro (3), Enterprise (11), or Lifetime (33) to create more frames.`
-        );
-      }
       throw new Error(
         `SUBSCRIPTION_REQUIRED: Plan Creative Cloaking limit reached: Your ${sub.planName || sub.planTier} plan allows a maximum of ${sub.maxImageFrames} Creative Cloaking frames (${sub.currentImageFramesCount}/${sub.maxImageFrames} used). Please upgrade your plan.`
       );
