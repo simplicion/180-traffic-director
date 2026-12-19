@@ -50,6 +50,7 @@ const routesConfig = {
     '/asset-proxy',
     '/asset-proxy/*',
     '/api/v1/traffic-director/*',
+    '/api/v1/support/*',
     '/api/v1/image-manipulation/*',
     '/i/*',
     '/ws/frames/*',

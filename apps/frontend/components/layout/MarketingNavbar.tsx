@@ -41,9 +41,15 @@ export function MarketingNavbar({
         </Link>
 
         {/* Center: Dedicated Page Navigation */}
-        <nav className="hidden md:flex items-center space-x-6 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+        <nav className="hidden lg:flex items-center space-x-5 text-sm font-medium text-zinc-600 dark:text-zinc-300">
           <Link href="/capabilities" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Capabilities
+          </Link>
+          <Link href="/services" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
+            Services
+          </Link>
+          <Link href="/courses" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
+            Courses
           </Link>
           <Link href="/utm-builder" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             UTM Builder
@@ -100,7 +106,7 @@ export function MarketingNavbar({
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle navigation menu"
-            className="md:hidden p-2 text-zinc-700 dark:text-zinc-300 hover:text-primary-600 dark:hover:text-primary-400 transition cursor-pointer"
+            className="lg:hidden p-2 text-zinc-700 dark:text-zinc-300 hover:text-primary-600 dark:hover:text-primary-400 transition cursor-pointer"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -109,13 +115,27 @@ export function MarketingNavbar({
 
       {/* Mobile Dropdown Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-[#090a0f]/95 backdrop-blur-xl px-4 py-3 space-y-1">
+        <div className="lg:hidden border-t border-zinc-200/80 dark:border-white/10 bg-white/95 dark:bg-[#090a0f]/95 backdrop-blur-xl px-4 py-3 space-y-1">
           <Link
             href="/capabilities"
             onClick={() => setMobileMenuOpen(false)}
             className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
             Capabilities
+          </Link>
+          <Link
+            href="/services"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+          >
+            Services
+          </Link>
+          <Link
+            href="/courses"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+          >
+            Courses
           </Link>
           <Link
             href="/utm-builder"

@@ -65,6 +65,10 @@ const nextConfig = {
         destination: `${backendUrl}/api/v1/traffic-director/:path*`,
       },
       {
+        source: '/api/v1/support/:path*',
+        destination: `${backendUrl}/api/v1/support/:path*`,
+      },
+      {
         source: '/api/v1/image-manipulation/:path*',
         destination: `${backendUrl}/api/v1/image-manipulation/:path*`,
       },

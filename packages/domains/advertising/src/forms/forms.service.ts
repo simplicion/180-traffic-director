@@ -1727,4 +1727,188 @@ export class FormsService {
       data: flattened
     };
   }
+
+  /**
+   * Validates and normalizes a public Services or Courses bottom-sheet inquiry payload.
+   */
+  static validatePublicVanityInquiryPayload(rawPayload: Record<string, any>) {
+    if (!rawPayload || typeof rawPayload !== 'object' || Array.isArray(rawPayload)) {
+      throw new Error('Invalid inquiry payload format');
+    }
+
+    const honeypotKeys = ['_gotcha', '_honey', '_bot_check', 'honey_pot', 'spam_check'];
+    const honeypotTriggered = honeypotKeys.some((k) => {
+      const v = rawPayload[k];
+      return v !== undefined && v !== null && String(v).trim() !== '';
+    });
+
+    const trimStr = (val: unknown, maxLen = 500): string =>
+      typeof val === 'string' ? val.trim().slice(0, maxLen) : '';
+
+    const offeringType: 'service' | 'course' =
+      rawPayload.offeringType === 'course' ? 'course' : 'service';
+
+    const selectedOffering = trimStr(
+      rawPayload.selectedOffering || rawPayload.serviceSlug || rawPayload.courseSlug || rawPayload.slug,
+      160
+    );
+    if (!selectedOffering) {
+      throw new Error('Please select a service or course before submitting.');
+    }
+
+    const fullName = trimStr(rawPayload.fullName || rawPayload.name, 120);
+    if (!honeypotTriggered && fullName.length < 2) {
+      throw new Error('Please enter your full name (minimum 2 characters).');
+    }
+
+    const email = trimStr(rawPayload.email, 180).toLowerCase();
+    const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!honeypotTriggered && !emailPattern.test(email)) {
+      throw new Error('Please enter a valid work or personal email address.');
+    }
+
+    const phone = trimStr(rawPayload.phone || rawPayload.whatsapp, 40);
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (!honeypotTriggered && (phoneDigits.length < 7 || phoneDigits.length > 20)) {
+      throw new Error('Please enter a valid mobile or WhatsApp number.');
+    }
+
+    const agreedToTerms =
+      rawPayload.agreedToTerms === true ||
+      rawPayload.agreedToTerms === 'true' ||
+      rawPayload.agreedToTerms === 'on';
+    if (!honeypotTriggered && !agreedToTerms) {
+      throw new Error('Please accept the Terms & Conditions and Privacy Policy to continue.');
+    }
+
+    const requestedSlug = trimStr(rawPayload.formSlug, 64);
+    const defaultSlug =
+      offeringType === 'course'
+        ? process.env.PUBLIC_COURSE_INQUIRY_FORM_SLUG || '180-courses-inquiry'
+        : process.env.PUBLIC_SERVICE_INQUIRY_FORM_SLUG || '180-services-inquiry';
+    const targetFormSlug =
+      requestedSlug && /^[a-z0-9][a-z0-9-_]{2,63}$/.test(requestedSlug)
+        ? requestedSlug
+        : defaultSlug;
+
+    return {
+      honeypotTriggered,
+      targetFormSlug,
+      offeringType,
+      normalizedPayload: {
+        offering_type: offeringType,
+        selected_offering: selectedOffering,
+        offering_title: trimStr(rawPayload.offeringTitle || rawPayload.serviceTitle, 200) || selectedOffering,
+        offering_category: trimStr(rawPayload.category, 100),
+        price_tier: trimStr(rawPayload.priceTier, 120),
+        source_page: trimStr(rawPayload.sourcePage, 300),
+        full_name: fullName,
+        email,
+        phone,
+        company: trimStr(rawPayload.company, 160),
+        website_url: trimStr(rawPayload.websiteUrl, 300),
+        monthly_budget: trimStr(rawPayload.monthlyBudget, 120),
+        experience_level: trimStr(rawPayload.experienceLevel, 120),
+        target_vertical: trimStr(rawPayload.targetVertical, 120),
+        primary_goal: trimStr(rawPayload.goal, 200),
+        requirements_notes: trimStr(rawPayload.notes, 2000),
+        agreed_to_terms: agreedToTerms,
+        utm_source: trimStr(rawPayload.utmSource, 120),
+        utm_medium: trimStr(rawPayload.utmMedium, 120),
+        utm_campaign: trimStr(rawPayload.utmCampaign, 160),
+        utm_content: trimStr(rawPayload.utmContent, 160),
+        utm_term: trimStr(rawPayload.utmTerm, 160),
+        fbclid: trimStr(rawPayload.fbclid, 250),
+        gclid: trimStr(rawPayload.gclid, 250),
+        ttclid: trimStr(rawPayload.ttclid, 250),
+        _event_id: trimStr(rawPayload.eventId || rawPayload._event_id, 100),
+        _event_source_url: trimStr(rawPayload.eventSourceUrl || rawPayload._event_source_url, 500),
+      },
+    };
+  }
+
+  /**
+   * Routes public Services/Courses bottom-sheet inquiries into a canonical 180 Forms
+   * vanity endpoint (`180-services-inquiry` / `180-courses-inquiry` or custom `formSlug`).
+   */
+  static async submitPublicVanityInquiry(
+    rawPayload: Record<string, any>,
+    meta?: SubmissionMeta
+  ) {
+    const validated = this.validatePublicVanityInquiryPayload(rawPayload);
+
+    if (validated.honeypotTriggered) {
+      return {
+        success: true,
+        quarantined: true,
+        submissionId: `quarantined-${crypto.randomUUID().slice(0, 8)}`,
+        eventId: crypto.randomUUID(),
+        formSlug: validated.targetFormSlug,
+        offeringType: validated.offeringType,
+        selectedOffering: validated.normalizedPayload.selected_offering,
+        pixelEventName: 'Lead',
+        successMessage: 'Your inquiry has been received. Our specialist team will contact you shortly.',
+      };
+    }
+
+    let form = await this.getCachedOrFetchForm(validated.targetFormSlug);
+
+    if (!form) {
+      let ownerId = (process.env.PUBLIC_INQUIRY_OWNER_ID || '').trim();
+      if (!ownerId) {
+        const firstUser = await db.user.findFirst({
+          orderBy: { createdAt: 'asc' },
+          select: { id: true },
+        });
+        ownerId = firstUser?.id || '';
+      }
+
+      if (!ownerId) {
+        throw new Error('Inquiry form endpoint is not provisioned yet.');
+      }
+
+      const isCourse = validated.offeringType === 'course';
+      form = await db.form.upsert({
+        where: { slug: validated.targetFormSlug },
+        update: { isActive: true },
+        create: {
+          userId: ownerId,
+          title: isCourse
+            ? '180 Advertising Masterclass — Course Inquiries'
+            : '180 Growth Services — Client Inquiries',
+          description: isCourse
+            ? 'Automated 180 Forms vanity capture endpoint for public Masterclass course inquiries.'
+            : 'Automated 180 Forms vanity capture endpoint for managed growth & tracking services.',
+          slug: validated.targetFormSlug,
+          formType: 'HEADLESS_ENDPOINT',
+          formCode: this.generate10CharId(),
+          apiKey: this.generateApiKey(),
+          isActive: true,
+          settings: {
+            pixelEventName: 'Lead',
+            successMessage:
+              'Thank you! Your inquiry is logged in our team queue. Expect a response on WhatsApp/Email within 4 business hours.',
+          },
+        },
+        include: { fields: true },
+      });
+
+      this.invalidateFormCache(form.id);
+      this.formCache.set(validated.targetFormSlug, { form, cachedAt: Date.now() });
+    }
+
+    const result = await this.ingestHeadlessSubmission(
+      validated.targetFormSlug,
+      validated.normalizedPayload,
+      meta
+    );
+
+    return {
+      ...result,
+      formSlug: validated.targetFormSlug,
+      offeringType: validated.offeringType,
+      selectedOffering: validated.normalizedPayload.selected_offering,
+      sourcePage: validated.normalizedPayload.source_page,
+    };
+  }
 }

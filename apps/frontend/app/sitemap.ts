@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { COURSE_OFFERINGS, SERVICE_OFFERINGS } from '@/lib/offerings-catalog';
 
 export const dynamic = 'force-static';
 
@@ -8,9 +9,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const publicRoutes = [
     { path: '', priority: 1.0, changeFrequency: 'weekly' as const },
-    { path: '/utm-builder', priority: 0.95, changeFrequency: 'weekly' as const },
-    { path: '/metadata-remover', priority: 0.95, changeFrequency: 'weekly' as const },
-    { path: '/capabilities', priority: 0.9, changeFrequency: 'monthly' as const },
+    { path: '/services', priority: 0.95, changeFrequency: 'weekly' as const },
+    { path: '/courses', priority: 0.95, changeFrequency: 'weekly' as const },
+    ...SERVICE_OFFERINGS.map((service) => ({
+      path: `/services/${service.slug}`,
+      priority: 0.9,
+      changeFrequency: 'weekly' as const,
+    })),
+    ...COURSE_OFFERINGS.map((course) => ({
+      path: `/courses/${course.slug}`,
+      priority: 0.9,
+      changeFrequency: 'weekly' as const,
+    })),
+    { path: '/utm-builder', priority: 0.9, changeFrequency: 'weekly' as const },
+    { path: '/metadata-remover', priority: 0.9, changeFrequency: 'weekly' as const },
+    { path: '/capabilities', priority: 0.85, changeFrequency: 'monthly' as const },
     { path: '/docs', priority: 0.85, changeFrequency: 'weekly' as const },
     { path: '/docs/meta-ads', priority: 0.85, changeFrequency: 'weekly' as const },
     { path: '/pricing', priority: 0.85, changeFrequency: 'weekly' as const },

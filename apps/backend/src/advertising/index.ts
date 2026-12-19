@@ -15,6 +15,7 @@ advertisingProtectedRoutes.use('/forms', formBuilderRoutes);
 advertisingProtectedRoutes.use('/websites', websiteRoutes);
 
 advertisingPublicRoutes.use('/forms', publicFormsRoutes);
+advertisingPublicRoutes.post('/inquiry', publicFormsController.submitPublicInquiry);
 advertisingPublicRoutes.post('/capture/:slug', publicFormsController.captureHeadlessSubmission);
 advertisingPublicRoutes.use('/websites', websitePublicRoutes);
 advertisingPublicRoutes.get('/domains/resolve', websiteController.publicResolveDomain);

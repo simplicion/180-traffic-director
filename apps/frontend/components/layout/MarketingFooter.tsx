@@ -22,6 +22,8 @@ export function MarketingFooter() {
       links: [
         { label: 'Home', href: '/' },
         { label: 'Capabilities', href: '/capabilities' },
+        { label: 'Growth Services', href: '/services' },
+        { label: 'Advertising Courses', href: '/courses' },
         { label: 'Free UTM Builder', href: '/utm-builder' },
         { label: 'Free Metadata Remover', href: '/metadata-remover' },
         { label: 'Pricing', href: '/pricing' },

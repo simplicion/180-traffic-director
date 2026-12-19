@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { getAuthToken, clearAuthTokens } from '@/lib/api';
 import { TrafficDirectorSidebar } from '@/components/layout/TrafficDirectorSidebar';
 import { TrialBanner } from '@/components/shared/TrialBanner';
+import { FloatingSupportWidget } from '@/components/shared/FloatingSupportWidget';
 import { LinkDetailNavProvider, useLinkDetailNav } from '@/context/LinkDetailNavContext';
 import { EASE_FLUID } from '@/components/ui/MotionPrimitives';
 import { WEBSITE_BUILDER_COMING_SOON } from '@/lib/feature-flags';
@@ -27,6 +28,17 @@ function PlatformLayoutInner({ children }: { children: React.ReactNode }) {
       } else {
         document.documentElement.classList.remove('dark');
       }
+    } catch (_) {}
+
+    // Prevent search engines / ad crawlers from indexing authenticated software shell routes
+    try {
+      let robotsMeta = document.querySelector('meta[name="robots"]');
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.setAttribute('name', 'robots');
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.setAttribute('content', 'noindex, nofollow, noarchive');
     } catch (_) {}
 
     const token = getAuthToken();
@@ -89,6 +101,7 @@ function PlatformLayoutInner({ children }: { children: React.ReactNode }) {
           {children}
         </motion.div>
       </main>
+      <FloatingSupportWidget />
     </div>
   );
 }

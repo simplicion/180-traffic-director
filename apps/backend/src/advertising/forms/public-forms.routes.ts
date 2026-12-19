@@ -11,6 +11,9 @@ const paymentConfirmationLimiter = rateLimit({
   message: { success: false, error: 'Too many payment confirmations. Retry shortly.' }
 });
 
+router.route('/inquiry')
+  .post(publicFormsController.submitPublicInquiry);
+
 router.route('/:slug')
   .get(publicFormsController.getFormBySlug);
 

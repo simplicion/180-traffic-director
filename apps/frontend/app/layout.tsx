@@ -22,10 +22,32 @@ const ibmPlexMono = localFont({
   display: 'swap',
 });
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://180trafficdirector.pro').replace(/\/+$/, '');
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: '180 Traffic Director | Sovereign Edge Traffic Engine',
   description:
-    'Enterprise-grade edge traffic routing, dynamic landing pages, safe-page reverse proxying, and hardware bot shielding for performance advertisers.',
+    'Enterprise-grade edge traffic routing, server-side Meta CAPI attribution, managed growth services, and advertising masterclasses for performance advertisers.',
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: SITE_URL,
+    siteName: '180 Traffic Director',
+    title: '180 Traffic Director | Sovereign Edge Traffic Engine',
+    description:
+      'Edge traffic intelligence, Server-Side Meta CAPI infrastructure, managed performance ads services, and operator courses.',
+  },
   icons: {
     icon: '/traffic-director-icon.svg',
     shortcut: '/traffic-director-icon.svg',

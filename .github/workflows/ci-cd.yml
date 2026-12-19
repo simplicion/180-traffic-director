@@ -136,6 +136,51 @@ jobs:
           npx -y wrangler pages deploy apps/frontend/out --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main --commit-dirty=true
 
   # ====================================================
+  # Phase 3B: Deploy Operations Admin Portal to Cloudflare Pages
+  # ====================================================
+  deploy-admin-cloudflare:
+    name: Build & Deploy Admin Portal to Cloudflare Pages
+    needs: [build-and-test]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build Admin Next.js Static Export
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.PUBLIC_EDGE_URL }}
+          NEXT_PUBLIC_SITE_URL: "https://admin.180trafficdirector.pro"
+          CF_PAGES: "true"
+          NEXT_EXPORT: "true"
+        run: pnpm --filter traffic-director-admin build
+
+      - name: Deploy Admin Portal to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_ADMIN_PROJECT }}
+        run: |
+          PROJECT_NAME="${ADMIN_PAGES_PROJECT:-180-traffic-director-admin}"
+          npx -y wrangler pages project create "$PROJECT_NAME" --production-branch=main || true
+          npx -y wrangler pages deploy apps/admin/out --project-name="$PROJECT_NAME" --branch=main --commit-dirty=true
+
+  # ====================================================
   # Phase 4: Deploy Edge Backend to Render
   # ====================================================
   deploy-backend-render:
@@ -161,6 +206,13 @@ jobs:
           AVAILABLE_EDGE_DOMAINS: ${{ vars.AVAILABLE_EDGE_DOMAINS }}
           CORE_BACKEND_URL: ${{ vars.CORE_BACKEND_URL }}
           AUTH_SERVER_URL: ${{ vars.AUTH_SERVER_URL }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_SEED_EMAIL }}
+          ADMIN_SEED_EMAIL: ${{ vars.ADMIN_SEED_EMAIL }}
+          ADMIN_SEED_PASSWORD: ${{ secrets.ADMIN_SEED_PASSWORD }}
+          ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
+          ADMIN_JWT_SECRET: ${{ secrets.ADMIN_JWT_SECRET }}
+          ADMIN_PORTAL_URL: "https://admin.180trafficdirector.pro"
+          OPS_ALERT_WEBHOOK_URL: ${{ secrets.OPS_ALERT_WEBHOOK_URL }}
         run: |
           node << 'EOF'
           const apiKey = (process.env.RENDER_API_KEY || '').trim();
@@ -195,6 +247,13 @@ jobs:
             { key: 'CORE_BACKEND_URL', value: process.env.CORE_BACKEND_URL },
             { key: 'ONE_EIGHTY_PAY_CORE_URL', value: process.env.CORE_BACKEND_URL },
             { key: 'AUTH_SERVER_URL', value: process.env.AUTH_SERVER_URL },
+            { key: 'ADMIN_EMAIL', value: process.env.ADMIN_EMAIL },
+            { key: 'ADMIN_SEED_EMAIL', value: process.env.ADMIN_SEED_EMAIL },
+            { key: 'ADMIN_SEED_PASSWORD', value: process.env.ADMIN_SEED_PASSWORD },
+            { key: 'ADMIN_PASSWORD_HASH', value: process.env.ADMIN_PASSWORD_HASH },
+            { key: 'ADMIN_JWT_SECRET', value: process.env.ADMIN_JWT_SECRET },
+            { key: 'ADMIN_PORTAL_URL', value: process.env.ADMIN_PORTAL_URL },
+            { key: 'OPS_ALERT_WEBHOOK_URL', value: process.env.OPS_ALERT_WEBHOOK_URL },
           ].filter((e) => e.value !== undefined && e.value !== '');
 
           async function main() {

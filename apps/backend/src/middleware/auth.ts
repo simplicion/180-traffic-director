@@ -52,6 +52,25 @@ export async function protect(req: any, res: Response, next: NextFunction) {
           error: 'Invalid or revoked API key.',
         });
       }
+      let apiKeyBlockedReason: string | null = null;
+      try {
+        const { prisma } = require('@workspace/db');
+        const owner = await prisma.user.findUnique({
+          where: { id: apiKeyAuth.userId },
+          select: { isActive: true, deletedAt: true },
+        });
+        if (owner?.deletedAt) {
+          apiKeyBlockedReason = 'This account has been deactivated. Contact support for assistance.';
+        } else if (owner && owner.isActive === false) {
+          apiKeyBlockedReason = 'This account has been suspended by an administrator.';
+        }
+      } catch (_) {}
+      if (apiKeyBlockedReason) {
+        return res.status(403).json({
+          success: false,
+          error: apiKeyBlockedReason,
+        });
+      }
       req.user = {
         id: apiKeyAuth.userId,
         userId: apiKeyAuth.userId,
@@ -87,6 +106,7 @@ export async function protect(req: any, res: Response, next: NextFunction) {
     }
 
     let userId = decoded.id || decoded.userId || decoded.sub;
+    let blockedOrDeletedReason: string | null = null;
 
     try {
       const { prisma } = require('@workspace/db');
@@ -110,9 +130,21 @@ export async function protect(req: any, res: Response, next: NextFunction) {
         }
       }
       if (user) {
+        if (user.deletedAt) {
+          blockedOrDeletedReason = 'This account has been deactivated. Contact support for assistance.';
+        } else if (user.isActive === false) {
+          blockedOrDeletedReason = 'This account has been suspended by an administrator.';
+        }
         userId = user.id;
       }
     } catch (_) {}
+
+    if (blockedOrDeletedReason) {
+      return res.status(403).json({
+        success: false,
+        error: blockedOrDeletedReason,
+      });
+    }
 
     req.user = {
       id: userId,

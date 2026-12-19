@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { FormPaymentWebhookService, FormsService } from '@workspace/advertising';
 import { extractMetaTrackingFromRequest } from '../utils/request-meta';
 import { PixelPaymentWebhookError, PixelPaymentWebhookService } from '@workspace/traffic-director';
+import { notifyOpsWebhookAsync } from '../../services/offering-catalog.shared';
 
 export const getFormBySlug = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -188,5 +189,55 @@ export const confirmFormPayment = async (req: Request, res: Response) => {
     const message = error instanceof Error ? error.message : 'Payment confirmation failed.';
     console.error('[PublicFormsController.confirmFormPayment]', message);
     return res.status(500).json({ success: false, error: 'Payment confirmation failed.' });
+  }
+};
+
+export const submitPublicInquiry = async (req: Request, res: Response) => {
+  try {
+    const meta = extractMetaTrackingFromRequest(req);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const payload =
+      body.values && typeof body.values === 'object' ? { ...body.values, ...body } : body;
+
+    const result = await FormsService.submitPublicVanityInquiry(payload, meta);
+    if (!result.quarantined) {
+      notifyOpsWebhookAsync('offering_inquiry_created', {
+        offeringType: result.offeringType,
+        selectedOffering: result.selectedOffering,
+        formSlug: result.formSlug,
+        submissionId: result.submissionId,
+        email: payload.email || '',
+        phone: payload.phone || '',
+      });
+    }
+    return res.status(201).json({
+      success: true,
+      data: {
+        message:
+          result.successMessage ||
+          'Thank you! Your inquiry has been received and our team will reach out shortly.',
+        submissionId: result.submissionId,
+        eventId: result.eventId,
+        formSlug: result.formSlug,
+        offeringType: result.offeringType,
+        selectedOffering: result.selectedOffering,
+        pixelEventName: result.pixelEventName || 'Lead',
+      },
+    });
+  } catch (error: any) {
+    const message = error?.message || 'Unable to submit inquiry right now.';
+    const isClientValidation =
+      message.includes('Please ') ||
+      message.includes('Invalid ') ||
+      message.includes('Multiple submissions') ||
+      message.includes('not authorized');
+    const status = message.includes('not provisioned') ? 503 : isClientValidation ? 400 : 500;
+    if (status === 500) {
+      console.error('[PublicFormsController.submitPublicInquiry]', message);
+    }
+    return res.status(status).json({
+      success: false,
+      error: status === 500 ? 'Unable to submit inquiry right now.' : message,
+    });
   }
 };

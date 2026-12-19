@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --theme-color: #0060fd;
+  --primary-rgb: 0 96 253;
+  --primary-dark-rgb: 0 76 224;
+  --background: #fafafa;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #0060fd;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --radius: 1rem;
+}
+
+.dark {
+  --theme-color: #2882ff;
+  --primary-rgb: 40 130 255;
+  --primary-dark-rgb: 0 96 253;
+  --background: #090a0f;
+  --foreground: #f4f4f5;
+  --card: #101117;
+  --card-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #2882ff;
+  --muted: #151620;
+  --muted-foreground: #a1a1aa;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans), 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    @apply bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased transition-colors duration-200;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-bold tracking-tight text-zinc-950 dark:text-white;
+  }
+}
+
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 27, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.dark .bg-grid-pattern-dark {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
