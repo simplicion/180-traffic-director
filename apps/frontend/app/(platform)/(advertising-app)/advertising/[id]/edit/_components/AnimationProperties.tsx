@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Settings, RefreshCcw, MousePointer2, ArrowRight } from 'lucide-react';
 import { ElementNode } from '../types';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 interface AnimationPropertiesProps {
     element: ElementNode;
@@ -134,15 +135,13 @@ export default function AnimationProperties({ element, onUpdate }: AnimationProp
 
                         <div className="space-y-2">
                             <label className="text-xs text-gray-600 block">Easing Curve</label>
-                            <select
+                            <CustomSelect
+                                size="sm"
+                                searchable={false}
                                 value={currentConfig.easing || 'easeOut'}
-                                onChange={(e) => handleUpdate(type, 'easing', e.target.value)}
-                                className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
-                            >
-                                {EASING_OPTIONS.map(opt => (
-                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                ))}
-                            </select>
+                                onChange={(val: any) => handleUpdate(type, 'easing', val?.target?.value ?? String(val))}
+                                options={EASING_OPTIONS}
+                            />
                         </div>
                     </div>
                 )}

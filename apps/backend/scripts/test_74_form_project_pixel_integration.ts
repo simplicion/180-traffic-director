@@ -389,6 +389,63 @@ async function run() {
         pixelScript.includes('dispatchEvent'),
       'Universal pixel tag syncs _event_id into external /api/public/capture/ & /api/public/forms/ forms'
     );
+
+    // 9. PATCH /api/forms/:id and PUT /api/public/forms/:idOrSlug/api/schema reject cross-tenant link + allow clean unlink
+    const crossPatchRes = await fetch(`${baseUrl}/api/forms/${hostedFormId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        settings: {
+          linkedTrafficLinkId: otherLinkId,
+        },
+      }),
+    });
+    check(
+      crossPatchRes.status === 400 || crossPatchRes.status === 403,
+      'PATCH /api/forms/:id rejects linking another tenant Project Link',
+      `HTTP ${crossPatchRes.status}`
+    );
+
+    const hostedApiKey = hostedJson.data.form.apiKey;
+    const crossSchemaRes = await fetch(`${baseUrl}/api/public/forms/${hostedSlug}/api/schema`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': hostedApiKey,
+      },
+      body: JSON.stringify({
+        mode: 'merge',
+        settings: {
+          linkedTrafficLinkId: otherLinkId,
+        },
+      }),
+    });
+    check(
+      crossSchemaRes.status === 400 || crossSchemaRes.status === 403,
+      'PUT /api/public/forms/:idOrSlug/api/schema rejects another tenant Project Link',
+      `HTTP ${crossSchemaRes.status}`
+    );
+
+    const unlinkPatchRes = await fetch(`${baseUrl}/api/forms/${hostedFormId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+      },
+      body: JSON.stringify({
+        settings: {
+          linkedTrafficLinkId: null,
+        },
+      }),
+    });
+    const unlinkJson = (await unlinkPatchRes.json()) as any;
+    check(
+      unlinkPatchRes.status === 200 && !unlinkJson?.data?.form?.linkedProject,
+      'PATCH /api/forms/:id cleanly unlinks Project Link when linkedTrafficLinkId=null'
+    );
   } finally {
     globalThis.fetch = originalFetch;
     await new Promise<void>((resolve) => server.close(() => resolve()));

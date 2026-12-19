@@ -2,6 +2,7 @@ import React from 'react';
 import { Upload } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 interface Props {
     selectedElement: any;
@@ -185,20 +186,23 @@ export default function ImageProperties({ selectedElement, onUpdate, website }: 
                 </div>
                 <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1.5 block">Border Style</label>
-                    <select 
-                        value={selectedElement.style?.borderStyle || 'solid'} 
-                        onChange={(e: any) => {
-                            onUpdate('style.borderStyle', e.target.value);
+                    <CustomSelect
+                        size="sm"
+                        searchable={false}
+                        value={selectedElement.style?.borderStyle || 'solid'}
+                        onChange={(val: any) => {
+                            const nextStyle = val?.target?.value ?? String(val);
+                            onUpdate('style.borderStyle', nextStyle);
                             if (!selectedElement.style?.borderWidth || parseInt(selectedElement.style.borderWidth) === 0) {
                                 onUpdate('style.borderWidth', '1px');
                             }
                         }}
-                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none"
-                    >
-                        <option value="solid">Solid</option>
-                        <option value="dashed">Dashed</option>
-                        <option value="dotted">Dotted</option>
-                    </select>
+                        options={[
+                            { value: 'solid', label: 'Solid' },
+                            { value: 'dashed', label: 'Dashed' },
+                            { value: 'dotted', label: 'Dotted' },
+                        ]}
+                    />
                 </div>
                 <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1.5 block">Border Color</label>

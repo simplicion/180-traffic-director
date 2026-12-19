@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { ConfirmModal, DomainManagerModal } from '@workspace/ui';
+import CustomSelect from '@/components/ui/CustomSelect';
 import { EASE_FLUID, SPRING_SNAPPY } from '@/components/ui/MotionPrimitives';
 
 interface WebsiteCardProps {
@@ -229,18 +230,22 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
 
                 {/* Middle: Total Visits count & Range Filter */}
                 <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 space-y-1" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                        <select 
-                            value={timeRange}
-                            onChange={(e) => setTimeRange(e.target.value)}
-                            className="text-[10px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 uppercase tracking-wider font-bold bg-transparent border-none p-0 cursor-pointer focus:ring-0 outline-none"
-                        >
-                            <option value="all">Total Visits</option>
-                            <option value="today">Visits Today</option>
-                            <option value="week">Visits Last Week</option>
-                            <option value="month">Visits Last Month</option>
-                            <option value="custom">Custom Range</option>
-                        </select>
+                    <div className="flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                        <div className="w-40">
+                            <CustomSelect
+                                size="sm"
+                                searchable={false}
+                                value={timeRange}
+                                onChange={(val: any) => setTimeRange(val?.target?.value ?? String(val))}
+                                options={[
+                                    { value: 'all', label: 'Total Visits' },
+                                    { value: 'today', label: 'Visits Today' },
+                                    { value: 'week', label: 'Visits Last Week' },
+                                    { value: 'month', label: 'Visits Last Month' },
+                                    { value: 'custom', label: 'Custom Range' },
+                                ]}
+                            />
+                        </div>
                         <span className="text-base font-bold text-zinc-900 dark:text-white font-mono">
                             {calculateViews().toLocaleString()}
                         </span>

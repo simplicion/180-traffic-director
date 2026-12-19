@@ -27,11 +27,6 @@ interface SubscriptionData {
   amountCharged: number;
   couponApplied?: string;
   discountAmount?: number;
-  trialStartedAt?: string;
-  trialEndsAt?: string;
-  isTrialing?: boolean;
-  trialDaysLeft?: number;
-  isTrialExpired?: boolean;
   currentPeriodStart?: string;
   currentPeriodEnd?: string;
   nextBillingDate?: string;
@@ -232,7 +227,6 @@ export default function SubscriptionPage() {
   const currentTier = subData?.planTier || 'FREE';
   const isPaid = subData?.status === 'ACTIVE' && currentTier !== 'FREE';
   const isLifetime = Boolean(subData?.isLifetime || currentTier === 'LIFETIME');
-  const isTrial = subData?.isTrialing || currentTier === 'FREE' || subData?.status === 'TRIALING';
   const targetPlan = plans.find((p) => p.tier === selectedTier) || plans[0] || {
     price: selectedTier === 'STARTER' ? 24 : selectedTier === 'PRO' ? 35 : selectedTier === 'LIFETIME' ? 1199 : 119,
     name: selectedTier,

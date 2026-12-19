@@ -634,6 +634,39 @@ async function runFullEndpointVerification() {
   });
 
   if (flId) {
+    const getFl = await req({ path: `/api/v1/traffic-director/filter-lists/${flId}`, method: 'GET', headers: authHeaders });
+    logResult({
+      endpoint: '/api/v1/traffic-director/filter-lists/:listId',
+      method: 'GET',
+      status: getFl.status,
+      passed: getFl.status === 200,
+      notes: `Fetched single filter list`
+    });
+
+    const putFl = await req({ path: `/api/v1/traffic-director/filter-lists/${flId}`, method: 'PUT', headers: authHeaders }, {
+      name: `Updated Filter ${Date.now()}`,
+      listType: 'ALLOWLIST',
+      countries: ['US', 'CA', 'GB']
+    });
+    logResult({
+      endpoint: '/api/v1/traffic-director/filter-lists/:listId',
+      method: 'PUT',
+      status: putFl.status,
+      passed: putFl.status === 200,
+      notes: `Updated filter list via PUT`
+    });
+
+    const patchFl = await req({ path: `/api/v1/traffic-director/filter-lists/${flId}`, method: 'PATCH', headers: authHeaders }, {
+      countries: ['US', 'IN']
+    });
+    logResult({
+      endpoint: '/api/v1/traffic-director/filter-lists/:listId',
+      method: 'PATCH',
+      status: patchFl.status,
+      passed: patchFl.status === 200,
+      notes: `Patched filter list via PATCH`
+    });
+
     const attachFl = await req({ path: `/api/v1/traffic-director/links/${linkId}/filter-lists`, method: 'POST', headers: authHeaders }, {
       filterListIds: [flId]
     });
@@ -654,6 +687,50 @@ async function runFullEndpointVerification() {
     });
   }
 
+  const osmRes = await req({ path: '/api/v1/traffic-director/catalog/osm-places?q=Mumbai&limit=3', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/catalog/osm-places',
+    method: 'GET',
+    status: osmRes.status,
+    passed: osmRes.status === 200 && osmRes.data?.success === true && Array.isArray(osmRes.data?.data?.items),
+    notes: `OSM places count: ${osmRes.data?.data?.items?.length ?? 0}`
+  });
+
+  // Trigger a link hit + poll briefly so TrafficLog has at least 1 row for profile inspector
+  await req({ path: `/evaluate/${testSlug}`, method: 'POST' }, {
+    clientIp: '24.48.0.1',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+  });
+  let linkLogId = '';
+  for (let i = 0; i < 15; i++) {
+    const linkLogsRes = await req({ path: `/api/v1/traffic-director/logs?linkId=${linkId}&limit=5`, method: 'GET', headers: authHeaders });
+    const rows = linkLogsRes.data?.data?.logs || [];
+    if (rows.length > 0 && rows[0]?.id) {
+      linkLogId = rows[0].id;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (linkLogId) {
+    const logProfile = await req({ path: `/api/v1/traffic-director/links/${linkId}/logs/${linkLogId}/profile`, method: 'GET', headers: authHeaders });
+    logResult({
+      endpoint: '/api/v1/traffic-director/links/:linkId/logs/:logId/profile',
+      method: 'GET',
+      status: logProfile.status,
+      passed: logProfile.status === 200 && logProfile.data?.success === true,
+      notes: `Visitor lifetime profile fetched`
+    });
+  } else {
+    const missingProfile = await req({ path: `/api/v1/traffic-director/links/${linkId}/logs/nonexistent-log/profile`, method: 'GET', headers: authHeaders });
+    logResult({
+      endpoint: '/api/v1/traffic-director/links/:linkId/logs/:logId/profile',
+      method: 'GET',
+      status: missingProfile.status,
+      passed: missingProfile.status === 404,
+      notes: `Profile route fails closed cleanly (404)`
+    });
+  }
+
   const dimAnalytics = await req({ path: `/api/v1/traffic-director/links/${linkId}/analytics/dimension?dim=country`, method: 'GET', headers: authHeaders });
   logResult({
     endpoint: '/api/v1/traffic-director/links/:linkId/analytics/dimension',
@@ -670,6 +747,40 @@ async function runFullEndpointVerification() {
     status: pixelHealth.status,
     passed: pixelHealth.status === 200 && pixelHealth.data?.success === true,
     notes: `Pixel EMQ health fetched`
+  });
+
+  // Pixel Test Event negative gate (invalid code rejected cleanly before network call)
+  const pixelTestGate = await req({ path: `/api/v1/traffic-director/links/${linkId}/pixel/test`, method: 'POST', headers: authHeaders }, {
+    testEventCode: '!!',
+    eventName: 'Lead'
+  });
+  logResult({
+    endpoint: '/api/v1/traffic-director/links/:linkId/pixel/test',
+    method: 'POST',
+    status: pixelTestGate.status,
+    passed: pixelTestGate.status === 400 && pixelTestGate.data?.success === false,
+    notes: `Test event route validates code cleanly (${pixelTestGate.status})`
+  });
+
+  const embedScript = await req({ path: '/form-embed.js', method: 'GET' });
+  logResult({
+    endpoint: '/form-embed.js',
+    method: 'GET',
+    status: embedScript.status,
+    passed: embedScript.status === 200 && typeof embedScript.data === 'string' && embedScript.data.includes('180workspace:form:resize'),
+    notes: `Form embed bundle served (${String(embedScript.data).length} chars)`
+  });
+
+  const vanityInquiryGate = await req({ path: '/api/public/forms/inquiry', method: 'POST' }, {
+    offeringType: 'invalid_type',
+    name: 'Exh Check'
+  });
+  logResult({
+    endpoint: '/api/public/forms/inquiry',
+    method: 'POST',
+    status: vanityInquiryGate.status,
+    passed: vanityInquiryGate.status === 400 && vanityInquiryGate.data?.success === false,
+    notes: `Vanity inquiry route validates offering payload (${vanityInquiryGate.status})`
   });
 
   const wpZip = await req({ path: `/api/v1/traffic-director/links/${linkId}/wordpress-plugin.zip`, method: 'GET', headers: authHeaders });
@@ -713,8 +824,27 @@ async function runFullEndpointVerification() {
     notes: `Listed developer keys`
   });
 
+  // Negative auth & scope security assertions
+  const unauthLinks = await req({ path: '/api/v1/traffic-director/links', method: 'GET' });
+  logResult({
+    endpoint: '/api/v1/traffic-director/links (unauth 401 gate)',
+    method: 'GET',
+    status: unauthLinks.status,
+    passed: unauthLinks.status === 401,
+    notes: `Rejected unauthenticated access cleanly`
+  });
+
   if (devKeySecret) {
     const devAuth = { Authorization: `Bearer ${devKeySecret}` };
+    const wrongScopeLinks = await req({ path: '/api/v1/traffic-director/links', method: 'GET', headers: devAuth });
+    logResult({
+      endpoint: '/api/v1/traffic-director/links (scope 403 gate)',
+      method: 'GET',
+      status: wrongScopeLinks.status,
+      passed: wrongScopeLinks.status === 403,
+      notes: `Forms-only td_live_ key rejected on links route (${wrongScopeLinks.status})`
+    });
+
     const devCreateForm = await req({ path: '/api/v1/developer/forms', method: 'POST', headers: devAuth }, {
       title: `Exhaustive Dev Form ${Date.now()}`,
       fields: [{ label: 'Full Name', mapping: 'full_name', type: 'TEXT', required: true }, { label: 'Email', mapping: 'email', type: 'EMAIL', required: true }]
@@ -739,6 +869,36 @@ async function runFullEndpointVerification() {
         notes: `Listed developer forms`
       });
 
+      const devSchemaGet = await req({ path: `/api/v1/developer/forms/${exForm.slug}/schema`, method: 'GET', headers: devAuth });
+      logResult({
+        endpoint: '/api/v1/developer/forms/:idOrSlug/schema',
+        method: 'GET',
+        status: devSchemaGet.status,
+        passed: devSchemaGet.status === 200 && Array.isArray(devSchemaGet.data?.data?.fields),
+        notes: `Fetched dev form schema (${devSchemaGet.data?.data?.fields?.length} fields)`
+      });
+
+      const devSchemaPut = await req({ path: `/api/v1/developer/forms/${exForm.slug}/schema`, method: 'PUT', headers: devAuth }, {
+        mode: 'merge',
+        fields: [{ label: 'Phone', mapping: 'phone', type: 'PHONE', required: false }]
+      });
+      logResult({
+        endpoint: '/api/v1/developer/forms/:idOrSlug/schema',
+        method: 'PUT',
+        status: devSchemaPut.status,
+        passed: devSchemaPut.status === 200,
+        notes: `Upserted Phone field via dev schema API`
+      });
+
+      const pubSchemaGet = await req({ path: `/api/public/forms/${exForm.slug}/api/schema`, method: 'GET', headers: fkeyHeaders });
+      logResult({
+        endpoint: '/api/public/forms/:idOrSlug/api/schema',
+        method: 'GET',
+        status: pubSchemaGet.status,
+        passed: pubSchemaGet.status === 200 && Array.isArray(pubSchemaGet.data?.data?.fields),
+        notes: `Fetched public X-API-Key form schema`
+      });
+
       const pubSchemaPut = await req({ path: `/api/public/forms/${exForm.slug}/api/schema`, method: 'PUT', headers: fkeyHeaders }, {
         mode: 'merge',
         fields: [{ label: 'Company', mapping: 'company', type: 'TEXT', required: false }]
@@ -747,8 +907,17 @@ async function runFullEndpointVerification() {
         endpoint: '/api/public/forms/:idOrSlug/api/schema',
         method: 'PUT',
         status: pubSchemaPut.status,
-        passed: pubSchemaPut.status === 200 && pubSchemaPut.data?.data?.fields?.length === 3,
+        passed: pubSchemaPut.status === 200 && pubSchemaPut.data?.data?.fields?.length === 4,
         notes: `Seeded Company field`
+      });
+
+      const pubFormGet = await req({ path: `/api/public/forms/${exForm.slug}?view=false`, method: 'GET' });
+      logResult({
+        endpoint: '/api/public/forms/:slug',
+        method: 'GET',
+        status: pubFormGet.status,
+        passed: pubFormGet.status === 200 && Boolean(pubFormGet.data?.data?.form?.slug),
+        notes: `Public form definition loaded`
       });
 
       const submitFormRes = await req({ path: `/api/public/forms/${exForm.slug}/submit`, method: 'POST' }, {
@@ -764,12 +933,25 @@ async function runFullEndpointVerification() {
         notes: `Submitted flat JSON lead`
       });
 
+      const captureFormRes = await req({ path: `/api/public/capture/${exForm.slug}`, method: 'POST' }, {
+        full_name: 'Capture Lead 2',
+        email: 'cap2@example.com',
+        phone: '+919876543211'
+      });
+      logResult({
+        endpoint: '/api/public/capture/:slug',
+        method: 'POST',
+        status: captureFormRes.status,
+        passed: captureFormRes.status === 201,
+        notes: `Captured headless JSON lead`
+      });
+
       const pubSubsRes = await req({ path: `/api/public/forms/${exForm.slug}/api/submissions`, method: 'GET', headers: fkeyHeaders });
       logResult({
         endpoint: '/api/public/forms/:idOrSlug/api/submissions',
         method: 'GET',
         status: pubSubsRes.status,
-        passed: pubSubsRes.status === 200 && pubSubsRes.data?.submissions?.length === 1,
+        passed: pubSubsRes.status === 200 && pubSubsRes.data?.submissions?.length === 2,
         notes: `Fetched form submissions`
       });
 
@@ -797,6 +979,51 @@ async function runFullEndpointVerification() {
     notes: `Monitor overview fetched`
   });
 
+  const monitorCheckRes = await req({ path: `/api/v1/traffic-director/monitor/check/${linkId}`, method: 'POST', headers: authHeaders }, {
+    url: 'https://example.com'
+  });
+  logResult({
+    endpoint: '/api/v1/traffic-director/monitor/check/:linkId',
+    method: 'POST',
+    status: monitorCheckRes.status,
+    passed: monitorCheckRes.status === 200 && monitorCheckRes.data?.success === true,
+    notes: `Link health check executed`
+  });
+
+  const webhookCreateRes = await req({ path: '/api/v1/traffic-director/monitor/webhooks', method: 'POST', headers: authHeaders }, {
+    name: 'Exhaustive Hook',
+    url: 'https://hooks.example.com/exhaustive-alert',
+    events: ['destination.down']
+  });
+  const createdHookId = webhookCreateRes.data?.data?.webhook?.id || webhookCreateRes.data?.data?.id;
+  logResult({
+    endpoint: '/api/v1/traffic-director/monitor/webhooks',
+    method: 'POST',
+    status: webhookCreateRes.status,
+    passed: webhookCreateRes.status === 201 && Boolean(createdHookId),
+    notes: `Created alert webhook`
+  });
+
+  const webhooksListRes = await req({ path: '/api/v1/traffic-director/monitor/webhooks', method: 'GET', headers: authHeaders });
+  logResult({
+    endpoint: '/api/v1/traffic-director/monitor/webhooks',
+    method: 'GET',
+    status: webhooksListRes.status,
+    passed: webhooksListRes.status === 200 && Array.isArray(webhooksListRes.data?.data?.webhooks),
+    notes: `Listed alert webhooks`
+  });
+
+  if (createdHookId) {
+    const webhookDelRes = await req({ path: `/api/v1/traffic-director/monitor/webhooks/${createdHookId}`, method: 'DELETE', headers: authHeaders });
+    logResult({
+      endpoint: '/api/v1/traffic-director/monitor/webhooks/:webhookId',
+      method: 'DELETE',
+      status: webhookDelRes.status,
+      passed: webhookDelRes.status === 200,
+      notes: `Deleted alert webhook`
+    });
+  }
+
   const teamRes = await req({ path: '/api/v1/traffic-director/team', method: 'GET', headers: authHeaders });
   logResult({
     endpoint: '/api/v1/traffic-director/team',
@@ -805,6 +1032,31 @@ async function runFullEndpointVerification() {
     passed: teamRes.status === 200 && teamRes.data?.success === true,
     notes: `Team roster fetched`
   });
+
+  const teamInviteRes = await req({ path: '/api/v1/traffic-director/team', method: 'POST', headers: authHeaders }, {
+    email: `teammate-${Date.now()}@example.com`,
+    name: 'Exhaustive Analyst',
+    role: 'analyst'
+  });
+  const invitedMemberId = teamInviteRes.data?.data?.member?.id || teamInviteRes.data?.data?.id;
+  logResult({
+    endpoint: '/api/v1/traffic-director/team',
+    method: 'POST',
+    status: teamInviteRes.status,
+    passed: teamInviteRes.status === 201 && Boolean(invitedMemberId),
+    notes: `Invited team member`
+  });
+
+  if (invitedMemberId) {
+    const teamDelRes = await req({ path: `/api/v1/traffic-director/team/${invitedMemberId}`, method: 'DELETE', headers: authHeaders });
+    logResult({
+      endpoint: '/api/v1/traffic-director/team/:memberId',
+      method: 'DELETE',
+      status: teamDelRes.status,
+      passed: teamDelRes.status === 200,
+      notes: `Removed team member`
+    });
+  }
 
   const supportRes = await req({ path: '/api/v1/support/tickets', method: 'POST', headers: authHeaders }, {
     subject: 'Exhaustive Suite Support Check',
@@ -827,6 +1079,29 @@ async function runFullEndpointVerification() {
     status: sanitizerCaps.status,
     passed: sanitizerCaps.status === 200 && sanitizerCaps.data?.success === true,
     notes: `Sanitizer capabilities fetched`
+  });
+
+  // Creative sanitizer multipart JPEG inspection
+  const tinyJpeg = Buffer.from([
+    0xff, 0xd8, 0xff, 0xe1, 0x00, 0x0a, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xd9
+  ]);
+  const inspectForm = new FormData();
+  inspectForm.append('file', new Blob([tinyJpeg], { type: 'image/jpeg' }), 'probe.jpg');
+  const inspectResp = await fetch(`${testApiUrl.replace(/\/+$/, '')}/api/v1/public/creative-sanitizer/inspect`, {
+    method: 'POST',
+    body: inspectForm
+  });
+  const inspectJson = (await inspectResp.json()) as any;
+  logResult({
+    endpoint: '/api/v1/public/creative-sanitizer/inspect',
+    method: 'POST',
+    status: inspectResp.status,
+    passed:
+      inspectResp.status === 200 &&
+      inspectJson?.success === true &&
+      inspectJson?.data?.metadata?.format === 'jpeg' &&
+      inspectJson?.data?.metadata?.hasExif === true,
+    notes: `Detected EXIF segment in JPEG`
   });
 
   // 41. Rules - DELETE

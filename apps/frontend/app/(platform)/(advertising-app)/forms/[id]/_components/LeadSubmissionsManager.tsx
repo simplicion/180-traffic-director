@@ -14,6 +14,7 @@ import {
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
 import api from '@/lib/api';
+import CustomSelect from '@/components/ui/CustomSelect';
 import { 
   ConfirmModal, 
   UniversalDateTimePicker, 
@@ -647,7 +648,7 @@ export function LeadSubmissionsManager({
           </div>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span className="text-xl font-bold text-teal-600 dark:text-teal-400 tracking-tight">{metrics.qualified}</span>
-            <span className="text-[10px] text-zinc-400 font-medium">pipeline</span>
+            <span className="text-[10px] text-zinc-400 font-medium">qualified</span>
           </div>
         </div>
 
@@ -1147,7 +1148,7 @@ export function LeadSubmissionsManager({
                               "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer shadow-2xs hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-violet-500/40",
                               stageObj.color
                             )}
-                            title="Click to adjust lead pipeline stage"
+                            title="Click to adjust submission status"
                           >
                             <span className={clsx("w-1.5 h-1.5 rounded-full", stageObj.dot || "bg-violet-500")}></span>
                             <span>{stageObj.label}</span>
@@ -1468,25 +1469,23 @@ export function LeadSubmissionsManager({
               )}
 
               {/* Status Adjuster inside Modal */}
-              <div className="p-3 bg-violet-50/50 dark:bg-violet-950/30 rounded-xl border border-violet-100 dark:border-violet-900/40 flex items-center justify-between">
+              <div className="p-3 bg-violet-50/50 dark:bg-violet-950/30 rounded-xl border border-violet-100 dark:border-violet-900/40 flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] font-bold text-violet-900 dark:text-violet-200">Adjust Pipeline Stage</span>
-                  <p className="text-[10px] text-zinc-500">Syncs immediately to CRM Lead Pipeline</p>
+                  <span className="text-[11px] font-bold text-violet-900 dark:text-violet-200">Submission Status</span>
+                  <p className="text-[10px] text-zinc-500">Update review or follow-up status for this respondent</p>
                 </div>
-                <div className="flex items-center gap-1">
-                  <select
+                <div className="w-44">
+                  <CustomSelect
+                    size="sm"
+                    searchable={false}
                     value={activeDetailSubmission.status || 'new'}
-                    onChange={(e) => {
-                      const newSt = e.target.value;
+                    onChange={(val: any) => {
+                      const newSt = val?.target?.value ?? String(val);
                       handleUpdateStatus(activeDetailSubmission.id, newSt);
                       setActiveDetailSubmission(prev => prev ? { ...prev, status: newSt } : null);
                     }}
-                    className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-zinc-800 border border-violet-200 dark:border-violet-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"
-                  >
-                    {PIPELINE_STAGES.map(s => (
-                      <option key={s.value} value={s.value}>{s.label}</option>
-                    ))}
-                  </select>
+                    options={PIPELINE_STAGES.map(s => ({ label: s.label, value: s.value }))}
+                  />
                 </div>
               </div>
 

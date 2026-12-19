@@ -1,6 +1,7 @@
 import { Settings, X, Upload, Trash2, Monitor, Tablet, Smartphone, RotateCcw, EyeOff } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
+import CustomSelect from '@/components/ui/CustomSelect';
 
 import TextProperties from './_components/properties/TextProperties';
 import ButtonProperties from './_components/properties/ButtonProperties';
@@ -273,14 +274,16 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                         
                         <div>
                             <label className="text-xs font-semibold text-gray-600 mb-1.5 block">Layout</label>
-                            <select 
-                                value={selectedElement.style?.layout || 'centered'} 
-                                onChange={(e) => onUpdate('style.layout', e.target.value)}
-                                className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-violet-500 outline-none bg-white"
-                            >
-                                <option value="centered">Centered</option>
-                                <option value="left-aligned">Left Aligned</option>
-                            </select>
+                            <CustomSelect
+                                size="sm"
+                                searchable={false}
+                                value={selectedElement.style?.layout || 'centered'}
+                                onChange={(val: any) => onUpdate('style.layout', val?.target?.value ?? String(val))}
+                                options={[
+                                    { value: 'centered', label: 'Centered' },
+                                    { value: 'left-aligned', label: 'Left Aligned' },
+                                ]}
+                            />
                         </div>
 
                         <div>
@@ -408,31 +411,39 @@ export default function PropertyPanel({ selectedElement: rawElement, brand, onUp
                                 />
                             </label>
                         )}
-                        <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
+                        <div className="mt-2 flex items-center justify-between gap-2 text-xs text-gray-500">
                             <span>Bg Size:</span>
-                            <select 
-                                value={selectedElement.style?.backgroundSize || 'cover'}
-                                onChange={e => onUpdate('style.backgroundSize', e.target.value)}
-                                className="bg-transparent border-none outline-none font-medium cursor-pointer"
-                            >
-                                <option value="cover">Cover</option>
-                                <option value="contain">Contain</option>
-                                <option value="auto">Auto</option>
-                            </select>
+                            <div className="w-32">
+                                <CustomSelect
+                                    size="sm"
+                                    searchable={false}
+                                    value={selectedElement.style?.backgroundSize || 'cover'}
+                                    onChange={(val: any) => onUpdate('style.backgroundSize', val?.target?.value ?? String(val))}
+                                    options={[
+                                        { value: 'cover', label: 'Cover' },
+                                        { value: 'contain', label: 'Contain' },
+                                        { value: 'auto', label: 'Auto' },
+                                    ]}
+                                />
+                            </div>
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-xs text-gray-500">
+                        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-gray-500">
                             <span>Bg Position:</span>
-                            <select 
-                                value={selectedElement.style?.backgroundPosition || 'center'}
-                                onChange={e => onUpdate('style.backgroundPosition', e.target.value)}
-                                className="bg-transparent border-none outline-none font-medium cursor-pointer"
-                            >
-                                <option value="center">Center</option>
-                                <option value="top">Top</option>
-                                <option value="bottom">Bottom</option>
-                                <option value="left">Left</option>
-                                <option value="right">Right</option>
-                            </select>
+                            <div className="w-32">
+                                <CustomSelect
+                                    size="sm"
+                                    searchable={false}
+                                    value={selectedElement.style?.backgroundPosition || 'center'}
+                                    onChange={(val: any) => onUpdate('style.backgroundPosition', val?.target?.value ?? String(val))}
+                                    options={[
+                                        { value: 'center', label: 'Center' },
+                                        { value: 'top', label: 'Top' },
+                                        { value: 'bottom', label: 'Bottom' },
+                                        { value: 'left', label: 'Left' },
+                                        { value: 'right', label: 'Right' },
+                                    ]}
+                                />
+                            </div>
                         </div>
                     </div>
                     )}

@@ -767,7 +767,7 @@ export default function FormEditorClient() {
         await api.post(`/api/forms/${effectiveId}/submissions/bulk-delete`, { submissionIds: ids });
       }
 
-      toast.success(`Deleted ${ids.length} submission(s) and synced CRM lead pipeline records.`);
+      toast.success(`Deleted ${ids.length} submission(s).`);
       
       setSubmissions(prev => prev.filter(s => !ids.includes(s.id)));
       setSelectedSubIds(prev => prev.filter(id => !ids.includes(id)));
@@ -1650,19 +1650,24 @@ print(response.json())`}
                             {field.type}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5">
-                          <select
-                            value={field.mapping || ''}
-                            onChange={(e) => updateField(idx, 'mapping', e.target.value)}
-                            className="px-2.5 py-1 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg text-xs text-zinc-800 dark:text-zinc-200"
-                          >
-                            <option value={field.mapping || field.name || ''}>{(field.mapping || field.name || 'Custom Key')} (Direct Key)</option>
-                            <option value="name">Client Name</option>
-                            <option value="email">Client Email</option>
-                            <option value="phone">Phone Number</option>
-                            <option value="company">Company Name</option>
-                            <option value="budget">Deal Budget / Value</option>
-                          </select>
+                        <td className="px-4 py-2.5 min-w-[200px]">
+                          <CustomSelect
+                            size="sm"
+                            searchable={false}
+                            value={field.mapping || field.name || ''}
+                            onChange={(val: any) => updateField(idx, 'mapping', val?.target?.value ?? String(val))}
+                            options={[
+                              {
+                                label: `${field.mapping || field.name || 'Custom Key'} (Direct Key)`,
+                                value: field.mapping || field.name || '',
+                              },
+                              { label: 'Client Name (EMQ)', value: 'name' },
+                              { label: 'Client Email (EMQ)', value: 'email' },
+                              { label: 'Phone Number (EMQ)', value: 'phone' },
+                              { label: 'Company Name', value: 'company' },
+                              { label: 'Conversion Value / Budget', value: 'budget' },
+                            ]}
+                          />
                         </td>
                         <td className="px-4 py-2.5 text-right">
                           <button
@@ -1750,7 +1755,7 @@ print(response.json())`}
                     className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono"
                   />
                   <p className="text-[10px] text-zinc-400 mt-1">
-                    Any automated spam bots filling this hidden input will be silently quarantined without polluting your CRM pipeline.
+                    Any automated spam bots filling this hidden input will be silently quarantined without polluting form submissions or Pixel conversions.
                   </p>
                 </div>
 
@@ -2142,18 +2147,19 @@ print(response.json())`}
                             {pages.length > 1 && (
                               <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                                 <span className="text-[11px] text-zinc-400 font-medium">Page:</span>
-                                <select
-                                  value={field.pageId || 'page_1'}
-                                  onChange={(e) => updateField(originalIndex, 'pageId', e.target.value)}
-                                  className="text-xs px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg text-zinc-800 dark:text-zinc-200 font-semibold"
-                                  title="Move question to another page"
-                                >
-                                  {pages.map((p, pIdx) => (
-                                    <option key={p.id} value={p.id}>
-                                      Step {pIdx + 1}: {p.title || `Page ${pIdx + 1}`}
-                                    </option>
-                                  ))}
-                                </select>
+                                <div className="w-44">
+                                  <CustomSelect
+                                    size="sm"
+                                    searchable={false}
+                                    value={field.pageId || 'page_1'}
+                                    onChange={(val: any) => updateField(originalIndex, 'pageId', val?.target?.value ?? String(val))}
+                                    title="Move question to another page"
+                                    options={pages.map((p, pIdx) => ({
+                                      value: p.id,
+                                      label: `Step ${pIdx + 1}: ${p.title || `Page ${pIdx + 1}`}`,
+                                    }))}
+                                  />
+                                </div>
                               </div>
                             )}
                           </div>
