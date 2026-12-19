@@ -64,7 +64,7 @@ async function run() {
 
   const invalidSlugFallback = FormsService.validatePublicVanityInquiryPayload({
     offeringType: 'course',
-    selectedOffering: 'server-side-capi-attribution-course',
+    selectedOffering: 'creative-hooks-and-compliance-masterclass',
     fullName: 'Rohan Mehta',
     email: 'rohan@example.com',
     phone: '9876501234',
@@ -172,9 +172,9 @@ async function run() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         offeringType: 'course',
-        selectedOffering: 'server-side-capi-attribution-course',
-        offeringTitle: 'Server-Side CAPI, Pixel Architecture & UTM Attribution Lab',
-        sourcePage: '/courses/server-side-capi-attribution-course',
+        selectedOffering: 'creative-hooks-and-compliance-masterclass',
+        offeringTitle: 'High-Converting Creative Hooks, Hinglish Scripts & Ad Policy Compliance',
+        sourcePage: '/courses/creative-hooks-and-compliance-masterclass',
         fullName: 'Kabir Gill',
         email: 'kabir@agency.io',
         phone: '+91 9810011223',

@@ -215,10 +215,10 @@ export default function CoursesCatalogClient() {
                 Team & Agency All-Access Bundle
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white">
-                Need Full-Team Access Across All 4 Masterclass Tracks?
+                Need Full-Team Access Across Both Masterclass Tracks?
               </h2>
               <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                Bundle all 4 courses (Media Buying, Server CAPI Lab, Creative Hooks & Ad Policy Compliance) plus multi-seat agency SOPs. Request team seat pricing inside our quick bottom sheet.
+                Bundle both flagship masterclasses (Meta Ads Scaling + Server CAPI Lab AND Creative Hooks + Ad Policy Compliance) plus multi-seat agency SOPs. Request team seat pricing inside our quick bottom sheet.
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
                 <span className="inline-flex items-center gap-1.5">

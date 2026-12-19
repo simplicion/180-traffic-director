@@ -75,89 +75,185 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
   {
     slug: 'end-to-end-meta-ads-management',
     type: 'service',
-    category: 'Performance Management',
+    category: 'Performance & Server Tracking',
     badge: 'Flagship Retainer',
-    title: 'End-to-End Managed Meta Ads Growth',
-    headline: 'Full-Funnel Campaign Strategy, Pixel + Server CAPI Setup, Creative Iteration & Weekly ROAS Scaling',
-    seoTitle: 'Managed Meta Ads Agency Service | Pixel, Server CAPI & Scaling | 180 Traffic Director',
+    title: 'End-to-End Managed Meta Ads, Server CAPI & Attribution',
+    headline:
+      'Full-Funnel Campaign Management Paired with Production Browser Pixel, Server-Side CAPI, 180 Async Tag & Checkout Webhook Tracking',
+    seoTitle:
+      'Managed Meta Ads Agency & Server CAPI Attribution Service | 180 Traffic Director',
     seoDescription:
-      'Done-for-you Meta Ads & Instagram performance marketing retainer combining campaign architecture, server-side CAPI tracking, weekly creative testing, and transparent ROAS reporting.',
+      'Complete Meta Ads performance management combined with dual Browser Pixel + Server Conversions API (CAPI) setup, event_id deduplication, payment webhooks, and live UTM attribution.',
     keywords: [
       'meta ads management service',
-      'facebook ads agency india',
-      'managed meta cpi performance marketing',
-      'd2c meta ads retainer',
-      'meta conversions api setup agency',
+      'meta conversions api setup service',
+      'server side tracking and facebook ads agency',
+      'd2c meta ads retainer india',
+      'fix meta pixel deduplication emq',
     ],
     summary:
-      'Our senior performance buyers manage your Meta Ads ecosystem end-to-end—covering account structure, audience testing, server-side CAPI deduplication, weekly creative refresh briefs, and conversion-rate feedback loops.',
-    priceInr: '₹24,999',
-    priceUsd: '$299',
-    billingCycle: 'per month (excl. ad spend)',
-    onboardingFeeNote: '₹2,999 ($35) refundable onboarding setup waived on quarterly commitment',
-    deliverySla: 'Kickoff audit within 48 hours · Live campaigns in 5–7 business days',
+      'Our flagship unified engagement: senior media buyers and tracking engineers run your Meta Ads end-to-end while wiring your 180 Async Tag, dual Browser + Server CAPI (`event_id` dedup), Razorpay/Stripe/Shopify purchase webhooks, and first-party UTM attribution.',
+    priceInr: '₹29,999',
+    priceUsd: '$359',
+    billingCycle: 'per month (excl. ad spend · includes CAPI & tracking setup)',
+    onboardingFeeNote:
+      'Includes complete Pixel, Server CAPI & Test Event Code validation during Week 1 onboarding',
+    deliverySla:
+      'Tracking & BM audit in 48 hours · Live CAPI + campaigns within 5–7 business days',
     idealFor: [
-      'D2C e-commerce brands scaling beyond ₹1.5L/mo ad spend',
-      'B2B & high-ticket lead generation teams needing verified SQLs',
-      'Founders seeking transparent, first-party attribution without agency bloat',
+      'D2C e-commerce brands scaling beyond ₹1.5L/mo ad spend tired of broken attribution',
+      'Stores using Razorpay, Cashfree, Stripe, or UPI checkouts that drop Thank-You page pixels',
+      'B2B & high-ticket lead-gen teams wanting senior campaign scaling + EMQ 8.5+ tracking under one roof',
     ],
     deliverables: [
       'Complete Meta Business Manager & Ad Account architecture audit',
-      'Meta Pixel + Server-Side Conversions API (CAPI) deployment with event_id deduplication',
-      'Dynamic UTM taxonomy + real-time 180 Traffic Director attribution dashboard',
-      'Weekly testing matrix: Prospecting, Broad/Advantage+, Retargeting & Lookalike tiers',
-      'Bi-weekly Hinglish / English creative hook scripts & storyboard briefs',
-      'Weekly executive performance review (CPA, MER, Hook Rate, Hold Rate, EMQ score)',
+      '180 Async Tag + dual Meta Pixel & Server-Side CAPI deployment with cryptographic event_id deduplication',
+      'Custom external_id (_td_eid), _fbp, _fbc & SHA-256 PII matching + Meta Test Event Code verification proof',
+      'S2S payment gateway & CRM webhook integration (Razorpay / Stripe / Cashfree -> Purchase & Lead)',
+      'Dynamic UTM taxonomy, custom Cloudflare CNAME subdomain routing & real-time 180 attribution dashboard',
+      'Weekly Advantage+/CBO/ABO testing matrix, creative refresh briefs & contribution-margin reporting (CPA, MER, EMQ)',
     ],
     whatsIncluded: [
-      'Dedicated Performance Media Buyer & Tracking Engineer',
+      'Dedicated Senior Media Buyer + Tracking Engineer',
       'Up to 4 active funnel campaigns managed concurrently',
-      'Razorpay / Stripe / Shopify webhook conversion reconciliation',
       'Automated click-fraud & bot traffic screening on landing URLs',
+      '14-day post-deployment QA & webhook reconciliation guarantee',
     ],
     scopeExclusions: [
       'Direct Meta/Google ad spend budget (billed directly to your own ad account card)',
-      'Full video shoot production or physical product studio photography (scripted briefs included; raw shoots quoted separately)',
-      'Guaranteed ROAS percentages or automated approval guarantees (performance depends on offer, pricing, and market demand)',
+      'Full physical product shoots or on-location actor production (scripted briefs & ad angles included)',
+      'Guaranteed ROAS figures or automated approval guarantees (results depend on offer, pricing, and demand)',
     ],
     workflow: [
       {
         step: '01',
-        title: 'Forensic Account & Funnel Audit',
-        detail: 'We inspect historical ad fatigue, EMQ scores, domain verification, and landing page load speed.',
+        title: 'Forensic Account & Pixel Audit',
+        detail:
+          'Inspect historical ad fatigue, Events Manager warnings, EMQ scores, domain DNS, and funnel latency.',
       },
       {
         step: '02',
-        title: 'First-Party Tracking & CAPI Wiring',
-        detail: 'Deploy dual Browser Pixel + Server CAPI with clean UTM attribution and lead/purchase webhook triggers.',
+        title: 'First-Party Tag, CAPI & Webhook Wiring',
+        detail:
+          'Deploy custom CNAME subdomain, encrypted CAPI tokens, event_id deduplication, and payment webhooks verified via Test Event Code.',
       },
       {
         step: '03',
-        title: 'Creative Sprint & Structured Launch',
-        detail: 'Launch modular ABO/CBO test cells with 3–5 fresh hooks to isolate winning angle-audience pairs.',
+        title: 'Structured Testing Matrix Launch',
+        detail:
+          'Launch modular ABO/CBO test cells with fresh hooks and clean UTM parameters to isolate winning angle-audience pairs.',
       },
       {
         step: '04',
-        title: 'Compounding Scale & Weekly Reporting',
-        detail: 'Prune non-converting placements, graduate winners into scale budgets, and report net contribution margin.',
+        title: 'Compounding Scale & Executive Reporting',
+        detail:
+          'Scale proven winners safely while monitoring EMQ health, MER, and net contribution margin weekly.',
       },
     ],
     termsAndConditions: [
-      'All ad accounts, Business Managers, pixels, and billing instruments remain 100% owned by the client.',
-      'Retainer fees are billed monthly in advance and strictly cover management, engineering, and optimization labor—excluding ad platform media spend.',
-      'All campaigns must comply with applicable advertising policies and Indian DPDP Act 2025 / consumer protection disclosures; we never operate policy-evasion setups.',
-      'Client may pause or cancel renewal with 7 days written notice prior to the next billing cycle.',
+      'All ad accounts, Business Managers, pixels, domains, and billing instruments remain 100% owned by the client.',
+      'Retainer fees are billed monthly in advance and cover campaign management, tracking engineering, and optimization labor (excluding ad spend).',
+      'Client credentials and Meta access tokens are stored encrypted (AES-256-GCM) and rotated upon request.',
+      'All campaigns must comply with applicable ad policies and DPDP Act 2025 disclosures; client may cancel renewal with 7 days written notice.',
     ],
     faqs: [
       {
-        question: 'Do I keep ownership of my Meta Ad Account and Pixel data?',
+        question: 'Are Meta Pixel + Server CAPI setup and Razorpay/Shopify webhooks included in this monthly plan?',
         answer:
-          'Yes. You grant partner/employee access inside your own Business Manager. Every creative asset, custom audience, pixel history, and CAPI integration stays inside your business property.',
+          'Yes! Instead of charging ₹14,999 separately for tracking setup and ₹24,999 for ads management, this unified retainer includes full Week-1 Browser + Server CAPI, event_id deduplication, payment webhook wiring, and ongoing Ads Manager scaling.',
       },
       {
-        question: 'What minimum monthly ad spend works best for this retainer?',
+        question: 'Will dual browser + server firing double-count purchases in Ads Manager?',
         answer:
-          'We recommend at least ₹75,000–₹1,50,000 ($1,000–$2,000) in monthly media budget so Meta algorithms have enough conversion volume to exit the learning phase cleanly.',
+          'No. Every browser event and server CAPI dispatch shares a deterministic cryptographic event_id so Meta deduplicates accurately while recovering iOS/ad-blocker/UPI conversions.',
+      },
+    ],
+  },
+  {
+    slug: 'performance-creative-and-funnel-build',
+    type: 'service',
+    category: 'Creatives & CRO Funnels',
+    badge: 'Creative + Funnel Sprint',
+    title: 'Performance Creative Pack, Hinglish Scripts & CRO Funnel Build',
+    headline:
+      'High-CTR Static/Motion Ads, 3-Second Video Hooks & Sub-1.5s Mobile-First Landing Pages with Embedded 180 Vanity Forms',
+    seoTitle:
+      'Ad Creative Scripting & High-Converting CRO Landing Page Service | 180 Traffic Director',
+    seoDescription:
+      'Unified performance creative production (UGC scripts, Hinglish hooks, static ads) paired with custom-coded, sub-1.5s mobile CRO landing pages and lead capture forms.',
+    keywords: [
+      'meta ads creative agency india',
+      'hinglish ugc ad script writing',
+      'ad landing page design cro service',
+      'high converting sales funnel agency india',
+    ],
+    summary:
+      'On modern paid platforms, creative hook rate and landing-page conversion rate decide your CPA together. We eliminate creative-to-page mismatch by producing winning UGC scripts, static ad concepts, and a fast mobile CRO landing page wired cleanly with 180 Vanity Forms.',
+    priceInr: '₹24,999',
+    priceUsd: '$299',
+    billingCycle: 'per package (12 creatives + 8 UGC scripts + 1 flagship CRO funnel)',
+    onboardingFeeNote:
+      'Includes buyer objection mining, message-match copywriting & 2 post-launch CRO polish passes',
+    deliverySla:
+      'First scripts & wireframe in 72 hours · Full creative drop & live funnel in 6–8 business days',
+    idealFor: [
+      'D2C brands seeing strong ad CTR (>1.5%) but slow 6-second stores killing conversion rates',
+      'Founders launching new products who want cohesive ad hooks + matching pre-sell / sales pages',
+      'Performance teams targeting Tier-1 & Tier-2 Indian audiences with crisp Hinglish + English messaging',
+    ],
+    deliverables: [
+      '8 structured UGC / Founder video scripts (each with 3 alternative 3-second visual/verbal hooks)',
+      '12 static/carousel ad concepts exported across 1:1, 4:5 & 9:16 placements (with editable Figma source files)',
+      'Sub-1.5s mobile-first CRO landing page engineered for Meta/Instagram in-app browsers',
+      'Embedded 180 Vanity Forms multi-step lead/inquiry drawer with WhatsApp validation & CAPI Lead tracking',
+      'Pre-wired scroll depth, CTA click telemetry & optional clean file pass via 180 Metadata Remover',
+      'Compliant headline, primary text & landing disclosure copy aligned end-to-end',
+    ],
+    whatsIncluded: [
+      'Creative Strategist + Direct-Response Copywriter + UI/CRO Engineer',
+      'Deployment on your custom domain or Cloudflare Pages edge',
+      'Two post-launch CRO optimization passes after first 500 paid clicks',
+    ],
+    scopeExclusions: [
+      'Physical actor/influencer sourcing fees or studio rental (available separately)',
+      'Multi-vendor e-commerce catalog migrations or ongoing Ads Manager media buying',
+    ],
+    workflow: [
+      {
+        step: '01',
+        title: 'Objection Mining & Message-Match Map',
+        detail:
+          'Extract winning buyer angles from customer reviews and lock exact headline-to-hook alignment.',
+      },
+      {
+        step: '02',
+        title: 'Scripts, Static Concepts & UX Wireframe',
+        detail:
+          'Deliver teleprompter-ready Hinglish/English scripts alongside landing proof structure.',
+      },
+      {
+        step: '03',
+        title: 'Creative Polish & Edge Funnel Build',
+        detail:
+          'Finalize Figma ad statics and code fast responsive landing page + 180 Forms + CAPI triggers.',
+      },
+      {
+        step: '04',
+        title: '500-Click Scroll Review & Iteration',
+        detail:
+          'Inspect real Visitor Journey scroll drops and CTA clicks to polish conversion bottlenecks.',
+      },
+    ],
+    termsAndConditions: [
+      'Full commercial IP rights for delivered Figma designs, scripts, and React/HTML landing page code transfer to client upon settlement.',
+      'Up to 2 consolidated revision rounds are included per sprint drop.',
+      'Client domain DNS or repository invite required for custom-domain edge deployment.',
+    ],
+    faqs: [
+      {
+        question: 'Why bundle ad creatives and the landing page together?',
+        answer:
+          'Most agencies write ads in isolation from the web developer building the landing page—creating promise mismatch that causes instant bounces. Building both together keeps hero visuals, claims, and CTAs seamless.',
       },
     ],
   },
@@ -167,8 +263,10 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     category: 'Regulated & Sensitive Categories',
     badge: 'Policy-First Specialist',
     title: 'High-Scrutiny Vertical Growth (Wellness, Fintech Ed & Gaming)',
-    headline: 'Structured Paid Acquisition & Policy-Aligned Funnels for Ayurvedic, Skincare, Trading Education, Web3 & Permitted Gaming Brands',
-    seoTitle: 'Compliant Meta Ads for Ayurveda, Wellness, Finance Ed & Gaming | 180 Traffic Director',
+    headline:
+      'Structured Paid Acquisition & Policy-Aligned Funnels for Ayurvedic, Skincare, Trading Education, Web3 & Permitted Gaming Brands',
+    seoTitle:
+      'Compliant Meta Ads for Ayurveda, Wellness, Finance Ed & Gaming | 180 Traffic Director',
     seoDescription:
       'Specialized paid media and compliant funnel engineering for sensitive advertising categories—Ayurvedic wellness, beauty, SEBI-conscious financial education, Web3 utilities, and permitted skill gaming.',
     keywords: [
@@ -179,315 +277,71 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
       'sensitive category ad policy consulting',
     ],
     summary:
-      'Advertisers in wellness, skincare, stock-market education, fintech tools, Web3, and real-money/skill gaming face strict automated reviews and high account friction. We engineer policy-aligned copy, pre-sell education pages, verified domain hygiene, and server-side signal clarity.',
+      'Advertisers in wellness, skincare, stock-market education, fintech tools, Web3, and skill gaming face strict automated reviews and high account friction. We engineer policy-aligned copy, pre-sell education pages, verified domain hygiene, and privacy-safe server CAPI filtering.',
     priceInr: '₹34,999',
     priceUsd: '$399',
     billingCycle: 'per month (excl. ad spend)',
     onboardingFeeNote: 'Includes pre-launch landing copy & policy risk audit',
     deliverySla: 'Policy & copy rewrite in 72 hours · Compliant funnel rollout in 7–10 days',
     idealFor: [
-      'Ayurvedic, nutraceutical, hair/skin wellness & men’s/women’s personal care D2C brands',
+      'Ayurvedic, nutraceutical, hair/skin wellness & personal care D2C brands',
       'SEBI-registered / educational finance courses, SaaS screeners & trading communities',
       'Permitted skill-gaming apps, Web3 analytics tools & blockchain developer products',
     ],
     deliverables: [
       'Category-specific ad copy & creative compliance screening (eliminating restricted claims)',
       'Pre-landing educational / advertorial page copy & mandatory disclosure architecture',
-      'Domain authorization, Business Verification prep & LegitScript/category authorization checklist',
-      'First-party consent-safe CAPI tracking stripping sensitive PII attributes before Meta transmission',
+      'Domain authorization, Business Verification prep & category authorization checklist',
+      'First-party consent-safe CAPI tracking stripping sensitive health/finance parameters before Meta dispatch',
       'Weekly ad-level rejection root-cause diagnostics and clean replacement creatives',
       'Bot/competitor scraper filtering via 180 Traffic Director link hygiene rules',
     ],
     whatsIncluded: [
       'Compliance-trained Ad Copywriter + Senior Media Buyer',
-      'Privacy & India DPDP Act 2025 cookie/consent banner review',
-      'Dedicated escalation runbooks for false-positive automated ad rejections',
-      'Same-day ad-copy adjustment before major campaign boosts',
+      'India DPDP Act 2025 cookie/consent notice review',
+      'Escalation runbooks for false-positive automated ad rejections',
     ],
     scopeExclusions: [
-      'We do NOT deploy review-evasion cloaking, dual-page bait-and-switch, or prohibited/illegal product campaigns',
-      'Client must hold valid licenses/certifications where law requires (e.g., AYUSH/FSSAI/SEBI registration or state gaming clearances)',
-      'Ad platform moderation decisions ultimately rest with Meta/Google automated & human policy teams',
+      'We NEVER deploy review-evasion cloaking, dual-page bait-and-switch, or prohibited/illegal product campaigns',
+      'Client must hold valid statutory licenses where required (AYUSH/FSSAI/SEBI/gaming clearances)',
+      'Final moderation decisions remain solely with Meta/Google policy systems',
     ],
     workflow: [
       {
         step: '01',
         title: 'Claim & Compliance Risk Audit',
-        detail: 'Audit every headline, creative frame, and landing claim against Meta/Google Special & Restricted Ad policies.',
+        detail:
+          'Audit every headline, creative frame, and landing claim against Special & Restricted Ad policies.',
       },
       {
         step: '02',
         title: 'Privacy-Safe CAPI Event Filtering',
-        detail: 'Configure server CAPI so only permitted commerce/lead signals are shared—protecting health & finance category eligibility.',
+        detail:
+          'Sanitize event names and URL parameters server-side to protect category pixel continuity.',
       },
       {
         step: '03',
         title: 'Editorial Funnel & Disclosure Build',
-        detail: 'Ship fast editorial pre-landers with transparent disclaimers, ingredient facts, or educational risk notices.',
+        detail:
+          'Ship fast editorial pre-landers with transparent disclaimers, ingredient facts, or educational risk notices.',
       },
       {
         step: '04',
         title: 'Controlled Scaling & Account Hygiene',
-        detail: 'Scale steady ad sets while monitoring account quality metrics, feedback scores, and comment sentiment.',
+        detail:
+          'Scale steady ad sets while monitoring account quality metrics and Customer Feedback Score.',
       },
     ],
     termsAndConditions: [
       'Service engagement requires transparent disclosure of actual products, formulations, registrations, and landing destinations.',
-      '180 Traffic Director strictly prohibits deceptive page substitution or circumvention of advertising review systems.',
-      'Clients remain solely responsible for statutory compliance (ASCI, FSSAI, AYUSH, SEBI, Drugs & Magic Remedies Act, and local regulations).',
+      '180 Traffic Director strictly prohibits deceptive page substitution or circumvention of ad review systems.',
+      'Clients remain solely responsible for statutory compliance (ASCI, FSSAI, AYUSH, SEBI, and local regulations).',
     ],
     faqs: [
       {
         question: 'Does this guarantee zero ad account bans or instant approvals?',
         answer:
-          'No ethical agency can promise zero platform rejections. What we deliver is policy-aligned copywriting, compliant pre-sell pages, proper event filtering, and Business Manager hygiene that drastically lowers false-positive enforcement risk.',
-      },
-      {
-        question: 'Why do health & wellness brands need custom CAPI configuration?',
-        answer:
-          'Sending raw health-condition URLs or unredacted form labels to Meta can trigger Health & Wellness data-sharing restrictions. We sanitize event names and URL parameters server-side to protect pixel continuity.',
-      },
-    ],
-  },
-  {
-    slug: 'tracking-capi-attribution-setup',
-    type: 'service',
-    category: 'Tracking & Engineering',
-    badge: 'One-Time Done-For-You',
-    title: 'Pixel, Server CAPI, 180 Async Tag & CRM Attribution Setup',
-    headline: 'Eliminate Signal Loss & Duplicate Firing with Production-Grade Server CAPI, Webhooks & Dynamic UTMs',
-    seoTitle: 'Meta Conversions API (CAPI) & Pixel Setup Service | 180 Traffic Director',
-    seoDescription:
-      'Expert one-time implementation of Meta Pixel, Server-Side Conversions API (CAPI), event_id deduplication, Razorpay/Stripe/Shopify webhooks, and CRM lead attribution.',
-    keywords: [
-      'meta conversions api setup service',
-      'server side tracking implementation',
-      'fix meta pixel deduplication emq',
-      'shopify razorpay capi webhook integration',
-      'utm attribution infrastructure setup',
-    ],
-    summary:
-      'Stop paying inflated CPAs because Safari ITP, ad blockers, or broken checkout redirects drop half your conversions. Our engineers wire your async tag, dual browser/server CAPI with deterministic event_id matching, payment webhooks, and Test Event Code validation.',
-    priceInr: '₹14,999',
-    priceUsd: '$179',
-    billingCycle: 'one-time setup (incl. 14-day QA warranty)',
-    onboardingFeeNote: 'Includes 1st month 180 Traffic Director Pro workspace access',
-    deliverySla: 'Completed & verified in 3–5 business days with video walkthrough',
-    idealFor: [
-      'Stores & SaaS apps seeing < 6.0 Event Match Quality (EMQ) in Meta Events Manager',
-      'Businesses using Razorpay, Cashfree, Stripe, or UPI flows that skip Thank-You pages',
-      'Marketing teams tired of broken UTM parameters across redirects and checkout gateways',
-    ],
-    deliverables: [
-      '180 Async Head Tag installation across site / WordPress / Shopify / Next.js / Webflow',
-      'Meta Pixel + Server CAPI dual-dispatch with shared deterministic event_id deduplication',
-      'Custom external_id (_td_eid), _fbp, _fbc, and normalized PII hashing (SHA-256)',
-      'S2S Payment Webhook wiring (Razorpay / Stripe / Cashfree -> Purchase event)',
-      'Meta Test Event Code validation proof (zero duplicate warnings + high EMQ verification)',
-      'Dynamic UTM builder template & custom Cloudflare CNAME subdomain routing setup',
-    ],
-    whatsIncluded: [
-      'Full Meta Events Manager diagnostics before & after comparison report',
-      'CRM / 180 Forms field mapping for Lead, InitiateCheckout & Purchase events',
-      'Post-deployment 14-day monitoring & hotfix support',
-    ],
-    scopeExclusions: [
-      'Server CAPI hosting / SaaS subscription fees beyond included 30-day starter window',
-      'Custom ERP backend rewrites outside standard webhook/API interfaces',
-    ],
-    workflow: [
-      {
-        step: '01',
-        title: 'Stack & Event Map Discovery',
-        detail: 'Inventory your CMS/framework, payment gateway, CRM, and current Events Manager warnings.',
-      },
-      {
-        step: '02',
-        title: 'Tag, Subdomain & CAPI Deployment',
-        detail: 'Configure encrypted CAPI tokens, first-party custom domain, and non-blocking event listeners.',
-      },
-      {
-        step: '03',
-        title: 'Checkout Webhook & Form Binding',
-        detail: 'Verify server-to-server Purchase & Lead firing even if users close tabs immediately after UPI payment.',
-      },
-      {
-        step: '04',
-        title: 'Test Event Code Sign-Off',
-        detail: 'Run live Test Event Code verification showing matched browser+server deduplication.',
-      },
-    ],
-    termsAndConditions: [
-      'Requires temporary admin/developer collaborator access to DNS (Cloudflare/registrar), CMS/tag manager, and Meta Events Manager.',
-      'Customer credentials and access tokens are stored encrypted (AES-256-GCM) and rotated upon request after handover.',
-      '14-day post-handover bug-fix guarantee covers implemented triggers assuming client does not overwrite tag snippets.',
-    ],
-    faqs: [
-      {
-        question: 'My buyers pay via UPI and close the browser before the Thank-You page loads. Can you track those?',
-        answer:
-          'Yes! We wire your payment gateway webhook directly to your server-side Purchase pipeline paired with captured visitor session IDs/fbclid so conversions still attribute cleanly.',
-      },
-      {
-        question: 'Will this double-count my purchases in Ads Manager?',
-        answer:
-          'No. Every browser pixel event and server CAPI event shares an identical cryptographic event_id, allowing Meta to deduplicate them accurately while rescuing blocked browser hits.',
-      },
-    ],
-  },
-  {
-    slug: 'performance-creative-ad-scripting',
-    type: 'service',
-    category: 'Creative & Conversion Copy',
-    badge: 'High-ROI Sprint',
-    title: 'Performance Ad Scripting, Hinglish Hooks & Static Creative Pack',
-    headline: 'Data-Backed Video Scripts, 3-Second Visual Hooks & High-CTR Static Concepts Engineered to Cut CPA',
-    seoTitle: 'Performance Ad Scripting & Hinglish Video Hooks Service | 180 Traffic Director',
-    seoDescription:
-      'Monthly performance creative strategy delivering winning Hinglish/English UGC video scripts, 3-second scroll-stoppers, static ad designs, and creative fatigue rotation.',
-    keywords: [
-      'meta ads creative agency india',
-      'hinglish ugc ad script writing',
-      'performance creative pack d2c',
-      'high converting facebook ad hooks',
-    ],
-    summary:
-      'On modern ad platforms, creative IS targeting. We turn top-performing buyer objections and winning competitor mechanics into ready-to-shoot UGC scripts, visual hook variations, and clean static ad templates designed for cold traffic.',
-    priceInr: '₹19,999',
-    priceUsd: '$249',
-    billingCycle: 'per month (12 static/motion concepts + 8 UGC scripts)',
-    onboardingFeeNote: 'Includes audience objection mining & competitor hook teardown',
-    deliverySla: 'First creative batch delivered within 5 business days of kickoff',
-    idealFor: [
-      'Brands suffering rising CPM/CPA from creative fatigue after 14–21 days',
-      'Teams with raw footage or in-house creators who lack high-converting scripts & hooks',
-      'Founders targeting Tier-1 & Tier-2 Indian audiences needing sharp Hinglish messaging',
-    ],
-    deliverables: [
-      '8 structured UGC / Founder-led video scripts (each with 3 alternative 3-second hooks)',
-      '12 static/carousel ad creatives in 1:1, 4:5, and 9:16 social placements',
-      'Compliant ad headline + primary text variations aligned with landing page promise',
-      'Monthly creative winner/loser teardown based on 3-sec hook rate & hold rate telemetry',
-    ],
-    whatsIncluded: [
-      'Creative Strategist + Direct-Response Copywriter + Motion/Static Designer',
-      'Figma source files & shot-by-shot creator direction notes',
-      'Optional metadata hygiene & unique creative export pass via 180 Metadata Remover',
-    ],
-    scopeExclusions: [
-      'Physical actor/influencer sourcing fees or studio rental (available as an add-on quote)',
-      'Media buying / Ads Manager campaign execution (covered in End-to-End Management plan)',
-    ],
-    workflow: [
-      {
-        step: '01',
-        title: 'Buyer Psychology & Review Mining',
-        detail: 'Extract real customer pain points, trust barriers, and winning claims from reviews & sales calls.',
-      },
-      {
-        step: '02',
-        title: 'Hook & Concept Architecture',
-        detail: 'Map 3–4 distinct messaging angles (Problem-Agitate-Solve, Myth-Buster, Social Proof, Comparison).',
-      },
-      {
-        step: '03',
-        title: 'Design, Script & Compliance Check',
-        detail: 'Produce ready-to-run statics and teleprompter-ready scripts vetted against ad policy rules.',
-      },
-      {
-        step: '04',
-        title: 'Iterate Winners Monthly',
-        detail: 'Double down on winning hooks with fresh visual intros while retiring fatigued concepts early.',
-      },
-    ],
-    termsAndConditions: [
-      'Full commercial IP rights transfer to the client upon monthly invoice settlement.',
-      'Up to 2 consolidated revision rounds are included per weekly/monthly creative drop.',
-      'Stock B-roll and licensed fonts adhere to commercial agency licensing.',
-    ],
-    faqs: [
-      {
-        question: 'Can you write scripts in both Hindi/Hinglish and crisp English?',
-        answer:
-          'Yes. Most Indian D2C & EdTech winners combine relatable Hinglish spoken hooks with clean English visual overlays for maximum Thumbstop Rate.',
-      },
-    ],
-  },
-  {
-    slug: 'landing-page-cro-funnel-build',
-    type: 'service',
-    category: 'Funnels & CRO',
-    badge: 'Mobile-First Speed',
-    title: 'Conversion-Engineered Landing Page & Lead Capture Funnel',
-    headline: 'Sub-1.5s Mobile-First Pre-Sells, Sales Pages & 180 Vanity Forms Engineered for Cold Paid Traffic',
-    seoTitle: 'High-Converting Ad Landing Page & CRO Build Service | 180 Traffic Director',
-    seoDescription:
-      'Custom-coded, sub-1.5s mobile-first landing pages and embedded 180 Vanity Forms built to lift paid ad conversion rate and slash cost-per-lead.',
-    keywords: [
-      'ad landing page design service',
-      'meta ads cro funnel builder',
-      'high converting lead capture page india',
-      'fast mobile sales page agency',
-    ],
-    summary:
-      'Sending expensive paid clicks to a bloated 6-second homepage burns 40%+ of your ad budget before the hero image paints. We build laser-focused landing pages with message match, social proof blocks, interactive 180 Forms capture, and native scroll/click telemetry.',
-    priceInr: '₹17,999',
-    priceUsd: '$219',
-    billingCycle: 'one-time build (per flagship funnel)',
-    onboardingFeeNote: 'Includes copywriting, responsive UI, 180 Tag & CAPI Lead firing',
-    deliverySla: 'Wireframe in 48 hours · Live deployment in 6–8 business days',
-    idealFor: [
-      'Advertisers seeing strong CTR (>1.5%) but weak landing page conversion rates (<1.5%)',
-      'High-ticket services, SaaS demos, and lead-gen brands needing qualified lead forms',
-      'Brands switching to fast first-party subdomains for crisp page consistency',
-    ],
-    deliverables: [
-      'Full direct-response copywriting tailored directly to your ad hook promise',
-      'Responsive dark/light UI optimized for Instagram/Facebook in-app mobile browsers',
-      '180 Forms multi-step lead/inquiry widget with WhatsApp/email validation & CRM sync',
-      'Pre-wired scroll depth, CTA click, and CAPI Lead/InitiateCheckout tracking',
-      'Core Web Vitals optimization (<1.5s LCP target on 4G mobile connections)',
-    ],
-    whatsIncluded: [
-      'Deployment on your custom domain or Cloudflare Pages edge',
-      'Required Privacy Policy, Terms & transparent business disclosures baked into footer',
-      'Two post-launch CRO tweak rounds after first 500 ad clicks of heatmap/scroll data',
-    ],
-    scopeExclusions: [
-      'Multi-vendor e-commerce catalog migrations or complex custom SaaS backends',
-      'Ongoing monthly copy changes beyond the two included optimization passes',
-    ],
-    workflow: [
-      {
-        step: '01',
-        title: 'Message-Match & Friction Audit',
-        detail: 'Align the above-the-fold hero headline directly with your primary ad creative promise.',
-      },
-      {
-        step: '02',
-        title: 'UX Copy & Wireframe Blueprint',
-        detail: 'Structure proof bars, problem/outcome contrast, FAQs, and sticky bottom CTA mechanics.',
-      },
-      {
-        step: '03',
-        title: 'Edge Build & Telemetry Instrumentation',
-        detail: 'Code lightweight static UI + 180 Forms backend + verified Pixel/CAPI Lead events.',
-      },
-      {
-        step: '04',
-        title: '500-Click Scroll Review & Polish',
-        detail: 'Inspect Visitor Journey scroll stops inside 180 Analytics to refine drop-off sections.',
-      },
-    ],
-    termsAndConditions: [
-      'Delivered HTML/React source code belongs 100% to the client after final milestone completion.',
-      'Domain DNS access or hosting repository invite is required prior to production go-live.',
-    ],
-    faqs: [
-      {
-        question: 'Will the landing page work well inside Instagram & Facebook in-app browsers?',
-        answer:
-          'Yes—over 85% of Meta mobile clicks open inside IAB (In-App Browser). We specifically test touch targets, bottom sheets, fonts, and keyboard scroll behavior inside Meta IAB.',
+          'No ethical agency can promise zero platform rejections. We deliver policy-aligned copywriting, compliant pre-sell education pages, event sanitization, and BM hygiene that substantially lower false-positive enforcement risk.',
       },
     ],
   },
@@ -497,7 +351,8 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     category: 'Diagnostics & Compliance',
     badge: '48-Hour Turnaround',
     title: 'Ad Account Forensic Audit, BM Hygiene & Recovery Roadmap',
-    headline: 'Deep-Dive Diagnostic Report Uncovering Tracking Leaks, Wasted Spend, Creative Fatigue & Policy Triggers',
+    headline:
+      'Deep-Dive Diagnostic Report Uncovering Tracking Leaks, Wasted Spend, Creative Fatigue & Policy Triggers',
     seoTitle: 'Meta Ad Account Audit & Policy Compliance Roadmap | 180 Traffic Director',
     seoDescription:
       '48-hour forensic audit of your Meta Ads Manager, Business Manager hygiene, Pixel/CAPI EMQ diagnostics, and concrete 30-day action roadmap.',
@@ -508,16 +363,16 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
       'fix high cpa meta ads audit',
     ],
     summary:
-      'Before spending another ₹1L on underperforming ad sets or risking preventable account restrictions, get an unbiased senior engineering & media-buying diagnostic covering tracking, audience overlap, creative metrics, and landing page compliance.',
+      'Before spending another ₹1L on underperforming ad sets or risking preventable restrictions, get a senior engineering & media-buying diagnostic covering Pixel/CAPI tracking, audience overlap, creative metrics, and landing page compliance.',
     priceInr: '₹7,999',
     priceUsd: '$99',
     billingCycle: 'one-time audit (credited 100% if upgrading to Retainer within 14 days)',
     onboardingFeeNote: 'Fixed fee · Zero long-term lock-in',
-    deliverySla: 'Written PDF + 45-min recorded/live Loom teardown within 48 hours',
+    deliverySla: 'Written PDF + 45-min recorded/live walkthrough within 48 hours',
     idealFor: [
       'Teams unsure whether high CPA comes from broken tracking, weak creatives, or landing friction',
-      'Founders preparing to scale spend 3x before festive/peak season launches',
-      'Agencies onboarding a complex inherited ad account needing instant clarity',
+      'Founders preparing to scale spend 3x before peak season launches',
+      'Agencies onboarding complex inherited ad accounts needing immediate clarity',
     ],
     deliverables: [
       '25-point Pixel, CAPI, Event Match Quality & UTM attribution integrity scorecard',
@@ -528,17 +383,17 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     whatsIncluded: [
       'Senior Buyer + Tracking Architect joint review',
       '45-minute live Q&A call + annotated audit deck',
-      '100% fee credit toward End-to-End Retainer or CAPI Setup if booked within 14 days',
+      '100% fee credit toward Managed Ads + CAPI Retainer if booked within 14 days',
     ],
     scopeExclusions: [
-      'Appealing permanently disabled personal profiles or hacking locked Meta assets (advisory guidance only)',
+      'Appealing permanently disabled personal profiles (advisory remediation roadmap only)',
       'Hands-on campaign restructuring or code edits during the audit phase itself',
     ],
     workflow: [
       {
         step: '01',
         title: 'Read-Only Access & Context Intake',
-        detail: 'Grant view-only Ads Manager/Events Manager access and share target CPA/ROAS benchmarks.',
+        detail: 'Grant view-only Ads/Events Manager access and share target CPA/ROAS benchmarks.',
       },
       {
         step: '02',
@@ -558,13 +413,13 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     ],
     termsAndConditions: [
       'Read-only advertiser/analyst permissions are sufficient for conducting the full audit safely.',
-      'Diagnostic findings and recommendations reflect platform policies at the date of review.',
+      'Diagnostic findings reflect platform policies as of the review date.',
     ],
     faqs: [
       {
         question: 'Can you reverse an already-banned Meta ad account through this audit?',
         answer:
-          'No external agency can directly override Meta internal enforcement decisions. Our audit identifies root policy triggers on your pages/copy/setup so your compliant appeal or fresh business assets follow best practices.',
+          'No external agency can directly override Meta internal enforcement decisions. Our audit identifies root policy triggers on your pages/copy/setup so appeals and fresh assets stay clean.',
       },
     ],
   },
@@ -574,39 +429,41 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
   {
     slug: 'meta-ads-mastery-bootcamp',
     type: 'course',
-    category: 'Media Buying & Scaling',
+    category: 'Media Buying & Server Tracking',
     badge: 'Flagship Masterclass',
-    title: 'Complete Meta Ads & Performance Scaling Masterclass',
-    headline: 'Go From Beginner Media Buyer to Senior Performance Strategist—Campaign Structure, Bidding, Creative & Scaling Math',
-    seoTitle: 'Meta Ads Mastery Course (2026 Edition) | 180 Advertising Masterclass',
+    title: 'Complete Meta Ads Scaling, Server-Side CAPI & Attribution Masterclass',
+    headline:
+      'Master Modern Meta Campaign Scaling, Unit Economics, Dual Browser + Server CAPI, EMQ 8.5+ Optimization & Webhook Attribution',
+    seoTitle:
+      'Complete Meta Ads Scaling & Server-Side CAPI Masterclass | 180 Advertising Academy',
     seoDescription:
-      'Practical Meta Ads & Instagram performance marketing course covering Business Manager architecture, CBO/ABO scaling, creative testing, unit economics, and real campaign teardowns.',
+      'Comprehensive 10-module masterclass uniting modern Meta Ads Advantage+ scaling, break-even MER math, Server-Side Conversions API (CAPI) deduplication, EMQ debugging, and Razorpay/Stripe purchase webhooks.',
     keywords: [
-      'meta ads course india',
-      'facebook ads mastery masterclass',
-      'performance marketing training hindi english',
-      'how to scale meta ads profitability',
+      'meta ads and conversions api course',
+      'facebook ads scaling masterclass india',
+      'server side capi tracking training',
+      'performance marketing course hinglish',
     ],
     summary:
-      'No outdated 2021 hacks. Learn how modern Andromeda / Advantage+ delivery actually works—structuring resilient campaigns, diagnosing CPM spikes, calculating break-even MER, and scaling D2C & lead-gen brands profitably.',
-    priceInr: '₹4,999',
-    priceUsd: '$59',
+      'Combines full Meta Ads performance media buying with deep Server-Side CAPI & UTM attribution engineering into one complete operator track. Learn how modern Andromeda / Advantage+ delivery works, structure resilient campaigns, eliminate pixel signal loss, wire checkout webhooks, and scale profitably.',
+    priceInr: '₹5,999',
+    priceUsd: '$72',
     billingCycle: 'one-time lifetime cohort + updates access',
-    format: 'HD Video Modules + Live Weekly Q&A Clinics + Templates',
-    duration: '14+ Hours (6 Deep Modules · 38 Lessons)',
-    skillLevel: 'Beginner to Advanced Media Buyers & Founders',
-    language: 'Hinglish + Clean English Slides & Workbooks',
+    format: 'HD Video Modules + Code-Along CAPI Labs + Live Weekly Q&A + Templates',
+    duration: '21.5+ Hours (10 Deep Modules · 60 Lessons)',
+    skillLevel: 'Beginner to Senior Media Buyers, Founders & Growth Engineers',
+    language: 'Hinglish + Clean English Slides & Labs',
     idealFor: [
-      'Founders & D2C operators tired of burning cash on boosted posts or weak agencies',
-      'Aspiring performance marketers targeting ₹50k–₹1.5L/mo agency retainers or roles',
-      'Freelancers managing multiple client ad accounts needing structured SOPs',
+      'Founders & D2C operators who want complete mastery over both Meta campaign scaling AND clean server-side tracking',
+      'Performance marketers & freelancers targeting ₹50k–₹1.5L/mo agency retainers',
+      'Growth engineers fixing iOS/ITP pixel drops, UPI checkout blind spots, and low EMQ scores',
     ],
     deliverables: [
-      'Lifetime access to all 38 HD step-by-step video walkthroughs + future 2026/2027 updates',
+      'Lifetime access to 60 HD walkthroughs & CAPI technical labs + future 2026/2027 updates',
       'Downloadable Media Buying P&L Calculator (Break-even ROAS, MER & Cashflow sheet)',
-      'Plug-and-play Campaign Testing & Scaling SOP Notion/Sheets workbook',
-      'Real campaign case-study teardowns (E-commerce & High-Ticket Lead Gen)',
-      'Certificate of Completion from 180 Advertising Masterclass',
+      'Plug-and-play Campaign Scaling SOP, UTM Taxonomy Sheet & Webhook JSON Blueprints',
+      'Deduplication & EMQ 8.5+ QA Checklist used by 180 engineering teams',
+      'Verified Dual-Track Certificate from 180 Advertising Masterclass',
     ],
     curriculum: [
       {
@@ -614,9 +471,9 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
         title: 'Meta Ecosystem & Business Manager Architecture',
         duration: '2h 10m',
         topics: [
-          'Setting up bulletproof Business Manager, Pages, Domains & Payment Backup methods',
-          'Understanding Ads Auction, Estimated Action Rates & User Value mechanics',
-          'Common structural mistakes that trap accounts in endless Learning Limited',
+          'Bulletproof Business Manager, Pages, Domains & Payment Backup setups',
+          'How Ads Auction, Estimated Action Rates & User Value mechanics work',
+          'Avoiding common structural mistakes that trap accounts in Learning Limited',
         ],
       },
       {
@@ -631,48 +488,85 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       },
       {
         moduleNumber: 'Module 03',
-        title: 'Creative Analytics, Hook Psychology & Iteration',
+        title: 'Creative Analytics, Hook Psychology & Iteration Sprints',
         duration: '2h 30m',
         topics: [
-          'Reading 3-Second Hook Rate, Hold Rate, CTR (All vs Link) & Thumbstop triggers',
-          'Turning customer objections into winning UGC, founder & static variations',
+          'Reading 3-Second Hook Rate, Hold Rate & Thumbstop triggers inside Ads Manager',
+          'Turning buyer objections into winning UGC, founder & static variations',
           'Running disciplined 7-day creative sprints without starving winning ads',
         ],
       },
       {
         moduleNumber: 'Module 04',
-        title: 'Pixel, CAPI & True Attribution Diagnostics',
-        duration: '2h 15m',
+        title: 'Why Browser Pixels Break & First-Party Foundations',
+        duration: '1h 35m',
         topics: [
-          'Why Ads Manager over/under-reports vs. bank account reality',
-          'Setting up UTMs, Browser Pixel, Server CAPI deduplication & 180 Traffic Director',
-          'Post-click metrics: LP View-to-Click Ratio, Checkout Drop-off & Funnel fixes',
+          'Safari ITP, ad blockers & in-app browser stripping explained visually',
+          'Architecting _fbp, _fbc, fbclid & persistent first-party external_id (_td_eid)',
+          'Cloudflare CNAME subdomain routing for clean first-party tag serving',
         ],
       },
       {
         moduleNumber: 'Module 05',
-        title: 'Vertical Scaling, Horizontal Scaling & Profitability Math',
-        duration: '2h 20m',
+        title: 'Meta Server-Side CAPI & Event Match Quality (EMQ)',
+        duration: '2h 15m',
         topics: [
-          '20% budget step-ups vs.Surf scaling during high-intent seasons',
-          'Horizontal angle expansion when vertical budgets cap out on CPA',
-          'Reading Blended MER & cohort LTV before raising daily budgets',
+          'Cryptographic event_id matching so browser & server hits deduplicate cleanly',
+          'Hashing PII parameters (SHA-256 email, phone, name, city) legally',
+          'Debugging live events via Meta Test Event Code & Payload Inspector',
         ],
       },
       {
         moduleNumber: 'Module 06',
-        title: 'Client Onboarding, Reporting & Agency Retainers',
+        title: 'S2S Payment Webhooks & CRM Offline Conversions',
         duration: '2h 00m',
         topics: [
-          'Running diagnostic audits that close ₹20k–₹40k/mo retainer clients cleanly',
-          'Building weekly executive client dashboards that prove real contribution margin',
-          'Red-flag client qualification & compliance boundaries',
+          'Wiring Razorpay, Stripe & Shopify webhooks when UPI buyers close tabs early',
+          'Tracking form leads -> qualified SQL -> closed-won Purchase in CRM funnels',
+          'Preventing health/finance URL PII leaks inside sensitive-vertical CAPI calls',
+        ],
+      },
+      {
+        moduleNumber: 'Module 07',
+        title: 'Multi-Channel UTM Governance & Visitor Journeys',
+        duration: '1h 40m',
+        topics: [
+          'Dynamic Meta/Google/TikTok UTM macros ({{campaign.name}}, {{ad.id}})',
+          'Reading scroll depth, CTA clicks & session dwell to diagnose ad bounce',
+          'Post-click diagnostics: LP View-to-Click Ratio & Checkout Drop-off fixes',
+        ],
+      },
+      {
+        moduleNumber: 'Module 08',
+        title: 'Vertical Scaling, Horizontal Scaling & Profitability Math',
+        duration: '2h 20m',
+        topics: [
+          '20% budget step-ups vs. controlled surf scaling during peak seasons',
+          'Horizontal angle expansion when vertical budgets hit CPA ceilings',
+          'Reading Blended MER & cohort LTV before raising daily budgets',
+        ],
+      },
+      {
+        moduleNumber: 'Module 09',
+        title: 'Live Case-Study Teardowns (D2C & High-Ticket Lead Gen)',
+        duration: '2h 15m',
+        topics: [
+          'Real campaign teardowns showing Ads Manager vs. CAPI & bank attribution',
+          'Troubleshooting sudden CPM spikes and creative fatigue decay',
+        ],
+      },
+      {
+        moduleNumber: 'Module 10',
+        title: 'Client Onboarding, Packaging Retainers & Weekly Reporting',
+        duration: '2h 00m',
+        topics: [
+          'Packaging Meta management + CAPI setup into high-margin agency retainers',
+          'Building executive client dashboards proving real contribution margin',
         ],
       },
     ],
     prerequisites: [
-      'Basic familiarity with navigating a browser and spreadsheets',
-      'Optional: an active website or demo store to practice campaign blueprints',
+      'Basic familiarity with navigating a browser and spreadsheets (no prior coding required)',
     ],
     termsAndConditions: [
       'Enrollment grants single-seat personal educational license (credential sharing is disabled).',
@@ -681,145 +575,54 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
     ],
     faqs: [
       {
-        question: 'Is this course good if I have never launched a Meta ad before?',
+        question: 'Does this cover both non-technical media buying and technical Server CAPI setup?',
         answer:
-          'Yes! Module 01 starts with clean Business Manager setup and unit economics before walking into advanced scaling, testing matrices, and server CAPI diagnostics.',
+          'Yes! Modules 01–03 & 08–10 cover complete Meta Ads strategy, bidding, creative analysis, and scaling, while Modules 04–07 walk step-by-step through Server CAPI, EMQ optimization, UTMs, and Razorpay/Shopify webhooks without requiring coding experience.',
       },
       {
-        question: 'Do I get help if I am stuck on a specific concept?',
+        question: 'Do I get help if I am stuck on my own Events Manager or ad account?',
         answer:
-          'Every enrolled student gets access to weekly Q&A office hours and downloadable SOP checklists plus lifetime access to updated lessons.',
+          'Yes, students get access to weekly live Q&A clinics plus all downloadable SOPs and debugging checklists.',
       },
     ],
   },
   {
-    slug: 'server-side-capi-attribution-course',
+    slug: 'creative-hooks-and-compliance-masterclass',
     type: 'course',
-    category: 'Tracking & MarTech',
-    badge: 'High-Demand Technical',
-    title: 'Server-Side CAPI, Pixel Architecture & UTM Attribution Lab',
-    headline: 'Master Browser + Server Tracking, Event Match Quality Optimization, Webhook Purchases & First-Party Attribution',
-    seoTitle: 'Server-Side Meta CAPI & Tracking Attribution Course | 180 Masterclass',
+    category: 'Creatives, Copy & Compliance',
+    badge: 'Hooks + Policy Bundle',
+    title: 'High-Converting Creative Hooks, Hinglish Scripts & Ad Policy Compliance',
+    headline:
+      'Write Scroll-Stopping 3-Second Hooks, Structure Winning Hinglish UGC Ads & Protect Ad Accounts with Policy-Resilient Copy & BM Hygiene',
+    seoTitle:
+      'Ad Creative Hooks, Hinglish Copywriting & Meta Policy Compliance Course | 180 Masterclass',
     seoDescription:
-      'Hands-on technical course teaching Meta Pixel + Server CAPI deduplication, EMQ 8.5+ optimization, dynamic UTM systems, and checkout webhook tracking.',
+      'Master direct-response video hooks, Hinglish UGC scripts, static ad design hierarchy, and sensitive-vertical ad policy compliance for wellness, skincare, finance education & D2C.',
     keywords: [
-      'meta conversions api course',
-      'server side tracking training',
-      'utm attribution analytics course',
-      'fix meta event match quality course',
+      'ad creative hooks and compliance course',
+      'hinglish ugc ad scripting course',
+      'meta ad policy compliance training',
+      'ayurvedic skincare ad compliance india',
     ],
     summary:
-      'Bridge the high-paying gap between marketing and engineering. Learn step-by-step how to fix broken pixels, boost Meta Event Match Quality (EMQ), wire Razorpay/Stripe purchase webhooks, and build first-party analytics pipelines.',
-    priceInr: '₹3,499',
-    priceUsd: '$42',
+      'Two critical pillars combined: learn how to write 40%+ Thumbstop-Rate video hooks and Hinglish scripts that drop CPA—paired with exact ad-policy frameworks so your creatives, claims, landing disclosures, and Business Manager stay clean across strict and sensitive categories.',
+    priceInr: '₹5,999',
+    priceUsd: '$69',
     billingCycle: 'one-time lifetime access',
-    format: 'Code-Along Video Labs + JSON/Webhook Blueprints',
-    duration: '7.5 Hours (4 Lab Modules · 22 Lessons)',
-    skillLevel: 'Intermediate Marketers, Growth Engineers & Freelancers',
-    language: 'English + Hinglish Explanations',
-    idealFor: [
-      'Freelancers wanting to sell ₹15,000+ one-time CAPI setup packages confidently',
-      'In-house growth marketers losing attribution accuracy across iOS & UPI checkouts',
-      'Developers implementing privacy-compliant marketing telemetry for clients',
-    ],
-    deliverables: [
-      '22 step-by-step technical lab videos with live Meta Events Manager debugging',
-      'Ready-to-use UTM Taxonomy Spreadsheet & Webhook Payload Templates',
-      'Deduplication & EMQ QA Checklist used by 180 engineering teams',
-      'Verified Skill Badge & Completion Certificate',
-    ],
-    curriculum: [
-      {
-        moduleNumber: 'Module 01',
-        title: 'Why Browser Pixels Break & First-Party Foundations',
-        duration: '1h 35m',
-        topics: [
-          'Safari ITP, cookie lifespans, ad blockers & in-app browser stripping explained clearly',
-          'Architecting _fbp, _fbc, fbclid & persistent first-party external_id (_td_eid)',
-          'Setting up Cloudflare CNAME subdomains for clean first-party tag serving',
-        ],
-      },
-      {
-        moduleNumber: 'Module 02',
-        title: 'Meta CAPI Dual Dispatch & Event Match Quality (EMQ)',
-        duration: '2h 15m',
-        topics: [
-          'Cryptographic event_id matching so Meta deduplicates browser & server hits cleanly',
-          'Hashing PII parameters (SHA-256 email, phone, name, city) safely & legally',
-          'Debugging live events with Meta Test Event Code & Payload Inspector',
-        ],
-      },
-      {
-        moduleNumber: 'Module 03',
-        title: 'S2S Payment Webhooks & CRM Offline Conversions',
-        duration: '2h 00m',
-        topics: [
-          'Wiring Razorpay, Stripe & Shopify webhooks when UPI users drop off early',
-          'Tracking form leads -> qualified SQL -> closed-won Purchase in CRM funnels',
-          'Preventing health/finance URL PII leaks inside sensitive-vertical CAPI calls',
-        ],
-      },
-      {
-        moduleNumber: 'Module 04',
-        title: 'Multi-Channel UTM Governance & Visitor Journeys',
-        duration: '1h 40m',
-        topics: [
-          'Dynamic Meta/Google/TikTok UTM macros ({{campaign.name}}, {{ad.id}})',
-          'Reading scroll depth, CTA clicks & session dwell to diagnose ad bounce',
-          'Packaging CAPI implementation as a high-margin agency productized service',
-        ],
-      },
-    ],
-    prerequisites: [
-      'Basic understanding of Meta Ads Manager and website HTML/scripts (no heavy coding required)',
-    ],
-    termsAndConditions: [
-      'Includes full lab documentation and payload examples for educational & client deployment use.',
-      '7-day refund policy applies prior to consuming 20% of lab video content.',
-    ],
-    faqs: [
-      {
-        question: 'Do I need to be a full-stack software developer to take this lab?',
-        answer:
-          'No! We explain HTTP headers, cookies, webhooks, and CAPI payloads visually and show zero-code GTM/180 Async Tag implementations alongside clean webhook templates.',
-      },
-    ],
-  },
-  {
-    slug: 'creative-hooks-ad-psychology-course',
-    type: 'course',
-    category: 'Ad Creative & Copywriting',
-    badge: 'CTR Accelerator',
-    title: 'High-Converting Video Hooks, Hinglish Scripts & Creative Testing',
-    headline: 'Write Scroll-Stopping 3-Second Hooks, Structure UGC Ads That Convert & Eliminate Creative Fatigue',
-    seoTitle: 'Performance Ad Copywriting & Video Hooks Course | 180 Masterclass',
-    seoDescription:
-      'Learn direct-response ad scripting, 3-second visual hooks, Hinglish UGC frameworks, static ad hierarchy, and systematic creative testing for paid social.',
-    keywords: [
-      'ad creative scripting course',
-      'ugc ad hooks training india',
-      'hinglish direct response copywriting',
-      'meta ads creative strategy course',
-    ],
-    summary:
-      'Discover why two ads targeting the exact same audience can produce a 4x difference in CPA. Learn repeatable hook templates, objection-crushing body structures, and rapid static/video iteration systems.',
-    priceInr: '₹2,999',
-    priceUsd: '$35',
-    billingCycle: 'one-time lifetime access',
-    format: 'Breakdown Lessons + 50+ Swipe Hook Templates',
-    duration: '6 Hours (4 Creative Modules · 18 Lessons)',
-    skillLevel: 'Content Creators, Copywriters & D2C Founders',
-    language: 'Hinglish & English Examples',
+    format: 'Breakdown Lessons + 50+ Hook Swipe Files + 40-Point Compliance Audit Kit',
+    duration: '14.5 Hours (9 Modules · 42 Lessons)',
+    skillLevel: 'Founders, Copywriters, Editors, Media Buyers & Agency Leads',
+    language: 'Hinglish + English Slides & Case Discussions',
     idealFor: [
       'D2C founders shooting founder-led reels and UGC ads on a smartphone',
-      'Copywriters & video editors transitioning into high-paid performance creatives',
-      'Media buyers struggling with declining CTR and rising CPCs',
+      'Wellness, Ayurvedic, cosmetic, EdTech, trading-education & SaaS brands navigating strict ad policies',
+      'Copywriters, video editors, and agency buyers needing safe-word rewrite systems & higher CTR',
     ],
     deliverables: [
       '50+ tested 3-second visual & verbal hook templates (Hinglish & English)',
-      'UGC Creator Brief & Shot-List Notion template',
-      'Static Ad Design Hierarchy & High-CTR Typography Guide',
-      'Ad Policy Safe-Word Replacement Dictionary (convert risky claims into compliant winners)',
+      'UGC Creator Brief, Shot-List Notion template & Static Ad Typography Hierarchy Guide',
+      'Before/After Compliant Rewrite Bank (turn policy-flagged claims into compliant benefit winners)',
+      'Interactive 40-Point Pre-Launch Ad & Landing Compliance Audit Sheet + India DPDP Act 2025 starter notices',
     ],
     curriculum: [
       {
@@ -828,7 +631,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
         duration: '1h 30m',
         topics: [
           'Pattern interrupts, native social cues, and curiosity gaps in the first 3 seconds',
-          'Matching visual movement, subtitles & voice pacing for muted mobile viewers',
+          'Visual movement, subtitles & voice pacing engineered for muted mobile feeds',
         ],
       },
       {
@@ -837,7 +640,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
         duration: '1h 45m',
         topics: [
           'PAS, Us-vs-Them, Myth-Buster & Founder Story formulas built for Indian buyers',
-          'Writing compliant copy for wellness, skincare, coaching, and fintech offers',
+          'Framing offers, risk reversals & clear CTAs without sounding spammy',
         ],
       },
       {
@@ -845,126 +648,78 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
         title: 'High-Converting Static & Carousel Systems',
         duration: '1h 20m',
         topics: [
-          '5 static layouts that repeatedly outperform polished brand ads',
-          'Offer framing: anchoring value, risk reversal & clear CTAs',
+          '5 static ad layouts that repeatedly outperform overly polished brand creatives',
+          'Visual hierarchy: headline weight, social proof placement & CTA contrast',
         ],
       },
       {
         moduleNumber: 'Module 04',
-        title: 'Creative Testing Sprint & Hygiene Workflows',
+        title: 'Creative Sprint Production & Asset Hygiene',
         duration: '1h 25m',
         topics: [
-          'How to batch-produce 10 hook tests from 1 video shoot without burning budgets',
-          'File hygiene, compression & asset management workflows using 180 Metadata Remover',
-        ],
-      },
-    ],
-    prerequisites: ['Zero prerequisites—accessible to marketers, editors, and brand owners alike.'],
-    termsAndConditions: [
-      'Templates and swipe files are licensed for your personal brand or client agency work (reselling templates as a competing course is prohibited).',
-      '7-day refund guarantee under standard 20% consumption threshold.',
-    ],
-    faqs: [
-      {
-        question: 'Can my in-house video editor use these templates immediately?',
-        answer:
-          'Yes! Each script template includes visual B-roll cues, on-screen caption placement rules, and pacing markers any editor can execute.',
-      },
-    ],
-  },
-  {
-    slug: 'compliant-advertising-policy-playbook',
-    type: 'course',
-    category: 'Compliance & Risk Management',
-    badge: 'Sensitive Verticals',
-    title: 'Advertising Compliance, BM Setup & Specialized Verticals Playbook',
-    headline: 'Build Policy-Resilient Ad Accounts, Compliant Claims & Clean Verification Workflows for High-Scrutiny Industries',
-    seoTitle: 'Meta Ads Policy & Sensitive Category Compliance Course | 180 Masterclass',
-    seoDescription:
-      'Essential compliance playbook for wellness, skincare, financial education, SaaS, and skill-gaming advertisers—covering ad policies, disclosures, DPDP consent, and account hygiene.',
-    keywords: [
-      'meta ad policy compliance course',
-      'ayurvedic skincare ad rules india',
-      'business manager verification guide',
-      'compliant financial ads meta policy',
-    ],
-    summary:
-      'Reckless claim writing and broken landing-page disclosures cost brands thousands in lost momentum. Learn exactly how Meta and Google policy systems evaluate creatives, landing pages, customer feedback scores, and category authorizations—without dangerous shortcuts.',
-    priceInr: '₹5,999',
-    priceUsd: '$69',
-    billingCycle: 'one-time lifetime access',
-    format: 'Policy Breakdowns + Compliance Checklists + Legal Templates',
-    duration: '8.5 Hours (5 Policy Modules · 24 Lessons)',
-    skillLevel: 'Agency Owners, Compliance Leads & Regulated-Category Founders',
-    language: 'English + Hinglish Case Discussions',
-    idealFor: [
-      'Wellness, Ayurvedic, supplement, cosmetics & personal-care brands',
-      'EdTech, coaching, trading-education & SaaS startups running cold paid social',
-      'Media buying agencies onboarding high-scrutiny clients safely',
-    ],
-    deliverables: [
-      'Interactive 40-Point Pre-Launch Ad & Landing Page Compliance Audit Sheet',
-      'Before/After Compliant Rewrite Bank (turn policy-flagged claims into compliant benefit copy)',
-      'Business Verification, Domain Ownership & Special Ad Category Checklist',
-      'India DPDP Act 2025 Privacy & Consent Notice Starter Templates',
-    ],
-    curriculum: [
-      {
-        moduleNumber: 'Module 01',
-        title: 'How Automated Ad & Landing Scanners Score Risk',
-        duration: '1h 45m',
-        topics: [
-          'Understanding OCR image scanning, audio transcription, DOM consistency & domain trust',
-          'Why deceptive hacks backfire catastrophically on modern ad infrastructure',
-        ],
-      },
-      {
-        moduleNumber: 'Module 02',
-        title: 'Health, Wellness, Beauty & Nutraceutical Rules',
-        duration: '2h 00m',
-        topics: [
-          'Avoiding prohibited personal-attribute targeting, unrealistic timeframes & before/after traps',
-          'Designing credible ingredient-education funnels with FSSAI/AYUSH transparency',
-        ],
-      },
-      {
-        moduleNumber: 'Module 03',
-        title: 'Financial Education, Fintech & Permissible Gaming',
-        duration: '1h 50m',
-        topics: [
-          'Navigating financial services restrictions, risk disclosures & misleading income claims',
-          'Permitted skill gaming & certification workflows',
-        ],
-      },
-      {
-        moduleNumber: 'Module 04',
-        title: 'Business Manager Hygiene, Roles & Signal Filtering',
-        duration: '1h 35m',
-        topics: [
-          'Multi-admin security, 2FA, payment method stability & Customer Feedback Score protection',
-          'Filtering sensitive health/finance event attributes out of CAPI payloads safely',
+          'Batch-producing 10 hook tests from 1 video shoot cleanly',
+          'Metadata hygiene & fresh creative variant exports via 180 Metadata Remover',
         ],
       },
       {
         moduleNumber: 'Module 05',
-        title: 'DPDP Act 2025 Consent & Clean Escalation Protocols',
+        title: 'How Automated Ad & Landing Scanners Score Risk',
+        duration: '1h 45m',
+        topics: [
+          'Understanding OCR image scanning, audio transcription, DOM consistency & domain trust',
+          'Why deceptive hacks backfire on modern ad infrastructure',
+        ],
+      },
+      {
+        moduleNumber: 'Module 06',
+        title: 'Health, Wellness, Beauty & Nutraceutical Ad Rules',
+        duration: '2h 00m',
+        topics: [
+          'Avoiding personal-attribute targeting, unrealistic timeframes & before/after traps',
+          'Compliant ingredient-education funnels with FSSAI/AYUSH transparency',
+        ],
+      },
+      {
+        moduleNumber: 'Module 07',
+        title: 'Financial Education, Fintech & Permissible Gaming',
+        duration: '1h 50m',
+        topics: [
+          'Navigating financial restrictions, risk disclosures & non-misleading claims',
+          'Permitted skill gaming & category verification requirements',
+        ],
+      },
+      {
+        moduleNumber: 'Module 08',
+        title: 'Business Manager Hygiene & CAPI Signal Filtering',
+        duration: '1h 35m',
+        topics: [
+          'Multi-admin security, 2FA, billing resilience & Customer Feedback Score protection',
+          'Stripping sensitive health/finance attributes out of CAPI payloads safely',
+        ],
+      },
+      {
+        moduleNumber: 'Module 09',
+        title: 'DPDP Act 2025 Consent & Clean Appeal Protocols',
         duration: '1h 20m',
         topics: [
-          'Mandatory Privacy Policy, Refund Policy, Contact & Pricing clarity standards',
-          'Writing factual, calm, policy-grounded review appeals when automated false positives occur',
+          'Mandatory Privacy Policy, Refund Policy, Contact & Pricing transparency standards',
+          'Writing factual, policy-grounded review appeals for automated false positives',
         ],
       },
     ],
-    prerequisites: ['Recommended for anyone managing live Meta or Google ad accounts for clients or in-house brands.'],
+    prerequisites: [
+      'Zero prerequisites—built for creative teams, brand founders, and compliance-conscious media buyers.',
+    ],
     termsAndConditions: [
-      'Educational training materials provide practical platform-policy frameworks and do not constitute formal legal representation.',
-      'Strictly enforces ethical, policy-compliant advertising practices.',
+      'Templates and rewrite banks are licensed for your personal brand or client agency work (reselling as a competing course is prohibited).',
+      'Educational policy materials reflect platform frameworks and do not constitute formal legal representation.',
+      '7-day refund policy applies prior to consuming 20% of module content.',
     ],
     faqs: [
       {
-        question: 'Does this course teach blackhat cloaking or ban evasion tricks?',
+        question: 'Does this teach blackhat cloaking or policy-evasion tricks?',
         answer:
-          'No. We teach durable policy alignment, copy refactoring, server-side signal hygiene, and legitimate bot filtering so your brand compounds safely on real accounts over years.',
+          'No. We teach how to craft high-converting compliant hooks and rewrite risky claims into policy-safe benefits so your ads convert AND survive long-term account reviews.',
       },
     ],
   },
@@ -990,4 +745,3 @@ export function getServiceBySlug(slug: string): ServiceOffering | undefined {
 export function getCourseBySlug(slug: string): CourseOffering | undefined {
   return COURSE_OFFERINGS.find((item) => item.slug === slug);
 }
-

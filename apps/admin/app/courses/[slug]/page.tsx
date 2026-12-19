@@ -4,9 +4,7 @@ import { OfferingDetailManager } from '@/components/offerings/OfferingDetailMana
 export function generateStaticParams() {
   return [
     { slug: 'meta-ads-mastery-bootcamp' },
-    { slug: 'server-side-capi-attribution-course' },
-    { slug: 'creative-hooks-ad-psychology-course' },
-    { slug: 'compliant-advertising-policy-playbook' },
+    { slug: 'creative-hooks-and-compliance-masterclass' },
   ];
 }
 

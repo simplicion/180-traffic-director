@@ -49,7 +49,7 @@ async function run() {
   check(AdminAuthService.verifyPassword('WrongPassword', hash) === false, 'verifyPassword rejects mismatch');
 
   // 2. Offering normalization & financial rollup math
-  const mockCourse = ADMIN_COURSE_CATALOG[0]; // ₹4,999 / $59
+  const mockCourse = ADMIN_COURSE_CATALOG[0]; // ₹5,999 / $72
   const subPaidInr = normalizeInquirySubmissionRow(
     {
       id: 'sub_1',
@@ -63,7 +63,7 @@ async function run() {
       ],
       offeringPayment: {
         paymentStatus: 'PAID',
-        amount: 4999,
+        amount: 5999,
         currency: 'INR',
         pipelineStage: 'PAID',
         paymentReference: 'UPI-992288',
@@ -82,7 +82,7 @@ async function run() {
       ],
       offeringPayment: {
         paymentStatus: 'PAID',
-        amount: 59,
+        amount: 72,
         currency: 'USD',
         pipelineStage: 'PAID',
       },
@@ -106,9 +106,10 @@ async function run() {
   check(rollup.totalFillouts === 3, 'Course rollup counts total form fill-outs (3)');
   check(rollup.paidCount === 2, 'Course rollup counts enrolled PAID students (2)');
   check(rollup.unpaidCount === 1, 'Course rollup counts UNPAID leads (1)');
-  check(rollup.revenueInr === 4999, 'Course INR revenue sums exact paid INR amount');
-  check(rollup.revenueUsd === 59, 'Course USD revenue sums exact paid USD amount');
-  check(ADMIN_SERVICE_CATALOG.length === 6, 'Service catalog includes all 6 services');
+  check(rollup.revenueInr === 5999, 'Course INR revenue sums exact paid INR amount');
+  check(rollup.revenueUsd === 72, 'Course USD revenue sums exact paid USD amount');
+  check(ADMIN_COURSE_CATALOG.length === 2, 'Course catalog contains 2 merged courses');
+  check(ADMIN_SERVICE_CATALOG.length === 4, 'Service catalog contains 4 merged services');
 
   // 3. Support validation checks
   let shortRejected = false;

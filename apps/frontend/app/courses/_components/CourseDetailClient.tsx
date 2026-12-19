@@ -247,9 +247,9 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
           {/* Other Tracks */}
           <div className="space-y-4 pt-2">
             <h2 className="text-lg font-extrabold text-zinc-950 dark:text-white">
-              Other Masterclass Tracks
+              Companion Masterclass Track
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {otherCourses.map((rel) => (
                 <Link
                   key={rel.slug}

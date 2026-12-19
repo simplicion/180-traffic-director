@@ -4,10 +4,8 @@ import { OfferingDetailManager } from '@/components/offerings/OfferingDetailMana
 export function generateStaticParams() {
   return [
     { slug: 'end-to-end-meta-ads-management' },
+    { slug: 'performance-creative-and-funnel-build' },
     { slug: 'compliant-high-scrutiny-advertising' },
-    { slug: 'tracking-capi-attribution-setup' },
-    { slug: 'performance-creative-ad-scripting' },
-    { slug: 'landing-page-cro-funnel-build' },
     { slug: 'account-audit-policy-recovery' },
   ];
 }
