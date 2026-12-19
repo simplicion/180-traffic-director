@@ -508,30 +508,39 @@ jobs:
               console.log(`Created ${adminHost} -> ${adminPagesTarget}: success=${crtAdmin?.success}`);
             }
 
-            // Inspect wildcard DNS, Worker routes, Page Rules, Rulesets, and Custom Hostnames to catch any override routing to Render
-            const wildcardDns = await cfRequest(`/zones/${zoneId}/dns_records?name=${encodeURIComponent(`*.${rootDomain}`)}`);
-            console.log(`Wildcard DNS records:`, JSON.stringify((wildcardDns.result || []).map(r => ({
-              type: r.type, name: r.name, content: r.content, proxied: r.proxied
-            }))));
-
+            // Bypass wildcard *.180trafficdirector.pro/* worker (traffic-director-edge-proxy) for admin.180trafficdirector.pro/*
+            // so Cloudflare Pages serves apps/admin directly instead of proxying to Render.
+            const adminRoutePattern = `${adminHost}/*`;
             const workerRoutes = await cfRequest(`/zones/${zoneId}/workers/routes`);
-            console.log(`Worker routes:`, JSON.stringify((workerRoutes.result || []).map(r => ({
+            const routesList = workerRoutes.result || [];
+            const existingAdminRoute = routesList.find(r => r.pattern === adminRoutePattern);
+
+            if (existingAdminRoute) {
+              if (existingAdminRoute.script !== null) {
+                const updRoute = await cfRequest(`/zones/${zoneId}/workers/routes/${existingAdminRoute.id}`, 'PUT', {
+                  pattern: adminRoutePattern,
+                  script: null,
+                });
+                console.log(`Updated worker bypass route ${adminRoutePattern}: success=${updRoute?.success}`);
+              } else {
+                console.log(`Worker bypass route ${adminRoutePattern} already disabled (script=null).`);
+              }
+            } else {
+              let crtRoute = await cfRequest(`/zones/${zoneId}/workers/routes`, 'POST', {
+                pattern: adminRoutePattern,
+                script: null,
+              });
+              if (!crtRoute?.success) {
+                crtRoute = await cfRequest(`/zones/${zoneId}/workers/routes`, 'POST', {
+                  pattern: adminRoutePattern,
+                });
+              }
+              console.log(`Created worker bypass route ${adminRoutePattern}: success=${crtRoute?.success}`, crtRoute?.errors?.length ? JSON.stringify(crtRoute.errors) : '');
+            }
+
+            const refreshedRoutes = await cfRequest(`/zones/${zoneId}/workers/routes`);
+            console.log(`Worker routes:`, JSON.stringify((refreshedRoutes.result || []).map(r => ({
               id: r.id, pattern: r.pattern, script: r.script
-            }))));
-
-            const pageRules = await cfRequest(`/zones/${zoneId}/pagerules`);
-            console.log(`Page rules:`, JSON.stringify((pageRules.result || []).map(r => ({
-              id: r.id, status: r.status, targets: r.targets, actions: (r.actions || []).map(a => a.id)
-            }))));
-
-            const rulesets = await cfRequest(`/zones/${zoneId}/rulesets`);
-            console.log(`Zone rulesets:`, JSON.stringify((rulesets.result || []).map(r => ({
-              id: r.id, name: r.name, phase: r.phase, kind: r.kind
-            }))));
-
-            const customHostnames = await cfRequest(`/zones/${zoneId}/custom_hostnames?hostname=${encodeURIComponent(adminHost)}`);
-            console.log(`Custom hostnames for ${adminHost}:`, JSON.stringify((customHostnames.result || []).map(r => ({
-              id: r.id, hostname: r.hostname, status: r.status, custom_origin_server: r.custom_origin_server
             }))));
           }
 
