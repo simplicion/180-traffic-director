@@ -25,7 +25,7 @@ export default function TermsPage() {
         {
           heading: '3. Subscriptions, Quotas & Billing',
           body: [
-            'Paid tiers—Starter Edge ($24/mo), Pro Armor ($35/mo), Enterprise Sovereign ($119/mo), and Lifetime Sovereign ($1,199 one-time)—are processed through 180 Pay in your local currency.',
+            'The All-in-One Sovereign plan ($35/mo, with all Smart Links, 180 Forms, Websites, Creative Cloaking & server-side tracking included) is processed through 180 Pay in your local currency.',
             'If a subscription expires or is canceled, active conditional routing automatically pauses and falls back to your configured safe page until restored.',
           ],
         },

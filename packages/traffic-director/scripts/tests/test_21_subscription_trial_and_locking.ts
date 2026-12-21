@@ -144,15 +144,15 @@ async function runSubscriptionTrialAndLockingTest() {
     assert(cloakingActivationBlocked, 'Cloaking power toggle is locked when subscription expired');
 
     // -------------------------------------------------------------
-    // Test 4: Upgrade to PRO Plan ($35, 3 Links, Advanced Analytics)
+    // Test 4: Upgrade to Unified All-in-One Sovereign Plan ($35, 11 Links, All Analytics & Server CAPI Included)
     // -------------------------------------------------------------
-    console.log('\n4️⃣ Testing Upgrade to PRO Plan ($35 Pro Armor)...');
+    console.log('\n4️⃣ Testing Upgrade to Unified All-in-One Sovereign Plan ($35/mo, 11 Links)...');
     
     // Simulate paid subscription activation
     try {
       await (db as any).$executeRawUnsafe(
         `UPDATE "TrafficDirectorSubscription" 
-         SET "planTier" = 'PRO', "maxLinks" = 3, "status" = 'ACTIVE', "amountCharged" = 35.0, "updatedAt" = NOW()
+         SET "planTier" = 'PRO', "maxLinks" = 11, "status" = 'ACTIVE', "amountCharged" = 35.0, "updatedAt" = NOW()
          WHERE "userId" = $1`,
         testUserId
       );
@@ -161,45 +161,31 @@ async function runSubscriptionTrialAndLockingTest() {
     const proStatus = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
     assert(proStatus.subscription.status === 'ACTIVE', `PRO status is ACTIVE (got: ${proStatus.subscription.status})`);
     assert(proStatus.subscription.planTier === 'PRO', `planTier is PRO (got: ${proStatus.subscription.planTier})`);
-    assert(proStatus.subscription.maxLinks === 3, `maxLinks is 3 (got: ${proStatus.subscription.maxLinks})`);
-    assert(proStatus.subscription.isSubscriptionActive === true, 'isSubscriptionActive is true for PRO');
-    assert(proStatus.subscription.cloakingEnabled === true, 'cloakingEnabled is true for PRO');
-    assert(proStatus.subscription.hasAdvancedAnalytics === true, 'hasAdvancedAnalytics is true for PRO');
-    assert(proStatus.subscription.canCreateMoreLinks === true, 'canCreateMoreLinks is true for PRO tier');
+    assert(proStatus.subscription.maxLinks === 11, `maxLinks is 11 (got: ${proStatus.subscription.maxLinks})`);
+    assert(proStatus.subscription.isSubscriptionActive === true, 'isSubscriptionActive is true for Unified plan');
+    assert(proStatus.subscription.cloakingEnabled === true, 'cloakingEnabled is true for Unified plan');
+    assert(proStatus.subscription.hasAdvancedAnalytics === true, 'hasAdvancedAnalytics is true for Unified plan');
+    assert(proStatus.subscription.canCreateMoreLinks === true, 'canCreateMoreLinks is true for Unified plan');
 
     // Test: Can now activate link cloaking
     const activatedLink = await TrafficLinksService.updateLink(testUserId, link1.id, { isActive: true });
-    assert(activatedLink.link.isActive === true, 'Cloaking power button successfully activated after upgrade to PRO');
+    assert(activatedLink.link.isActive === true, 'Cloaking power button successfully activated after upgrade');
 
-    // Test: Can create link 2 (now quota allows up to 3)
+    // Test: Can create link 2 (now quota allows up to 11)
     const { link: link3 } = await TrafficLinksService.createLink(testUserId, {
-      name: 'PRO Link 2',
+      name: 'Unified Sovereign Link 2',
       slug: `pro-link-2-${Date.now()}`,
       fallbackUrl: 'https://example.com/safe',
       userId: testUserId,
     });
-    assert(Boolean(link3?.id), 'Successfully created Link 2 under PRO tier (2/3)');
+    assert(Boolean(link3?.id), 'Successfully created Link 2 under Unified Sovereign plan (2/11)');
 
     // -------------------------------------------------------------
-    // Test 5: Upgrade to ENTERPRISE Plan ($119, 11 Links)
+    // Test 5: Verify Unified Single Plan Catalog
     // -------------------------------------------------------------
-    console.log('\n5️⃣ Testing Upgrade to ENTERPRISE Plan ($119 Sovereign)...');
-
-    try {
-      await (db as any).$executeRawUnsafe(
-        `UPDATE "TrafficDirectorSubscription" 
-         SET "planTier" = 'ENTERPRISE', "maxLinks" = 11, "status" = 'ACTIVE', "amountCharged" = 119.0, "updatedAt" = NOW()
-         WHERE "userId" = $1`,
-        testUserId
-      );
-    } catch (e) {}
-
-    const entStatus = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
-    assert(entStatus.subscription.planTier === 'ENTERPRISE', 'planTier is ENTERPRISE');
-    assert(entStatus.subscription.maxLinks === 11, `maxLinks is 11 (got: ${entStatus.subscription.maxLinks})`);
-    assert(entStatus.subscription.isUnlimited === false, 'isUnlimited is false (capped at 11)');
-    assert(entStatus.subscription.canCreateMoreLinks === true, 'canCreateMoreLinks is true for Enterprise (11 links)');
-    assert(entStatus.subscription.hasAdvancedAnalytics === true, 'hasAdvancedAnalytics is true for ENTERPRISE');
+    console.log('\n5️⃣ Verifying Unified Plan Catalog ($35/mo, 11 of each module)...');
+    assert(proStatus.availablePlans.length === 1, `availablePlans returns 1 unified plan (got: ${proStatus.availablePlans.length})`);
+    assert(proStatus.availablePlans[0].maxLinks === 11, 'Unified plan grants 11 Links/Forms/Websites/Frames');
 
     // Cleanup test data
     try {

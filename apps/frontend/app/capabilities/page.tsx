@@ -256,7 +256,7 @@ export default function CapabilitiesPage() {
               Deploy Your First Protected Link in Minutes
             </h2>
             <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-xl mx-auto mb-7">
-              Activate Starter, Pro, Enterprise, or Lifetime Sovereign plans and scale across all modules anytime.
+              Activate the All-in-One Sovereign plan ($35/mo) and unlock all modules and server-side tracking immediately.
             </p>
             {isAuthenticated ? (
               <Link href="/traffic-director/links" className="btn-primary">

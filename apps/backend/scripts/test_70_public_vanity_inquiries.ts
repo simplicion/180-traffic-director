@@ -19,11 +19,11 @@ async function run() {
   // 1. Direct validator checks
   const serviceValidated = FormsService.validatePublicVanityInquiryPayload({
     offeringType: 'service',
-    selectedOffering: 'end-to-end-meta-ads-management',
-    offeringTitle: 'End-to-End Managed Meta Ads Growth',
-    category: 'Performance Management',
+    selectedOffering: 'sales-leads',
+    offeringTitle: 'Sales Leads',
+    category: 'Lead Generation · Server Tracking Included',
     priceTier: '₹24,999/mo · $299/mo',
-    sourcePage: '/services/end-to-end-meta-ads-management',
+    sourcePage: '/services/sales-leads',
     fullName: '  Aarav Sharma ',
     email: 'AARAV@BrandScale.in ',
     phone: '+91 9876543210',
@@ -44,8 +44,8 @@ async function run() {
   );
   check(serviceValidated.normalizedPayload.email === 'aarav@brandscale.in', 'Email is trimmed and lowercased');
   check(serviceValidated.normalizedPayload.full_name === 'Aarav Sharma', 'Name is trimmed cleanly');
-  check(serviceValidated.normalizedPayload.selected_offering === 'end-to-end-meta-ads-management', 'Selected offering preserved');
-  check(serviceValidated.normalizedPayload.source_page === '/services/end-to-end-meta-ads-management', 'Source page preserved');
+  check(serviceValidated.normalizedPayload.selected_offering === 'sales-leads', 'Selected offering preserved');
+  check(serviceValidated.normalizedPayload.source_page === '/services/sales-leads', 'Source page preserved');
 
   const courseValidated = FormsService.validatePublicVanityInquiryPayload({
     offeringType: 'course',
@@ -143,11 +143,11 @@ async function run() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         offeringType: 'service',
-        selectedOffering: 'compliant-high-scrutiny-advertising',
-        offeringTitle: 'High-Scrutiny Industry Growth Retainer',
-        category: 'Regulated & Sensitive Categories',
-        priceTier: '₹34,999/mo · $399/mo',
-        sourcePage: '/services/compliant-high-scrutiny-advertising',
+        selectedOffering: 'sales-generation-services',
+        offeringTitle: 'Sales Generation Services',
+        category: 'Full-Funnel Revenue · All Services & Server Included',
+        priceTier: '₹29,999/mo · $359/mo',
+        sourcePage: '/services/sales-generation-services',
         fullName: 'Priya Nair',
         email: 'priya@ayurcraft.in',
         phone: '+91 9988776655',
@@ -163,7 +163,7 @@ async function run() {
     check(svcRes.status === 201 && svcJson.success === true, 'POST /api/public/forms/inquiry returns 201 for valid service inquiry');
     check(svcJson.data?.formSlug === 'dashw592sn', 'Response returns canonical service formSlug (dashw592sn)');
     check(svcJson.data?.eventId === 'evt_custom_70_service', 'Event ID propagated for CAPI dedup');
-    check(capturedCalls.length === 1 && capturedCalls[0].payload.source_page === '/services/compliant-high-scrutiny-advertising', 'Source page captured in ingested payload');
+    check(capturedCalls.length === 1 && capturedCalls[0].payload.source_page === '/services/sales-generation-services', 'Source page captured in ingested payload');
 
     // 2b. POST /api/public/inquiry alias — valid Course payload
     const courseRes = await fetch(`${baseUrl}/api/public/inquiry`, {
@@ -194,7 +194,7 @@ async function run() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         offeringType: 'service',
-        selectedOffering: 'end-to-end-meta-ads-management',
+        selectedOffering: 'sales-leads',
         _gotcha: 'i-am-a-bot',
       }),
     });
@@ -208,7 +208,7 @@ async function run() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         offeringType: 'service',
-        selectedOffering: 'end-to-end-meta-ads-management',
+        selectedOffering: 'sales-leads',
         fullName: 'Test User',
         email: 'bad-email',
         phone: '9876543210',

@@ -90,8 +90,10 @@ export default function SubscriptionPage() {
         if (res.data.availablePlans) {
           setPlans(res.data.availablePlans);
         }
-        if (res.data.subscription?.planTier) {
+        if (res.data.subscription?.planTier && res.data.subscription.planTier !== 'FREE') {
           setSelectedTier(res.data.subscription.planTier);
+        } else {
+          setSelectedTier('PRO');
         }
       }
     } catch (err: any) {
@@ -138,15 +140,11 @@ export default function SubscriptionPage() {
     setCouponInput('');
   };
 
-  const handleSubscribe = async (tier: 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME') => {
+  const handleSubscribe = async (tier: 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME' = 'PRO') => {
     const planLabel =
       tier === 'LIFETIME'
         ? 'Lifetime Sovereign'
-        : tier === 'ENTERPRISE'
-        ? 'Enterprise Sovereign'
-        : tier === 'PRO'
-        ? 'Pro Armor'
-        : 'Starter Edge';
+        : 'All-in-One Sovereign';
     const toastId = toast.loading('Initializing 180 Pay Sovereign Checkout...');
     try {
       setInitiatingPay(true);
@@ -227,58 +225,21 @@ export default function SubscriptionPage() {
   const currentTier = subData?.planTier || 'FREE';
   const isPaid = subData?.status === 'ACTIVE' && currentTier !== 'FREE';
   const isLifetime = Boolean(subData?.isLifetime || currentTier === 'LIFETIME');
-  const targetPlan = plans.find((p) => p.tier === selectedTier) || plans[0] || {
-    price: selectedTier === 'STARTER' ? 24 : selectedTier === 'PRO' ? 35 : selectedTier === 'LIFETIME' ? 1199 : 119,
-    name: selectedTier,
-    currency: 'USD',
-    currencySymbol: '$',
-    basePriceUsd: selectedTier === 'STARTER' ? 24 : selectedTier === 'PRO' ? 35 : selectedTier === 'LIFETIME' ? 1199 : 119,
-  };
-
-  const starterPlan = plans.find((p) => p.tier === 'STARTER') || {
-    tier: 'STARTER' as const,
-    name: 'Starter Edge',
-    price: 24,
-    currency: 'USD',
-    currencySymbol: '$',
-    basePriceUsd: 24,
-    interval: 'monthly',
-    maxLinks: 1,
-    features: [],
-  };
-  const proPlan = plans.find((p) => p.tier === 'PRO') || {
+  const unifiedPlan = plans[0] || {
     tier: 'PRO' as const,
-    name: 'Pro Armor',
+    name: 'All-in-One Sovereign',
     price: 35,
     currency: 'USD',
     currencySymbol: '$',
     basePriceUsd: 35,
     interval: 'monthly',
-    maxLinks: 3,
-    features: [],
-  };
-  const enterprisePlan = plans.find((p) => p.tier === 'ENTERPRISE') || {
-    tier: 'ENTERPRISE' as const,
-    name: 'Enterprise Sovereign',
-    price: 119,
-    currency: 'USD',
-    currencySymbol: '$',
-    basePriceUsd: 119,
-    interval: 'monthly',
     maxLinks: 11,
+    maxForms: 11,
+    maxWebsites: 11,
+    maxImageFrames: 11,
     features: [],
   };
-  const lifetimePlan = plans.find((p) => p.tier === 'LIFETIME') || {
-    tier: 'LIFETIME' as const,
-    name: 'Lifetime Sovereign',
-    price: 1199,
-    currency: 'USD',
-    currencySymbol: '$',
-    basePriceUsd: 1199,
-    interval: 'lifetime',
-    maxLinks: 33,
-    features: [],
-  };
+  const targetPlan = unifiedPlan;
 
   const discountedPrice = appliedCoupon ? appliedCoupon.finalPrice : targetPlan.price;
 
@@ -289,7 +250,7 @@ export default function SubscriptionPage() {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200/50 dark:border-violet-800/50">
-              Sovereign Subscriptions
+              All-in-One Sovereign Plan
             </span>
             <span className="text-xs text-zinc-400">· Powered by 180 Pay</span>
           </div>
@@ -297,7 +258,7 @@ export default function SubscriptionPage() {
             Subscription & Resource Quota Management
           </h1>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-2xl">
-            Activate Starter Edge, Pro Armor, Enterprise Sovereign, or Lifetime Sovereign to unlock Smart Links, 180 Forms, Websites, and Creative Cloaking.
+            One unified plan unlocking 11 Smart Links, 11 180 Forms, 11 Websites, 11 Creative Cloaking Frames, and all Server-Side CAPI &amp; Forensic Analytics.
           </p>
         </div>
 
@@ -334,7 +295,7 @@ export default function SubscriptionPage() {
             <div className="flex items-center gap-2">
               <span className="text-xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
                 {isPaid
-                  ? (subData?.planName || (currentTier === 'LIFETIME' ? 'Lifetime Sovereign' : currentTier === 'ENTERPRISE' ? 'Enterprise Sovereign' : currentTier === 'PRO' ? 'Pro Armor' : 'Starter Edge'))
+                  ? (subData?.planName || (currentTier === 'LIFETIME' ? 'Lifetime Sovereign' : 'All-in-One Sovereign'))
                   : 'No Active Plan'}
               </span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
@@ -422,7 +383,7 @@ export default function SubscriptionPage() {
           <div className="space-y-2">
             <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">Plan Quota Usage</span>
             {(() => {
-              const fallbackMax = currentTier === 'LIFETIME' ? 33 : currentTier === 'ENTERPRISE' ? 11 : currentTier === 'PRO' ? 3 : currentTier === 'STARTER' ? 1 : 0;
+              const fallbackMax = currentTier === 'LIFETIME' ? 33 : currentTier === 'STARTER' ? 1 : currentTier !== 'FREE' ? 11 : 0;
               return [
                 {
                   label: 'Smart Links',
@@ -474,371 +435,96 @@ export default function SubscriptionPage() {
         </div>
       </div>
 
-      {/* 4-Tier Pricing Plan Matrix */}
+      {/* Single All-Inclusive Plan Card */}
       <div>
         <div className="text-center max-w-2xl mx-auto mb-8 space-y-1.5">
           <h2 className="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">
-            Choose Your Edge Routing, Forms, Websites &amp; Creative Cloaking Tier
+            All-in-One Plan — All Modules &amp; Server Tracking Included
           </h2>
           <p className="text-xs text-zinc-500">
-            Pricing is anchored in USD and automatically converted to your local currency (e.g. INR) via live exchange rates.
+            Pricing is anchored at $35 USD/month (~₹3,000) and automatically converted to your local currency via live exchange rates.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-          {/* STARTER TIER */}
+        <div className="max-w-3xl mx-auto">
           <AliveListCard
             index={0}
             hoverLift={-4}
-            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
-              selectedTier === 'STARTER'
-                ? 'border-violet-600 bg-white dark:bg-zinc-900 shadow-xl shadow-violet-500/10'
-                : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
-            }`}
+            className="p-6 sm:p-8 rounded-3xl border-2 border-violet-500 bg-white dark:bg-zinc-900 shadow-2xl shadow-violet-500/15 ring-2 ring-violet-500/15 relative flex flex-col justify-between"
           >
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
-                  Starter Edge
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/50 dark:border-violet-800/50">
+                  {unifiedPlan.name}
                 </span>
-                {isPaid && currentTier === 'STARTER' && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-                    Active Plan
-                  </span>
-                )}
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-purple-600 text-white uppercase tracking-wider">
+                  Server CAPI Included
+                </span>
               </div>
+              {isPaid && (
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
+                  {isLifetime ? 'Lifetime Active' : 'Active Plan'}
+                </span>
+              )}
+            </div>
 
-              <div className="mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-6 border-b border-zinc-100 dark:border-zinc-800">
+              <div>
                 <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
-                    {starterPlan.currencySymbol}{starterPlan.price.toLocaleString()}
+                  <span className="text-4xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
+                    {unifiedPlan.currencySymbol}{(appliedCoupon ? discountedPrice : unifiedPlan.price).toLocaleString()}
                   </span>
                   <span className="text-xs text-zinc-400 font-medium"> / month</span>
-                  {starterPlan.currency !== 'USD' && (
-                    <span className="text-[11px] font-medium text-zinc-400 ml-1">
-                      (≈ ${starterPlan.basePriceUsd} USD)
+                  {unifiedPlan.currency !== 'USD' && (
+                    <span className="text-xs font-medium text-zinc-400 ml-1">
+                      (≈ ${unifiedPlan.basePriceUsd} USD)
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
-                  Ideal for solo campaign arbitrage with 1 complete funnel stack.
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">
+                  Every platform capability, server-side CAPI pipeline, and forensic analytics feature unlocked without tier restrictions.
                 </p>
               </div>
 
-              {/* Features */}
-              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>1 Active Smart Link</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>1 180 Form &amp; Lead Endpoint</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>1 Published Website</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>1 Creative Cloaking Frame</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>Anycast Routing &amp; Bot Shields</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
-              <button
-                onClick={() => {
-                  setSelectedTier('STARTER');
-                  handleSubscribe('STARTER');
-                }}
-                disabled={initiatingPay || (isPaid && currentTier === 'STARTER')}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  isPaid && currentTier === 'STARTER'
-                    ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
-                    : 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-100 shadow-sm'
-                }`}
-              >
-                <span>
-                  {isPaid && currentTier === 'STARTER'
-                    ? 'Current Active Tier'
-                    : `Upgrade (${starterPlan.currencySymbol}${starterPlan.price.toLocaleString()}/mo)`}
-                </span>
-              </button>
-            </div>
-          </AliveListCard>
-
-          {/* PRO TIER (Featured) */}
-          <AliveListCard
-            index={1}
-            hoverLift={-5}
-            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
-              selectedTier === 'PRO'
-                ? 'border-violet-500 bg-white dark:bg-zinc-900 shadow-2xl shadow-violet-500/15 ring-2 ring-violet-500/20'
-                : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
-            }`}
-          >
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-purple-600 text-white font-bold text-[9px] uppercase tracking-wider shadow-md">
-              Most Popular
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/50 dark:border-violet-800/50">
-                  Pro Armor
-                </span>
-                {isPaid && currentTier === 'PRO' && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-                    Active Plan
-                  </span>
-                )}
-              </div>
-
-              <div className="mb-4">
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
-                    {proPlan.currencySymbol}{proPlan.price.toLocaleString()}
-                  </span>
-                  <span className="text-xs text-zinc-400 font-medium"> / month</span>
-                  {proPlan.currency !== 'USD' && (
-                    <span className="text-[11px] font-medium text-zinc-400 ml-1">
-                      (≈ ${proPlan.basePriceUsd} USD)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
-                  Engineered for performance buyers running multi-ad network funnels.
-                </p>
-              </div>
-
-              {/* Features */}
-              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 3 of Every Core Module</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>Full Forensic Analytics &amp; Live Logs</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>Dynamic Client-Side Shield Injection</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>Subpath Reverse Proxy &amp; Meta CAPI</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span>3 Custom Domain Allocations</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 onClick={() => {
                   setSelectedTier('PRO');
                   handleSubscribe('PRO');
                 }}
-                disabled={initiatingPay || (isPaid && currentTier === 'PRO')}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  isPaid && currentTier === 'PRO'
+                disabled={initiatingPay || isPaid}
+                className={`px-6 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0 ${
+                  isPaid
                     ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
                     : 'bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-500/25 active:scale-95'
                 }`}
               >
                 <Zap className="w-3.5 h-3.5" />
                 <span>
-                  {isPaid && currentTier === 'PRO'
-                    ? 'Current Active Tier'
-                    : `Upgrade (${proPlan.currencySymbol}${proPlan.price.toLocaleString()}/mo)`}
+                  {isPaid
+                    ? 'Plan Currently Active'
+                    : `Activate Plan (${unifiedPlan.currencySymbol}${(appliedCoupon ? discountedPrice : unifiedPlan.price).toLocaleString()}/mo)`}
                 </span>
               </button>
             </div>
-          </AliveListCard>
 
-          {/* ENTERPRISE TIER */}
-          <AliveListCard
-            index={2}
-            hoverLift={-4}
-            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
-              selectedTier === 'ENTERPRISE'
-                ? 'border-purple-600 bg-white dark:bg-zinc-900 shadow-xl shadow-purple-500/10'
-                : 'border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-lg'
-            }`}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/50 dark:border-purple-800/50">
-                  Enterprise Sovereign
-                </span>
-                {isPaid && currentTier === 'ENTERPRISE' && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-                    Active Plan
-                  </span>
-                )}
-              </div>
-
-              <div className="mb-4">
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
-                    {enterprisePlan.currencySymbol}{enterprisePlan.price.toLocaleString()}
-                  </span>
-                  <span className="text-xs text-zinc-400 font-medium"> / month</span>
-                  {enterprisePlan.currency !== 'USD' && (
-                    <span className="text-[11px] font-medium text-zinc-400 ml-1">
-                      (≈ ${enterprisePlan.basePriceUsd} USD)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
-                  Full agency allocation with 11 funnels, Tor RAM sets &amp; team RBAC.
-                </p>
-              </div>
-
-              {/* Features */}
-              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span className="font-semibold text-zinc-900 dark:text-white">Up to 11 of Every Core Module</span>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-zinc-700 dark:text-zinc-300">
+              {(unifiedPlan.features && unifiedPlan.features.length > 0
+                ? unifiedPlan.features
+                : [
+                    '11 Active Smart Links with sub-5ms edge evaluation',
+                    '11 180 Forms, 11 Websites & 11 Creative Cloaking Frames',
+                    'All Server-Side Tracking Included (Meta CAPI, S2S Postbacks & Pixel)',
+                    'Full Forensic Analytics (ISP, ASN, Risk Score, Visitor Journeys)',
+                    '11 Custom CNAME Domains & HTTP 200 Reverse Proxy',
+                    'Scoped API Keys, Threat Intel Feeds & Multi-Channel UTMs',
+                  ]
+              ).map((feat) => (
+                <li key={feat} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
+                  <span>{feat}</span>
                 </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>Zero-DB Tor RAM &amp; Spy-Tool Shields</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>11 Custom Domains &amp; Safe Pages</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>Team RBAC, Scoped API Keys &amp; Health Monitor</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                  <span>Dedicated Traffic Architect Support</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
-              <button
-                onClick={() => {
-                  setSelectedTier('ENTERPRISE');
-                  handleSubscribe('ENTERPRISE');
-                }}
-                disabled={initiatingPay || (isPaid && currentTier === 'ENTERPRISE')}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  isPaid && currentTier === 'ENTERPRISE'
-                    ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
-                    : 'bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-500/25 active:scale-95'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>
-                  {isPaid && currentTier === 'ENTERPRISE'
-                    ? 'Current Active Tier'
-                    : `Upgrade (${enterprisePlan.currencySymbol}${enterprisePlan.price.toLocaleString()}/mo)`}
-                </span>
-              </button>
-            </div>
-          </AliveListCard>
-
-          {/* LIFETIME TIER */}
-          <AliveListCard
-            index={3}
-            hoverLift={-5}
-            className={`p-5 rounded-3xl border transition-colors transition-shadow relative flex flex-col justify-between ${
-              selectedTier === 'LIFETIME'
-                ? 'border-amber-500 bg-white dark:bg-zinc-900 shadow-2xl shadow-amber-500/15 ring-2 ring-amber-500/20'
-                : 'border-amber-200/80 dark:border-amber-500/30 bg-gradient-to-b from-amber-50/40 to-white dark:from-amber-950/15 dark:to-zinc-950/80 hover:border-amber-400 dark:hover:border-amber-500/50 hover:shadow-lg'
-            }`}
-          >
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-[9px] uppercase tracking-wider shadow-md whitespace-nowrap">
-              One-Time Lifetime
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
-                  Lifetime Sovereign
-                </span>
-                {isPaid && currentTier === 'LIFETIME' && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-                    Active License
-                  </span>
-                )}
-              </div>
-
-              <div className="mb-4">
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
-                    {lifetimePlan.currencySymbol}{lifetimePlan.price.toLocaleString()}
-                  </span>
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold"> / lifetime</span>
-                  {lifetimePlan.currency !== 'USD' && (
-                    <span className="text-[11px] font-medium text-zinc-400 ml-1">
-                      (≈ ${lifetimePlan.basePriceUsd?.toLocaleString()} USD)
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-5">
-                  Pay once, own 33 slots across all modules permanently with zero renewals.
-                </p>
-              </div>
-
-              {/* Features */}
-              <ul className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span className="font-semibold text-zinc-900 dark:text-white">33 of Every Core Module Forever</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>One-Time Payment · Zero Monthly Fees</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>33 Custom Domains &amp; Hosted Safe Pages</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>Full Forensic Telemetry, CAPI &amp; API Access</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>VIP Priority Support &amp; All Future Updates</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="pt-5 mt-5 border-t border-zinc-100 dark:border-zinc-800">
-              <button
-                onClick={() => {
-                  setSelectedTier('LIFETIME');
-                  handleSubscribe('LIFETIME');
-                }}
-                disabled={initiatingPay || (isPaid && currentTier === 'LIFETIME')}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  isPaid && currentTier === 'LIFETIME'
-                    ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-md shadow-amber-500/25 active:scale-95'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>
-                  {isPaid && currentTier === 'LIFETIME'
-                    ? 'Lifetime License Active'
-                    : `Unlock Lifetime (${lifetimePlan.currencySymbol}${lifetimePlan.price.toLocaleString()})`}
-                </span>
-              </button>
-            </div>
+              ))}
+            </ul>
           </AliveListCard>
         </div>
       </div>

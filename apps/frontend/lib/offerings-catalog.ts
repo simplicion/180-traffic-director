@@ -73,353 +73,196 @@ export interface CourseOffering {
 
 export const SERVICE_OFFERINGS: ServiceOffering[] = [
   {
-    slug: 'end-to-end-meta-ads-management',
+    slug: 'sales-leads',
     type: 'service',
-    category: 'Performance & Server Tracking',
-    badge: 'Flagship Retainer',
-    title: 'End-to-End Managed Meta Ads, Server CAPI & Attribution',
+    category: 'Lead Generation · Server Tracking Included',
+    badge: 'Qualified Pipeline Engine',
+    title: 'Sales Leads',
     headline:
-      'Full-Funnel Campaign Management Paired with Production Browser Pixel, Server-Side CAPI, 180 Async Tag & Checkout Webhook Tracking',
+      'Done-For-You High-Intent Sales Lead Generation with Managed Meta & Google Ads, CRO Lead Funnels, Hinglish Creative Scripting & Server-Side CAPI Included',
     seoTitle:
-      'Managed Meta Ads Agency & Server CAPI Attribution Service | 180 Traffic Director',
+      'Sales Leads Generation Service (Managed Ads, Funnels & Server CAPI Included) | 180 Traffic Director',
     seoDescription:
-      'Complete Meta Ads performance management combined with dual Browser Pixel + Server Conversions API (CAPI) setup, event_id deduplication, payment webhooks, and live UTM attribution.',
+      'Predictable qualified sales leads across Meta Ads, Google Ads, WhatsApp & CRM funnels. Includes full media buying, mobile CRO lead pages, 180 Forms qualification, Hinglish hooks, policy compliance & Server-Side CAPI attribution.',
     keywords: [
-      'meta ads management service',
-      'meta conversions api setup service',
-      'server side tracking and facebook ads agency',
-      'd2c meta ads retainer india',
-      'fix meta pixel deduplication emq',
+      'sales leads generation agency india',
+      'b2b high intent lead generation meta ads',
+      'qualified whatsapp and crm lead funnels',
+      'lead generation with server capi tracking',
+      '180 forms lead capture and qualification service',
     ],
     summary:
-      'Our flagship unified engagement: senior media buyers and tracking engineers run your Meta Ads end-to-end while wiring your 180 Async Tag, dual Browser + Server CAPI (`event_id` dedup), Razorpay/Stripe/Shopify purchase webhooks, and first-party UTM attribution.',
-    priceInr: '₹29,999',
-    priceUsd: '$359',
-    billingCycle: 'per month (excl. ad spend · includes CAPI & tracking setup)',
-    onboardingFeeNote:
-      'Includes complete Pixel, Server CAPI & Test Event Code validation during Week 1 onboarding',
-    deliverySla:
-      'Tracking & BM audit in 48 hours · Live CAPI + campaigns within 5–7 business days',
-    idealFor: [
-      'D2C e-commerce brands scaling beyond ₹1.5L/mo ad spend tired of broken attribution',
-      'Stores using Razorpay, Cashfree, Stripe, or UPI checkouts that drop Thank-You page pixels',
-      'B2B & high-ticket lead-gen teams wanting senior campaign scaling + EMQ 8.5+ tracking under one roof',
-    ],
-    deliverables: [
-      'Complete Meta Business Manager & Ad Account architecture audit',
-      '180 Async Tag + dual Meta Pixel & Server-Side CAPI deployment with cryptographic event_id deduplication',
-      'Custom external_id (_td_eid), _fbp, _fbc & SHA-256 PII matching + Meta Test Event Code verification proof',
-      'S2S payment gateway & CRM webhook integration (Razorpay / Stripe / Cashfree -> Purchase & Lead)',
-      'Dynamic UTM taxonomy, custom Cloudflare CNAME subdomain routing & real-time 180 attribution dashboard',
-      'Weekly Advantage+/CBO/ABO testing matrix, creative refresh briefs & contribution-margin reporting (CPA, MER, EMQ)',
-    ],
-    whatsIncluded: [
-      'Dedicated Senior Media Buyer + Tracking Engineer',
-      'Up to 4 active funnel campaigns managed concurrently',
-      'Automated click-fraud & bot traffic screening on landing URLs',
-      '14-day post-deployment QA & webhook reconciliation guarantee',
-    ],
-    scopeExclusions: [
-      'Direct Meta/Google ad spend budget (billed directly to your own ad account card)',
-      'Full physical product shoots or on-location actor production (scripted briefs & ad angles included)',
-      'Guaranteed ROAS figures or automated approval guarantees (results depend on offer, pricing, and demand)',
-    ],
-    workflow: [
-      {
-        step: '01',
-        title: 'Forensic Account & Pixel Audit',
-        detail:
-          'Inspect historical ad fatigue, Events Manager warnings, EMQ scores, domain DNS, and funnel latency.',
-      },
-      {
-        step: '02',
-        title: 'First-Party Tag, CAPI & Webhook Wiring',
-        detail:
-          'Deploy custom CNAME subdomain, encrypted CAPI tokens, event_id deduplication, and payment webhooks verified via Test Event Code.',
-      },
-      {
-        step: '03',
-        title: 'Structured Testing Matrix Launch',
-        detail:
-          'Launch modular ABO/CBO test cells with fresh hooks and clean UTM parameters to isolate winning angle-audience pairs.',
-      },
-      {
-        step: '04',
-        title: 'Compounding Scale & Executive Reporting',
-        detail:
-          'Scale proven winners safely while monitoring EMQ health, MER, and net contribution margin weekly.',
-      },
-    ],
-    termsAndConditions: [
-      'All ad accounts, Business Managers, pixels, domains, and billing instruments remain 100% owned by the client.',
-      'Retainer fees are billed monthly in advance and cover campaign management, tracking engineering, and optimization labor (excluding ad spend).',
-      'Client credentials and Meta access tokens are stored encrypted (AES-256-GCM) and rotated upon request.',
-      'All campaigns must comply with applicable ad policies and DPDP Act 2025 disclosures; client may cancel renewal with 7 days written notice.',
-    ],
-    faqs: [
-      {
-        question: 'Are Meta Pixel + Server CAPI setup and Razorpay/Shopify webhooks included in this monthly plan?',
-        answer:
-          'Yes! Instead of charging ₹14,999 separately for tracking setup and ₹24,999 for ads management, this unified retainer includes full Week-1 Browser + Server CAPI, event_id deduplication, payment webhook wiring, and ongoing Ads Manager scaling.',
-      },
-      {
-        question: 'Will dual browser + server firing double-count purchases in Ads Manager?',
-        answer:
-          'No. Every browser event and server CAPI dispatch shares a deterministic cryptographic event_id so Meta deduplicates accurately while recovering iOS/ad-blocker/UPI conversions.',
-      },
-    ],
-  },
-  {
-    slug: 'performance-creative-and-funnel-build',
-    type: 'service',
-    category: 'Creatives & CRO Funnels',
-    badge: 'Creative + Funnel Sprint',
-    title: 'Performance Creative Pack, Hinglish Scripts & CRO Funnel Build',
-    headline:
-      'High-CTR Static/Motion Ads, 3-Second Video Hooks & Sub-1.5s Mobile-First Landing Pages with Embedded 180 Vanity Forms',
-    seoTitle:
-      'Ad Creative Scripting & High-Converting CRO Landing Page Service | 180 Traffic Director',
-    seoDescription:
-      'Unified performance creative production (UGC scripts, Hinglish hooks, static ads) paired with custom-coded, sub-1.5s mobile CRO landing pages and lead capture forms.',
-    keywords: [
-      'meta ads creative agency india',
-      'hinglish ugc ad script writing',
-      'ad landing page design cro service',
-      'high converting sales funnel agency india',
-    ],
-    summary:
-      'On modern paid platforms, creative hook rate and landing-page conversion rate decide your CPA together. We eliminate creative-to-page mismatch by producing winning UGC scripts, static ad concepts, and a fast mobile CRO landing page wired cleanly with 180 Vanity Forms.',
+      'Built for service businesses, high-ticket clinics, EdTech/coaching funnels, real estate, SaaS, and B2B teams that want qualified buyer inquiries instead of cheap junk clicks. Every service & server tracking layer is included in one retainer: full campaign management, mobile CRO lead pages, 180 Forms routing, Hinglish creative scripts, policy-safe compliance audits, and dual Browser + Server CAPI Lead/Schedule deduplication.',
     priceInr: '₹24,999',
     priceUsd: '$299',
-    billingCycle: 'per package (12 creatives + 8 UGC scripts + 1 flagship CRO funnel)',
+    billingCycle: 'per month (excl. ad spend · all services & server tracking included)',
     onboardingFeeNote:
-      'Includes buyer objection mining, message-match copywriting & 2 post-launch CRO polish passes',
+      'Includes complete Pixel, Server-Side CAPI, EMQ 9.0+ external_id & lead-form webhook setup in Week 1',
     deliverySla:
-      'First scripts & wireframe in 72 hours · Full creative drop & live funnel in 6–8 business days',
+      'Forensic audit in 48 hours · Server CAPI, lead funnel & live ads deployed in 4–6 business days',
     idealFor: [
-      'D2C brands seeing strong ad CTR (>1.5%) but slow 6-second stores killing conversion rates',
-      'Founders launching new products who want cohesive ad hooks + matching pre-sell / sales pages',
-      'Performance teams targeting Tier-1 & Tier-2 Indian audiences with crisp Hinglish + English messaging',
+      'High-ticket service brands, B2B teams, clinics & agencies needing sales-ready calls and WhatsApp/CRM leads',
+      'Coaches, EdTech, SaaS & consulting teams filtering out low-intent clicks with multi-step budget qualification',
+      'Advertisers in strict/sensitive categories needing compliant pre-landers, safe-word copywriting & clean attribution',
     ],
     deliverables: [
-      '8 structured UGC / Founder video scripts (each with 3 alternative 3-second visual/verbal hooks)',
-      '12 static/carousel ad concepts exported across 1:1, 4:5 & 9:16 placements (with editable Figma source files)',
-      'Sub-1.5s mobile-first CRO landing page engineered for Meta/Instagram in-app browsers',
-      'Embedded 180 Vanity Forms multi-step lead/inquiry drawer with WhatsApp validation & CAPI Lead tracking',
-      'Pre-wired scroll depth, CTA click telemetry & optional clean file pass via 180 Metadata Remover',
-      'Compliant headline, primary text & landing disclosure copy aligned end-to-end',
+      'Full Meta & Google Ads campaign management engineered for qualified Lead, CompleteRegistration & Booked-Call intent',
+      'All Server-Side Tracking included: 180 Async Tag + dual Browser Pixel & Meta CAPI with event_id deduplication & _td_eid matching',
+      'High-converting mobile-first Lead Funnel + embedded 180 Forms qualification with WhatsApp/email & CRM webhook sync',
+      'Hinglish & English direct-response video scripts, static lead-magnet creatives & compliant ad copy variations included',
+      '48-hour Ad Account & Business Manager forensic audit + policy-safe landing disclosures & DPDP Act 2025 compliance review',
+      'Dynamic UTM taxonomy, custom Cloudflare CNAME routing, bot click shielding & weekly cost-per-qualified-lead reporting',
     ],
     whatsIncluded: [
-      'Creative Strategist + Direct-Response Copywriter + UI/CRO Engineer',
-      'Deployment on your custom domain or Cloudflare Pages edge',
-      'Two post-launch CRO optimization passes after first 500 paid clicks',
+      'Dedicated Senior Lead-Gen Buyer + Server Tracking Engineer + Conversion Copywriter',
+      'Full CRM / Zapier / Webhook / WhatsApp lead routing with live Meta Test Event Code proof',
+      'Automated click-fraud & datacenter bot filtering protecting lead form budgets',
+      'Sensitive-category claim screening & ongoing policy health monitoring included',
     ],
     scopeExclusions: [
-      'Physical actor/influencer sourcing fees or studio rental (available separately)',
-      'Multi-vendor e-commerce catalog migrations or ongoing Ads Manager media buying',
+      'Direct Meta/Google ad spend budget (paid directly from your own ad account billing card)',
+      'On-location physical studio shoots (scripted founder/UGC teleprompter briefs & static creatives are included)',
+      'Automated platform approval promises (we engineer strict policy alignment while platform systems govern final review)',
     ],
     workflow: [
       {
         step: '01',
-        title: 'Objection Mining & Message-Match Map',
+        title: 'Forensic Lead-Funnel & CAPI Audit',
         detail:
-          'Extract winning buyer angles from customer reviews and lock exact headline-to-hook alignment.',
+          'Diagnose ad account quality, Business Manager hygiene, Events Manager warnings, and lead-quality bottlenecks within 48 hours.',
       },
       {
         step: '02',
-        title: 'Scripts, Static Concepts & UX Wireframe',
+        title: 'Server CAPI, 180 Forms & CRO Build',
         detail:
-          'Deliver teleprompter-ready Hinglish/English scripts alongside landing proof structure.',
+          'Deploy first-party CNAME domain tracking, AES-encrypted Server CAPI tokens, event_id dedup, and high-intent 180 Lead Forms.',
       },
       {
         step: '03',
-        title: 'Creative Polish & Edge Funnel Build',
+        title: 'Hinglish Creative Drop & Lead Launch',
         detail:
-          'Finalize Figma ad statics and code fast responsive landing page + 180 Forms + CAPI triggers.',
+          'Launch scroll-stopping hooks, static concepts, and policy-compliant lead-gen campaigns with dynamic UTM attribution.',
       },
       {
         step: '04',
-        title: '500-Click Scroll Review & Iteration',
+        title: 'SQL Quality Optimization & Scale',
         detail:
-          'Inspect real Visitor Journey scroll drops and CTA clicks to polish conversion bottlenecks.',
+          'Feed qualified CRM lead signals back to Meta/Google algorithms weekly to push cost-per-booked-call steadily downward.',
       },
     ],
     termsAndConditions: [
-      'Full commercial IP rights for delivered Figma designs, scripts, and React/HTML landing page code transfer to client upon settlement.',
-      'Up to 2 consolidated revision rounds are included per sprint drop.',
-      'Client domain DNS or repository invite required for custom-domain edge deployment.',
+      'All ad accounts, pixels, domains, creatives, and lead databases remain 100% owned by the client.',
+      'Retainer covers all campaign execution, CRO funnel/form setup, creative scripting, compliance reviews, and server CAPI engineering (excluding ad spend).',
+      'Credentials and Meta CAPI tokens are stored AES-256-GCM encrypted at rest and never used for deceptive bait-and-switch.',
+      'Monthly billing with transparent 7-day cancellation notice before next renewal cycle.',
     ],
     faqs: [
       {
-        question: 'Why bundle ad creatives and the landing page together?',
+        question: 'Is Server-Side CAPI, funnel building, and creative scripting really included in Sales Leads?',
         answer:
-          'Most agencies write ads in isolation from the web developer building the landing page—creating promise mismatch that causes instant bounces. Building both together keeps hero visuals, claims, and CTAs seamless.',
+          'Yes! Instead of charging extra for Server CAPI setup, 180 Forms integration, or landing-page copy/CRO, Sales Leads bundles media buying, mobile lead funnel setup, Hinglish ad scripts, compliance review, and Server CAPI deduplication into one transparent monthly plan.',
+      },
+      {
+        question: 'How do you stop fake bots or low-intent users from flooding our sales team?',
+        answer:
+          'We combine 180 Traffic Director edge bot shielding on your landing URLs with multi-step budget/intent questions inside 180 Forms and Server CAPI filtering so your sales reps only speak with verified prospects.',
       },
     ],
   },
   {
-    slug: 'compliant-high-scrutiny-advertising',
+    slug: 'sales-generation-services',
     type: 'service',
-    category: 'Regulated & Sensitive Categories',
-    badge: 'Policy-First Specialist',
-    title: 'High-Scrutiny Vertical Growth (Wellness, Fintech Ed & Gaming)',
+    category: 'Full-Funnel Revenue · All Services & Server Included',
+    badge: 'All-Inclusive Growth Flagship',
+    title: 'Sales Generation Services',
     headline:
-      'Structured Paid Acquisition & Policy-Aligned Funnels for Ayurvedic, Skincare, Trading Education, Web3 & Permitted Gaming Brands',
+      'Complete End-to-End Revenue Scaling: Managed Meta & Google Ads, Server-Side Purchase CAPI & Checkout Webhooks, CRO Stores, UGC Creatives & High-Scrutiny Compliance Included',
     seoTitle:
-      'Compliant Meta Ads for Ayurveda, Wellness, Finance Ed & Gaming | 180 Traffic Director',
+      'Sales Generation Services — End-to-End Ads, Server CAPI, CRO & Creatives Included | 180 Traffic Director',
     seoDescription:
-      'Specialized paid media and compliant funnel engineering for sensitive advertising categories—Ayurvedic wellness, beauty, SEBI-conscious financial education, Web3 utilities, and permitted skill gaming.',
+      'Complete D2C & revenue growth service merging performance media buying, dual Browser + Server CAPI + Razorpay/Shopify webhooks, custom CRO landing pages, Hinglish creative sprints, and sensitive-category compliance audits.',
     keywords: [
-      'ayurvedic meta ads agency',
-      'wellness skincare facebook ads compliance',
-      'financial education meta ads specialist',
-      'compliant web3 crypto advertising service',
-      'sensitive category ad policy consulting',
+      'sales generation services meta ads',
+      'end to end d2c revenue scaling agency india',
+      'server side capi razorpay shopify purchase webhook setup',
+      'ayurvedic skincare high scrutiny ads compliance agency',
+      'performance creative and cro funnel agency',
     ],
     summary:
-      'Advertisers in wellness, skincare, stock-market education, fintech tools, Web3, and skill gaming face strict automated reviews and high account friction. We engineer policy-aligned copy, pre-sell education pages, verified domain hygiene, and privacy-safe server CAPI filtering.',
-    priceInr: '₹34,999',
-    priceUsd: '$399',
-    billingCycle: 'per month (excl. ad spend)',
-    onboardingFeeNote: 'Includes pre-launch landing copy & policy risk audit',
-    deliverySla: 'Policy & copy rewrite in 72 hours · Compliant funnel rollout in 7–10 days',
+      'Our flagship all-in-one revenue engine uniting everything needed to scale D2C stores, digital products, and high-scrutiny verticals (Ayurvedic, wellness, skincare, fintech education, skill gaming). One engagement covers full-funnel media buying, complete Server-Side CAPI + Razorpay/Stripe/Shopify Purchase webhooks, conversion-engineered landing/checkout CRO, Hinglish UGC creative packs, and 48-hour forensic policy audits.',
+    priceInr: '₹29,999',
+    priceUsd: '$359',
+    billingCycle: 'per month (excl. ad spend · all services & server tracking included)',
+    onboardingFeeNote:
+      'Includes full Server CAPI, S2S Purchase Webhook verification & 48-hour account forensic audit in Week 1',
+    deliverySla:
+      'Account & CAPI audit within 48 hours · Live revenue stack, creatives & server webhooks in 5–7 business days',
     idealFor: [
-      'Ayurvedic, nutraceutical, hair/skin wellness & personal care D2C brands',
-      'SEBI-registered / educational finance courses, SaaS screeners & trading communities',
-      'Permitted skill-gaming apps, Web3 analytics tools & blockchain developer products',
+      'D2C e-commerce & digital product brands losing 30–50% of Purchase attribution to Safari ITP, ad blockers & UPI checkout drops',
+      'Ayurvedic, nutraceutical, beauty, financial-education & permitted gaming brands needing strict policy-aligned scaling',
+      'Founders replacing fragmented 3-agency retainers (media buyer + tracking freelancer + CRO/creative team) with one execution partner',
     ],
     deliverables: [
-      'Category-specific ad copy & creative compliance screening (eliminating restricted claims)',
-      'Pre-landing educational / advertorial page copy & mandatory disclosure architecture',
-      'Domain authorization, Business Verification prep & category authorization checklist',
-      'First-party consent-safe CAPI tracking stripping sensitive health/finance parameters before Meta dispatch',
-      'Weekly ad-level rejection root-cause diagnostics and clean replacement creatives',
-      'Bot/competitor scraper filtering via 180 Traffic Director link hygiene rules',
+      'End-to-end Meta, Instagram & Google Ads scaling (Advantage+, CBO, ABO & retargeting architecture)',
+      'All Server-Side Tracking included: Dual Browser Pixel + Server CAPI + Razorpay / Stripe / Cashfree / Shopify S2S Purchase webhooks',
+      'High-speed mobile CRO product/checkout landing pages + Hinglish UGC video scripts & 1:1 / 4:5 / 9:16 static creative packs included',
+      'High-scrutiny ad policy screening, pre-landing editorial copy, privacy-safe CAPI parameter filtering & DPDP Act 2025 disclosures included',
+      'Deep 48-hour Ad Account & Business Manager forensic audit + ongoing EMQ (9.0+) & Customer Feedback Score protection',
+      'Custom Cloudflare CNAME edge routing, Visitor Journey scroll/drop diagnostics & weekly MER/contribution-margin reporting',
     ],
     whatsIncluded: [
-      'Compliance-trained Ad Copywriter + Senior Media Buyer',
-      'India DPDP Act 2025 cookie/consent notice review',
-      'Escalation runbooks for false-positive automated ad rejections',
+      'Dedicated Senior Growth Strategist + Server CAPI Engineer + Creative/CRO Specialist',
+      'Unlimited CAPI Test Event Code QA & Purchase deduplication reconciliation',
+      'Up to 4 concurrent revenue funnels / product lines managed under one retainer',
+      'Real-time 180 Traffic Director attribution & click-fraud shielding included',
     ],
     scopeExclusions: [
-      'We NEVER deploy review-evasion cloaking, dual-page bait-and-switch, or prohibited/illegal product campaigns',
-      'Client must hold valid statutory licenses where required (AYUSH/FSSAI/SEBI/gaming clearances)',
-      'Final moderation decisions remain solely with Meta/Google policy systems',
+      'Direct ad network spend budget (billed directly by Meta/Google to client payment method)',
+      'Physical actor/inventory shipping or studio rental (complete creative scripts & static/ad concepts included)',
+      'Deceptive cloaking or policy-circumvention hacks (100% policy-aligned, client-owned long-term assets)',
     ],
     workflow: [
       {
         step: '01',
-        title: 'Claim & Compliance Risk Audit',
+        title: '48-Hour Forensic Account & Revenue Audit',
         detail:
-          'Audit every headline, creative frame, and landing claim against Special & Restricted Ad policies.',
+          'Audit Events Manager EMQ scores, checkout drop-offs, creative fatigue curves, and compliance trigger risks across active assets.',
       },
       {
         step: '02',
-        title: 'Privacy-Safe CAPI Event Filtering',
+        title: 'Full Server CAPI & Payment Webhook Wiring',
         detail:
-          'Sanitize event names and URL parameters server-side to protect category pixel continuity.',
+          'Deploy first-party CNAME domain routing, hashed PII enrichment (_td_eid, _fbp, _fbc), and S2S Purchase webhooks for 100% order recovery.',
       },
       {
         step: '03',
-        title: 'Editorial Funnel & Disclosure Build',
+        title: 'CRO Funnel, UGC Hooks & Compliance Launch',
         detail:
-          'Ship fast editorial pre-landers with transparent disclaimers, ingredient facts, or educational risk notices.',
+          'Ship fast mobile product/checkout landing experience, compliant copy rewrites, and fresh Hinglish creative test matrices.',
       },
       {
         step: '04',
-        title: 'Controlled Scaling & Account Hygiene',
+        title: 'Compounding Revenue & MER Scaling',
         detail:
-          'Scale steady ad sets while monitoring account quality metrics and Customer Feedback Score.',
+          'Scale profitable winning creative-offer clusters horizontally and vertically while protecting ROAS, EMQ health, and BM longevity.',
       },
     ],
     termsAndConditions: [
-      'Service engagement requires transparent disclosure of actual products, formulations, registrations, and landing destinations.',
-      '180 Traffic Director strictly prohibits deceptive page substitution or circumvention of ad review systems.',
-      'Clients remain solely responsible for statutory compliance (ASCI, FSSAI, AYUSH, SEBI, and local regulations).',
+      'Client retains 100% legal ownership of Business Managers, ad accounts, pixels, payment webhooks, domains, and custom landing code.',
+      'All services—ads management, server CAPI/webhook engineering, CRO landing optimization, creative scripting, and compliance audits—are included inside the monthly fee (excluding ad spend).',
+      'Clients remain responsible for statutory product compliance (FSSAI, AYUSH, ASCI, SEBI, DPDP Act 2025).',
+      'Transparent monthly billing; cancel anytime with 7 days notice prior to the next billing date.',
     ],
     faqs: [
       {
-        question: 'Does this guarantee zero ad account bans or instant approvals?',
+        question: 'How does Sales Generation Services differ from Sales Leads?',
         answer:
-          'No ethical agency can promise zero platform rejections. We deliver policy-aligned copywriting, compliant pre-sell education pages, event sanitization, and BM hygiene that substantially lower false-positive enforcement risk.',
-      },
-    ],
-  },
-  {
-    slug: 'account-audit-policy-recovery',
-    type: 'service',
-    category: 'Diagnostics & Compliance',
-    badge: '48-Hour Turnaround',
-    title: 'Ad Account Forensic Audit, BM Hygiene & Recovery Roadmap',
-    headline:
-      'Deep-Dive Diagnostic Report Uncovering Tracking Leaks, Wasted Spend, Creative Fatigue & Policy Triggers',
-    seoTitle: 'Meta Ad Account Audit & Policy Compliance Roadmap | 180 Traffic Director',
-    seoDescription:
-      '48-hour forensic audit of your Meta Ads Manager, Business Manager hygiene, Pixel/CAPI EMQ diagnostics, and concrete 30-day action roadmap.',
-    keywords: [
-      'meta ad account audit service',
-      'facebook business manager hygiene check',
-      'ad policy compliance review',
-      'fix high cpa meta ads audit',
-    ],
-    summary:
-      'Before spending another ₹1L on underperforming ad sets or risking preventable restrictions, get a senior engineering & media-buying diagnostic covering Pixel/CAPI tracking, audience overlap, creative metrics, and landing page compliance.',
-    priceInr: '₹7,999',
-    priceUsd: '$99',
-    billingCycle: 'one-time audit (credited 100% if upgrading to Retainer within 14 days)',
-    onboardingFeeNote: 'Fixed fee · Zero long-term lock-in',
-    deliverySla: 'Written PDF + 45-min recorded/live walkthrough within 48 hours',
-    idealFor: [
-      'Teams unsure whether high CPA comes from broken tracking, weak creatives, or landing friction',
-      'Founders preparing to scale spend 3x before peak season launches',
-      'Agencies onboarding complex inherited ad accounts needing immediate clarity',
-    ],
-    deliverables: [
-      '25-point Pixel, CAPI, Event Match Quality & UTM attribution integrity scorecard',
-      'Historical 90-day spend waste breakdown by placement, age/gender, and frequency',
-      'Landing page policy & speed compliance checklist (identifying high-risk claims)',
-      'Prioritized 30-day testing & scaling blueprint with budget allocation recommendations',
-    ],
-    whatsIncluded: [
-      'Senior Buyer + Tracking Architect joint review',
-      '45-minute live Q&A call + annotated audit deck',
-      '100% fee credit toward Managed Ads + CAPI Retainer if booked within 14 days',
-    ],
-    scopeExclusions: [
-      'Appealing permanently disabled personal profiles (advisory remediation roadmap only)',
-      'Hands-on campaign restructuring or code edits during the audit phase itself',
-    ],
-    workflow: [
-      {
-        step: '01',
-        title: 'Read-Only Access & Context Intake',
-        detail: 'Grant view-only Ads/Events Manager access and share target CPA/ROAS benchmarks.',
+          'Sales Leads is optimized for service businesses, B2B teams, clinics, and lead-form/WhatsApp pipelines (₹24,999 / $299/mo), whereas Sales Generation Services is built for direct online purchases, D2C carts, Razorpay/Shopify S2S Purchase webhooks, CRO storefronts, and high-scrutiny revenue scaling (₹29,999 / $359/mo). Both include all core services and Server CAPI tracking.',
       },
       {
-        step: '02',
-        title: 'Quantitative Telemetry Audit',
-        detail: 'Analyze attribution gaps, duplicate pixel events, auction overlap, and creative decay curves.',
-      },
-      {
-        step: '03',
-        title: 'Policy & UX Risk Inspection',
-        detail: 'Flag deceptive claims, missing disclaimers, slow assets, and broken redirect hops.',
-      },
-      {
-        step: '04',
-        title: 'Walkthrough & Action Blueprint',
-        detail: 'Receive prioritized P0/P1/P2 fixes ready for immediate internal or 180-managed execution.',
-      },
-    ],
-    termsAndConditions: [
-      'Read-only advertiser/analyst permissions are sufficient for conducting the full audit safely.',
-      'Diagnostic findings reflect platform policies as of the review date.',
-    ],
-    faqs: [
-      {
-        question: 'Can you reverse an already-banned Meta ad account through this audit?',
+        question: 'Does this cover Razorpay/UPI checkout redirects and regulated wellness/fintech verticals?',
         answer:
-          'No external agency can directly override Meta internal enforcement decisions. Our audit identifies root policy triggers on your pages/copy/setup so appeals and fresh assets stay clean.',
+          'Yes! Full server-to-server Purchase webhook attribution (so closed UPI tabs still fire verified CAPI purchases), compliant copy/pre-landers, and privacy-safe parameter sanitization are all included at zero extra setup cost.',
       },
     ],
   },

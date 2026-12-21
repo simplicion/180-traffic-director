@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -22,19 +22,8 @@ import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheet
 
 export default function ServicesCatalogClient() {
   const { isDark, toggleTheme } = useMarketingAuth({ redirectIfAuthenticated: false });
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeSlug, setActiveSlug] = useState<string>(SERVICE_OFFERINGS[0].slug);
-
-  const categories = useMemo(
-    () => ['All', ...Array.from(new Set(SERVICE_OFFERINGS.map((s) => s.category)))],
-    []
-  );
-
-  const filteredServices = useMemo(() => {
-    if (selectedCategory === 'All') return SERVICE_OFFERINGS;
-    return SERVICE_OFFERINGS.filter((s) => s.category === selectedCategory);
-  }, [selectedCategory]);
 
   const openRequestSheet = (slug: string) => {
     setActiveSlug(slug);
@@ -54,13 +43,13 @@ export default function ServicesCatalogClient() {
           <div className="max-w-3xl space-y-5">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary-500/25 bg-primary-600/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-300">
               <Sparkles className="w-3.5 h-3.5" />
-              180 Growth Services &middot; Done-For-You Execution
+              180 Growth Services &middot; All Services &amp; Server Tracking Included
             </div>
             <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-zinc-950 dark:text-white leading-[1.08]">
-              Managed Performance Ads, Server CAPI & High-Converting Funnels.
+              Two Focused Growth Engines: Sales Leads &amp; Sales Generation Services.
             </h1>
             <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Partner directly with senior performance media buyers and tracking engineers. Choose a specialized retainer or fixed-scope technical build—transparent deliverables, clear SLAs, and policy-compliant execution across Indian & global markets.
+              Every service plan is all-inclusive—combining senior media buying, Server-Side Meta CAPI + payment/CRM webhooks, conversion-engineered CRO funnels, Hinglish creative scripting, and 48-hour policy audits under one roof.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
@@ -97,33 +86,10 @@ export default function ServicesCatalogClient() {
           </div>
         </section>
 
-        {/* Category Filter Bar */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-6">
-          <div className="flex flex-wrap items-center gap-2">
-            {categories.map((cat) => {
-              const active = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                    active
-                      ? 'bg-primary-600 text-white shadow-sm'
-                      : 'border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#101117] text-zinc-600 dark:text-zinc-300 hover:border-primary-500/40'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
         {/* Services Cards Grid */}
         <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {filteredServices.map((service) => (
+            {SERVICE_OFFERINGS.map((service) => (
               <article
                 key={service.slug}
                 className="group relative flex flex-col rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 shadow-sm hover:border-primary-500/40 hover:shadow-xl hover:shadow-primary-600/[0.06] transition-all"
