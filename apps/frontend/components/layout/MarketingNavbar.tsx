@@ -37,24 +37,18 @@ export function MarketingNavbar({
 }: MarketingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [extrasOpen, setExtrasOpen] = useState(false);
   const toolsRef = useRef<HTMLDivElement>(null);
-  const extrasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setToolsOpen(false);
-        setExtrasOpen(false);
         setMobileMenuOpen(false);
       }
     };
     const handleClickOutside = (e: MouseEvent) => {
       if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
         setToolsOpen(false);
-      }
-      if (extrasRef.current && !extrasRef.current.contains(e.target as Node)) {
-        setExtrasOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -161,92 +155,32 @@ export function MarketingNavbar({
 
           <span aria-hidden="true" className="h-5 w-px bg-zinc-200 dark:bg-white/15" />
 
-          {/* Distinct Add-On Pod: Clearly marked as Extra Offerings Alongside the Software */}
-          <div
-            ref={extrasRef}
-            className="relative"
-            onMouseEnter={() => setExtrasOpen(true)}
-            onMouseLeave={() => setExtrasOpen(false)}
-          >
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-primary-400/60 dark:border-primary-500/45 bg-gradient-to-r from-primary-50/90 via-white to-emerald-50/90 dark:from-primary-950/40 dark:via-[#121521] dark:to-emerald-950/30 pl-2.5 pr-1 py-1 shadow-xs">
-              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-300 select-none pr-0.5">
-                <Sparkles className="w-3 h-3 shrink-0" />
-                <span>Extras</span>
+          {/* Distinct Add-On Pod: Direct clickable pills without hover dropdown */}
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-primary-400/60 dark:border-primary-500/45 bg-gradient-to-r from-primary-50/90 via-white to-emerald-50/90 dark:from-primary-950/40 dark:via-[#121521] dark:to-emerald-950/30 pl-2.5 pr-1 py-1 shadow-xs">
+            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-300 select-none pr-0.5">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>Extras</span>
+            </span>
+
+            <Link
+              href="/services"
+              className="group/svc inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#161925] hover:bg-primary-600 hover:border-primary-600 hover:text-white dark:hover:bg-primary-600 px-3 py-1 text-xs font-bold text-zinc-900 dark:text-white shadow-2xs transition whitespace-nowrap"
+            >
+              <Briefcase className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 group-hover/svc:text-white transition-colors" />
+              <span>Services</span>
+              <ArrowUpRight className="w-3 h-3 opacity-60 group-hover/svc:opacity-100" />
+            </Link>
+
+            <Link
+              href="/courses"
+              className="group/crs inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#161925] hover:bg-emerald-600 hover:border-emerald-600 hover:text-white dark:hover:bg-emerald-600 px-3 py-1 text-xs font-bold text-zinc-900 dark:text-white shadow-2xs transition whitespace-nowrap"
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover/crs:text-white transition-colors" />
+              <span>Courses</span>
+              <span className="font-mono text-[10px] font-extrabold rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 group-hover/crs:bg-white/20 group-hover/crs:text-white px-1.5 py-0.2 transition-colors">
+                ₹999
               </span>
-
-              <Link
-                href="/services"
-                onClick={() => setExtrasOpen(false)}
-                className="group/svc inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#161925] hover:bg-primary-600 hover:border-primary-600 hover:text-white dark:hover:bg-primary-600 px-3 py-1 text-xs font-bold text-zinc-900 dark:text-white shadow-2xs transition whitespace-nowrap"
-              >
-                <Briefcase className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 group-hover/svc:text-white transition-colors" />
-                <span>Services</span>
-                <ArrowUpRight className="w-3 h-3 opacity-60 group-hover/svc:opacity-100" />
-              </Link>
-
-              <Link
-                href="/courses"
-                onClick={() => setExtrasOpen(false)}
-                className="group/crs inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#161925] hover:bg-emerald-600 hover:border-emerald-600 hover:text-white dark:hover:bg-emerald-600 px-3 py-1 text-xs font-bold text-zinc-900 dark:text-white shadow-2xs transition whitespace-nowrap"
-              >
-                <GraduationCap className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover/crs:text-white transition-colors" />
-                <span>Courses</span>
-                <span className="font-mono text-[10px] font-extrabold rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 group-hover/crs:bg-white/20 group-hover/crs:text-white px-1.5 py-0.2 transition-colors">
-                  ₹999
-                </span>
-              </Link>
-            </div>
-
-            {extrasOpen && (
-              <div className="absolute right-0 top-full pt-2 w-80 z-50">
-                <div className="rounded-2xl border border-zinc-200/90 dark:border-white/10 bg-white/95 dark:bg-[#101117]/95 backdrop-blur-xl shadow-2xl p-2.5 space-y-1.5">
-                  <div className="px-2.5 pt-1 pb-1.5 border-b border-zinc-100 dark:border-white/10 flex items-center justify-between">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
-                      Add-Ons Outside the Software
-                    </span>
-                    <span className="text-[10px] text-zinc-400">Optional</span>
-                  </div>
-
-                  <Link
-                    href="/services"
-                    onClick={() => setExtrasOpen(false)}
-                    className="flex items-start gap-3 px-2.5 py-2.5 rounded-xl hover:bg-zinc-100/90 dark:hover:bg-white/5 transition group"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-800/50 flex items-center justify-center shrink-0 mt-0.5">
-                      <Briefcase className="w-4 h-4 text-primary-600 dark:text-primary-400" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400">
-                        <span>Done-For-You Growth Services</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </div>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug mt-0.5">
-                        Sales Leads, Sales Generation, Server CAPI &amp; Rejected Ad Approvals managed for you.
-                      </p>
-                    </div>
-                  </Link>
-
-                  <Link
-                    href="/courses"
-                    onClick={() => setExtrasOpen(false)}
-                    className="flex items-start gap-3 px-2.5 py-2.5 rounded-xl hover:bg-zinc-100/90 dark:hover:bg-white/5 transition group"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/50 flex items-center justify-center shrink-0 mt-0.5">
-                      <GraduationCap className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
-                        <span>Advertising Masterclass (₹999)</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </div>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug mt-0.5">
-                        Learn Ad Approvals, Creatives, Edge Cloaking &amp; CAPI Scaling step by step.
-                      </p>
-                    </div>
-                  </Link>
-                </div>
-              </div>
-            )}
+            </Link>
           </div>
         </nav>
 

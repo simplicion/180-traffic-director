@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpRight, Mail, User } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Mail, User } from "lucide-react";
 
 export interface LanyardLink {
   label: string;
@@ -65,6 +65,8 @@ export interface TeamLanyardRailProps extends React.ComponentProps<"section"> {
   maxCardWidth?: number;
   /** Hanging card height/width ratio (defaults to 96/62). */
   cardAspectRatio?: number;
+  /** Optional translucent watermark or backdrop rendered inside the card behind foreground content. */
+  backdrop?: React.ReactNode;
   labels?: TeamLanyardRailLabels;
 }
 
@@ -552,14 +554,14 @@ const BadgeFaces = React.memo(function BadgeFaces({
           </span>
         </span>
         {item.bio && (
-          <span className="absolute inset-x-[0.85em] top-[5.1em] block">
-            <span data-bio className="line-clamp-4 block text-[0.74em] leading-[1.4]">
+          <span className="absolute inset-x-[0.85em] top-[5.0em] block">
+            <span data-bio className="line-clamp-3 block text-[0.74em] leading-[1.38]">
               {item.bio}
             </span>
           </span>
         )}
         {tags.length > 0 && (
-          <span className="absolute inset-x-[0.85em] top-[9.8em] flex flex-wrap gap-[0.28em]">
+          <span className="absolute inset-x-[0.85em] top-[9.4em] flex flex-wrap gap-[0.28em]">
             {tags.map((tag) => (
               <span
                 key={tag}
@@ -625,6 +627,7 @@ export function TeamLanyardRail({
   onFlippedChange,
   maxCardWidth = DEFAULT_MAX_W,
   cardAspectRatio = DEFAULT_RATIO,
+  backdrop,
   labels = DEFAULT_LABELS,
   className,
   ...rest
@@ -1535,6 +1538,7 @@ export function TeamLanyardRail({
             "radial-gradient(closest-side at 50% 50%, black 55%, transparent)",
         }}
       />
+      {backdrop}
       {(eyebrow || heading) && (
         <header className="relative z-10 flex flex-col items-center gap-2 px-6 pt-6 text-center">
           {eyebrow && (
@@ -1999,12 +2003,40 @@ export function TeamLanyardRail({
           <>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-50 w-12 bg-gradient-to-r from-background from-25% to-transparent"
+              className="pointer-events-none absolute inset-y-0 left-0 z-40 w-10 bg-gradient-to-r from-background from-20% to-transparent"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-50 w-12 bg-gradient-to-l from-background from-25% to-transparent"
+              className="pointer-events-none absolute inset-y-0 right-0 z-40 w-10 bg-gradient-to-l from-background from-20% to-transparent"
             />
+            {count > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous industry card"
+                  onClick={() => {
+                    stop();
+                    const nextIdx = (centerIndex - 1 + count) % count;
+                    setActive(nextIdx);
+                  }}
+                  className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-[55] flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/90 dark:border-white/15 bg-white/95 dark:bg-[#141722]/95 text-zinc-800 dark:text-white shadow-md hover:bg-primary-600 hover:text-white hover:border-primary-600 transition cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next industry card"
+                  onClick={() => {
+                    stop();
+                    const nextIdx = (centerIndex + 1) % count;
+                    setActive(nextIdx);
+                  }}
+                  className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-[55] flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/90 dark:border-white/15 bg-white/95 dark:bg-[#141722]/95 text-zinc-800 dark:text-white shadow-md hover:bg-primary-600 hover:text-white hover:border-primary-600 transition cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </>
+            )}
           </>
         )}
       </div>

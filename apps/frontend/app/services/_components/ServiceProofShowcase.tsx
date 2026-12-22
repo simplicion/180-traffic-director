@@ -192,7 +192,7 @@ const EXECUTION_PILLARS = [
   {
     step: '02 · APPROVALS & RECOVERY',
     badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-    body: 'Where most campaigns stall—rejected ads, disabled ad accounts, and strict-vertical blocks—our compliance & creative engineers re-work creatives, pre-landers, and appeals so Meta approves ads cleanly across Nutra, Ayurvedic, Medical/Wellness, Stock Market Ed, Skill Gaming, Crypto Ed, E-Commerce & Real Estate.',
+    body: 'Where most campaigns stall—rejected ads, disabled ad accounts, and strict-vertical blocks—our compliance & creative engineers re-work creatives, pre-landers, and funnels across Sexual Wellness, Health Industry, Ayurvedic, Stock Market, Gambling, Black Hat World Ads, CBD, Adult Toys, Bitcoin/Crypto & Digital E-Books.',
   },
   {
     step: '03 · CAPI, BRANDING & SYSTEMS',
@@ -221,21 +221,21 @@ const AUTHORITY_CHIPS = [
 ];
 
 const NICHES_ROW_1 = [
-  { name: 'Stock Market & Trading', tag: 'LEAD GEN & WEBINARS', accent: 'text-emerald-500' },
-  { name: 'Nutra & Ayurvedic Brands', tag: 'COMPLIANT SCALING', accent: 'text-emerald-500' },
-  { name: 'Health & Medical Wellness', tag: 'PRE-LANDER & COPY FIX', accent: 'text-emerald-500' },
-  { name: 'E-Commerce & D2C Products', tag: '15.51X ROAS CATALOGS', accent: 'text-primary-500' },
-  { name: 'Permitted Skill Gaming', tag: 'POLICY-SAFE ONBOARDING', accent: 'text-emerald-500' },
-  { name: 'Real Estate & Clinics', tag: 'HIGH-TICKET PIPELINES', accent: 'text-primary-500' },
+  { name: 'Sexual Wellness', tag: 'AGE-GATED & COMPLIANT', accent: 'text-emerald-500' },
+  { name: 'Health Industry', tag: 'CLINICS & SUPPLEMENTS', accent: 'text-emerald-500' },
+  { name: 'Ayurvedic & Herbal', tag: 'AYUSH SAFE CLAIMS', accent: 'text-emerald-500' },
+  { name: 'Stock Market & Trading', tag: 'LEAD GEN & WEBINARS', accent: 'text-primary-500' },
+  { name: 'Gambling & Skill Gaming', tag: 'FIRST-DEPOSIT SCALE', accent: 'text-emerald-500' },
+  { name: 'Black Hat World Ads', tag: 'HIGH-RISK & EDGE SHIELD', accent: 'text-primary-500' },
 ];
 
 const NICHES_ROW_2 = [
-  { name: 'Crypto & Fintech Education', tag: 'COMPLIANT AD APPROVALS', accent: 'text-primary-500' },
-  { name: 'Sexual & Personal Wellness', tag: 'AGE-GATED FUNNELS', accent: 'text-emerald-500' },
-  { name: 'SaaS & B2B Lead Funnels', tag: 'CRM + SERVER CAPI', accent: 'text-primary-500' },
-  { name: 'EdTech & Coaching Cohorts', tag: 'WEBINAR & SEAT FUNNELS', accent: 'text-primary-500' },
-  { name: 'US & European Markets', tag: 'USD / EUR LEAD SCALE', accent: 'text-emerald-500' },
-  { name: 'Indian D2C & COD / UPI', tag: '₹39.39 CPA & WHATSAPP', accent: 'text-primary-500' },
+  { name: 'CBD & Hemp Wellness', tag: 'RESTRICTED APPROVALS', accent: 'text-emerald-500' },
+  { name: 'Adult & Sex Toys', tag: 'DISCREET INTIMATE D2C', accent: 'text-emerald-500' },
+  { name: 'Bitcoin & Crypto', tag: 'WEB3 & FINTECH ADS', accent: 'text-primary-500' },
+  { name: 'Digital Products & E-Books', tag: 'INSTANT CHECKOUT ROAS', accent: 'text-primary-500' },
+  { name: 'E-Commerce & D2C', tag: '15.51X ROAS CATALOGS', accent: 'text-primary-500' },
+  { name: 'Real Estate & B2B', tag: 'HIGH-TICKET PIPELINES', accent: 'text-primary-500' },
 ];
 
 const WORKFLOW_PIPELINE = [
@@ -475,37 +475,47 @@ export function ServiceProofShowcase({
               </h3>
             </div>
 
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                {NICHES_ROW_1.map((niche) => (
-                  <div
-                    key={niche.name}
-                    className="inline-flex items-center gap-2 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101420] px-3.5 py-2 shadow-sm"
-                  >
-                    <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${niche.accent}`} />
-                    <span className="text-xs font-bold text-zinc-900 dark:text-white">
-                      {niche.name}
-                    </span>
-                    <span className="rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-300">
-                      {niche.tag}
-                    </span>
+            <div className="space-y-3 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]">
+              {/* Row 1 — Auto-scrolls Right (LTR) */}
+              <div className="animate-marquee-ltr flex items-center gap-3">
+                {[0, 1].map((dupIdx) => (
+                  <div key={dupIdx} className="flex items-center gap-2.5 pr-2.5">
+                    {NICHES_ROW_1.map((niche) => (
+                      <div
+                        key={`${niche.name}-${dupIdx}`}
+                        className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101420] px-3.5 py-2 shadow-sm"
+                      >
+                        <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${niche.accent}`} />
+                        <span className="text-xs font-bold text-zinc-900 dark:text-white">
+                          {niche.name}
+                        </span>
+                        <span className="rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-300">
+                          {niche.tag}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                {NICHES_ROW_2.map((niche) => (
-                  <div
-                    key={niche.name}
-                    className="inline-flex items-center gap-2 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101420] px-3.5 py-2 shadow-sm"
-                  >
-                    <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${niche.accent}`} />
-                    <span className="text-xs font-bold text-zinc-900 dark:text-white">
-                      {niche.name}
-                    </span>
-                    <span className="rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-300">
-                      {niche.tag}
-                    </span>
+              {/* Row 2 — Auto-scrolls Left (RTL) */}
+              <div className="animate-marquee-rtl flex items-center gap-3">
+                {[0, 1].map((dupIdx) => (
+                  <div key={dupIdx} className="flex items-center gap-2.5 pr-2.5">
+                    {NICHES_ROW_2.map((niche) => (
+                      <div
+                        key={`${niche.name}-${dupIdx}`}
+                        className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-full border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101420] px-3.5 py-2 shadow-sm"
+                      >
+                        <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${niche.accent}`} />
+                        <span className="text-xs font-bold text-zinc-900 dark:text-white">
+                          {niche.name}
+                        </span>
+                        <span className="rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-300">
+                          {niche.tag}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
@@ -597,78 +607,93 @@ export function ServiceProofShowcase({
             </div>
           </div>
 
-          {/* Proof Gallery (Horizontal snap row on mobile, 3-col grid on desktop) */}
-          <div className="flex flex-row gap-4 overflow-x-auto snap-x snap-mandatory pb-2 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            {visibleProofs.map((proof, idx) => (
-              <article
-                key={proof.id}
-                onClick={() => setLightboxIndex(idx)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setLightboxIndex(idx);
-                  }
-                }}
-                className="group w-[82%] sm:w-[62%] shrink-0 snap-start lg:w-auto flex flex-col rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#141722] overflow-hidden shadow-sm hover:border-primary-500/50 hover:shadow-lg transition-all cursor-pointer"
-              >
-                {/* Clean Light Header Above Screenshot (Zero dark overlay chips on image) */}
-                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-zinc-50/80 dark:bg-[#171b28] border-b border-zinc-200/80 dark:border-white/10">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                    <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>{proof.market}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 dark:text-zinc-300">
-                    <Maximize2 className="w-2.5 h-2.5" />
-                    <span>Inspect</span>
-                  </span>
-                </div>
+          {/* Auto-Scrolling Proof Gallery (Continuous Marquee, pauses on hover) */}
+          <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)] pb-1">
+            <div className="animate-marquee-rtl flex items-stretch gap-4">
+              {[0, 1].map((dupIdx) => {
+                const halfProofs =
+                  visibleProofs.length < 4
+                    ? [...visibleProofs, ...visibleProofs]
+                    : visibleProofs;
+                return (
+                  <div key={dupIdx} className="flex items-stretch gap-4 pr-4">
+                    {halfProofs.map((proof, copyIdx) => {
+                      const originalIdx = copyIdx % visibleProofs.length;
+                      return (
+                        <article
+                          key={`${proof.id}-${dupIdx}-${copyIdx}`}
+                          onClick={() => setLightboxIndex(originalIdx)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setLightboxIndex(originalIdx);
+                            }
+                          }}
+                          className="group w-[295px] sm:w-[340px] shrink-0 flex flex-col rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#141722] overflow-hidden shadow-sm hover:border-primary-500/50 hover:shadow-lg transition-all cursor-pointer"
+                        >
+                          {/* Clean Light Header Above Screenshot */}
+                          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-zinc-50/80 dark:bg-[#171b28] border-b border-zinc-200/80 dark:border-white/10">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                              <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>{proof.market}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 dark:text-zinc-300">
+                              <Maximize2 className="w-2.5 h-2.5" />
+                              <span>Inspect</span>
+                            </span>
+                          </div>
 
-                {/* Unobstructed Crisp Ads Manager Screenshot */}
-                <div className="h-44 bg-zinc-50 dark:bg-[#0d1018] p-1.5 overflow-hidden border-b border-zinc-200/70 dark:border-white/10">
-                  <img
-                    src={proof.image}
-                    alt={proof.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover object-top rounded-lg border border-zinc-200/60 dark:border-white/10 transition-transform duration-500 group-hover:scale-[1.02]"
-                  />
-                </div>
+                          {/* Unobstructed Crisp Ads Manager Screenshot */}
+                          <div className="h-44 bg-zinc-50 dark:bg-[#0d1018] p-1.5 overflow-hidden border-b border-zinc-200/70 dark:border-white/10">
+                            <img
+                              src={proof.image}
+                              alt={proof.title}
+                              loading="lazy"
+                              className="w-full h-full object-cover object-top rounded-lg border border-zinc-200/60 dark:border-white/10 transition-transform duration-500 group-hover:scale-[1.02]"
+                            />
+                          </div>
 
-                {/* Concise Metric Summary Below Screenshot */}
-                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                  <div className="space-y-1">
-                    <h4 className="text-sm sm:text-base font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition leading-snug">
-                      {proof.title}
-                    </h4>
-                    <p className="font-mono text-[11px] font-semibold text-primary-600 dark:text-primary-400 leading-snug">
-                      {proof.secondaryMetric}
-                    </p>
+                          {/* Concise Metric Summary Below Screenshot */}
+                          <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                            <div className="space-y-1">
+                              <h4 className="text-sm sm:text-base font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition leading-snug">
+                                {proof.title}
+                              </h4>
+                              <p className="font-mono text-[11px] font-semibold text-primary-600 dark:text-primary-400 leading-snug">
+                                {proof.secondaryMetric}
+                              </p>
+                            </div>
+
+                            <div className="pt-2.5 border-t border-zinc-200/70 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
+                              <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                {proof.adSpend}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onRequestService(proof.offeringSlug);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-primary-600 hover:bg-primary-700 px-3 py-1.5 text-[11px] font-bold text-white transition cursor-pointer"
+                              >
+                                <span>Get Now</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
-
-                  <div className="pt-2.5 border-t border-zinc-200/70 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                      {proof.adSpend}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRequestService(proof.offeringSlug);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-primary-600 hover:bg-primary-700 px-3 py-1.5 text-[11px] font-bold text-white transition cursor-pointer"
-                    >
-                      <span>Get Now</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* 3. CLIENT TESTIMONIALS — "From the Brands & Teams We've Scaled" */}
+        {/* 3. CLIENT TESTIMONIALS — 2 Opposing Auto-Scrolling Marquee Rows */}
         <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-10 shadow-sm space-y-8">
           <div className="text-center space-y-1.5">
             <p className="font-mono text-xs sm:text-sm italic text-primary-600 dark:text-primary-400">
@@ -679,105 +704,114 @@ export function ServiceProofShowcase({
             </h2>
           </div>
 
-          {/* 2 Staggered Testimonial Rows */}
-          <div className="space-y-4">
-            <div className="flex flex-row gap-4 overflow-x-auto snap-x snap-mandatory pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              {TESTIMONIALS_ROW_1.map((t) => (
-                <article
-                  key={t.client}
-                  className="w-[84%] sm:w-[68%] shrink-0 snap-start lg:w-auto rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101420] p-5 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${t.avatarBg}`}
-                        >
-                          {t.initials}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white truncate">
-                            {t.client}
-                          </p>
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                            {t.role}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="font-mono text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 shrink-0">
-                        {t.metric}
-                      </span>
-                    </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                      &ldquo;{t.quote}&rdquo;
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-white/10">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                      <Cpu className="w-3 h-3 text-primary-500" />
-                      180 Services Client
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onRequestService(t.offeringSlug)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+          <div className="space-y-4 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]">
+            {/* Row 1 — Auto-scrolls Right (LTR) */}
+            <div className="animate-marquee-ltr flex items-stretch gap-4">
+              {[0, 1].map((dupIdx) => (
+                <div key={dupIdx} className="flex items-stretch gap-4 pr-4">
+                  {TESTIMONIALS_ROW_1.map((t) => (
+                    <article
+                      key={`${t.client}-${dupIdx}`}
+                      className="w-[300px] sm:w-[350px] shrink-0 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/60 dark:bg-[#101420] p-5 shadow-sm flex flex-col justify-between gap-4"
                     >
-                      <span>Get Now</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  </div>
-                </article>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${t.avatarBg}`}
+                            >
+                              {t.initials}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white truncate">
+                                {t.client}
+                              </p>
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                {t.role}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-mono text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 shrink-0">
+                            {t.metric}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed whitespace-normal">
+                          &ldquo;{t.quote}&rdquo;
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-zinc-200/70 dark:border-white/10">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          <Cpu className="w-3 h-3 text-primary-500" />
+                          180 Services Client
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRequestService(t.offeringSlug)}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+                        >
+                          <span>Get Now</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
               ))}
             </div>
 
-            <div className="flex flex-row gap-4 overflow-x-auto snap-x snap-mandatory pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              {TESTIMONIALS_ROW_2.map((t) => (
-                <article
-                  key={t.client}
-                  className="w-[84%] sm:w-[68%] shrink-0 snap-start lg:w-auto rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101420] p-5 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${t.avatarBg}`}
-                        >
-                          {t.initials}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white truncate">
-                            {t.client}
-                          </p>
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                            {t.role}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="font-mono text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 shrink-0">
-                        {t.metric}
-                      </span>
-                    </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                      &ldquo;{t.quote}&rdquo;
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-white/10">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                      <Cpu className="w-3 h-3 text-primary-500" />
-                      180 Services Client
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onRequestService(t.offeringSlug)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+            {/* Row 2 — Auto-scrolls Left (RTL) */}
+            <div className="animate-marquee-rtl flex items-stretch gap-4">
+              {[0, 1].map((dupIdx) => (
+                <div key={dupIdx} className="flex items-stretch gap-4 pr-4">
+                  {TESTIMONIALS_ROW_2.map((t) => (
+                    <article
+                      key={`${t.client}-${dupIdx}`}
+                      className="w-[300px] sm:w-[350px] shrink-0 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/60 dark:bg-[#101420] p-5 shadow-sm flex flex-col justify-between gap-4"
                     >
-                      <span>Get Now</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  </div>
-                </article>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${t.avatarBg}`}
+                            >
+                              {t.initials}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white truncate">
+                                {t.client}
+                              </p>
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                {t.role}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-mono text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 shrink-0">
+                            {t.metric}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed whitespace-normal">
+                          &ldquo;{t.quote}&rdquo;
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-zinc-200/70 dark:border-white/10">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          <Cpu className="w-3 h-3 text-primary-500" />
+                          180 Services Client
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRequestService(t.offeringSlug)}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+                        >
+                          <span>Get Now</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
               ))}
             </div>
           </div>

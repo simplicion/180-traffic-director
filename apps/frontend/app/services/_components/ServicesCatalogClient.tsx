@@ -4,16 +4,21 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  BadgeCheck,
+  Bitcoin,
+  BookOpen,
+  CandlestickChart,
   Check,
   Clock,
-  FileCode2,
+  Gamepad2,
+  HeartPulse,
   Layers,
+  Leaf,
+  Lock,
   RotateCw,
+  ShieldAlert,
   ShieldCheck,
-  Target,
-  TrendingUp,
-  Webhook,
+  Sprout,
+  Stethoscope,
 } from 'lucide-react';
 import { DedicatedPortalHeader } from '@/components/layout/DedicatedPortalHeader';
 import {
@@ -30,19 +35,165 @@ import {
   CreativeShowcaseGallery,
   type CreativeShowcaseFilter,
 } from '@/components/shared/CreativeShowcaseGallery';
-import {
-  INDUSTRY_SERVICE_BANNERS,
-  SERVICE_CORE_BANNERS,
-  SERVICE_PROMO_BANNERS,
-} from '@/lib/creatives-gallery-catalog';
+import { SERVICE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
+import { MetaAdsWatermark } from '@/components/shared/MetaAdsWatermark';
 import { ServiceProofShowcase } from './ServiceProofShowcase';
 
-const BADGE_TARGET_SLUGS: Array<'sales-leads' | 'sales-generation-services'> = [
-  'sales-leads',
-  'sales-generation-services',
-  'sales-generation-services',
-  'sales-leads',
-  'sales-generation-services',
+interface IndustryCardMeta {
+  id: string;
+  name: string;
+  role: string;
+  team: string;
+  tone: 1 | 2 | 3 | 4 | 5;
+  drop: number;
+  summary: string;
+  tags: string[];
+  targetSlug: 'sales-leads' | 'sales-generation-services';
+  icon: React.ReactNode;
+  smallIcon: React.ReactNode;
+}
+
+const HERO_INDUSTRIES: IndustryCardMeta[] = [
+  {
+    id: 'ind-sexual-wellness',
+    name: 'Sexual Wellness',
+    role: 'Age-Gated & Compliant',
+    team: 'WELLNESS · D2C · LEADS',
+    tone: 5,
+    drop: 4,
+    summary:
+      'Policy-safe pre-landers, discreet messaging & Server CAPI purchase/lead scaling for personal wellness brands.',
+    tags: ['Age-Gated', 'Pre-Landers', 'Server CAPI'],
+    targetSlug: 'sales-generation-services',
+    icon: <HeartPulse className="w-10 h-10 text-rose-600 dark:text-rose-400" />,
+    smallIcon: <HeartPulse className="w-4 h-4 text-rose-600 dark:text-rose-400" />,
+  },
+  {
+    id: 'ind-health-industry',
+    name: 'Health Industry',
+    role: 'Clinics & Supplements',
+    team: 'MEDICAL · HEALTH · CARE',
+    tone: 2,
+    drop: 14,
+    summary:
+      'Personal-attribute safe copy, clinic appointment funnels, 180 Forms qualification & HIPAA/DPDP privacy hygiene.',
+    tags: ['Clinics', 'Supplements', '180 Forms'],
+    targetSlug: 'sales-leads',
+    icon: <Stethoscope className="w-10 h-10 text-emerald-600 dark:text-emerald-400" />,
+    smallIcon: <Stethoscope className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+  },
+  {
+    id: 'ind-ayurvedic',
+    name: 'Ayurvedic & Herbal',
+    role: 'AYUSH & Herbal D2C',
+    team: 'AYURVEDIC · SAFE CLAIMS',
+    tone: 2,
+    drop: 6,
+    summary:
+      'Compliant herbal benefit framing, ASCI/AYUSH aligned landing pages & Hinglish UGC hooks driving sub-₹40 CPA purchases.',
+    tags: ['Ayurvedic', 'UGC Hooks', 'D2C Scale'],
+    targetSlug: 'sales-generation-services',
+    icon: <Leaf className="w-10 h-10 text-emerald-600 dark:text-emerald-400" />,
+    smallIcon: <Leaf className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+  },
+  {
+    id: 'ind-stock-market',
+    name: 'Stock Market',
+    role: 'Trading & Advisory',
+    team: 'FINANCE · WEBINARS · LEADS',
+    tone: 1,
+    drop: 12,
+    summary:
+      'High-intent webinar & financial education pipelines replacing banned ROI promises with verified 180 Forms leads.',
+    tags: ['Webinars', 'Fintech Ed', 'Lead Quality'],
+    targetSlug: 'sales-leads',
+    icon: <CandlestickChart className="w-10 h-10 text-primary-600 dark:text-primary-400" />,
+    smallIcon: <CandlestickChart className="w-4 h-4 text-primary-600 dark:text-primary-400" />,
+  },
+  {
+    id: 'ind-gambling',
+    name: 'Gambling & Gaming',
+    role: 'Betting & Skill Gaming',
+    team: 'DEPOSIT · APP · ELIGIBLE',
+    tone: 3,
+    drop: 2,
+    summary:
+      'First-deposit Server CAPI tracking, geo-restricted routing & multi-market conversion scaling across permitted regions.',
+    tags: ['First-Deposit', 'Geo Routing', 'Server CAPI'],
+    targetSlug: 'sales-generation-services',
+    icon: <Gamepad2 className="w-10 h-10 text-violet-600 dark:text-violet-400" />,
+    smallIcon: <Gamepad2 className="w-4 h-4 text-violet-600 dark:text-violet-400" />,
+  },
+  {
+    id: 'ind-blackhat-world',
+    name: 'Black Hat World Ads',
+    role: 'Strict & High-Risk Niches',
+    team: 'EDGE SHIELD · APPROVALS',
+    tone: 4,
+    drop: 16,
+    summary:
+      'Hardened edge bot shielding, safe review-path architecture, creative rotation & strict-vertical recovery workflows.',
+    tags: ['Edge Shield', 'Bot Filter', 'High-Scrutiny'],
+    targetSlug: 'sales-generation-services',
+    icon: <ShieldAlert className="w-10 h-10 text-amber-600 dark:text-amber-400" />,
+    smallIcon: <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
+  },
+  {
+    id: 'ind-cbd',
+    name: 'CBD & Hemp',
+    role: 'Botanical & Wellness',
+    team: 'RESTRICTED · COMPLIANT',
+    tone: 2,
+    drop: 8,
+    summary:
+      'Eligible hemp/topical positioning, editorial pre-landers & non-flagged creative angles for restricted wellness brands.',
+    tags: ['Topicals', 'Safe Angles', 'Approval Fix'],
+    targetSlug: 'sales-generation-services',
+    icon: <Sprout className="w-10 h-10 text-emerald-600 dark:text-emerald-400" />,
+    smallIcon: <Sprout className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+  },
+  {
+    id: 'ind-sex-toys',
+    name: 'Adult & Sex Toys',
+    role: 'Intimate Retail D2C',
+    team: 'DISCREET · AGE-GATED · CAPI',
+    tone: 5,
+    drop: 14,
+    summary:
+      'Discreet adult-wellness store funnels, policy-safe static framing & server-side checkout attribution for intimate products.',
+    tags: ['Discreet CRO', 'Safe Creatives', 'S2S CAPI'],
+    targetSlug: 'sales-generation-services',
+    icon: <Lock className="w-9 h-9 text-pink-600 dark:text-pink-400" />,
+    smallIcon: <Lock className="w-4 h-4 text-pink-600 dark:text-pink-400" />,
+  },
+  {
+    id: 'ind-bitcoin',
+    name: 'Bitcoin & Crypto',
+    role: 'Web3 & Exchanges',
+    team: 'CRYPTO · FINTECH · ED',
+    tone: 4,
+    drop: 4,
+    summary:
+      'Platform-aligned Web3 tooling, exchange signup funnels & crypto education lead capture across compliant ad channels.',
+    tags: ['Web3 Tools', 'Education', 'Global Leads'],
+    targetSlug: 'sales-leads',
+    icon: <Bitcoin className="w-10 h-10 text-amber-500 dark:text-amber-400" />,
+    smallIcon: <Bitcoin className="w-4 h-4 text-amber-500 dark:text-amber-400" />,
+  },
+  {
+    id: 'ind-digital-ebooks',
+    name: 'Digital E-Books',
+    role: 'Info Products & Guides',
+    team: 'INSTANT CHECKOUT · ROAS',
+    tone: 1,
+    drop: 10,
+    summary:
+      'Instant Razorpay/Stripe checkout Purchase CAPI, UPI closed-tab recovery & direct-response creatives for e-books.',
+    tags: ['E-Books', 'UPI Webhook', 'High ROAS'],
+    targetSlug: 'sales-generation-services',
+    icon: <BookOpen className="w-10 h-10 text-primary-600 dark:text-primary-400" />,
+    smallIcon: <BookOpen className="w-4 h-4 text-primary-600 dark:text-primary-400" />,
+  },
 ];
 
 export default function ServicesCatalogClient() {
@@ -58,65 +209,22 @@ export default function ServicesCatalogClient() {
   const [lastInspectedIdx, setLastInspectedIdx] = useState<number>(0);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [coreDeskFilter, setCoreDeskFilter] = useState<string>('all');
-  const [industryFilter, setIndustryFilter] = useState<string>('all');
-
-  const allServiceDeskCreatives = useMemo(
-    () => [...SERVICE_CORE_BANNERS, ...SERVICE_PROMO_BANNERS],
-    []
-  );
 
   const visibleServiceDeskCreatives = useMemo(() => {
-    if (coreDeskFilter === 'compliance') {
-      return allServiceDeskCreatives.filter(
-        (b) =>
-          b.id.startsWith('core-01') ||
-          b.id.startsWith('core-02') ||
-          b.id.startsWith('core-03') ||
-          b.id.startsWith('core-04') ||
-          b.id.startsWith('promo-s1')
-      );
+    if (coreDeskFilter === 'shield') {
+      return SERVICE_PROMO_BANNERS.filter((b) => b.id.startsWith('promo-s1'));
     }
     if (coreDeskFilter === 'recovery') {
-      return allServiceDeskCreatives.filter(
-        (b) =>
-          b.id.startsWith('core-05') ||
-          b.id.startsWith('core-06') ||
-          b.id.startsWith('promo-s2')
-      );
+      return SERVICE_PROMO_BANNERS.filter((b) => b.id.startsWith('promo-s2'));
     }
-    if (coreDeskFilter === 'growth') {
-      return allServiceDeskCreatives.filter(
-        (b) => b.id.startsWith('core-07') || b.id.startsWith('core-08')
-      );
-    }
-    return allServiceDeskCreatives;
-  }, [allServiceDeskCreatives, coreDeskFilter]);
+    return SERVICE_PROMO_BANNERS;
+  }, [coreDeskFilter]);
 
   const serviceDeskFilters: CreativeShowcaseFilter[] = useMemo(
     () => [
-      { id: 'all', label: 'All Tracks', count: allServiceDeskCreatives.length },
-      { id: 'compliance', label: 'Compliance & Shield', count: 7 },
-      { id: 'recovery', label: 'Rejection & Account Fix', count: 5 },
-      { id: 'growth', label: 'Leads & Sales Growth', count: 2 },
-    ],
-    [allServiceDeskCreatives.length]
-  );
-
-  const visibleIndustryServiceBanners = useMemo(() => {
-    if (industryFilter === 'all') return INDUSTRY_SERVICE_BANNERS;
-    return INDUSTRY_SERVICE_BANNERS.filter((b) => b.industry === industryFilter);
-  }, [industryFilter]);
-
-  const industryFilters: CreativeShowcaseFilter[] = useMemo(
-    () => [
-      { id: 'all', label: 'All 7 Industries', count: INDUSTRY_SERVICE_BANNERS.length },
-      { id: 'ayurvedic', label: 'Ayurvedic', count: 2 },
-      { id: 'ecommerce', label: 'E-Commerce', count: 2 },
-      { id: 'beauty', label: 'Beauty', count: 2 },
-      { id: 'stock', label: 'Stock & Finance', count: 2 },
-      { id: 'crypto', label: 'Crypto', count: 2 },
-      { id: 'gaming', label: 'Gaming', count: 2 },
-      { id: 'wellness18', label: '18+ Wellness', count: 2 },
+      { id: 'all', label: 'All Desks', count: SERVICE_PROMO_BANNERS.length },
+      { id: 'shield', label: 'Edge Shield & Protection', count: 3 },
+      { id: 'recovery', label: 'Rejection & BM Recovery', count: 3 },
     ],
     []
   );
@@ -131,111 +239,30 @@ export default function ServicesCatalogClient() {
   };
 
   const lanyardItems: LanyardMember[] = useMemo(
-    () => [
-      {
-        id: 'svc-sales-leads',
-        name: 'Sales Leads',
-        role: '₹24,999 / $299/mo',
-        team: 'LEAD GEN · CAPI INCLUDED',
-        tone: 1,
-        drop: 4,
+    () =>
+      HERO_INDUSTRIES.map((ind) => ({
+        id: ind.id,
+        name: ind.name,
+        role: ind.role,
+        team: ind.team,
+        tone: ind.tone,
+        drop: ind.drop,
         image: '',
-        badgeIcon: (
-          <Target className="w-10 h-10 text-primary-600 dark:text-primary-400" />
-        ),
-        bio: 'Qualified Lead, Schedule & CRM pipelines across Meta & Google Ads with 180 Forms qualification and Server CAPI included.',
-        tags: ['Sales Leads', '180 Forms', 'Server CAPI'],
+        badgeIcon: ind.icon,
+        bio: ind.summary,
+        tags: ind.tags,
         ctaLabel: 'Get Now',
-        onCtaClick: () => openRequestSheet('sales-leads'),
-        links: [{ label: 'Scope & Details', href: '/services/sales-leads' }],
-      },
-      {
-        id: 'svc-sales-generation',
-        name: 'Sales Generation',
-        role: '₹29,999 / $359/mo',
-        team: 'FULL REVENUE · ALL INCLUDED',
-        tone: 2,
-        drop: 16,
-        image: '',
-        badgeIcon: (
-          <TrendingUp className="w-10 h-10 text-emerald-600 dark:text-emerald-400" />
-        ),
-        bio: 'All-in-one D2C revenue engine uniting Ads Manager scaling, Razorpay/Shopify Purchase CAPI, CRO funnels & compliance.',
-        tags: ['D2C Scale', 'S2S Webhooks', 'CRO Funnel'],
-        ctaLabel: 'Get Now',
-        onCtaClick: () => openRequestSheet('sales-generation-services'),
+        onCtaClick: () => openRequestSheet(ind.targetSlug),
         links: [
           {
-            label: 'Scope & Details',
-            href: '/services/sales-generation-services',
+            label:
+              ind.targetSlug === 'sales-leads'
+                ? 'Lead Gen (₹16,000)'
+                : 'Sales Gen (₹21,000)',
+            href: `/services/${ind.targetSlug}`,
           },
         ],
-      },
-      {
-        id: 'svc-server-capi',
-        name: 'Server CAPI',
-        role: 'Included · EMQ 9.0+',
-        team: 'TRACKING & WEBHOOKS',
-        tone: 3,
-        drop: 2,
-        image: '',
-        badgeIcon: (
-          <Webhook className="w-10 h-10 text-violet-600 dark:text-violet-400" />
-        ),
-        bio: 'Dual Browser + Server CAPI with event_id deduplication, _td_eid persistence, CNAME subdomain & Test Event Code proof.',
-        tags: ['event_id Dedup', 'S2S Purchase', 'EMQ 9.0+'],
-        ctaLabel: 'Get Now',
-        onCtaClick: () => openRequestSheet('sales-generation-services'),
-        links: [
-          {
-            label: 'See Full Stack',
-            href: '/services/sales-generation-services',
-          },
-        ],
-      },
-      {
-        id: 'svc-approvals-cro',
-        name: 'Creatives & CRO',
-        role: 'Included · Mobile Speed',
-        team: 'UGC · STATICS · 180 FORMS',
-        tone: 4,
-        drop: 12,
-        image: '',
-        badgeIcon: (
-          <FileCode2 className="w-9 h-9 text-amber-600 dark:text-amber-400" />
-        ),
-        bio: 'Hinglish UGC scripts, static ad packs & sub-1.5s mobile landing funnels wired directly to 180 Forms.',
-        tags: ['UGC Scripts', 'Statics', '180 Forms'],
-        ctaLabel: 'Get Now',
-        onCtaClick: () => openRequestSheet('sales-leads'),
-        links: [{ label: 'Explore Scope', href: '/services/sales-leads' }],
-      },
-      {
-        id: 'svc-rejected-ads-approval',
-        name: 'Rejected Ads Fix',
-        role: 'Nutra · Health · Finance',
-        team: 'ALL SENSITIVE INDUSTRIES',
-        tone: 5,
-        drop: 6,
-        image: '',
-        badgeIcon: (
-          <div className="flex items-center gap-1 text-pink-600 dark:text-pink-400">
-            <BadgeCheck className="w-8 h-8" />
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-        ),
-        bio: 'Compliant ad approvals, claim rewrites & appeals across Nutra, Health, Wellness, Skill Gaming & Stock Market Education.',
-        tags: ['Nutra & Health', 'Skill Gaming', 'Stock Market'],
-        ctaLabel: 'Get Now',
-        onCtaClick: () => openRequestSheet('sales-generation-services'),
-        links: [
-          {
-            label: 'Policy Compliance Scope',
-            href: '/services/sales-generation-services',
-          },
-        ],
-      },
-    ],
+      })),
     []
   );
 
@@ -254,7 +281,8 @@ export default function ServicesCatalogClient() {
   };
 
   const inspectedIdx = activeBadge ?? flippedBadge ?? lastInspectedIdx;
-  const inspectedSlug = BADGE_TARGET_SLUGS[inspectedIdx] ?? 'sales-leads';
+  const inspectedIndustry = HERO_INDUSTRIES[inspectedIdx] ?? HERO_INDUSTRIES[0];
+  const inspectedSlug = inspectedIndustry.targetSlug;
   const hasActiveRailSelection = activeBadge !== null || flippedBadge !== null;
 
   return (
@@ -269,28 +297,134 @@ export default function ServicesCatalogClient() {
       />
 
       <main className="flex-1 pb-24">
-        {/* Big Interactive Hanger Rail Showcase */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 pb-10">
+        {/* Big Interactive Hanger Rail Showcase — All 10 Specialized Industries + 2 Service Packs */}
+        <section className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 sm:pt-14 pb-10 overflow-hidden">
           <TeamLanyardRail
             items={lanyardItems}
-            maxCardWidth={210}
-            cardAspectRatio={1.38}
-            eyebrow="180 Growth Services · Done-For-You Execution"
-            heading="Sales Leads & Sales Generation Services"
-            caption="All Paid Ads Management, Server-Side Meta CAPI, CRO Funnels & Compliance Audits Included"
-            autoplay={false}
+            maxCardWidth={185}
+            cardAspectRatio={1.36}
+            backdrop={<MetaAdsWatermark className="top-3 sm:top-2" />}
+            heading="Industries We Scale & Protect"
+            caption="Sexual Wellness · Health · Ayurvedic · Stock Market · Gambling · Black Hat World · CBD · Sex Toys · Bitcoin · Digital E-Books"
+            autoplay={true}
+            interval={2400}
             active={activeBadge}
             onActiveChange={handleActiveChange}
             flipped={flippedBadge}
             onFlippedChange={handleFlippedChange}
             labels={{
-              flip: 'Server-Side CAPI & Growth Execution Included',
+              flip: 'Full Ad Management, Compliance, Funnels & Server CAPI Included',
               back: 'Click card again or press Esc to flip back',
               show: 'Select',
             }}
             className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white/75 dark:bg-[#101117]/80 backdrop-blur-xl shadow-sm"
             action={
-              <div className="w-full max-w-6xl mt-3 text-left">
+              <div className="w-full min-w-0 max-w-6xl mt-3 text-left space-y-6">
+                {/* 2 Auto-Scrolling Opposing Marquee Rows for All 10 Industries (Row 1 -> Right, Row 2 -> Left) */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                      All 10 Specialized Industries We Serve
+                    </p>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-3 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      2 Service Packs · 50% Upfront · 50% After 15 Days
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]">
+                    {/* Row 1 — Auto-scrolls Right (LTR) */}
+                    <div className="animate-marquee-ltr flex items-stretch gap-3">
+                      {[0, 1].map((dupIdx) => (
+                        <div key={dupIdx} className="flex items-stretch gap-3 pr-3">
+                          {HERO_INDUSTRIES.slice(0, 5).map((ind, localIdx) => {
+                            const globalIdx = localIdx;
+                            const isSelected = inspectedIdx === globalIdx;
+                            return (
+                              <button
+                                key={`${ind.id}-${dupIdx}`}
+                                type="button"
+                                onClick={() => {
+                                  setActiveBadge(globalIdx);
+                                  setFlippedBadge(null);
+                                  setLastInspectedIdx(globalIdx);
+                                }}
+                                className={`group w-[225px] sm:w-[245px] shrink-0 text-left rounded-2xl border p-3 transition cursor-pointer flex flex-col justify-between gap-2 ${
+                                  isSelected
+                                    ? 'border-primary-600 bg-primary-600/[0.06] dark:bg-primary-500/[0.12] shadow-sm'
+                                    : 'border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#121520] hover:border-primary-500/40'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="h-7 w-7 rounded-lg bg-zinc-100 dark:bg-white/5 flex items-center justify-center shrink-0">
+                                    {ind.smallIcon}
+                                  </span>
+                                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
+                                    {ind.role}
+                                  </span>
+                                </div>
+                                <div>
+                                  <h3 className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 leading-tight truncate">
+                                    {ind.name}
+                                  </h3>
+                                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-snug mt-0.5">
+                                    {ind.summary}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Row 2 — Auto-scrolls Left (RTL) */}
+                    <div className="animate-marquee-rtl flex items-stretch gap-3">
+                      {[0, 1].map((dupIdx) => (
+                        <div key={dupIdx} className="flex items-stretch gap-3 pr-3">
+                          {HERO_INDUSTRIES.slice(5, 10).map((ind, localIdx) => {
+                            const globalIdx = 5 + localIdx;
+                            const isSelected = inspectedIdx === globalIdx;
+                            return (
+                              <button
+                                key={`${ind.id}-${dupIdx}`}
+                                type="button"
+                                onClick={() => {
+                                  setActiveBadge(globalIdx);
+                                  setFlippedBadge(null);
+                                  setLastInspectedIdx(globalIdx);
+                                }}
+                                className={`group w-[225px] sm:w-[245px] shrink-0 text-left rounded-2xl border p-3 transition cursor-pointer flex flex-col justify-between gap-2 ${
+                                  isSelected
+                                    ? 'border-primary-600 bg-primary-600/[0.06] dark:bg-primary-500/[0.12] shadow-sm'
+                                    : 'border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#121520] hover:border-primary-500/40'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="h-7 w-7 rounded-lg bg-zinc-100 dark:bg-white/5 flex items-center justify-center shrink-0">
+                                    {ind.smallIcon}
+                                  </span>
+                                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
+                                    {ind.role}
+                                  </span>
+                                </div>
+                                <div>
+                                  <h3 className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 leading-tight truncate">
+                                    {ind.name}
+                                  </h3>
+                                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-snug mt-0.5">
+                                    {ind.summary}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Two Service Packages in One Row — Flow-height Front Face prevents button clipping */}
                 <div className="flex flex-row gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 lg:grid lg:grid-cols-2 lg:gap-6 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden items-stretch">
                   {SERVICE_OFFERINGS.map((service, idx) => {
                     const isFlipped = Boolean(flippedCards[service.slug]);
@@ -299,7 +433,7 @@ export default function ServicesCatalogClient() {
                     return (
                       <div
                         key={service.slug}
-                        className="group relative w-[86%] sm:w-[82%] shrink-0 snap-start lg:w-auto min-h-[415px] sm:min-h-[425px] [perspective:1400px]"
+                        className="group relative w-[86%] sm:w-[82%] shrink-0 snap-start lg:w-auto [perspective:1400px]"
                       >
                         <div
                           onClick={() => toggleServiceCardFlip(service.slug)}
@@ -320,9 +454,9 @@ export default function ServicesCatalogClient() {
                               : 'rotateY(0deg)',
                           }}
                         >
-                          {/* FRONT FACE — Concise Overview, Price & 3 Core Highlights */}
+                          {/* FRONT FACE — Natural Flow Height so buttons never clip */}
                           <article
-                            className={`absolute inset-0 flex flex-col rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#0d0f16] [backface-visibility:hidden] transition-all ${
+                            className={`relative h-full flex flex-col rounded-2xl sm:rounded-3xl p-4 sm:p-6 bg-white dark:bg-[#0d0f16] [backface-visibility:hidden] transition-all ${
                               isHighlighted
                                 ? 'border-2 border-primary-600 ring-4 ring-primary-600/15 shadow-xl'
                                 : idx === 1
@@ -350,19 +484,24 @@ export default function ServicesCatalogClient() {
                               </p>
                             </div>
 
-                            {/* Compact Retainer Fee Pill */}
-                            <div className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141620] px-4 py-2.5 mb-3.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                              <div className="flex items-baseline gap-2">
-                                <span className="text-2xl font-black text-zinc-950 dark:text-white">
-                                  {service.priceInr}
-                                </span>
-                                <span className="font-mono text-xs font-bold text-primary-600 dark:text-primary-400">
-                                  ({service.priceUsd}/mo)
+                            {/* Compact Package Fee Pill + 50/50 Milestone Split */}
+                            <div className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141620] px-4 py-2.5 mb-3.5 space-y-1">
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                                <div className="flex items-baseline gap-2">
+                                  <span className="text-2xl font-black text-zinc-950 dark:text-white">
+                                    {service.priceInr}
+                                  </span>
+                                  <span className="font-mono text-xs font-bold text-primary-600 dark:text-primary-400">
+                                    ({service.priceUsd})
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                  All Server CAPI Included
                                 </span>
                               </div>
-                              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                All Server CAPI Included
-                              </span>
+                              <p className="text-[11px] font-bold text-zinc-700 dark:text-zinc-200">
+                                {service.billingCycle}
+                              </p>
                             </div>
 
                             {/* Short Top Highlights */}
@@ -403,7 +542,7 @@ export default function ServicesCatalogClient() {
 
                           {/* BACK FACE — Compact 4-Step Workflow & SLA */}
                           <article
-                            className={`absolute inset-0 flex flex-col rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#0d0f16] [backface-visibility:hidden] ${
+                            className={`absolute inset-0 flex flex-col rounded-2xl sm:rounded-3xl p-4 sm:p-6 bg-white dark:bg-[#0d0f16] [backface-visibility:hidden] overflow-y-auto ${
                               isHighlighted
                                 ? 'border-2 border-primary-600 ring-4 ring-primary-600/15 shadow-xl'
                                 : idx === 1
@@ -479,32 +618,20 @@ export default function ServicesCatalogClient() {
           />
         </section>
 
-        {/* Service Solution & Industry Creatives Showcase */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-12 space-y-10">
+        {/* Core Service Solution Desks Showcase (6 Promo Banners) */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-12">
           <CreativeShowcaseGallery
-            eyebrow="Service Tracks · Review, Recovery & Managed Growth"
+            eyebrow="Service Tracks · Edge Shield, Rejection Fix & BM Recovery"
             heading="Core Service Capabilities & Account Desks"
-            description="Every creative below maps directly to our done-for-you execution—from pre-launch compliance audits and rejection troubleshooting to full Leads & D2C Sales management."
+            description="Every creative below maps directly to our done-for-you execution—from Edge Shield and Account Protection to Rejection Troubleshooting, BM Recovery, and High-Scrutiny Growth."
             items={visibleServiceDeskCreatives}
             filters={serviceDeskFilters}
             activeFilter={coreDeskFilter}
             onFilterChange={setCoreDeskFilter}
             actionLabel="Get Now"
             onItemAction={(item) => openRequestSheet(item.targetSlug)}
-            columns={4}
-          />
-
-          <CreativeShowcaseGallery
-            eyebrow="Vertical Expertise · Claims Review + Campaign Management"
-            heading="Industry-Specific Ad Review & Management"
-            description="Dedicated compliance frameworks and scalable campaign architectures across 7 specialized verticals—pairing Policy & Eligibility Review with Ongoing Campaign Execution."
-            items={visibleIndustryServiceBanners}
-            filters={industryFilters}
-            activeFilter={industryFilter}
-            onFilterChange={setIndustryFilter}
-            actionLabel="Get Now"
-            onItemAction={(item) => openRequestSheet(item.targetSlug)}
-            columns={4}
+            columns={3}
+            autoScroll={true}
           />
         </section>
 

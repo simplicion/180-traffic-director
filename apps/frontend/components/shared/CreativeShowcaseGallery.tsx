@@ -21,6 +21,7 @@ interface CreativeShowcaseGalleryProps {
   actionLabel?: string;
   onItemAction: (item: CreativeBannerItem) => void;
   columns?: 2 | 3 | 4;
+  autoScroll?: boolean;
 }
 
 export function CreativeShowcaseGallery({
@@ -34,6 +35,7 @@ export function CreativeShowcaseGallery({
   actionLabel = 'Get Now',
   onItemAction,
   columns = 4,
+  autoScroll = false,
 }: CreativeShowcaseGalleryProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -123,6 +125,87 @@ export function CreativeShowcaseGallery({
           )}
         </div>
 
+        {autoScroll ? (
+          <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)] pb-1">
+            <div className="animate-marquee-ltr flex items-stretch gap-4">
+              {[0, 1].map((dupIdx) => {
+                const halfItems = items.length < 4 ? [...items, ...items] : items;
+                return (
+                  <div key={dupIdx} className="flex items-stretch gap-4 pr-4">
+                    {halfItems.map((item, copyIdx) => {
+                      const originalIdx = copyIdx % items.length;
+                      return (
+                        <article
+                          key={`${item.id}-${dupIdx}-${copyIdx}`}
+                          onClick={() => setLightboxIndex(originalIdx)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setLightboxIndex(originalIdx);
+                            }
+                          }}
+                          className="group w-[290px] sm:w-[330px] shrink-0 flex flex-col rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#141722] overflow-hidden shadow-sm hover:border-primary-500/50 hover:shadow-md transition-all cursor-pointer"
+                        >
+                          {/* Clean Light Top Strip */}
+                          <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-zinc-50/80 dark:bg-[#181c29] border-b border-zinc-200/70 dark:border-white/10">
+                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-300 truncate">
+                              {item.badge}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-primary-600 dark:group-hover:text-primary-400 shrink-0">
+                              <Maximize2 className="w-2.5 h-2.5" />
+                              <span>Zoom</span>
+                            </span>
+                          </div>
+
+                          {/* Clean Uncropped Creative Image */}
+                          <div className="aspect-[16/9] w-full bg-zinc-50 dark:bg-[#0d1018] p-1.5 overflow-hidden border-b border-zinc-200/70 dark:border-white/10 flex items-center justify-center">
+                            <img
+                              src={item.src}
+                              alt={item.title}
+                              loading="lazy"
+                              className="w-full h-full object-contain rounded-lg transition-transform duration-500 group-hover:scale-[1.02]"
+                            />
+                          </div>
+
+                          {/* Concise Caption & Action */}
+                          <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                            <div className="space-y-1">
+                              <h3 className="text-sm font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition leading-snug line-clamp-1">
+                                {item.title}
+                              </h3>
+                              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-snug line-clamp-2">
+                                {item.subtitle}
+                              </p>
+                            </div>
+
+                            <div className="pt-2.5 border-t border-zinc-200/70 dark:border-white/10 flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                Click to inspect
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onItemAction(item);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-primary-600 hover:bg-primary-700 px-3 py-1.5 text-[11px] font-bold text-white transition cursor-pointer shrink-0"
+                              >
+                                <span>{actionLabel}</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div
           className={`flex flex-row gap-4 overflow-x-auto snap-x snap-mandatory pb-2 lg:grid ${gridColsClass} lg:gap-4 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden`}
         >
@@ -151,13 +234,13 @@ export function CreativeShowcaseGallery({
                 </span>
               </div>
 
-              {/* Clean Creative Image */}
-              <div className="aspect-[16/9] w-full bg-zinc-100 dark:bg-[#0d1018] overflow-hidden border-b border-zinc-200/70 dark:border-white/10">
+              {/* Clean Uncropped Creative Image */}
+              <div className="aspect-[16/9] w-full bg-zinc-50 dark:bg-[#0d1018] p-1.5 overflow-hidden border-b border-zinc-200/70 dark:border-white/10 flex items-center justify-center">
                 <img
                   src={item.src}
                   alt={item.title}
                   loading="lazy"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="w-full h-full object-contain rounded-lg transition-transform duration-500 group-hover:scale-[1.02]"
                 />
               </div>
 
@@ -192,6 +275,7 @@ export function CreativeShowcaseGallery({
             </article>
           ))}
         </div>
+        )}
       </div>
 
       {/* Lightbox Modal */}

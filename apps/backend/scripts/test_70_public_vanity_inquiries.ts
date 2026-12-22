@@ -20,9 +20,9 @@ async function run() {
   const serviceValidated = FormsService.validatePublicVanityInquiryPayload({
     offeringType: 'service',
     selectedOffering: 'sales-leads',
-    offeringTitle: 'Sales Leads',
+    offeringTitle: 'Lead Generation',
     category: 'Lead Generation · Server Tracking Included',
-    priceTier: '₹24,999/mo · $299/mo',
+    priceTier: '₹16,000 ($189) · 50% Before Starting / 50% After 15 Days',
     sourcePage: '/services/sales-leads',
     fullName: '  Aarav Sharma ',
     email: 'AARAV@BrandScale.in ',
@@ -144,9 +144,9 @@ async function run() {
       body: JSON.stringify({
         offeringType: 'service',
         selectedOffering: 'sales-generation-services',
-        offeringTitle: 'Sales Generation Services',
+        offeringTitle: 'Sales Generation',
         category: 'Full-Funnel Revenue · All Services & Server Included',
-        priceTier: '₹29,999/mo · $359/mo',
+        priceTier: '₹21,000 ($249) · 50% Before Starting / 50% After 15 Days',
         sourcePage: '/services/sales-generation-services',
         fullName: 'Priya Nair',
         email: 'priya@ayurcraft.in',

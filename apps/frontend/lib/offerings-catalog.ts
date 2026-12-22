@@ -77,11 +77,11 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     type: 'service',
     category: 'Lead Generation · Server Tracking Included',
     badge: 'Qualified Pipeline Engine',
-    title: 'Sales Leads',
+    title: 'Lead Generation',
     headline:
-      'Done-For-You High-Intent Sales Lead Generation with Managed Meta & Google Ads, CRO Lead Funnels, Hinglish Creative Scripting & Server-Side CAPI Included',
+      'Done-For-You High-Intent Lead Generation with Managed Meta & Google Ads, CRO Lead Funnels, Hinglish Creative Scripting & Server-Side CAPI Included',
     seoTitle:
-      'Sales Leads Generation Service (Managed Ads, Funnels & Server CAPI Included) | 180 Traffic Director',
+      'Lead Generation Service (Managed Ads, Funnels & Server CAPI Included) | 180 Traffic Director',
     seoDescription:
       'Predictable qualified sales leads across Meta Ads, Google Ads, WhatsApp & CRM funnels. Includes full media buying, mobile CRO lead pages, 180 Forms qualification, Hinglish hooks, policy compliance & Server-Side CAPI attribution.',
     keywords: [
@@ -93,11 +93,11 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     ],
     summary:
       'Built for service businesses, high-ticket clinics, EdTech/coaching funnels, real estate, SaaS, and B2B teams that want qualified buyer inquiries instead of cheap junk clicks. Every service & server tracking layer is included in one retainer: full campaign management, mobile CRO lead pages, 180 Forms routing, Hinglish creative scripts, policy-safe compliance audits, and dual Browser + Server CAPI Lead/Schedule deduplication.',
-    priceInr: '₹24,999',
-    priceUsd: '$299',
-    billingCycle: 'per month (excl. ad spend · all services & server tracking included)',
+    priceInr: '₹16,000',
+    priceUsd: '$189',
+    billingCycle: '50% Before Starting (₹8,000) · 50% After 15 Days (₹8,000)',
     onboardingFeeNote:
-      'Includes complete Pixel, Server-Side CAPI, EMQ 9.0+ external_id & lead-form webhook setup in Week 1',
+      'Flexible 50/50 split: Pay ₹8,000 (50%) before starting for Week 1 audit, Server CAPI & launch — remaining ₹8,000 (50%) after 15 days. Zero hidden fees (excl. ad spend).',
     deliverySla:
       'Forensic audit in 48 hours · Server CAPI, lead funnel & live ads deployed in 4–6 business days',
     idealFor: [
@@ -152,15 +152,15 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     ],
     termsAndConditions: [
       'All ad accounts, pixels, domains, creatives, and lead databases remain 100% owned by the client.',
-      'Retainer covers all campaign execution, CRO funnel/form setup, creative scripting, compliance reviews, and server CAPI engineering (excluding ad spend).',
+      'Milestone billing split: 50% (₹8,000) due before starting onboarding, and remaining 50% (₹8,000) payable after 15 days of live execution.',
+      'Package covers all campaign execution, CRO funnel/form setup, creative scripting, compliance reviews, and server CAPI engineering (excluding ad spend).',
       'Credentials and Meta CAPI tokens are stored AES-256-GCM encrypted at rest and never used for deceptive bait-and-switch.',
-      'Monthly billing with transparent 7-day cancellation notice before next renewal cycle.',
     ],
     faqs: [
       {
-        question: 'Is Server-Side CAPI, funnel building, and creative scripting really included in Sales Leads?',
+        question: 'Is Server-Side CAPI, funnel building, and creative scripting really included in Lead Generation?',
         answer:
-          'Yes! Instead of charging extra for Server CAPI setup, 180 Forms integration, or landing-page copy/CRO, Sales Leads bundles media buying, mobile lead funnel setup, Hinglish ad scripts, compliance review, and Server CAPI deduplication into one transparent monthly plan.',
+          'Yes! Instead of charging extra for Server CAPI setup, 180 Forms integration, or landing-page copy/CRO, Lead Generation (₹16,000 / $189 — 50% upfront, 50% after 15 days) bundles media buying, mobile lead funnel setup, Hinglish ad scripts, compliance review, and Server CAPI deduplication into one transparent package.',
       },
       {
         question: 'How do you stop fake bots or low-intent users from flooding our sales team?',
@@ -174,11 +174,11 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     type: 'service',
     category: 'Full-Funnel Revenue · All Services & Server Included',
     badge: 'All-Inclusive Growth Flagship',
-    title: 'Sales Generation Services',
+    title: 'Sales Generation',
     headline:
       'Complete End-to-End Revenue Scaling: Managed Meta & Google Ads, Server-Side Purchase CAPI & Checkout Webhooks, CRO Stores, UGC Creatives & High-Scrutiny Compliance Included',
     seoTitle:
-      'Sales Generation Services — End-to-End Ads, Server CAPI, CRO & Creatives Included | 180 Traffic Director',
+      'Sales Generation — End-to-End Ads, Server CAPI, CRO & Creatives Included | 180 Traffic Director',
     seoDescription:
       'Complete D2C & revenue growth service merging performance media buying, dual Browser + Server CAPI + Razorpay/Shopify webhooks, custom CRO landing pages, Hinglish creative sprints, and sensitive-category compliance audits.',
     keywords: [
@@ -190,11 +190,11 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     ],
     summary:
       'Our flagship all-in-one revenue engine uniting everything needed to scale D2C stores, digital products, and high-scrutiny verticals (Ayurvedic, wellness, skincare, fintech education, skill gaming). One engagement covers full-funnel media buying, complete Server-Side CAPI + Razorpay/Stripe/Shopify Purchase webhooks, conversion-engineered landing/checkout CRO, Hinglish UGC creative packs, and 48-hour forensic policy audits.',
-    priceInr: '₹29,999',
-    priceUsd: '$359',
-    billingCycle: 'per month (excl. ad spend · all services & server tracking included)',
+    priceInr: '₹21,000',
+    priceUsd: '$249',
+    billingCycle: '50% Before Starting (₹10,500) · 50% After 15 Days (₹10,500)',
     onboardingFeeNote:
-      'Includes full Server CAPI, S2S Purchase Webhook verification & 48-hour account forensic audit in Week 1',
+      'Flexible 50/50 split: Pay ₹10,500 (50%) before starting for Week 1 CAPI, webhook & creative build — remaining ₹10,500 (50%) after 15 days (excl. ad spend).',
     deliverySla:
       'Account & CAPI audit within 48 hours · Live revenue stack, creatives & server webhooks in 5–7 business days',
     idealFor: [
@@ -249,15 +249,15 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     ],
     termsAndConditions: [
       'Client retains 100% legal ownership of Business Managers, ad accounts, pixels, payment webhooks, domains, and custom landing code.',
-      'All services—ads management, server CAPI/webhook engineering, CRO landing optimization, creative scripting, and compliance audits—are included inside the monthly fee (excluding ad spend).',
+      'Milestone billing split: 50% (₹10,500) due before starting setup, and remaining 50% (₹10,500) payable after 15 days of delivery.',
+      'All services—ads management, server CAPI/webhook engineering, CRO landing optimization, creative scripting, and compliance audits—are included inside the package (excluding ad spend).',
       'Clients remain responsible for statutory product compliance (FSSAI, AYUSH, ASCI, SEBI, DPDP Act 2025).',
-      'Transparent monthly billing; cancel anytime with 7 days notice prior to the next billing date.',
     ],
     faqs: [
       {
-        question: 'How does Sales Generation Services differ from Sales Leads?',
+        question: 'How does Sales Generation differ from Lead Generation?',
         answer:
-          'Sales Leads is optimized for service businesses, B2B teams, clinics, and lead-form/WhatsApp pipelines (₹24,999 / $299/mo), whereas Sales Generation Services is built for direct online purchases, D2C carts, Razorpay/Shopify S2S Purchase webhooks, CRO storefronts, and high-scrutiny revenue scaling (₹29,999 / $359/mo). Both include all core services and Server CAPI tracking.',
+          'Lead Generation (₹16,000 / $189 — 50% upfront, 50% after 15 days) is optimized for service businesses, B2B teams, clinics, and lead-form/WhatsApp pipelines, whereas Sales Generation (₹21,000 / $249 — 50% upfront, 50% after 15 days) is built for direct online purchases, D2C carts, Razorpay/Shopify S2S Purchase webhooks, CRO storefronts, and high-scrutiny revenue scaling. Both include all core services and Server CAPI tracking.',
       },
       {
         question: 'Does this cover Razorpay/UPI checkout redirects and regulated wellness/fintech verticals?',

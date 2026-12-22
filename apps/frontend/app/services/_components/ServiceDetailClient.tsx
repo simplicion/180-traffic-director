@@ -21,7 +21,7 @@ import {
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
-import { SERVICE_CORE_BANNERS } from '@/lib/creatives-gallery-catalog';
+import { SERVICE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 interface ServiceDetailClientProps {
   service: ServiceOffering;
@@ -89,7 +89,7 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
             <aside className="lg:col-span-5 rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-7 shadow-xl space-y-5">
               <div className="space-y-1">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  Market Standard Engagement Pricing
+                  Service Package Pricing
                 </p>
                 <div className="flex items-baseline gap-2.5">
                   <span className="text-4xl font-black tracking-tight text-zinc-950 dark:text-white">
@@ -99,9 +99,11 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
                     / {service.priceUsd}
                   </span>
                 </div>
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  {service.billingCycle}
-                </p>
+                <div className="pt-1">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    {service.billingCycle}
+                  </span>
+                </div>
               </div>
 
               <div className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] p-3.5 text-xs text-zinc-700 dark:text-zinc-300">
@@ -216,15 +218,15 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
           {/* Service Track Visual Overview */}
           <CreativeShowcaseGallery
             eyebrow="Service Execution Visuals"
-            heading={`${service.title} · Core Scope Creatives`}
-            items={SERVICE_CORE_BANNERS.filter((b) =>
+            heading={`${service.title} · Execution Highlights`}
+            items={SERVICE_PROMO_BANNERS.filter((b) =>
               service.slug === 'sales-leads'
-                ? ['core-02-creative-audit', 'core-03-campaign-readiness', 'core-06-rejection-help', 'core-08-lead-sales'].includes(b.id)
-                : ['core-01-compliance', 'core-04-transparent-ads', 'core-05-account-support', 'core-07-campaign-mgmt'].includes(b.id)
+                ? ['promo-s1-b2', 'promo-s2-b1', 'promo-s2-b2'].includes(b.id)
+                : ['promo-s1-b1', 'promo-s1-b3', 'promo-s2-b3'].includes(b.id)
             )}
             actionLabel="Get Now"
             onItemAction={() => setSheetOpen(true)}
-            columns={4}
+            columns={3}
           />
 
           {/* Terms & Conditions Section */}

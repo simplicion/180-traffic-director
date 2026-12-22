@@ -21,7 +21,7 @@ import {
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
-import { COURSE_CORE_BANNERS } from '@/lib/creatives-gallery-catalog';
+import { COURSE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 interface CourseDetailClientProps {
   course: CourseOffering;
@@ -223,11 +223,11 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
           {/* Core Training Visuals */}
           <CreativeShowcaseGallery
             eyebrow="Inside The Curriculum"
-            heading="Core Training & Strategy Modules Preview"
-            items={COURSE_CORE_BANNERS}
+            heading="Core Track & Operator Blueprint Preview"
+            items={COURSE_PROMO_BANNERS}
             actionLabel="Enroll Now"
             onItemAction={() => setSheetOpen(true)}
-            columns={4}
+            columns={3}
           />
 
           {/* FAQs */}
@@ -285,7 +285,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
                   Prefer Done-For-You Execution?
                 </span>
                 <h2 className="text-lg font-extrabold text-zinc-950 dark:text-white mt-0.5">
-                  Explore Sales Leads &amp; Sales Generation Services
+                  Explore Lead Generation &amp; Sales Generation
                 </h2>
                 <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
                   Want our team to build your creatives, configure Server CAPI, and run your Lead or Sales campaigns?

@@ -5,9 +5,9 @@ import { SERVICE_OFFERINGS } from '@/lib/offerings-catalog';
 const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://180trafficdirector.pro').replace(/\/+$/, '');
 
 export const metadata: Metadata = {
-  title: '180 Growth Services — Sales Leads & Sales Generation Services (Server Tracking Included)',
+  title: '180 Growth Services — Lead Generation & Sales Generation (Server Tracking Included)',
   description:
-    'Two all-inclusive growth services: Sales Leads and Sales Generation Services. Includes full Meta & Google Ads management, Server-Side CAPI, CRO landing pages, Hinglish creative scripts, and policy compliance audits.',
+    'Two all-inclusive growth services: Lead Generation and Sales Generation. Includes full Meta & Google Ads management, Server-Side CAPI, CRO landing pages, Hinglish creative scripts, and policy compliance audits.',
   keywords: [
     'sales leads generation service india',
     'sales generation services meta ads',
@@ -19,15 +19,15 @@ export const metadata: Metadata = {
     canonical: `${BASE_URL}/services`,
   },
   openGraph: {
-    title: 'Sales Leads & Sales Generation Services | 180 Traffic Director',
+    title: 'Lead Generation & Sales Generation | 180 Traffic Director',
     description:
-      'All services and Server-Side CAPI tracking included in two dedicated retainers: Sales Leads and Sales Generation Services.',
+      'All services and Server-Side CAPI tracking included in two dedicated packages: Lead Generation and Sales Generation.',
     url: `${BASE_URL}/services`,
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: '180 Growth Services — Sales Leads & Sales Generation Services',
+    title: '180 Growth Services — Lead Generation & Sales Generation',
     description:
       'Managed Meta Ads, Server CAPI setup, performance scripts, and CRO funnels included in two simple services.',
   },

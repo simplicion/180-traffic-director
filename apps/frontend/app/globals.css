@@ -209,13 +209,29 @@
     }
   }
 
+  @keyframes marquee-rtl {
+    0% {
+      transform: translateX(0%);
+    }
+    100% {
+      transform: translateX(-50%);
+    }
+  }
+
   .animate-marquee-ltr {
     display: flex;
     width: max-content;
     animation: marquee-ltr 48s linear infinite;
   }
 
-  .animate-marquee-ltr:hover {
+  .animate-marquee-rtl {
+    display: flex;
+    width: max-content;
+    animation: marquee-rtl 48s linear infinite;
+  }
+
+  .animate-marquee-ltr:hover,
+  .animate-marquee-rtl:hover {
     animation-play-state: paused;
   }
 }
