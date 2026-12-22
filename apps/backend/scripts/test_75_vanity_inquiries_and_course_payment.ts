@@ -204,9 +204,14 @@ async function run() {
     );
 
     // 5. Confirm payment security + completion -> marks FormSubmission as PAID
-    // Verify live .env Nodemailer SMTP transport first (real Gmail auth handshake, zero synthetic bounces)
-    const smtpCheck = await CourseCheckoutService.verifySmtpTransport();
-    check(smtpCheck.ok === true, 'Live .env Nodemailer SMTP transport authenticates cleanly', smtpCheck.host);
+    // Verify live .env Nodemailer SMTP transport when SMTP credentials are present in env
+    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+      const smtpCheck = await CourseCheckoutService.verifySmtpTransport();
+      check(smtpCheck.ok === true, 'Live .env Nodemailer SMTP transport authenticates cleanly', smtpCheck.host);
+    } else {
+      const smtpCheck = await CourseCheckoutService.verifySmtpTransport();
+      check(smtpCheck.ok === false, 'verifySmtpTransport reports missing SMTP cleanly in secretless CI');
+    }
 
     const savedSmtpHost = process.env.SMTP_HOST;
     delete process.env.SMTP_HOST; // Avoid bouncing synthetic @example.com address during webhook assertion

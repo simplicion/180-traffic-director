@@ -135,6 +135,14 @@ jobs:
           TD_PORT: 4005
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TRAFFIC_DIRECTOR_WEBHOOK_SECRET: ${{ secrets.TRAFFIC_DIRECTOR_WEBHOOK_SECRET || vars.TRAFFIC_DIRECTOR_WEBHOOK_SECRET || 'ci_ephemeral_webhook_secret_only' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          COURSE_WHATSAPP_GROUP_URL: ${{ secrets.COURSE_WHATSAPP_GROUP_URL }}
         run: |
           if [ -z "${DATABASE_URL:-}" ] || [ -z "${JWT_SECRET:-}" ]; then
             echo "DATABASE_URL or JWT_SECRET is not configured; skipping live DB-backed suites."
@@ -148,6 +156,7 @@ jobs:
           ./node_modules/.bin/tsx scripts/test_72_developer_forms_and_schema_seeding.ts
           ./node_modules/.bin/tsx scripts/test_73_forms_security_audit.ts
           ./node_modules/.bin/tsx scripts/test_74_form_project_pixel_integration.ts
+          ./node_modules/.bin/tsx scripts/test_75_vanity_inquiries_and_course_payment.ts
 
   # ====================================================
   # Phase 3: Deploy Frontend to Cloudflare Pages
@@ -228,6 +237,13 @@ jobs:
           CORE_BACKEND_URL: ${{ vars.CORE_BACKEND_URL }}
           AUTH_SERVER_URL: ${{ vars.AUTH_SERVER_URL }}
           OPS_ALERT_WEBHOOK_URL: ${{ secrets.OPS_ALERT_WEBHOOK_URL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          COURSE_WHATSAPP_GROUP_URL: ${{ secrets.COURSE_WHATSAPP_GROUP_URL }}
         run: |
           node << 'EOF'
           const apiKey = (process.env.RENDER_API_KEY || '').trim();
@@ -245,7 +261,7 @@ jobs:
             'Content-Type': 'application/json',
           };
 
-          const envVars = [
+          const desiredEnvVars = [
             { key: 'NODE_ENV', value: 'production' },
             { key: 'NODE_VERSION', value: '22' },
             { key: 'JWT_SECRET', value: process.env.JWT_SECRET },
@@ -263,9 +279,36 @@ jobs:
             { key: 'ONE_EIGHTY_PAY_CORE_URL', value: process.env.CORE_BACKEND_URL },
             { key: 'AUTH_SERVER_URL', value: process.env.AUTH_SERVER_URL },
             { key: 'OPS_ALERT_WEBHOOK_URL', value: process.env.OPS_ALERT_WEBHOOK_URL },
+            { key: 'SMTP_HOST', value: process.env.SMTP_HOST },
+            { key: 'SMTP_PORT', value: process.env.SMTP_PORT },
+            { key: 'SMTP_SECURE', value: process.env.SMTP_SECURE },
+            { key: 'SMTP_USER', value: process.env.SMTP_USER },
+            { key: 'SMTP_PASS', value: process.env.SMTP_PASS },
+            { key: 'EMAIL_FROM', value: process.env.EMAIL_FROM },
+            { key: 'COURSE_WHATSAPP_GROUP_URL', value: process.env.COURSE_WHATSAPP_GROUP_URL },
           ].filter((e) => e.value !== undefined && e.value !== '');
 
           async function main() {
+            const mergedMap = new Map();
+            const existingRes = await fetch(`https://api.render.com/v1/services/${serviceId}/env-vars?limit=100`, {
+              headers,
+            });
+            if (existingRes.ok) {
+              const existingList = await existingRes.json();
+              if (Array.isArray(existingList)) {
+                for (const item of existingList) {
+                  const rec = item?.envVar || item;
+                  if (rec?.key && typeof rec.value === 'string') {
+                    mergedMap.set(rec.key, rec.value);
+                  }
+                }
+              }
+            }
+            for (const entry of desiredEnvVars) {
+              mergedMap.set(entry.key, entry.value);
+            }
+            const envVars = Array.from(mergedMap.entries()).map(([key, value]) => ({ key, value }));
+
             console.log(`==> Syncing ${envVars.length} environment variables to Render service ${serviceId}...`);
             const envRes = await fetch(`https://api.render.com/v1/services/${serviceId}/env-vars`, {
               method: 'PUT',
