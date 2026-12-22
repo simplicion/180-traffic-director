@@ -235,7 +235,7 @@ export default function CoursesCatalogClient() {
               </div>
 
               <h1 className="text-3xl sm:text-4xl xl:text-[46px] font-black tracking-tight text-zinc-950 dark:text-white leading-[1.08]">
-                {course.title}
+                Website Cloaking &amp; Lead/Sales Generation Masterclass
               </h1>
               <p className="text-sm sm:text-base font-medium text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
                 Focused 6-hour step-by-step English &amp; Hindi training covering everything needed to get ads approved, shield landing funnels at the edge, craft winning creatives, and scale Leads &amp; Sales cleanly.
@@ -256,25 +256,6 @@ export default function CoursesCatalogClient() {
                     </p>
                   </div>
                 ))}
-              </div>
-
-              {/* Inline Desktop CTA Row */}
-              <div className="hidden lg:flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setSheetOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-primary-600/20 transition cursor-pointer"
-                >
-                  <span>Enroll Now — {course.priceInr} ({course.priceUsd})</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <a
-                  href="#course-syllabus"
-                  className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 dark:border-white/15 bg-white dark:bg-[#101117] hover:border-primary-500/40 px-5 py-3 text-sm font-semibold text-zinc-800 dark:text-zinc-200 transition"
-                >
-                  <BookOpen className="w-4 h-4 text-primary-600 dark:text-primary-400" />
-                  <span>Explore 10-Module Syllabus</span>
-                </a>
               </div>
             </div>
           </div>
