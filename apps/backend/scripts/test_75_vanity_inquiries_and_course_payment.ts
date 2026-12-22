@@ -374,6 +374,20 @@ async function run() {
       '100% promo coupon CAPTURED session marks PAID cleanly and returns WhatsApp link'
     );
 
+    const emailStatusRes = await fetch(`${baseUrl}/api/public/offerings/email-status`);
+    const emailStatusJson: any = await emailStatusRes.json();
+    check(
+      emailStatusRes.status === 200 && emailStatusJson.success === true && typeof emailStatusJson.data?.smtpConfigured === 'boolean',
+      'GET /api/public/offerings/email-status reports non-sensitive SMTP health cleanly'
+    );
+
+    const resendBlockedRes = await fetch(`${baseUrl}/api/public/offerings/resend-welcome-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submissionId: serviceSubId }),
+    });
+    check(resendBlockedRes.status === 403, 'resend-welcome-email rejects unpaid submissions with 403');
+
     // 7. Restore SMTP_HOST & verify missing-env fallback diagnostic
     if (savedSmtpHost) process.env.SMTP_HOST = savedSmtpHost;
 

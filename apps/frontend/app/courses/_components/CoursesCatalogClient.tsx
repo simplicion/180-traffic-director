@@ -96,11 +96,23 @@ export default function CoursesCatalogClient() {
     const params = new URLSearchParams(window.location.search);
     const tdSub = params.get('td_sub') || params.get('submissionId');
     const sid = params.get('session_id') || params.get('sessionId') || params.get('session');
-    if (!tdSub || !sid) return;
+    if (!tdSub && !sid) return;
 
-    window.location.replace(
-      `/courses/thank-you?td_sub=${encodeURIComponent(tdSub)}&session_id=${encodeURIComponent(sid)}`
-    );
+    try {
+      const prevRaw = window.sessionStorage.getItem('td_course_checkout_ctx');
+      const prev = prevRaw ? JSON.parse(prevRaw) : {};
+      window.sessionStorage.setItem(
+        'td_course_checkout_ctx',
+        JSON.stringify({
+          ...prev,
+          ...(tdSub ? { submissionId: tdSub } : {}),
+          ...(sid ? { sessionId: sid } : {}),
+        })
+      );
+    } catch {
+      // Ignore
+    }
+    window.location.replace('/thank-you');
   }, []);
 
   const course = COURSE_OFFERINGS[0];

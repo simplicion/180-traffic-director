@@ -183,8 +183,24 @@ export function OfferingBottomSheetForm({
 
     try {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://180trafficdirector.pro';
-      const returnUrl = `${origin}/courses/thank-you?td_sub=${encodeURIComponent(ctx.submissionId)}`;
+      const returnUrl = `${origin}/thank-you`;
       const cancelUrl = `${origin}/courses`;
+
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.setItem(
+            'td_course_checkout_ctx',
+            JSON.stringify({
+              submissionId: ctx.submissionId,
+              courseSlug: ctx.courseSlug,
+              offeringTitle: ctx.offeringTitle,
+              studentEmail: ctx.studentEmail,
+            })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
 
       const sessionRes = await fetch(`${apiBase}/api/public/offerings/course-checkout`, {
         method: 'POST',
@@ -203,24 +219,33 @@ export function OfferingBottomSheetForm({
       }
 
       const sessionData = sessionJson.data;
+      const sessionId = sessionData.sessionId || sessionData.orderId || '';
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.setItem(
+            'td_course_checkout_ctx',
+            JSON.stringify({
+              submissionId: ctx.submissionId,
+              sessionId,
+              courseSlug: ctx.courseSlug,
+              offeringTitle: ctx.offeringTitle,
+              studentEmail: ctx.studentEmail,
+            })
+          );
+        } catch {
+          // Ignore
+        }
+      }
+
       if (sessionData.alreadyPaid) {
         setPendingCourseCheckout(null);
-        setSubmittedResult({
-          submissionId: ctx.submissionId,
-          formSlug: ctx.formSlug,
-          offeringTitle: ctx.offeringTitle,
-          paid: true,
-          orderId: sessionData.orderId,
-          amountInr: sessionData.amount || 999,
-          studentEmail: ctx.studentEmail,
-          welcomeEmailSent: true,
-          whatsappGroupUrl: sessionData.whatsappGroupUrl,
-          message: 'Your ₹999 course enrollment is already confirmed and paid.',
-        });
+        if (typeof window !== 'undefined') {
+          onClose();
+          window.location.assign(`${origin}/thank-you`);
+        }
         return;
       }
 
-      const sessionId = sessionData.sessionId;
       await OneEightyPay.checkout({
         sessionId,
         amount: sessionData.amount || 999,
@@ -279,10 +304,42 @@ export function OfferingBottomSheetForm({
                 : 'Payment confirmed! Redirecting to your thank-you page...',
             });
             if (typeof window !== 'undefined') {
+              try {
+                window.sessionStorage.setItem(
+                  'td_course_checkout_ctx',
+                  JSON.stringify({
+                    submissionId: ctx.submissionId,
+                    sessionId: confirmedSid,
+                    courseSlug: ctx.courseSlug,
+                    offeringTitle: ctx.offeringTitle,
+                    studentEmail: ctx.studentEmail,
+                  })
+                );
+                window.sessionStorage.setItem(
+                  'td_course_confirmed_receipt',
+                  JSON.stringify({
+                    status: 'paid',
+                    submissionId: ctx.submissionId,
+                    sessionId: confirmedSid,
+                    orderId: confirmData.orderId || confirmedSid,
+                    courseTitle: confirmData.courseTitle || ctx.offeringTitle,
+                    amount: Number(confirmData.amount ?? 999),
+                    originalAmount: Number(confirmData.originalAmount ?? 999),
+                    couponCode: confirmData.couponCode,
+                    currency: confirmData.currency || 'INR',
+                    studentName: confirmData.studentName,
+                    studentEmail: confirmData.studentEmail || ctx.studentEmail,
+                    welcomeEmailSent: Boolean(confirmData.welcomeEmailSent),
+                    welcomeEmailError: confirmData.welcomeEmailError,
+                    alreadyPaid: Boolean(confirmData.alreadyPaid),
+                    whatsappGroupUrl: confirmData.whatsappGroupUrl,
+                  })
+                );
+              } catch {
+                // Ignore
+              }
               onClose();
-              window.location.assign(
-                `${origin}/courses/thank-you?td_sub=${encodeURIComponent(ctx.submissionId)}&session_id=${encodeURIComponent(confirmedSid)}`
-              );
+              window.location.assign(`${origin}/thank-you`);
             }
           } catch (confirmErr: any) {
             setErrorMsg(

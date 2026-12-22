@@ -20,6 +20,8 @@ import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { getApiBase } from '@/lib/api';
 
 const DEFAULT_WHATSAPP_GROUP_URL = 'https://chat.whatsapp.com/J25ruKeNBRWBv6gz7PGEUm';
+export const COURSE_CHECKOUT_CTX_KEY = 'td_course_checkout_ctx';
+export const COURSE_RECEIPT_STORAGE_KEY = 'td_course_confirmed_receipt';
 
 interface ConfirmedEnrollmentState {
   status: 'verifying' | 'paid' | 'pending' | 'missing';
@@ -34,6 +36,7 @@ interface ConfirmedEnrollmentState {
   studentName?: string;
   studentEmail?: string;
   welcomeEmailSent?: boolean;
+  welcomeEmailError?: string;
   alreadyPaid?: boolean;
   whatsappGroupUrl?: string;
   errorMsg?: string;
@@ -41,6 +44,8 @@ interface ConfirmedEnrollmentState {
 
 export default function CourseThankYouClient() {
   const { isDark, toggleTheme } = useMarketingAuth({ redirectIfAuthenticated: false });
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [state, setState] = useState<ConfirmedEnrollmentState>({
     status: 'verifying',
     submissionId: '',
@@ -48,8 +53,30 @@ export default function CourseThankYouClient() {
     whatsappGroupUrl: DEFAULT_WHATSAPP_GROUP_URL,
   });
 
+  const persistReceipt = (next: ConfirmedEnrollmentState) => {
+    try {
+      window.sessionStorage.setItem(COURSE_RECEIPT_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
   const verifyPayment = useCallback(async (submissionId: string, sessionId: string, attempt = 0) => {
     if (!submissionId || !sessionId) {
+      // Check if we already have a confirmed receipt cached cleanly in sessionStorage (e.g. browser refresh on /thank-you)
+      try {
+        const cachedRaw = window.sessionStorage.getItem(COURSE_RECEIPT_STORAGE_KEY);
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw);
+          if (parsed && parsed.status === 'paid') {
+            setState(parsed);
+            return;
+          }
+        }
+      } catch {
+        // Ignore parse errors
+      }
+
       setState((prev) => ({
         ...prev,
         status: 'missing',
@@ -97,7 +124,21 @@ export default function CourseThankYouClient() {
           }
         }
 
-        setState({
+        // Preserve previously captured welcomeEmailSent state if this was an idempotent refresh
+        let priorEmailSent = false;
+        try {
+          const prevRaw = window.sessionStorage.getItem(COURSE_RECEIPT_STORAGE_KEY);
+          if (prevRaw) {
+            const prevParsed = JSON.parse(prevRaw);
+            if (prevParsed?.submissionId === submissionId && prevParsed?.welcomeEmailSent) {
+              priorEmailSent = true;
+            }
+          }
+        } catch {
+          // Ignore
+        }
+
+        const confirmedState: ConfirmedEnrollmentState = {
           status: 'paid',
           submissionId,
           sessionId,
@@ -109,10 +150,13 @@ export default function CourseThankYouClient() {
           currency: d.currency || 'INR',
           studentName: d.studentName,
           studentEmail: d.studentEmail,
-          welcomeEmailSent: Boolean(d.welcomeEmailSent),
+          welcomeEmailSent: Boolean(d.welcomeEmailSent || priorEmailSent),
+          welcomeEmailError: d.welcomeEmailError,
           alreadyPaid: Boolean(d.alreadyPaid),
           whatsappGroupUrl: d.whatsappGroupUrl || DEFAULT_WHATSAPP_GROUP_URL,
-        });
+        };
+        setState(confirmedState);
+        persistReceipt(confirmedState);
         return;
       }
 
@@ -130,7 +174,7 @@ export default function CourseThankYouClient() {
         whatsappGroupUrl: DEFAULT_WHATSAPP_GROUP_URL,
         errorMsg:
           json?.error ||
-          'Payment confirmation is still syncing. Click Verify Status in a few seconds.',
+          'Payment confirmation is still syncing. Click Re-Verify Payment Status in a few seconds.',
       });
     } catch (err: any) {
       setState({
@@ -146,16 +190,65 @@ export default function CourseThankYouClient() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const subId = (params.get('td_sub') || params.get('submissionId') || '').trim();
-    const sid = (
+    let subId = (params.get('td_sub') || params.get('submissionId') || '').trim();
+    let sid = (
       params.get('session_id') ||
       params.get('sessionId') ||
       params.get('session') ||
       ''
     ).trim();
 
+    try {
+      const ctxRaw = window.sessionStorage.getItem(COURSE_CHECKOUT_CTX_KEY);
+      if (ctxRaw) {
+        const ctx = JSON.parse(ctxRaw);
+        if (!subId && typeof ctx?.submissionId === 'string') subId = ctx.submissionId.trim();
+        if (!sid && typeof ctx?.sessionId === 'string') sid = ctx.sessionId.trim();
+      }
+    } catch {
+      // Ignore storage parse error
+    }
+
+    // Keep URL strictly clean (`/thank-you` with ZERO query parameters or IDs) for pixel matching
+    if (window.location.pathname !== '/thank-you' || window.location.search || window.location.hash) {
+      window.history.replaceState({}, '', '/thank-you');
+    }
+
     verifyPayment(subId, sid);
   }, [verifyPayment]);
+
+  const handleResendWelcomeEmail = async () => {
+    if (!state.submissionId || resendingEmail) return;
+    setResendingEmail(true);
+    setResendFeedback(null);
+    try {
+      const apiBase = getApiBase();
+      const res = await fetch(`${apiBase}/api/public/offerings/resend-welcome-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submissionId: state.submissionId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.data?.sent) {
+        setResendFeedback({
+          ok: true,
+          msg: `Welcome email with WhatsApp group link sent to ${json.data.studentEmail || state.studentEmail}.`,
+        });
+        const nextState = { ...state, welcomeEmailSent: true, welcomeEmailError: undefined };
+        setState(nextState);
+        persistReceipt(nextState);
+      } else {
+        setResendFeedback({
+          ok: false,
+          msg: json?.data?.error || json?.error || 'Could not dispatch welcome email right now.',
+        });
+      }
+    } catch (err: any) {
+      setResendFeedback({ ok: false, msg: err?.message || 'Network error while sending email.' });
+    } finally {
+      setResendingEmail(false);
+    }
+  };
 
   const whatsappUrl = state.whatsappGroupUrl || DEFAULT_WHATSAPP_GROUP_URL;
 
@@ -182,8 +275,7 @@ export default function CourseThankYouClient() {
                 Verifying Your Payment...
               </h1>
               <p className="text-sm text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
-                Confirming your 180 Pay transaction, updating enrollment in{' '}
-                <span className="font-mono font-semibold">#ecmxay55mh</span>, and dispatching your welcome email.
+                Confirming your 180 Pay transaction and preparing your welcome email &amp; WhatsApp invite.
               </p>
             </div>
           )}
@@ -200,11 +292,45 @@ export default function CourseThankYouClient() {
                 <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-zinc-950 dark:text-white">
                   Thank You{state.studentName ? `, ${state.studentName}` : ''}!
                 </h1>
-                <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-xl mx-auto">
-                  {state.studentEmail
-                    ? `Your welcome email with onboarding details and the WhatsApp community link has been triggered to ${state.studentEmail}.`
-                    : 'Your course enrollment is confirmed and recorded inside #ecmxay55mh.'}
-                </p>
+                {state.studentEmail && (
+                  <div className="space-y-2 max-w-xl mx-auto">
+                    <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
+                      {state.welcomeEmailSent
+                        ? `Your welcome email with onboarding details and the WhatsApp community link has been sent to ${state.studentEmail}.`
+                        : `Your enrollment for ${state.studentEmail} is verified inside #ecmxay55mh.`}
+                    </p>
+                    {!state.welcomeEmailSent && (
+                      <div className="inline-flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={resendingEmail}
+                          onClick={handleResendWelcomeEmail}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white transition cursor-pointer"
+                        >
+                          {resendingEmail ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Mail className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {resendingEmail ? 'Sending Welcome Email...' : 'Send Welcome Email Now'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                    {resendFeedback && (
+                      <p
+                        className={`text-xs font-semibold ${
+                          resendFeedback.ok
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {resendFeedback.msg}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* WhatsApp Group Immediate Join Box */}
@@ -300,11 +426,20 @@ export default function CourseThankYouClient() {
           {state.status === 'missing' && (
             <div className="py-6 text-center space-y-4">
               <h1 className="text-2xl font-black text-zinc-950 dark:text-white">
-                Thank You for Visiting 180 Academy
+                Thank You for Enrolling with 180 Academy
               </h1>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                No checkout session was specified in this URL. If you already paid, check your inbox for the welcome email or reach out on WhatsApp below.
+                Need access or onboarding assistance? Join our WhatsApp community or message support directly below.
               </p>
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-md transition"
+              >
+                <span>Join Student WhatsApp Group</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
             </div>
           )}
 

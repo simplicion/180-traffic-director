@@ -20,6 +20,8 @@ advertisingPublicRoutes.post('/inquiry', publicFormsController.submitPublicInqui
 advertisingPublicRoutes.post('/offerings/course-checkout', publicFormsController.createCourseCheckout);
 advertisingPublicRoutes.post('/offerings/confirm-course-payment', publicFormsController.confirmCoursePayment);
 advertisingPublicRoutes.post('/offerings/180pay-webhook', publicFormsController.handleCourse180PayWebhook);
+advertisingPublicRoutes.get('/offerings/email-status', publicFormsController.getCourseEmailStatus);
+advertisingPublicRoutes.post('/offerings/resend-welcome-email', publicFormsController.resendCourseWelcomeEmail);
 advertisingPublicRoutes.post('/capture/:slug', publicFormsController.captureHeadlessSubmission);
 advertisingPublicRoutes.use('/websites', websitePublicRoutes);
 advertisingPublicRoutes.get('/domains/resolve', websiteController.publicResolveDomain);

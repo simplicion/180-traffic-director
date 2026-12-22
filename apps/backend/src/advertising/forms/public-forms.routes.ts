@@ -36,6 +36,12 @@ router.route('/offerings/confirm-course-payment')
 router.route('/offerings/180pay-webhook')
   .post(paymentConfirmationLimiter, publicFormsController.handleCourse180PayWebhook);
 
+router.route('/offerings/email-status')
+  .get(publicFormsController.getCourseEmailStatus);
+
+router.route('/offerings/resend-welcome-email')
+  .post(publicFormsController.resendCourseWelcomeEmail);
+
 router.route('/:slug')
   .get(publicFormsController.getFormBySlug);
 

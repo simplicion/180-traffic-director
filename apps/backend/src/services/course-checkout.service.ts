@@ -74,15 +74,36 @@ function getConfiguredWhatsAppGroupUrl(): string {
 }
 
 function getNodemailerModule(): any {
-  const nodemailerPath = require.resolve('nodemailer', {
-    paths: [
-      process.cwd(),
-      __dirname,
-      path.resolve(__dirname, '../../../../packages/backend-common'),
-      path.resolve(__dirname, '../../../..'),
-    ],
+  try {
+    return require('nodemailer');
+  } catch {
+    const nodemailerPath = require.resolve('nodemailer', {
+      paths: [
+        process.cwd(),
+        __dirname,
+        path.resolve(__dirname, '../../../packages/backend-common'),
+        path.resolve(__dirname, '../../../../packages/backend-common'),
+        path.resolve(__dirname, '../../../..'),
+      ],
+    });
+    return require(nodemailerPath);
+  }
+}
+
+function buildSmtpTransport(
+  nodemailer: any,
+  opts: { host: string; port: number; secure: boolean; user: string; pass: string }
+) {
+  return nodemailer.createTransport({
+    host: opts.host,
+    port: opts.port,
+    secure: opts.secure,
+    family: 4, // Force IPv4 on cloud containers (Render/AWS) where IPv6 outbound SMTP fails
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+    auth: { user: opts.user, pass: opts.pass },
   });
-  return require(nodemailerPath);
 }
 
 function extractSubmissionValuesMap(submission: any): Record<string, string> {
@@ -170,7 +191,7 @@ export class CourseCheckoutService {
     const resolvedReturnUrl =
       params.returnUrl && /^https?:\/\//i.test(params.returnUrl)
         ? params.returnUrl
-        : `${webBase}/courses?td_sub=${encodeURIComponent(submissionId)}`;
+        : `${webBase}/thank-you`;
     const resolvedCancelUrl =
       params.cancelUrl && /^https?:\/\//i.test(params.cancelUrl)
         ? params.cancelUrl
@@ -440,6 +461,12 @@ export class CourseCheckoutService {
           amountInr: paidAmountNum,
           whatsappGroupUrl,
         });
+        if (!emailResult.sent) {
+          console.error(
+            `[CourseCheckoutService.confirmCoursePayment] Welcome email failed for ${submissionId} (${studentEmail}):`,
+            emailResult.error
+          );
+        }
       }
 
       notifyOpsWebhookAsync('course_payment_captured', {
@@ -568,34 +595,51 @@ export class CourseCheckoutService {
     const smtpUser = (process.env.SMTP_USER || '').trim();
     const smtpPass = (process.env.SMTP_PASS || '').trim();
     if (smtpHost && smtpUser && smtpPass) {
-      try {
-        const nodemailer = getNodemailerModule();
-        const port = Number(process.env.SMTP_PORT || 587);
-        const secure =
-          process.env.SMTP_SECURE !== undefined
-            ? String(process.env.SMTP_SECURE).trim().toLowerCase() === 'true'
-            : port === 465;
-        const transporter = nodemailer.createTransport({
-          host: smtpHost,
-          port,
-          secure,
-          auth: { user: smtpUser, pass: smtpPass },
-        });
-        const fromEmail = (process.env.EMAIL_FROM || smtpUser).trim();
-        await transporter.sendMail({
-          from: `"${params.fromName || '180 Traffic Director'}" <${fromEmail}>`,
-          replyTo: params.replyTo || SUPPORT_EMAIL,
-          to: params.toEmail,
-          subject: params.subject,
-          html: params.html,
-        });
-        return { sent: true, provider: 'smtp' };
-      } catch (err: any) {
-        return {
-          sent: false,
-          provider: 'smtp',
-          error: err?.message || 'SMTP dispatch failed',
-        };
+      const nodemailer = getNodemailerModule();
+      const configuredPort = Number(process.env.SMTP_PORT || 587);
+      const configuredSecure =
+        process.env.SMTP_SECURE !== undefined
+          ? String(process.env.SMTP_SECURE).trim().toLowerCase() === 'true'
+          : configuredPort === 465;
+      const fromEmail = (process.env.EMAIL_FROM || smtpUser).trim();
+      const mailPayload = {
+        from: `"${params.fromName || '180 Traffic Director'}" <${fromEmail}>`,
+        replyTo: params.replyTo || SUPPORT_EMAIL,
+        to: params.toEmail,
+        subject: params.subject,
+        html: params.html,
+      };
+
+      const attempts: Array<{ port: number; secure: boolean }> = [
+        { port: configuredPort, secure: configuredSecure },
+      ];
+      if (configuredPort !== 465) {
+        attempts.push({ port: 465, secure: true });
+      }
+
+      let lastErrMsg = 'SMTP dispatch failed';
+      for (const attempt of attempts) {
+        try {
+          const transporter = buildSmtpTransport(nodemailer, {
+            host: smtpHost,
+            port: attempt.port,
+            secure: attempt.secure,
+            user: smtpUser,
+            pass: smtpPass,
+          });
+          await transporter.sendMail(mailPayload);
+          return { sent: true, provider: `smtp:${attempt.port}` };
+        } catch (err: any) {
+          lastErrMsg = err?.message || 'SMTP dispatch failed';
+          console.error(
+            `[CourseCheckoutService.sendTransactionalHtmlEmail] SMTP port ${attempt.port} failed:`,
+            lastErrMsg
+          );
+        }
+      }
+
+      if (!process.env.RESEND_API_KEY) {
+        return { sent: false, provider: 'smtp', error: lastErrMsg };
       }
     }
 
@@ -713,31 +757,89 @@ export class CourseCheckoutService {
   /**
    * Verifies that the configured .env Nodemailer SMTP transport authenticates cleanly.
    */
-  static async verifySmtpTransport(): Promise<{ ok: boolean; host?: string; error?: string }> {
+  static async verifySmtpTransport(): Promise<{
+    ok: boolean;
+    host?: string;
+    port?: number;
+    hasCredentials?: boolean;
+    error?: string;
+  }> {
     const smtpHost = (process.env.SMTP_HOST || '').trim();
     const smtpUser = (process.env.SMTP_USER || '').trim();
     const smtpPass = (process.env.SMTP_PASS || '').trim();
     if (!smtpHost || !smtpUser || !smtpPass) {
-      return { ok: false, error: 'SMTP environment variables missing' };
+      return { ok: false, hasCredentials: false, error: 'SMTP environment variables missing' };
     }
-    try {
-      const nodemailer = getNodemailerModule();
-      const port = Number(process.env.SMTP_PORT || 587);
-      const secure =
-        process.env.SMTP_SECURE !== undefined
-          ? String(process.env.SMTP_SECURE).trim().toLowerCase() === 'true'
-          : port === 465;
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port,
-        secure,
-        auth: { user: smtpUser, pass: smtpPass },
-      });
-      await transporter.verify();
-      return { ok: true, host: smtpHost };
-    } catch (err: any) {
-      return { ok: false, host: smtpHost, error: err?.message || 'SMTP verify failed' };
+    const nodemailer = getNodemailerModule();
+    const port = Number(process.env.SMTP_PORT || 587);
+    const secure =
+      process.env.SMTP_SECURE !== undefined
+        ? String(process.env.SMTP_SECURE).trim().toLowerCase() === 'true'
+        : port === 465;
+    const attempts: Array<{ port: number; secure: boolean }> = [{ port, secure }];
+    if (port !== 465) attempts.push({ port: 465, secure: true });
+
+    let lastErr = 'SMTP verify failed';
+    for (const attempt of attempts) {
+      try {
+        const transporter = buildSmtpTransport(nodemailer, {
+          host: smtpHost,
+          port: attempt.port,
+          secure: attempt.secure,
+          user: smtpUser,
+          pass: smtpPass,
+        });
+        await transporter.verify();
+        return { ok: true, host: smtpHost, port: attempt.port, hasCredentials: true };
+      } catch (err: any) {
+        lastErr = err?.message || 'SMTP verify failed';
+      }
     }
+    return { ok: false, host: smtpHost, port, hasCredentials: true, error: lastErr };
+  }
+
+  /**
+   * Re-sends the course welcome email for an already-PAID submission cleanly.
+   */
+  static async resendCourseWelcomeEmail(submissionIdInput: string) {
+    const submissionId = (submissionIdInput || '').trim();
+    if (!submissionId) {
+      throw new CourseCheckoutError('submissionId is required.', 400);
+    }
+    const submission = await db.formSubmission.findUnique({
+      where: { id: submissionId },
+      include: { form: true, values: { include: { field: true } } },
+    });
+    if (!submission) {
+      throw new CourseCheckoutError('Course submission not found.', 404);
+    }
+    if (submission.paymentStatus !== 'paid') {
+      throw new CourseCheckoutError('Welcome email can only be sent after verified payment.', 403);
+    }
+
+    const valuesMap = extractSubmissionValuesMap(submission);
+    const course = this.getCourseSpec(valuesMap.selected_offering);
+    const studentName = valuesMap.full_name || valuesMap.name || 'Student';
+    const studentEmail = valuesMap.email || '';
+    if (!studentEmail) {
+      throw new CourseCheckoutError('No student email is stored on this submission.', 422);
+    }
+
+    const res = await this.sendCourseWelcomeEmail({
+      toEmail: studentEmail,
+      studentName,
+      courseTitle: course.title,
+      orderId: String(submission.paymentOrderId || submissionId),
+      amountInr: Number(submission.paymentAmount ?? course.priceInr),
+      whatsappGroupUrl: getConfiguredWhatsAppGroupUrl(),
+    });
+
+    return {
+      sent: res.sent,
+      provider: res.provider,
+      error: res.error,
+      studentEmail,
+    };
   }
 
   /**

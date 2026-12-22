@@ -385,3 +385,29 @@ export const handleCourse180PayWebhook = async (req: Request, res: Response) => 
     return res.status(500).json({ success: false, error: 'Webhook processing failed.' });
   }
 };
+
+export const getCourseEmailStatus = async (_req: Request, res: Response) => {
+  const status = await CourseCheckoutService.verifySmtpTransport();
+  return res.status(200).json({
+    success: true,
+    data: {
+      smtpConfigured: Boolean(status.hasCredentials),
+      smtpVerified: Boolean(status.ok),
+      port: status.port,
+      error: status.ok ? undefined : status.error,
+    },
+  });
+};
+
+export const resendCourseWelcomeEmail = async (req: Request, res: Response) => {
+  try {
+    const submissionId = String(req.body?.submissionId || '');
+    const result = await CourseCheckoutService.resendCourseWelcomeEmail(submissionId);
+    return res.status(200).json({ success: true, data: result });
+  } catch (error: any) {
+    if (error instanceof CourseCheckoutError) {
+      return res.status(error.statusCode).json({ success: false, error: error.message });
+    }
+    return res.status(500).json({ success: false, error: 'Unable to resend welcome email right now.' });
+  }
+};
