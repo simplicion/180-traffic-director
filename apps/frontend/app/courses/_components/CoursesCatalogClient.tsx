@@ -19,6 +19,66 @@ import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { COURSE_OFFERINGS } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 
+const STUDENT_TESTIMONIALS_ROW_1 = [
+  {
+    initials: 'AM',
+    avatarBg: 'bg-primary-600/10 text-primary-700 dark:text-primary-300',
+    student: 'Arjun M.',
+    track: 'D2C Founder · Sales Generation Track',
+    quote:
+      'For ₹999 this covered things agency courses charge ₹25K for—the Server CAPI deduplication module alone fixed our dropped UPI purchases and stabilized our 4.2x ROAS scale.',
+    outcome: 'Server CAPI Fixed',
+  },
+  {
+    initials: 'PS',
+    avatarBg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    student: 'Priya S.',
+    track: 'Health & Nutra Marketer',
+    quote:
+      'Our wellness ads kept getting rejected for vague policy flags. After applying Module 4 claim rewrites and compliant landing structures, our new ad sets approved on the first review.',
+    outcome: 'First-Try Approvals',
+  },
+  {
+    initials: 'RK',
+    avatarBg: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+    student: 'Rohan K.',
+    track: 'Freelance Media Buyer',
+    quote:
+      'The Hinglish/English 3-second hook breakdown and static creative hierarchy helped me cut a clinic client lead cost by half within 10 days of finishing the videos.',
+    outcome: '2x Lower CPL',
+  },
+];
+
+const STUDENT_TESTIMONIALS_ROW_2 = [
+  {
+    initials: 'NJ',
+    avatarBg: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    student: 'Nikhil J.',
+    track: 'Performance Lead-Gen Buyer',
+    quote:
+      'Clear English walkthroughs with zero fluff. Configuring edge bot filtering stopped scrapers from cloning our winning landing pages while keeping real mobile visitors fast.',
+    outcome: 'Cleaner Click Traffic',
+  },
+  {
+    initials: 'VK',
+    avatarBg: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+    student: 'Vikram K.',
+    track: 'Agency Owner · Team Training',
+    quote:
+      'Every junior buyer on my team completed the 10 modules in one weekend. Having SOPs for ABO-to-CBO scaling, UTMs, and CAPI events saved weeks of live ad spend mistakes.',
+    outcome: 'Team Onboarding SOP',
+  },
+  {
+    initials: 'SD',
+    avatarBg: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+    student: 'Sneha D.',
+    track: 'E-Commerce Brand Builder',
+    quote:
+      'Best ₹999 investment I made this year. The step-by-step creative testing matrix and pixel match quality checklist gave me full confidence running ads in-house.',
+    outcome: '9.0+ EMQ Setup',
+  },
+];
+
 export default function CoursesCatalogClient() {
   const { isDark, toggleTheme } = useMarketingAuth({ redirectIfAuthenticated: false });
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -268,6 +328,125 @@ export default function CoursesCatalogClient() {
                 </Link>
               </div>
             </aside>
+          </div>
+        </section>
+
+        {/* Student Testimonials */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10">
+          <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-10 shadow-sm space-y-8">
+            <div className="text-center space-y-1.5 max-w-2xl mx-auto">
+              <p className="font-mono text-xs sm:text-sm italic text-primary-600 dark:text-primary-400">
+                Student Testimonials
+              </p>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-zinc-950 dark:text-white">
+                &ldquo;From Students Who Scaled With the Masterclass&rdquo;
+              </h2>
+              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
+                Founders, media buyers, and engineers applying our ₹999 English playbooks across ad approvals, creatives, edge protection &amp; Server CAPI.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex flex-row gap-4 overflow-x-auto snap-x snap-mandatory pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                {STUDENT_TESTIMONIALS_ROW_1.map((t) => (
+                  <article
+                    key={t.student}
+                    className="w-[84%] sm:w-[68%] shrink-0 snap-start lg:w-auto rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/60 dark:bg-[#141722] p-5 shadow-sm flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${t.avatarBg}`}
+                          >
+                            {t.initials}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white truncate">
+                              {t.student}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                              {t.track}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="font-mono text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 shrink-0">
+                          {t.outcome}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                        &ldquo;{t.quote}&rdquo;
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-zinc-200/70 dark:border-white/10">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        <GraduationCap className="w-3.5 h-3.5 text-primary-500" />
+                        Verified Student
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSheetOpen(true)}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+                      >
+                        <span>Get Now</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <div className="flex flex-row gap-4 overflow-x-auto snap-x snap-mandatory pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                {STUDENT_TESTIMONIALS_ROW_2.map((t) => (
+                  <article
+                    key={t.student}
+                    className="w-[84%] sm:w-[68%] shrink-0 snap-start lg:w-auto rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/60 dark:bg-[#141722] p-5 shadow-sm flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${t.avatarBg}`}
+                          >
+                            {t.initials}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white truncate">
+                              {t.student}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                              {t.track}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="font-mono text-[10px] font-bold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 shrink-0">
+                          {t.outcome}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                        &ldquo;{t.quote}&rdquo;
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-zinc-200/70 dark:border-white/10">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        <GraduationCap className="w-3.5 h-3.5 text-primary-500" />
+                        Verified Student
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSheetOpen(true)}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+                      >
+                        <span>Get Now</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 

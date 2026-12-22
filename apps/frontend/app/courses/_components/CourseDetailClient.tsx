@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { DedicatedPortalHeader } from '@/components/layout/DedicatedPortalHeader';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import {
   COURSE_OFFERINGS,
@@ -27,7 +26,7 @@ interface CourseDetailClientProps {
 }
 
 export default function CourseDetailClient({ course }: CourseDetailClientProps) {
-  const { isDark, toggleTheme } = useMarketingAuth({ redirectIfAuthenticated: false });
+  useMarketingAuth({ redirectIfAuthenticated: false });
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const otherCourses = COURSE_OFFERINGS.filter((c) => c.slug !== course.slug);
@@ -37,11 +36,9 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
       <div className="pointer-events-none absolute -top-36 left-1/2 -z-10 h-[380px] w-[700px] -translate-x-1/2 rounded-full bg-primary-600/12 blur-[120px]" />
 
-      <DedicatedPortalHeader activeTab="courses" isDark={isDark} toggleTheme={toggleTheme} />
-
       <main className="flex-1 pb-24">
         {/* Hero */}
-        <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-10">
+        <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-10">
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mb-6">
             <Link href="/courses" className="inline-flex items-center gap-1.5 font-semibold hover:text-primary-600 dark:hover:text-primary-400 transition">
               <ArrowLeft className="w-3.5 h-3.5" />

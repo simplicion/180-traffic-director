@@ -273,51 +273,26 @@ export default function TrafficDirectorLandingPage() {
 
       {/* Managed Services & Masterclasses Cross-Link */}
       <section className="py-10 px-4 sm:px-6 max-w-6xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-8 flex flex-col justify-between gap-6">
-            <div className="space-y-2.5">
-              <span className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400">
-                180 Growth Services
-              </span>
-              <h2 className="text-2xl font-black tracking-tight text-zinc-950 dark:text-white">
-                Done-For-You Meta Ads, CAPI & CRO Funnels
-              </h2>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                Need our senior performance engineers and media buyers to manage campaigns, build compliant pre-sells, or wire server-side CAPI? Explore transparent deliverables and SLAs.
-              </p>
-            </div>
-            <div>
-              <Link
-                href="/services"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition"
-              >
-                <span>Explore Growth Services</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
+        <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <span className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400">
+              Growth Services &amp; Masterclass
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white">
+              Done-For-You Ads Scaling, Server CAPI &amp; Operator Training
+            </h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Hire our performance engineers to manage your Meta &amp; Google campaigns, CRO funnels, and Server-Side CAPI—or train your in-house team with our step-by-step ₹999 masterclass on ad approvals, creatives, and scaling.
+            </p>
           </div>
-
-          <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-8 flex flex-col justify-between gap-6">
-            <div className="space-y-2.5">
-              <span className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400">
-                180 Advertising Masterclass
-              </span>
-              <h2 className="text-2xl font-black tracking-tight text-zinc-950 dark:text-white">
-                Operator-Led Courses on Ads, CAPI & Policy
-              </h2>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                Train your in-house team or sharpen your agency skill set with practical playbooks covering Meta scaling, Server CAPI EMQ debugging, and Hinglish creative hooks.
-              </p>
-            </div>
-            <div>
-              <Link
-                href="/courses"
-                className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:border-primary-500/40 px-5 py-2.5 text-xs sm:text-sm font-semibold text-zinc-900 dark:text-white transition"
-              >
-                <span>Browse Masterclasses</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
+          <div className="shrink-0">
+            <Link
+              href="/services"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-6 py-3 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-primary-600/20 transition whitespace-nowrap"
+            >
+              <span>Explore Services &amp; Courses</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         </div>
       </section>

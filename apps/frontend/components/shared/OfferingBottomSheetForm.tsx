@@ -9,7 +9,6 @@ import {
   Loader2,
   Send,
   ShieldCheck,
-  Sparkles,
   X,
   AlertCircle,
 } from 'lucide-react';
@@ -103,7 +102,6 @@ export function OfferingBottomSheetForm({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [company, setCompany] = useState('');
-  const [websiteUrl, setWebsiteUrl] = useState('');
   const [monthlyBudget, setMonthlyBudget] = useState(SERVICE_BUDGET_OPTIONS[1]);
   const [targetVertical, setTargetVertical] = useState(SERVICE_VERTICAL_OPTIONS[0]);
   const [experienceLevel, setExperienceLevel] = useState(COURSE_EXPERIENCE_OPTIONS[0]);
@@ -150,16 +148,6 @@ export function OfferingBottomSheetForm({
   const activeOffering = useMemo(
     () => offeringsList.find((item) => item.slug === selectedSlug) || offeringsList[0],
     [offeringsList, selectedSlug]
-  );
-
-  const selectOptions = useMemo(
-    () =>
-      offeringsList.map((item) => ({
-        value: item.slug,
-        label: `${item.title} (${item.priceInr} / ${item.priceUsd})`,
-        displayLabel: item.title,
-      })),
-    [offeringsList]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -216,7 +204,6 @@ export function OfferingBottomSheetForm({
           email: trimmedEmail,
           phone: phone.trim(),
           company: company.trim(),
-          websiteUrl: websiteUrl.trim(),
           monthlyBudget: offeringType === 'service' ? monthlyBudget : undefined,
           targetVertical: offeringType === 'service' ? targetVertical : undefined,
           experienceLevel: offeringType === 'course' ? experienceLevel : undefined,
@@ -301,34 +288,19 @@ export function OfferingBottomSheetForm({
               <div className="h-1.5 w-12 rounded-full bg-zinc-300 dark:bg-zinc-700" />
             </div>
 
-            {/* Sticky Header */}
-            <div className="px-5 sm:px-7 py-4 border-b border-zinc-200/80 dark:border-white/10 flex items-start justify-between gap-4 shrink-0 bg-zinc-50/70 dark:bg-[#12141e]/80">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-300">
-                    <Sparkles className="w-3 h-3" />
-                    {offeringType === 'course' ? '180 Advertising Masterclass' : '180 Growth Services'}
-                  </span>
-                  {activeOffering && (
-                    <span className="font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      {activeOffering.priceInr} &middot; {activeOffering.priceUsd}
-                    </span>
-                  )}
-                </div>
-                <h2
-                  id="bottom-sheet-offering-title"
-                  className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-white truncate"
-                >
-                  {submittedResult
-                    ? 'Request Logged Successfully'
-                    : offeringType === 'course'
-                    ? 'Reserve Seat / Request Course Syllabus'
-                    : 'Request Service Proposal & Onboarding'}
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Powered by 180 Vanity Forms &middot; Context payload auto-attached from current page
-                </p>
-              </div>
+            {/* Compact Header — Form Name Only */}
+            <div className="px-5 sm:px-7 py-3.5 border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between gap-4 shrink-0 bg-zinc-50/70 dark:bg-[#12141e]/80">
+              <h2
+                id="bottom-sheet-offering-title"
+                className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-white leading-snug"
+              >
+                {submittedResult
+                  ? 'Request Logged Successfully'
+                  : activeOffering?.title ||
+                    (offeringType === 'course'
+                      ? 'Masterclass Inquiry'
+                      : 'Service Inquiry')}
+              </h2>
               <button
                 type="button"
                 onClick={onClose}
@@ -395,28 +367,7 @@ export function OfferingBottomSheetForm({
                     </div>
                   )}
 
-                  {/* Centralized Dropdown pre-selected for this Service/Course */}
-                  <div className="rounded-2xl border border-primary-500/25 bg-primary-600/[0.04] dark:bg-primary-500/[0.06] p-4 space-y-2">
-                    <CustomSelect
-                      label={offeringType === 'course' ? 'Selected Course Track *' : 'Selected Growth Service *'}
-                      value={selectedSlug}
-                      onChange={(val: string) => setSelectedSlug(val)}
-                      options={selectOptions}
-                      searchable={true}
-                      required
-                      activeHighlight={true}
-                    />
-                    {activeOffering && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-600 dark:text-zinc-400 pt-1">
-                        <span>Category: <strong className="text-zinc-900 dark:text-zinc-200">{activeOffering.category}</strong></span>
-                        <span className="font-mono">
-                          {activeOffering.priceInr} / {activeOffering.priceUsd} &middot; {activeOffering.billingCycle}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Contact Grid */}
+                  {/* Directly render Contact Grid (form type/slug is auto-selected in payload) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
@@ -512,21 +463,6 @@ export function OfferingBottomSheetForm({
                           className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] px-3.5 py-2.5 text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
                         />
                       </div>
-                    </div>
-                  )}
-
-                  {offeringType === 'service' && (
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
-                        Website / Store / Landing URL
-                      </label>
-                      <input
-                        type="url"
-                        value={websiteUrl}
-                        onChange={(e) => setWebsiteUrl(e.target.value)}
-                        placeholder="https://yourstore.com"
-                        className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] px-3.5 py-2.5 text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                      />
                     </div>
                   )}
 

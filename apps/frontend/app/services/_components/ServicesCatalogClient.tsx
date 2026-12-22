@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  BadgeCheck,
   Check,
   Clock,
   FileCode2,
@@ -27,16 +28,13 @@ import {
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { ServiceProofShowcase } from './ServiceProofShowcase';
 
-interface RailServiceMeta {
-  badgeId: string;
-  offeringSlug: 'sales-leads' | 'sales-generation-services';
-  title: string;
-  subtitle: string;
-  priceTag: string;
-  summary: string;
-  highlights: string[];
-  sla: string;
-}
+const BADGE_TARGET_SLUGS: Array<'sales-leads' | 'sales-generation-services'> = [
+  'sales-leads',
+  'sales-generation-services',
+  'sales-generation-services',
+  'sales-leads',
+  'sales-generation-services',
+];
 
 export default function ServicesCatalogClient() {
   const { isDark, toggleTheme } = useMarketingAuth({
@@ -60,72 +58,6 @@ export default function ServicesCatalogClient() {
     setFlippedCards((prev) => ({ ...prev, [slug]: !prev[slug] }));
   };
 
-  const railServiceMeta: RailServiceMeta[] = useMemo(
-    () => [
-      {
-        badgeId: 'svc-sales-leads',
-        offeringSlug: 'sales-leads',
-        title: 'Sales Leads',
-        subtitle: 'Qualified Pipeline · Server CAPI Included',
-        priceTag: '₹24,999 ($299/mo)',
-        summary:
-          'Done-for-you Meta & Google lead-gen campaigns, multi-step 180 Forms qualification, WhatsApp/CRM routing, Hinglish hooks & Server CAPI deduplication.',
-        highlights: [
-          'Managed Lead, Schedule & CompleteRegistration campaigns',
-          'Multi-step 180 Forms budget qualification + CRM webhooks',
-          'All Server-Side Meta CAPI + EMQ 9.0+ matching included',
-        ],
-        sla: 'Audit in 48h · Live lead engine in 4–6 days',
-      },
-      {
-        badgeId: 'svc-sales-generation',
-        offeringSlug: 'sales-generation-services',
-        title: 'Sales Generation Services',
-        subtitle: 'Full-Funnel Revenue · All-Inclusive',
-        priceTag: '₹29,999 ($359/mo)',
-        summary:
-          'Complete D2C & online sales growth engine merging Advantage+/CBO media buying, Razorpay/Shopify S2S Purchase CAPI, CRO storefronts, UGC scripts & compliance.',
-        highlights: [
-          'Full Meta, Instagram & Google Ads scaling architecture',
-          'Razorpay / Stripe / Shopify S2S Purchase CAPI webhooks',
-          'Sub-1.5s CRO landing funnel + Hinglish creative sprints',
-        ],
-        sla: 'Audit in 48h · Revenue stack live in 5–7 days',
-      },
-      {
-        badgeId: 'svc-server-capi',
-        offeringSlug: 'sales-generation-services',
-        title: 'Server CAPI & Payment Webhooks',
-        subtitle: 'Included Inside Both Plans',
-        priceTag: 'Included (EMQ 9.0+)',
-        summary:
-          'Eliminate iOS ITP, ad-blocker & closed UPI tab blind spots with dual Browser Pixel + Meta Server CAPI (`event_id` dedup) and Test Event Code proof.',
-        highlights: [
-          'Cryptographic event_id browser + server deduplication',
-          'Persistent first-party external_id (_td_eid), _fbp & _fbc',
-          'Custom Cloudflare CNAME domain tracking + AES-256 token safety',
-        ],
-        sla: 'Deployed & verified inside Week 1 onboarding',
-      },
-      {
-        badgeId: 'svc-approvals-cro',
-        offeringSlug: 'sales-leads',
-        title: 'Ad Approvals, Creatives & CRO Funnels',
-        subtitle: 'Audit + Scripts + Funnels Included',
-        priceTag: 'Included (48-Hr Audit)',
-        summary:
-          '48-hour Business Manager forensic audit, policy-safe claim rewrites, Hinglish UGC scripts & sub-1.5s mobile landing funnels wired to 180 Forms.',
-        highlights: [
-          '40-point compliance check + privacy-safe CAPI filtering',
-          'Hinglish UGC video briefs, static concepts & clean EXIF assets',
-          'Sub-1.5s mobile landing funnel with embedded 180 Forms',
-        ],
-        sla: 'Audit in 48h · Creatives & funnel in 5–8 days',
-      },
-    ],
-    []
-  );
-
   const lanyardItems: LanyardMember[] = useMemo(
     () => [
       {
@@ -141,6 +73,8 @@ export default function ServicesCatalogClient() {
         ),
         bio: 'Qualified Lead, Schedule & CRM pipelines across Meta & Google Ads with 180 Forms qualification and Server CAPI included.',
         tags: ['Sales Leads', '180 Forms', 'Server CAPI'],
+        ctaLabel: 'Get Now',
+        onCtaClick: () => openRequestSheet('sales-leads'),
         links: [{ label: 'Scope & Details', href: '/services/sales-leads' }],
       },
       {
@@ -156,6 +90,8 @@ export default function ServicesCatalogClient() {
         ),
         bio: 'All-in-one D2C revenue engine uniting Ads Manager scaling, Razorpay/Shopify Purchase CAPI, CRO funnels & compliance.',
         tags: ['D2C Scale', 'S2S Webhooks', 'CRO Funnel'],
+        ctaLabel: 'Get Now',
+        onCtaClick: () => openRequestSheet('sales-generation-services'),
         links: [
           {
             label: 'Scope & Details',
@@ -176,6 +112,8 @@ export default function ServicesCatalogClient() {
         ),
         bio: 'Dual Browser + Server CAPI with event_id deduplication, _td_eid persistence, CNAME subdomain & Test Event Code proof.',
         tags: ['event_id Dedup', 'S2S Purchase', 'EMQ 9.0+'],
+        ctaLabel: 'Get Now',
+        onCtaClick: () => openRequestSheet('sales-generation-services'),
         links: [
           {
             label: 'See Full Stack',
@@ -185,21 +123,45 @@ export default function ServicesCatalogClient() {
       },
       {
         id: 'svc-approvals-cro',
-        name: 'Approvals & CRO',
-        role: 'Included · 48-Hr SLA',
-        team: 'AUDIT · CREATIVES · FUNNELS',
+        name: 'Creatives & CRO',
+        role: 'Included · Mobile Speed',
+        team: 'UGC · STATICS · 180 FORMS',
         tone: 4,
         drop: 12,
         image: '',
         badgeIcon: (
-          <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
-            <ShieldCheck className="w-8 h-8" />
-            <FileCode2 className="w-6 h-6" />
+          <FileCode2 className="w-9 h-9 text-amber-600 dark:text-amber-400" />
+        ),
+        bio: 'Hinglish UGC scripts, static ad packs & sub-1.5s mobile landing funnels wired directly to 180 Forms.',
+        tags: ['UGC Scripts', 'Statics', '180 Forms'],
+        ctaLabel: 'Get Now',
+        onCtaClick: () => openRequestSheet('sales-leads'),
+        links: [{ label: 'Explore Scope', href: '/services/sales-leads' }],
+      },
+      {
+        id: 'svc-rejected-ads-approval',
+        name: 'Rejected Ads Fix',
+        role: 'Nutra · Health · Finance',
+        team: 'ALL SENSITIVE INDUSTRIES',
+        tone: 5,
+        drop: 6,
+        image: '',
+        badgeIcon: (
+          <div className="flex items-center gap-1 text-pink-600 dark:text-pink-400">
+            <BadgeCheck className="w-8 h-8" />
+            <ShieldCheck className="w-6 h-6" />
           </div>
         ),
-        bio: '48-hour BM audit, policy-safe claim rewrites, Hinglish creative scripts & sub-1.5s mobile landing funnels wired to 180 Forms.',
-        tags: ['48h Audit', 'UGC & Statics', '180 Forms'],
-        links: [{ label: 'Explore Scope', href: '/services/sales-leads' }],
+        bio: 'Compliant ad approvals, claim rewrites & appeals across Nutra, Health, Wellness, Skill Gaming & Stock Market Education.',
+        tags: ['Nutra & Health', 'Skill Gaming', 'Stock Market'],
+        ctaLabel: 'Get Now',
+        onCtaClick: () => openRequestSheet('sales-generation-services'),
+        links: [
+          {
+            label: 'Policy Compliance Scope',
+            href: '/services/sales-generation-services',
+          },
+        ],
       },
     ],
     []
@@ -220,7 +182,8 @@ export default function ServicesCatalogClient() {
   };
 
   const inspectedIdx = activeBadge ?? flippedBadge ?? lastInspectedIdx;
-  const inspectedMeta = railServiceMeta[inspectedIdx] ?? railServiceMeta[0];
+  const inspectedSlug = BADGE_TARGET_SLUGS[inspectedIdx] ?? 'sales-leads';
+  const hasActiveRailSelection = activeBadge !== null || flippedBadge !== null;
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased flex flex-col">
@@ -255,289 +218,193 @@ export default function ServicesCatalogClient() {
             }}
             className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white/75 dark:bg-[#101117]/80 backdrop-blur-xl shadow-sm"
             action={
-              <div className="w-full max-w-4xl mt-2 rounded-2xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#0d0f16] p-5 sm:p-6 text-left shadow-lg transition-all">
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                  <div className="space-y-2.5 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 text-[11px] font-bold text-primary-700 dark:text-primary-300">
-                        {inspectedMeta.subtitle}
-                      </span>
-                      <span className="font-mono text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                        {inspectedMeta.priceTag}
-                      </span>
-                    </div>
-
-                    <h3 className="text-xl sm:text-2xl font-black text-zinc-950 dark:text-white tracking-tight">
-                      {inspectedMeta.title}
-                    </h3>
-
-                    <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                      {inspectedMeta.summary}
-                    </p>
-
-                    <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                      {inspectedMeta.highlights.map((pt) => (
-                        <li
-                          key={pt}
-                          className="flex items-start gap-1.5 text-xs text-zinc-700 dark:text-zinc-300 rounded-xl border border-zinc-200/70 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] px-3 py-2"
+              <div className="w-full max-w-6xl mt-3 text-left">
+                <div className="flex flex-row gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 lg:grid lg:grid-cols-2 lg:gap-6 lg:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden items-stretch">
+                  {SERVICE_OFFERINGS.map((service, idx) => {
+                    const isFlipped = Boolean(flippedCards[service.slug]);
+                    const isHighlighted =
+                      hasActiveRailSelection && inspectedSlug === service.slug;
+                    return (
+                      <div
+                        key={service.slug}
+                        className="group relative w-[86%] sm:w-[82%] shrink-0 snap-start lg:w-auto min-h-[415px] sm:min-h-[425px] [perspective:1400px]"
+                      >
+                        <div
+                          onClick={() => toggleServiceCardFlip(service.slug)}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={isFlipped}
+                          aria-label={`${service.title} card — click to flip between overview and workflow`}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              toggleServiceCardFlip(service.slug);
+                            }
+                          }}
+                          className="relative w-full h-full cursor-pointer [transform-style:preserve-3d] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1"
+                          style={{
+                            transform: isFlipped
+                              ? 'rotateY(180deg)'
+                              : 'rotateY(0deg)',
+                          }}
                         >
-                          <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                          <span>{pt}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                          {/* FRONT FACE — Concise Overview, Price & 3 Core Highlights */}
+                          <article
+                            className={`absolute inset-0 flex flex-col rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#0d0f16] [backface-visibility:hidden] transition-all ${
+                              isHighlighted
+                                ? 'border-2 border-primary-600 ring-4 ring-primary-600/15 shadow-xl'
+                                : idx === 1
+                                  ? 'border-2 border-primary-600/80 dark:border-primary-500/70 shadow-lg shadow-primary-600/[0.08]'
+                                  : 'border border-zinc-200/90 dark:border-white/10 shadow-md hover:border-primary-500/40'
+                            }`}
+                            style={{ transform: 'translateZ(1px)' }}
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-3">
+                              <span className="inline-flex items-center rounded-md bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 text-[11px] font-bold text-primary-700 dark:text-primary-300 truncate">
+                                {service.badge}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 dark:bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600 dark:text-zinc-300 shrink-0">
+                                <RotateCw className="w-3 h-3" />
+                                Flip
+                              </span>
+                            </div>
 
-                  <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0 md:w-52 pt-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openRequestSheet(inspectedMeta.offeringSlug)
-                      }
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-lg shadow-primary-600/25 transition cursor-pointer"
-                    >
-                      <span>Get Service Now</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                    <Link
-                      href={`/services/${inspectedMeta.offeringSlug}`}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:border-primary-500/40 px-4 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 transition"
-                    >
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Full Scope &amp; SLA</span>
-                    </Link>
-                    <span className="inline-flex items-center justify-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <Clock className="w-3 h-3 text-primary-500" />
-                      {inspectedMeta.sla}
-                    </span>
-                  </div>
+                            <div className="space-y-1.5 mb-3.5">
+                              <h3 className="text-xl sm:text-2xl font-black tracking-tight text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
+                                {service.title}
+                              </h3>
+                              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-snug line-clamp-2">
+                                {service.summary}
+                              </p>
+                            </div>
+
+                            {/* Compact Retainer Fee Pill */}
+                            <div className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141620] px-4 py-2.5 mb-3.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                              <div className="flex items-baseline gap-2">
+                                <span className="text-2xl font-black text-zinc-950 dark:text-white">
+                                  {service.priceInr}
+                                </span>
+                                <span className="font-mono text-xs font-bold text-primary-600 dark:text-primary-400">
+                                  ({service.priceUsd}/mo)
+                                </span>
+                              </div>
+                              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                All Server CAPI Included
+                              </span>
+                            </div>
+
+                            {/* Short Top Highlights */}
+                            <ul className="space-y-2 mb-4 flex-1">
+                              {service.deliverables.slice(0, 3).map((item) => (
+                                <li
+                                  key={item}
+                                  className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300 leading-snug"
+                                >
+                                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                  <span className="line-clamp-2">{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+
+                            {/* Side-by-Side Actions: View Details & Get Now */}
+                            <div
+                              className="grid grid-cols-2 gap-2.5 mt-auto pt-3 border-t border-zinc-200/80 dark:border-white/10"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Link
+                                href={`/services/${service.slug}`}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:bg-zinc-100 dark:hover:bg-white/10 px-3 py-2.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 whitespace-nowrap transition"
+                              >
+                                <Layers className="w-3.5 h-3.5 shrink-0" />
+                                <span>View Details</span>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => openRequestSheet(service.slug)}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 px-3 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md whitespace-nowrap transition cursor-pointer"
+                              >
+                                <span>Get Now</span>
+                                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                              </button>
+                            </div>
+                          </article>
+
+                          {/* BACK FACE — Compact 4-Step Workflow & SLA */}
+                          <article
+                            className={`absolute inset-0 flex flex-col rounded-2xl sm:rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#0d0f16] [backface-visibility:hidden] ${
+                              isHighlighted
+                                ? 'border-2 border-primary-600 ring-4 ring-primary-600/15 shadow-xl'
+                                : idx === 1
+                                  ? 'border-2 border-primary-600/80 dark:border-primary-500/70 shadow-lg shadow-primary-600/[0.08]'
+                                  : 'border border-zinc-200/90 dark:border-white/10 shadow-md'
+                            }`}
+                            style={{
+                              transform: 'rotateY(180deg) translateZ(1px)',
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-3">
+                              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400 truncate">
+                                {service.title} &middot; Workflow
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 dark:bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 dark:text-zinc-300 shrink-0">
+                                <RotateCw className="w-3 h-3" />
+                                Flip Front
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 mb-3 flex-1">
+                              {service.workflow.map((stage) => (
+                                <div
+                                  key={stage.step}
+                                  className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] p-2.5 space-y-0.5"
+                                >
+                                  <span className="font-mono text-[10px] font-bold text-primary-600 dark:text-primary-400">
+                                    STEP {stage.step}
+                                  </span>
+                                  <h4 className="text-xs font-bold text-zinc-950 dark:text-white line-clamp-1">
+                                    {stage.title}
+                                  </h4>
+                                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-snug line-clamp-2">
+                                    {stage.detail}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 mb-3">
+                              <Clock className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                              <span className="truncate">{service.deliverySla}</span>
+                            </div>
+
+                            <div
+                              className="grid grid-cols-2 gap-2.5 mt-auto pt-3 border-t border-zinc-200/80 dark:border-white/10"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Link
+                                href={`/services/${service.slug}`}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:bg-zinc-100 dark:hover:bg-white/10 px-3 py-2.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 whitespace-nowrap transition"
+                              >
+                                <Layers className="w-3.5 h-3.5 shrink-0" />
+                                <span>View Details</span>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => openRequestSheet(service.slug)}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 px-3 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md whitespace-nowrap transition cursor-pointer"
+                              >
+                                <span>Get Now</span>
+                                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                              </button>
+                            </div>
+                          </article>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             }
           />
-        </section>
-
-        {/* Big Interactive 3D Flip Service Cards Row */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-12">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
-                Complete Service Retainers
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white mt-0.5">
-                Sales Leads &amp; Sales Generation Services
-              </h2>
-            </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Click any card to flip between Deliverables &amp; Execution Workflow
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
-            {SERVICE_OFFERINGS.map((service, idx) => {
-              const isFlipped = Boolean(flippedCards[service.slug]);
-              return (
-                <div
-                  key={service.slug}
-                  className="group relative min-h-[700px] sm:min-h-[670px] [perspective:1400px]"
-                >
-                  <div
-                    onClick={() => toggleServiceCardFlip(service.slug)}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isFlipped}
-                    aria-label={`${service.title} card — click to flip between deliverables and execution workflow`}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        toggleServiceCardFlip(service.slug);
-                      }
-                    }}
-                    className="relative w-full h-full cursor-pointer [transform-style:preserve-3d] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1"
-                    style={{
-                      transform: isFlipped
-                        ? 'rotateY(180deg)'
-                        : 'rotateY(0deg)',
-                    }}
-                  >
-                    {/* FRONT FACE — Service Overview, Pricing & Deliverables */}
-                    <article
-                      className={`absolute inset-0 flex flex-col rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#101117] [backface-visibility:hidden] transition-shadow ${
-                        idx === 1
-                          ? 'border-2 border-primary-600/80 dark:border-primary-500/70 shadow-xl shadow-primary-600/[0.08]'
-                          : 'border border-zinc-200/80 dark:border-white/10 shadow-md hover:border-primary-500/40'
-                      }`}
-                      style={{ transform: 'translateZ(1px)' }}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                        <span className="inline-flex items-center rounded-md bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-1 text-[11px] font-bold text-primary-700 dark:text-primary-300">
-                          {service.category}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="rounded-full border border-zinc-200 dark:border-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                            {service.badge}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 dark:bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600 dark:text-zinc-300">
-                            <RotateCw className="w-3 h-3" />
-                            Flip
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2 mb-5">
-                        <h3 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
-                          {service.title}
-                        </h3>
-                        <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-3">
-                          {service.summary}
-                        </p>
-                      </div>
-
-                      {/* Retainer Fee Block */}
-                      <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141620] px-5 py-4 mb-5">
-                        <div className="flex items-baseline gap-2.5">
-                          <span className="text-3xl font-black text-zinc-950 dark:text-white">
-                            {service.priceInr}
-                          </span>
-                          <span className="font-mono text-sm font-bold text-primary-600 dark:text-primary-400">
-                            ({service.priceUsd})
-                          </span>
-                        </div>
-                        <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-1">
-                          {service.billingCycle}
-                        </p>
-                      </div>
-
-                      {/* Included Deliverables */}
-                      <div className="space-y-2 mb-5 flex-1">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Included Deliverables &amp; Server Stack
-                        </p>
-                        <ul className="space-y-2">
-                          {service.deliverables.slice(0, 5).map((item) => (
-                            <li
-                              key={item}
-                              className="flex items-start gap-2 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300"
-                            >
-                              <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 pb-4 mb-4 border-b border-zinc-200/80 dark:border-white/10">
-                        <Clock className="w-4 h-4 text-primary-500 shrink-0" />
-                        <span>{service.deliverySla}</span>
-                      </div>
-
-                      {/* Card Actions */}
-                      <div
-                        className="grid grid-cols-2 gap-3"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Link
-                          href={`/services/${service.slug}`}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:bg-zinc-100 dark:hover:bg-white/10 px-4 py-3 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 transition"
-                        >
-                          <Layers className="w-4 h-4" />
-                          <span>View Full Scope</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => openRequestSheet(service.slug)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-md transition cursor-pointer"
-                        >
-                          <span>Get Service Now</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </article>
-
-                    {/* BACK FACE — 4-Step Execution Workflow, Ideal Fit & Terms */}
-                    <article
-                      className={`absolute inset-0 flex flex-col rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#101117] [backface-visibility:hidden] ${
-                        idx === 1
-                          ? 'border-2 border-primary-600/80 dark:border-primary-500/70 shadow-xl shadow-primary-600/[0.08]'
-                          : 'border border-zinc-200/80 dark:border-white/10 shadow-md'
-                      }`}
-                      style={{ transform: 'rotateY(180deg) translateZ(1px)' }}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-4">
-                        <span className="font-mono text-xs font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
-                          {service.title} &middot; Execution Blueprint
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 dark:bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
-                          <RotateCw className="w-3 h-3" />
-                          Flip Front
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-                        {service.workflow.map((stage) => (
-                          <div
-                            key={stage.step}
-                            className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] p-3.5 space-y-1"
-                          >
-                            <span className="font-mono text-[10px] font-bold text-primary-600 dark:text-primary-400">
-                              STEP {stage.step}
-                            </span>
-                            <h4 className="text-xs sm:text-sm font-bold text-zinc-950 dark:text-white">
-                              {stage.title}
-                            </h4>
-                            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                              {stage.detail}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="space-y-2 mb-5 flex-1">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Included Team &amp; Guarantees
-                        </p>
-                        <ul className="space-y-1.5">
-                          {service.whatsIncluded.map((inc) => (
-                            <li
-                              key={inc}
-                              className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300"
-                            >
-                              <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                              <span>{inc}</span>
-                            </li>
-                          ))}
-                        </ul>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pt-2">
-                          {service.onboardingFeeNote}
-                        </p>
-                      </div>
-
-                      <div
-                        className="grid grid-cols-2 gap-3 pt-4 border-t border-zinc-200/80 dark:border-white/10"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Link
-                          href={`/services/${service.slug}`}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:bg-zinc-100 dark:hover:bg-white/10 px-4 py-3 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 transition"
-                        >
-                          <Layers className="w-4 h-4" />
-                          <span>Full Details</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => openRequestSheet(service.slug)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-md transition cursor-pointer"
-                        >
-                          <span>Get Service Now</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </article>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </section>
 
         {/* Work Proofs, Verified Ads Manager Screenshots & Client Reviews */}
@@ -558,10 +425,10 @@ export default function ServicesCatalogClient() {
               </div>
               <button
                 type="button"
-                onClick={() => openRequestSheet(inspectedMeta.offeringSlug)}
+                onClick={() => openRequestSheet(inspectedSlug)}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/25 transition cursor-pointer shrink-0"
               >
-                <span>Get the Service Now</span>
+                <span>Get Now</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

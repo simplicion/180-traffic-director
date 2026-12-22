@@ -25,6 +25,9 @@ export interface LanyardMember {
   tags?: string[];
   /** Contact or action links on the back. */
   links?: LanyardLink[];
+  /** Optional interactive CTA button rendered on the badge (e.g. "Get Now"). */
+  ctaLabel?: string;
+  onCtaClick?: () => void;
   /** Team colour: chart token 1–5 for the ribbon and the badge band. */
   tone?: 1 | 2 | 3 | 4 | 5;
   /** Extra lanyard length in pixels at a 124 px badge; it scales with the badge. */
@@ -513,19 +516,23 @@ const BadgeFaces = React.memo(function BadgeFaces({
             {item.team}
           </span>
         )}
-        <span className="mt-auto block w-full border-t border-dashed border-border pt-[0.5em]">
-          <svg
-            aria-hidden="true"
-            viewBox={`0 0 ${bars.width} 20`}
-            preserveAspectRatio="none"
-            className="block h-[1.6em] w-full text-foreground opacity-80"
-          >
-            <path d={bars.d} fill="currentColor" />
-          </svg>
-          <span className="mt-[0.25em] block text-center font-mono text-[0.52em] tracking-[0.32em] text-muted-foreground">
-            {digits}
+        {item.ctaLabel ? (
+          <span aria-hidden="true" className="mt-auto block w-full pt-[0.5em] h-[2.7em]" />
+        ) : (
+          <span className="mt-auto block w-full border-t border-dashed border-border pt-[0.5em]">
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${bars.width} 20`}
+              preserveAspectRatio="none"
+              className="block h-[1.6em] w-full text-foreground opacity-80"
+            >
+              <path d={bars.d} fill="currentColor" />
+            </svg>
+            <span className="mt-[0.25em] block text-center font-mono text-[0.52em] tracking-[0.32em] text-muted-foreground">
+              {digits}
+            </span>
           </span>
-        </span>
+        )}
         <Finish />
       </span>
 
@@ -1900,7 +1907,36 @@ export function TeamLanyardRail({
                     />
                   </span>
 
-                  {isFlipped && links.length > 0 && (
+                  {!isFlipped && item.ctaLabel && item.onCtaClick && (
+                    <div
+                      className="pointer-events-none absolute left-0 flex items-end justify-center px-[0.8em] pb-[0.75em]"
+                      style={{
+                        top: cardOffset,
+                        width: W,
+                        height: g.H,
+                        fontSize: base,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onPointerDown={(event) => {
+                          event.stopPropagation();
+                          stop();
+                        }}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          stop();
+                          item.onCtaClick?.();
+                        }}
+                        className="pointer-events-auto inline-flex w-full items-center justify-center gap-[0.3em] rounded-[0.55em] bg-primary-600 hover:bg-primary-700 px-[0.7em] py-[0.42em] text-[0.74em] font-bold text-white shadow-sm transition cursor-pointer"
+                      >
+                        <span>{item.ctaLabel}</span>
+                        <ArrowUpRight className="size-[1em] shrink-0" />
+                      </button>
+                    </div>
+                  )}
+
+                  {isFlipped && (links.length > 0 || (item.ctaLabel && item.onCtaClick)) && (
                     <div
                       ref={(node) => {
                         linkLayers.current[i] = node;
@@ -1916,7 +1952,25 @@ export function TeamLanyardRail({
                         visibility: "hidden",
                       }}
                     >
-                      <div className="absolute bottom-[0.75em] left-[0.6em] flex flex-col items-start gap-[0.1em]">
+                      <div className="absolute bottom-[0.75em] left-[0.6em] flex flex-col items-start gap-[0.15em]">
+                        {item.ctaLabel && item.onCtaClick && (
+                          <button
+                            type="button"
+                            onPointerDown={(event) => {
+                              event.stopPropagation();
+                              stop();
+                            }}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              stop();
+                              item.onCtaClick?.();
+                            }}
+                            className="pointer-events-auto inline-flex items-center gap-[0.3em] rounded-[0.45em] bg-primary-600 hover:bg-primary-700 px-[0.55em] py-[0.24em] text-[0.66em] font-bold text-white shadow-xs transition cursor-pointer"
+                          >
+                            <span>{item.ctaLabel}</span>
+                            <ArrowUpRight className="size-[1em] shrink-0" />
+                          </button>
+                        )}
                         {links.map((link) => (
                           <a
                             key={link.label}
@@ -1981,7 +2035,7 @@ export function TeamLanyardRail({
         </div>
       )}
 
-      <div className="relative z-10 flex flex-col items-center gap-3 px-6 pb-7 pt-3 text-center">
+      <div className="relative z-10 flex flex-col items-center gap-3 px-3.5 sm:px-6 pb-7 pt-3 text-center">
         <div id={`${uid}-caption`} aria-live="polite" className="min-h-[2.6rem]">
           <p className="text-sm font-semibold">{line1}</p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">{line2}</p>
