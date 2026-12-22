@@ -21,6 +21,7 @@ import {
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
+import { MetaAdsWatermark } from '@/components/shared/MetaAdsWatermark';
 import { COURSE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 interface CourseDetailClientProps {
@@ -32,31 +33,97 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const otherCourses = COURSE_OFFERINGS.filter((c) => c.slug !== course.slug);
+  const heroCourseBanner = COURSE_PROMO_BANNERS[0];
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased flex flex-col">
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
       <div className="pointer-events-none absolute -top-36 left-1/2 -z-10 h-[380px] w-[700px] -translate-x-1/2 rounded-full bg-primary-600/12 blur-[120px]" />
 
-      <main className="flex-1 pb-24">
-        {/* Hero */}
-        <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-10">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mb-6">
-            <Link href="/courses" className="inline-flex items-center gap-1.5 font-semibold hover:text-primary-600 dark:hover:text-primary-400 transition">
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>All Masterclasses</span>
-            </Link>
-            <span>/</span>
-            <span>{course.category}</span>
-          </div>
+      {/* Top Back + Crisp Meta Ads Header */}
+      <div className="relative z-30 w-full px-3 sm:px-6 pt-3.5 sm:pt-4 pb-2 flex items-center justify-between sm:justify-start gap-3 sm:gap-6">
+        <Link
+          href="/courses"
+          aria-label="Back to All Courses"
+          className="inline-flex items-center gap-2 rounded-full border border-zinc-200/90 dark:border-white/15 bg-white/95 dark:bg-[#101117]/95 backdrop-blur-xl hover:border-primary-500/60 hover:text-primary-600 dark:hover:text-primary-400 px-4 py-2 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 shadow-lg shadow-zinc-950/5 dark:shadow-black/30 transition shrink-0"
+        >
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span>Back</span>
+        </Link>
+        <MetaAdsWatermark />
+      </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 space-y-5">
+      <main className="flex-1 pb-28">
+        {/* SECTION 1 (FIRST): Relevant Course Visual Showcase First, Then Text Content */}
+        <section className="w-full px-3 sm:px-6 pt-2 pb-6">
+          <div className="rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-3.5 sm:p-5 shadow-xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-3 py-1 text-[11px] sm:text-xs font-bold text-primary-700 dark:text-primary-300">
+                <GraduationCap className="w-3.5 h-3.5" />
+                {course.badge}
+              </span>
+              <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                {course.duration} &middot; {course.language}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+              <div
+                onClick={() => setSheetOpen(true)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSheetOpen(true);
+                  }
+                }}
+                className="lg:col-span-8 group relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-950 cursor-pointer"
+              >
+                <img
+                  src={heroCourseBanner.src}
+                  alt={heroCourseBanner.title}
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent flex items-end justify-between px-4 pb-3">
+                  <p className="text-xs sm:text-sm font-bold text-white truncate">
+                    {course.title} &middot; {course.priceInr} ({course.priceUsd})
+                  </p>
+                  <span className="shrink-0 rounded-full bg-primary-600 px-3 py-1 text-[11px] font-bold text-white shadow">
+                    Enroll Now
+                  </span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3">
+                {COURSE_PROMO_BANNERS.slice(1, 3).map((banner) => (
+                  <div
+                    key={banner.id}
+                    onClick={() => setSheetOpen(true)}
+                    className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-950 cursor-pointer"
+                  >
+                    <img
+                      src={banner.src}
+                      alt={banner.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-black/75 px-3 py-1.5">
+                      <p className="text-[10px] sm:text-xs font-bold text-white truncate">
+                        {banner.title}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 2 (SECOND): Course Text Content & Enrollment Box */}
+        <section className="w-full px-3 sm:px-6 pt-2 pb-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 space-y-5 rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-5 sm:p-7 shadow-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-3 py-1 text-xs font-bold text-primary-700 dark:text-primary-300">
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  {course.badge}
-                </span>
                 <span className="rounded-full border border-zinc-200 dark:border-white/10 px-3 py-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
                   {course.skillLevel}
                 </span>
@@ -88,7 +155,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
               </div>
             </div>
 
-            <aside className="lg:col-span-5 rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-7 shadow-xl space-y-5">
+            <aside className="lg:col-span-5 rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-5 sm:p-7 shadow-xl space-y-5">
               <div className="space-y-1">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Enrollment Fee
@@ -132,7 +199,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
         </section>
 
         {/* Full Syllabus */}
-        <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section className="w-full px-3 sm:px-6 py-4 space-y-6">
           <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-2.5">

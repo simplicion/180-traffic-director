@@ -19,7 +19,6 @@ import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { COURSE_OFFERINGS } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
-import { MetaAdsWatermark } from '@/components/shared/MetaAdsWatermark';
 import { COURSE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 const STUDENT_TESTIMONIALS_ROW_1 = [
@@ -136,8 +135,7 @@ export default function CoursesCatalogClient() {
 
       <main className="flex-1 pb-28">
         {/* Curriculum Hub Header — Image at Top on Mobile, Side-by-Side on Desktop */}
-        <section className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 pb-10 overflow-hidden">
-          <MetaAdsWatermark className="top-2 sm:top-4" />
+        <section className="relative w-full px-3 sm:px-6 pt-3 pb-8 overflow-hidden">
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             {/* Hero Course Visual Preview Card (Top on Mobile, Right on Desktop) */}
             <div className="lg:col-span-5 order-first lg:order-last">
@@ -219,7 +217,7 @@ export default function CoursesCatalogClient() {
         </section>
 
         {/* Interactive 2-Column Syllabus Explorer + Sticky Enrollment Card */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-14">
+        <section className="w-full px-3 sm:px-6 pb-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Interactive 10-Module Accordion */}
             <div className="lg:col-span-8 space-y-4">
@@ -398,7 +396,7 @@ export default function CoursesCatalogClient() {
         </section>
 
         {/* Course Visual Tracks (3 Clean Promo Cards Only) */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10">
+        <section className="w-full px-0 pb-8">
           <CreativeShowcaseGallery
             eyebrow="Included Inside The ₹999 English Masterclass"
             heading="Core Track, Operator Blueprint & Mastery Pass"
@@ -412,8 +410,8 @@ export default function CoursesCatalogClient() {
         </section>
 
         {/* Student Testimonials */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10">
-          <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-10 shadow-sm space-y-8">
+        <section className="w-full px-0 pb-8">
+          <div className="w-full border-y border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-3 sm:px-6 py-6 sm:py-10 shadow-sm space-y-8">
             <div className="text-center space-y-1.5 max-w-2xl mx-auto">
               <p className="font-mono text-xs sm:text-sm italic text-primary-600 dark:text-primary-400">
                 Student Testimonials
@@ -541,8 +539,8 @@ export default function CoursesCatalogClient() {
         </section>
 
         {/* Course FAQs */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-4">
+        <section className="w-full px-0">
+          <div className="w-full border-y border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-3 sm:px-6 py-6 sm:py-8 space-y-4">
             <h2 className="text-xl font-extrabold text-zinc-950 dark:text-white">
               Common Questions About the ₹999 English Masterclass
             </h2>

@@ -1547,7 +1547,7 @@ export function TeamLanyardRail({
             </p>
           )}
           {heading && (
-            <h2 className="text-balance text-2xl font-black tracking-tight md:text-4xl">
+            <h2 className="text-balance text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-[1.1]">
               {heading}
             </h2>
           )}
@@ -2067,7 +2067,7 @@ export function TeamLanyardRail({
         </div>
       )}
 
-      <div className="relative z-10 flex flex-col items-center gap-3 px-3.5 sm:px-6 pb-7 pt-3 text-center">
+      <div className="relative z-10 flex flex-col items-center gap-3 px-2.5 sm:px-6 pb-6 pt-3 text-center w-full">
         <div id={`${uid}-caption`} aria-live="polite" className="min-h-[2.6rem]">
           <p className="text-sm font-semibold">{line1}</p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">{line2}</p>

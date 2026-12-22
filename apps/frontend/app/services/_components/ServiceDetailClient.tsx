@@ -21,6 +21,7 @@ import {
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
+import { MetaAdsWatermark } from '@/components/shared/MetaAdsWatermark';
 import { SERVICE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 interface ServiceDetailClientProps {
@@ -32,32 +33,135 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const otherServices = SERVICE_OFFERINGS.filter((item) => item.slug !== service.slug).slice(0, 3);
+  const relevantBanners = SERVICE_PROMO_BANNERS.filter((b) =>
+    service.slug === 'sales-leads'
+      ? ['promo-s1-b2', 'promo-s2-b1', 'promo-s2-b2'].includes(b.id)
+      : ['promo-s1-b1', 'promo-s1-b3', 'promo-s2-b3'].includes(b.id)
+  );
+  const heroVisual =
+    service.slug === 'sales-leads'
+      ? {
+          mainSrc: '/creatives/promo/service1_banner2.png',
+          mainAlt: 'Lead Generation — Confident Campaign Approval & Lead Funnel Suite',
+          tag: 'Lead Funnel · Server CAPI · Account Protection',
+          proofSrc: '/proofs/eu-leads-2eur.jpg',
+          proofLabel: '€2.08 Cost Per Qualified Lead Proof',
+        }
+      : {
+          mainSrc: '/creatives/promo/service1_banner1.png',
+          mainAlt: 'Sales Generation — Traffic Shield & Ad Protection Suite',
+          tag: 'D2C Sales · Purchase CAPI · Edge Protection',
+          proofSrc: '/proofs/roas-15x-revenue.jpg',
+          proofLabel: '$345,156 Tracked Meta Revenue (15.51x ROAS)',
+        };
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 font-sans antialiased flex flex-col">
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
       <div className="pointer-events-none absolute -top-36 left-1/2 -z-10 h-[380px] w-[700px] -translate-x-1/2 rounded-full bg-primary-600/12 blur-[120px]" />
 
-      <main className="flex-1 pb-24">
-        {/* Top Breadcrumb + Hero */}
-        <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-10">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mb-6">
-            <Link href="/services" className="inline-flex items-center gap-1.5 font-semibold hover:text-primary-600 dark:hover:text-primary-400 transition">
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>All Growth Services</span>
-            </Link>
-            <span>/</span>
-            <span>{service.category}</span>
-          </div>
+      {/* Top Back + Crisp Meta Ads Header */}
+      <div className="relative z-30 w-full px-3 sm:px-6 pt-3.5 sm:pt-4 pb-2 flex items-center justify-between sm:justify-start gap-3 sm:gap-6">
+        <Link
+          href="/services"
+          aria-label="Back to All Growth Services"
+          className="inline-flex items-center gap-2 rounded-full border border-zinc-200/90 dark:border-white/15 bg-white/95 dark:bg-[#101117]/95 backdrop-blur-xl hover:border-primary-500/60 hover:text-primary-600 dark:hover:text-primary-400 px-4 py-2 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 shadow-lg shadow-zinc-950/5 dark:shadow-black/30 transition shrink-0"
+        >
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span>Back</span>
+        </Link>
+        <MetaAdsWatermark />
+      </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Intro */}
-            <div className="lg:col-span-7 space-y-5">
+      <main className="flex-1 pb-28">
+        {/* SECTION 1 (FIRST): Relevant Visual Showcase First, Then Text Content */}
+        <section className="w-full px-3 sm:px-6 pt-2 pb-6">
+          <div className="rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-3.5 sm:p-5 shadow-xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-3 py-1 text-[11px] sm:text-xs font-bold text-primary-700 dark:text-primary-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                {service.badge}
+              </span>
+              <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                {heroVisual.tag}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+              {/* Primary Relevant Banner */}
+              <div
+                onClick={() => setSheetOpen(true)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSheetOpen(true);
+                  }
+                }}
+                className="lg:col-span-8 group relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-950 cursor-pointer"
+              >
+                <img
+                  src={heroVisual.mainSrc}
+                  alt={heroVisual.mainAlt}
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent flex items-end justify-between px-4 pb-3">
+                  <p className="text-xs sm:text-sm font-bold text-white truncate">
+                    {service.title} &middot; {service.priceInr} ({service.priceUsd})
+                  </p>
+                  <span className="shrink-0 rounded-full bg-primary-600 px-3 py-1 text-[11px] font-bold text-white shadow">
+                    Get Now
+                  </span>
+                </div>
+              </div>
+
+              {/* Supporting Relevant Proof + Highlights */}
+              <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3">
+                <div
+                  onClick={() => setSheetOpen(true)}
+                  className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-100 dark:bg-[#141722] cursor-pointer"
+                >
+                  <img
+                    src={heroVisual.proofSrc}
+                    alt={heroVisual.proofLabel}
+                    className="w-full h-full object-cover object-top"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-black/75 px-3 py-1.5">
+                    <p className="text-[10px] sm:text-xs font-bold text-white truncate">
+                      {heroVisual.proofLabel}
+                    </p>
+                  </div>
+                </div>
+
+                {relevantBanners[1] && (
+                  <div
+                    onClick={() => setSheetOpen(true)}
+                    className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-950 cursor-pointer"
+                  >
+                    <img
+                      src={relevantBanners[1].src}
+                      alt={relevantBanners[1].title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-black/75 px-3 py-1.5">
+                      <p className="text-[10px] sm:text-xs font-bold text-white truncate">
+                        {relevantBanners[1].title}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 2 (SECOND): Service Text Content & Package Pricing */}
+        <section className="w-full px-3 sm:px-6 pt-2 pb-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Text Content */}
+            <div className="lg:col-span-7 space-y-5 rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-5 sm:p-7 shadow-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-3 py-1 text-xs font-bold text-primary-700 dark:text-primary-300">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {service.badge}
-                </span>
                 <span className="rounded-full border border-zinc-200 dark:border-white/10 px-3 py-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
                   {service.category}
                 </span>
@@ -86,7 +190,7 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
             </div>
 
             {/* Right Pricing + CTA Box */}
-            <aside className="lg:col-span-5 rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-7 shadow-xl space-y-5">
+            <aside className="lg:col-span-5 rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-5 sm:p-7 shadow-xl space-y-5">
               <div className="space-y-1">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Service Package Pricing
@@ -139,7 +243,7 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
         </section>
 
         {/* Deliverables & Ideal Fit */}
-        <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section className="w-full px-3 sm:px-6 py-4 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-5">
               <h2 className="text-xl font-extrabold text-zinc-950 dark:text-white">

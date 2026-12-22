@@ -368,9 +368,9 @@ export function ServiceProofShowcase({
 
   return (
     <>
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-14 space-y-10">
+      <section className="w-full px-0 pb-8 sm:pb-10 space-y-6 sm:space-y-8">
         {/* 1. 180 TRAFFIC DIRECTOR SERVICES — Execution Pillars, Metrics & Proven Niches */}
-        <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-10 shadow-sm space-y-10">
+        <div className="w-full border-y border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-3 sm:px-6 py-6 sm:py-10 shadow-sm space-y-10">
           {/* Heading */}
           <div className="text-center space-y-2">
             <p className="font-mono text-xs sm:text-sm font-semibold italic text-sky-700 dark:text-sky-400">
@@ -524,7 +524,7 @@ export function ServiceProofShowcase({
         </div>
 
         {/* 2. WHITE-THEME CAMPAIGN PROOF ARCHIVE & 6-STEP PIPELINE */}
-        <div className="relative overflow-hidden rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] text-zinc-900 dark:text-white p-6 sm:p-10 shadow-sm space-y-9">
+        <div className="relative overflow-hidden w-full border-y border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] text-zinc-900 dark:text-white px-3 sm:px-6 py-6 sm:py-10 shadow-sm space-y-9">
           {/* Header */}
           <div className="relative text-center space-y-3 max-w-3xl mx-auto">
             <p className="font-mono text-xs sm:text-sm italic text-primary-600 dark:text-primary-400">
@@ -694,7 +694,7 @@ export function ServiceProofShowcase({
         </div>
 
         {/* 3. CLIENT TESTIMONIALS — 2 Opposing Auto-Scrolling Marquee Rows */}
-        <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-10 shadow-sm space-y-8">
+        <div className="w-full border-y border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-3 sm:px-6 py-6 sm:py-10 shadow-sm space-y-8">
           <div className="text-center space-y-1.5">
             <p className="font-mono text-xs sm:text-sm italic text-primary-600 dark:text-primary-400">
               Testimonials

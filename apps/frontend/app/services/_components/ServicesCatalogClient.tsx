@@ -36,7 +36,6 @@ import {
   type CreativeShowcaseFilter,
 } from '@/components/shared/CreativeShowcaseGallery';
 import { SERVICE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
-import { MetaAdsWatermark } from '@/components/shared/MetaAdsWatermark';
 import { ServiceProofShowcase } from './ServiceProofShowcase';
 
 interface IndustryCardMeta {
@@ -297,14 +296,13 @@ export default function ServicesCatalogClient() {
       />
 
       <main className="flex-1 pb-24">
-        {/* Big Interactive Hanger Rail Showcase — All 10 Specialized Industries + 2 Service Packs */}
-        <section className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 sm:pt-14 pb-10 overflow-hidden">
+        {/* Big Interactive Hanger Rail Showcase — Full-Width Edge-to-Edge */}
+        <section className="relative w-full px-0 pt-1 pb-6 sm:pb-8 overflow-hidden">
           <TeamLanyardRail
             items={lanyardItems}
             maxCardWidth={185}
             cardAspectRatio={1.36}
-            backdrop={<MetaAdsWatermark className="top-3 sm:top-2" />}
-            heading="Industries We Scale & Protect"
+            heading="Industries We Work With"
             caption="Sexual Wellness · Health · Ayurvedic · Stock Market · Gambling · Black Hat World · CBD · Sex Toys · Bitcoin · Digital E-Books"
             autoplay={true}
             interval={2400}
@@ -317,21 +315,21 @@ export default function ServicesCatalogClient() {
               back: 'Click card again or press Esc to flip back',
               show: 'Select',
             }}
-            className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white/75 dark:bg-[#101117]/80 backdrop-blur-xl shadow-sm"
+            className="border-y border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-[#101117]/80 backdrop-blur-xl shadow-sm"
             action={
-              <div className="w-full min-w-0 max-w-6xl mt-3 text-left space-y-6">
+              <div className="w-full min-w-0 mt-3 text-left space-y-6">
                 {/* 2 Auto-Scrolling Opposing Marquee Rows for All 10 Industries (Row 1 -> Right, Row 2 -> Left) */}
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-                      All 10 Specialized Industries We Serve
+                    <p className="text-sm sm:text-base font-extrabold uppercase tracking-wide text-zinc-900 dark:text-white">
+                      All 10 Specialized Industries We Work With
                     </p>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-3 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                       2 Service Packs · 50% Upfront · 50% After 15 Days
                     </span>
                   </div>
 
-                  <div className="space-y-2.5 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]">
+                  <div className="space-y-3 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]">
                     {/* Row 1 — Auto-scrolls Right (LTR) */}
                     <div className="animate-marquee-ltr flex items-stretch gap-3">
                       {[0, 1].map((dupIdx) => (
@@ -348,25 +346,25 @@ export default function ServicesCatalogClient() {
                                   setFlippedBadge(null);
                                   setLastInspectedIdx(globalIdx);
                                 }}
-                                className={`group w-[225px] sm:w-[245px] shrink-0 text-left rounded-2xl border p-3 transition cursor-pointer flex flex-col justify-between gap-2 ${
+                                className={`group w-[245px] sm:w-[270px] shrink-0 text-left rounded-2xl border p-3.5 transition cursor-pointer flex flex-col justify-between gap-2.5 ${
                                   isSelected
                                     ? 'border-primary-600 bg-primary-600/[0.06] dark:bg-primary-500/[0.12] shadow-sm'
                                     : 'border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#121520] hover:border-primary-500/40'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="h-7 w-7 rounded-lg bg-zinc-100 dark:bg-white/5 flex items-center justify-center shrink-0">
+                                  <span className="h-8 w-8 rounded-lg bg-zinc-100 dark:bg-white/5 flex items-center justify-center shrink-0">
                                     {ind.smallIcon}
                                   </span>
-                                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
+                                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
                                     {ind.role}
                                   </span>
                                 </div>
                                 <div>
-                                  <h3 className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 leading-tight truncate">
+                                  <h3 className="text-sm sm:text-base font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 leading-tight truncate">
                                     {ind.name}
                                   </h3>
-                                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-snug mt-0.5">
+                                  <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-snug mt-1">
                                     {ind.summary}
                                   </p>
                                 </div>
@@ -393,25 +391,25 @@ export default function ServicesCatalogClient() {
                                   setFlippedBadge(null);
                                   setLastInspectedIdx(globalIdx);
                                 }}
-                                className={`group w-[225px] sm:w-[245px] shrink-0 text-left rounded-2xl border p-3 transition cursor-pointer flex flex-col justify-between gap-2 ${
+                                className={`group w-[245px] sm:w-[270px] shrink-0 text-left rounded-2xl border p-3.5 transition cursor-pointer flex flex-col justify-between gap-2.5 ${
                                   isSelected
                                     ? 'border-primary-600 bg-primary-600/[0.06] dark:bg-primary-500/[0.12] shadow-sm'
                                     : 'border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#121520] hover:border-primary-500/40'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="h-7 w-7 rounded-lg bg-zinc-100 dark:bg-white/5 flex items-center justify-center shrink-0">
+                                  <span className="h-8 w-8 rounded-lg bg-zinc-100 dark:bg-white/5 flex items-center justify-center shrink-0">
                                     {ind.smallIcon}
                                   </span>
-                                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
+                                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
                                     {ind.role}
                                   </span>
                                 </div>
                                 <div>
-                                  <h3 className="text-xs sm:text-sm font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 leading-tight truncate">
+                                  <h3 className="text-sm sm:text-base font-extrabold text-zinc-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 leading-tight truncate">
                                     {ind.name}
                                   </h3>
-                                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-snug mt-0.5">
+                                  <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-snug mt-1">
                                     {ind.summary}
                                   </p>
                                 </div>
@@ -619,7 +617,7 @@ export default function ServicesCatalogClient() {
         </section>
 
         {/* Core Service Solution Desks Showcase (6 Promo Banners) */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-12">
+        <section className="w-full px-0 pb-6 sm:pb-8">
           <CreativeShowcaseGallery
             eyebrow="Service Tracks · Edge Shield, Rejection Fix & BM Recovery"
             heading="Core Service Capabilities & Account Desks"
@@ -639,8 +637,8 @@ export default function ServicesCatalogClient() {
         <ServiceProofShowcase onRequestService={openRequestSheet} />
 
         {/* Bottom Inquiry Strip + Supported Stack */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-5">
+        <section className="w-full px-0">
+          <div className="w-full border-y border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-3 sm:px-6 py-6 sm:py-8 space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
