@@ -183,7 +183,7 @@ export function OfferingBottomSheetForm({
 
     try {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://180trafficdirector.pro';
-      const returnUrl = `${origin}/courses?td_sub=${encodeURIComponent(ctx.submissionId)}`;
+      const returnUrl = `${origin}/courses/thank-you?td_sub=${encodeURIComponent(ctx.submissionId)}`;
       const cancelUrl = `${origin}/courses`;
 
       const sessionRes = await fetch(`${apiBase}/api/public/offerings/course-checkout`, {
@@ -270,14 +270,20 @@ export function OfferingBottomSheetForm({
               offeringTitle: ctx.offeringTitle,
               paid: true,
               orderId: confirmData.orderId || confirmedSid,
-              amountInr: confirmData.amount || 999,
+              amountInr: Number(confirmData.amount ?? 999),
               studentEmail: ctx.studentEmail,
               welcomeEmailSent: Boolean(confirmData.welcomeEmailSent),
               whatsappGroupUrl: confirmData.whatsappGroupUrl,
               message: confirmData.welcomeEmailSent
-                ? `Payment confirmed (₹999)! Welcome email with course access & WhatsApp community invite has been sent to ${ctx.studentEmail}.`
-                : 'Payment confirmed (₹999)! Your enrollment is recorded — reach out via the WhatsApp numbers below if you need instant group onboarding.',
+                ? `Payment confirmed! Welcome email with course access & WhatsApp community invite has been sent to ${ctx.studentEmail}.`
+                : 'Payment confirmed! Redirecting to your thank-you page...',
             });
+            if (typeof window !== 'undefined') {
+              onClose();
+              window.location.assign(
+                `${origin}/courses/thank-you?td_sub=${encodeURIComponent(ctx.submissionId)}&session_id=${encodeURIComponent(confirmedSid)}`
+              );
+            }
           } catch (confirmErr: any) {
             setErrorMsg(
               confirmErr?.message ||

@@ -361,8 +361,17 @@ export class CourseCheckoutService {
     }
 
     const paidAmountNum = Number(session.amount ?? course.priceInr);
+    const discountAmountNum = Math.max(0, Number(session.discountAmount ?? session.metadata?.couponDiscountInOrderCurrency ?? 0));
+    const originalAmountNum = Number(session.originalAmount ?? (paidAmountNum + discountAmountNum));
+    const effectiveCoveredInr = Math.max(
+      paidAmountNum + discountAmountNum,
+      Number.isFinite(originalAmountNum) ? originalAmountNum : 0
+    );
     const paidCurrency = String(session.currency || course.currency).toUpperCase();
-    if (paidCurrency === 'INR' && (!Number.isFinite(paidAmountNum) || paidAmountNum < course.priceInr)) {
+    if (
+      paidCurrency === 'INR' &&
+      (!Number.isFinite(paidAmountNum) || paidAmountNum < 0 || effectiveCoveredInr < course.priceInr)
+    ) {
       throw new CourseCheckoutError(
         `Paid amount (${paidAmountNum} ${paidCurrency}) is below required ₹${course.priceInr}.`,
         422
@@ -370,8 +379,16 @@ export class CourseCheckoutService {
     }
 
     const orderId = String(
-      session.orderId || session.transactionId || session.id || sessionId
+      session.orderId ||
+        session.metadata?.transactionId ||
+        session.transactionId ||
+        session.id ||
+        sessionId
     );
+    const couponCode =
+      typeof session.couponCode === 'string' && session.couponCode.trim()
+        ? session.couponCode.trim()
+        : undefined;
     const whatsappGroupUrl = getConfiguredWhatsAppGroupUrl();
     const studentName = valuesMap.full_name || valuesMap.name || 'Student';
     const studentEmail = valuesMap.email || '';
@@ -388,7 +405,7 @@ export class CourseCheckoutService {
         paymentOrderId: orderId,
         paymentProvider: '180pay',
         paymentEventId: String(session.id || sessionId),
-        paymentAmount: course.priceInr.toFixed(2),
+        paymentAmount: paidAmountNum.toFixed(2),
         paymentCurrency: course.currency,
         paidAt: new Date(),
         status: 'converted',
@@ -409,7 +426,7 @@ export class CourseCheckoutService {
         submission,
         valuesMap,
         orderId,
-        amountInr: course.priceInr,
+        amountInr: paidAmountNum,
         currency: course.currency,
       });
 
@@ -420,7 +437,7 @@ export class CourseCheckoutService {
           studentName,
           courseTitle: course.title,
           orderId,
-          amountInr: course.priceInr,
+          amountInr: paidAmountNum,
           whatsappGroupUrl,
         });
       }
@@ -429,7 +446,8 @@ export class CourseCheckoutService {
         submissionId,
         formSlug: submission.form?.slug || 'ecmxay55mh',
         orderId,
-        amountInr: course.priceInr,
+        amountInr: paidAmountNum,
+        couponCode,
         studentName,
         studentEmail,
         studentPhone,
@@ -443,9 +461,13 @@ export class CourseCheckoutService {
       paymentStatus: 'paid',
       submissionId,
       formSlug: submission.form?.slug || 'ecmxay55mh',
+      courseTitle: course.title,
       orderId,
-      amount: course.priceInr,
+      amount: paidAmountNum,
+      originalAmount: course.priceInr,
+      couponCode,
       currency: course.currency,
+      studentName,
       studentEmail,
       welcomeEmailSent: emailResult.sent,
       welcomeEmailProvider: emailResult.provider,

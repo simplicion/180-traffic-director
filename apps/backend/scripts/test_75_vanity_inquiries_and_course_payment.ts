@@ -314,6 +314,66 @@ async function run() {
       'Repeated webhook is idempotent (alreadyPaid=true, prevents duplicate welcome emails)'
     );
 
+    // 6b. Verify 100% Promo Coupon session (`amount=0, discountAmount=999, originalAmount=999`) is accepted cleanly,
+    // while an un-discounted zero-amount session is strictly rejected (422).
+    const couponSubRes = await fetch(`${baseUrl}/api/public/inquiry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        formSlug: 'ecmxay55mh',
+        offeringType: 'course',
+        selectedOffering: 'meta-ads-mastery-bootcamp',
+        fullName: 'Coupon Tester',
+        email: 'coupon.tester75@example.com',
+        phone: '+91 9876543210',
+        agreedToTerms: true,
+      }),
+    });
+    const couponSubJson: any = await couponSubRes.json();
+    const couponSubId = couponSubJson.data?.submissionId;
+    if (couponSubId) createdSubmissionIds.push(couponSubId);
+
+    let rejectedUnderpaid = false;
+    try {
+      await CourseCheckoutService.confirmCoursePayment({
+        submissionId: couponSubId,
+        sessionId: 'underpaid_zero_75',
+        verifiedSessionRecord: {
+          id: 'underpaid_zero_75',
+          status: 'CAPTURED',
+          amount: 0,
+          discountAmount: 0,
+          originalAmount: 0,
+          currency: 'INR',
+          metadata: { type: 'course_purchase', submissionId: couponSubId },
+        },
+      });
+    } catch (e: any) {
+      rejectedUnderpaid = e?.statusCode === 422;
+    }
+    check(rejectedUnderpaid, 'Undiscounted ₹0 session is rejected with 422');
+
+    const couponConfirm = await CourseCheckoutService.confirmCoursePayment({
+      submissionId: couponSubId,
+      sessionId: 'promo_free_75',
+      verifiedSessionRecord: {
+        id: 'promo_free_75',
+        status: 'CAPTURED',
+        amount: 0,
+        discountAmount: 999,
+        originalAmount: 999,
+        couponCode: 'FREE123',
+        currency: 'INR',
+        metadata: { type: 'course_purchase', submissionId: couponSubId },
+      },
+    });
+    check(
+      couponConfirm.paymentStatus === 'paid' &&
+        couponConfirm.couponCode === 'FREE123' &&
+        couponConfirm.whatsappGroupUrl === expectedWhatsappUrl,
+      '100% promo coupon CAPTURED session marks PAID cleanly and returns WhatsApp link'
+    );
+
     // 7. Restore SMTP_HOST & verify missing-env fallback diagnostic
     if (savedSmtpHost) process.env.SMTP_HOST = savedSmtpHost;
 

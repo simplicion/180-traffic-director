@@ -6,13 +6,10 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  CheckCircle2,
   ChevronDown,
   Clock,
-  ExternalLink,
   GraduationCap,
   PlayCircle,
-  X,
 } from 'lucide-react';
 import { DedicatedPortalHeader } from '@/components/layout/DedicatedPortalHeader';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
@@ -21,7 +18,6 @@ import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheet
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
 import { HeroAutoplayVideo } from '@/components/shared/HeroAutoplayVideo';
 import { COURSE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
-import { getApiBase } from '@/lib/api';
 
 const COURSE_HERO_VIDEO_URL =
   'https://pub-f546a9b37bdd4c7d94addceab429e7f7.r2.dev/ADFIXER_BY_RAHUL_ANDROMEDA_REEL.mp4';
@@ -89,12 +85,6 @@ const STUDENT_TESTIMONIALS_ROW_2 = [
 export default function CoursesCatalogClient() {
   const { isDark, toggleTheme } = useMarketingAuth({ redirectIfAuthenticated: false });
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [redirectConfirmation, setRedirectConfirmation] = useState<{
-    orderId: string;
-    studentEmail?: string;
-    welcomeEmailSent?: boolean;
-    whatsappGroupUrl?: string;
-  } | null>(null);
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({
     'Module 01': true,
     'Module 04': true,
@@ -104,34 +94,13 @@ export default function CoursesCatalogClient() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const tdSub = params.get('td_sub');
-    const sid = params.get('session_id') || params.get('sessionId');
+    const tdSub = params.get('td_sub') || params.get('submissionId');
+    const sid = params.get('session_id') || params.get('sessionId') || params.get('session');
     if (!tdSub || !sid) return;
 
-    const apiBase = getApiBase();
-    fetch(`${apiBase}/api/public/offerings/confirm-course-payment`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ submissionId: tdSub, sessionId: sid }),
-    })
-      .then((res) => res.json())
-      .then((json) => {
-        if (json?.success && json?.data?.paymentStatus === 'paid') {
-          setRedirectConfirmation({
-            orderId: json.data.orderId || sid,
-            studentEmail: json.data.studentEmail,
-            welcomeEmailSent: Boolean(json.data.welcomeEmailSent),
-            whatsappGroupUrl: json.data.whatsappGroupUrl,
-          });
-          const url = new URL(window.location.href);
-          url.searchParams.delete('td_sub');
-          url.searchParams.delete('session_id');
-          url.searchParams.delete('sessionId');
-          url.searchParams.delete('status');
-          window.history.replaceState({}, '', url.toString());
-        }
-      })
-      .catch(() => {});
+    window.location.replace(
+      `/courses/thank-you?td_sub=${encodeURIComponent(tdSub)}&session_id=${encodeURIComponent(sid)}`
+    );
   }, []);
 
   const course = COURSE_OFFERINGS[0];
@@ -170,46 +139,6 @@ export default function CoursesCatalogClient() {
       <DedicatedPortalHeader activeTab="courses" isDark={isDark} toggleTheme={toggleTheme} />
 
       <main className="flex-1 pb-28">
-        {redirectConfirmation && (
-          <div className="w-full px-3 sm:px-6 pt-3">
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <div className="text-xs sm:text-sm text-zinc-900 dark:text-zinc-100">
-                  <p className="font-bold">
-                    ₹999 Course Payment Confirmed! (Order: <span className="font-mono">{redirectConfirmation.orderId}</span>)
-                  </p>
-                  <p className="text-zinc-600 dark:text-zinc-300 mt-0.5">
-                    {redirectConfirmation.welcomeEmailSent && redirectConfirmation.studentEmail
-                      ? `Welcome email sent to ${redirectConfirmation.studentEmail}.`
-                      : 'Enrollment verified in #ecmxay55mh. Message +91 6205170591 / +91 9540136589 on WhatsApp for group access.'}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {redirectConfirmation.whatsappGroupUrl && (
-                  <a
-                    href={redirectConfirmation.whatsappGroupUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition"
-                  >
-                    <span>Join WhatsApp Group</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setRedirectConfirmation(null)}
-                  aria-label="Dismiss payment confirmation"
-                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
         {/* Curriculum Hub Header — Studio Portrait Reel + Rich Desktop Layout */}
         <section className="relative w-full px-3 sm:px-6 pt-3 pb-8 overflow-hidden">
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-10 items-center">
