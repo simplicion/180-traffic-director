@@ -26,6 +26,15 @@ import {
   SERVICE_OFFERINGS,
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
+import {
+  CreativeShowcaseGallery,
+  type CreativeShowcaseFilter,
+} from '@/components/shared/CreativeShowcaseGallery';
+import {
+  INDUSTRY_SERVICE_BANNERS,
+  SERVICE_CORE_BANNERS,
+  SERVICE_PROMO_BANNERS,
+} from '@/lib/creatives-gallery-catalog';
 import { ServiceProofShowcase } from './ServiceProofShowcase';
 
 const BADGE_TARGET_SLUGS: Array<'sales-leads' | 'sales-generation-services'> = [
@@ -48,6 +57,69 @@ export default function ServicesCatalogClient() {
   const [flippedBadge, setFlippedBadge] = useState<number | null>(null);
   const [lastInspectedIdx, setLastInspectedIdx] = useState<number>(0);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
+  const [coreDeskFilter, setCoreDeskFilter] = useState<string>('all');
+  const [industryFilter, setIndustryFilter] = useState<string>('all');
+
+  const allServiceDeskCreatives = useMemo(
+    () => [...SERVICE_CORE_BANNERS, ...SERVICE_PROMO_BANNERS],
+    []
+  );
+
+  const visibleServiceDeskCreatives = useMemo(() => {
+    if (coreDeskFilter === 'compliance') {
+      return allServiceDeskCreatives.filter(
+        (b) =>
+          b.id.startsWith('core-01') ||
+          b.id.startsWith('core-02') ||
+          b.id.startsWith('core-03') ||
+          b.id.startsWith('core-04') ||
+          b.id.startsWith('promo-s1')
+      );
+    }
+    if (coreDeskFilter === 'recovery') {
+      return allServiceDeskCreatives.filter(
+        (b) =>
+          b.id.startsWith('core-05') ||
+          b.id.startsWith('core-06') ||
+          b.id.startsWith('promo-s2')
+      );
+    }
+    if (coreDeskFilter === 'growth') {
+      return allServiceDeskCreatives.filter(
+        (b) => b.id.startsWith('core-07') || b.id.startsWith('core-08')
+      );
+    }
+    return allServiceDeskCreatives;
+  }, [allServiceDeskCreatives, coreDeskFilter]);
+
+  const serviceDeskFilters: CreativeShowcaseFilter[] = useMemo(
+    () => [
+      { id: 'all', label: 'All Tracks', count: allServiceDeskCreatives.length },
+      { id: 'compliance', label: 'Compliance & Shield', count: 7 },
+      { id: 'recovery', label: 'Rejection & Account Fix', count: 5 },
+      { id: 'growth', label: 'Leads & Sales Growth', count: 2 },
+    ],
+    [allServiceDeskCreatives.length]
+  );
+
+  const visibleIndustryServiceBanners = useMemo(() => {
+    if (industryFilter === 'all') return INDUSTRY_SERVICE_BANNERS;
+    return INDUSTRY_SERVICE_BANNERS.filter((b) => b.industry === industryFilter);
+  }, [industryFilter]);
+
+  const industryFilters: CreativeShowcaseFilter[] = useMemo(
+    () => [
+      { id: 'all', label: 'All 7 Industries', count: INDUSTRY_SERVICE_BANNERS.length },
+      { id: 'ayurvedic', label: 'Ayurvedic', count: 2 },
+      { id: 'ecommerce', label: 'E-Commerce', count: 2 },
+      { id: 'beauty', label: 'Beauty', count: 2 },
+      { id: 'stock', label: 'Stock & Finance', count: 2 },
+      { id: 'crypto', label: 'Crypto', count: 2 },
+      { id: 'gaming', label: 'Gaming', count: 2 },
+      { id: 'wellness18', label: '18+ Wellness', count: 2 },
+    ],
+    []
+  );
 
   const openRequestSheet = (slug: string) => {
     setActiveSlug(slug);
@@ -404,6 +476,35 @@ export default function ServicesCatalogClient() {
                 </div>
               </div>
             }
+          />
+        </section>
+
+        {/* Service Solution & Industry Creatives Showcase */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-12 space-y-10">
+          <CreativeShowcaseGallery
+            eyebrow="Service Tracks · Review, Recovery & Managed Growth"
+            heading="Core Service Capabilities & Account Desks"
+            description="Every creative below maps directly to our done-for-you execution—from pre-launch compliance audits and rejection troubleshooting to full Leads & D2C Sales management."
+            items={visibleServiceDeskCreatives}
+            filters={serviceDeskFilters}
+            activeFilter={coreDeskFilter}
+            onFilterChange={setCoreDeskFilter}
+            actionLabel="Get Now"
+            onItemAction={(item) => openRequestSheet(item.targetSlug)}
+            columns={4}
+          />
+
+          <CreativeShowcaseGallery
+            eyebrow="Vertical Expertise · Claims Review + Campaign Management"
+            heading="Industry-Specific Ad Review & Management"
+            description="Dedicated compliance frameworks and scalable campaign architectures across 7 specialized verticals—pairing Policy & Eligibility Review with Ongoing Campaign Execution."
+            items={visibleIndustryServiceBanners}
+            filters={industryFilters}
+            activeFilter={industryFilter}
+            onFilterChange={setIndustryFilter}
+            actionLabel="Get Now"
+            onItemAction={(item) => openRequestSheet(item.targetSlug)}
+            columns={4}
           />
         </section>
 

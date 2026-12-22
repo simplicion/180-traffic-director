@@ -178,13 +178,28 @@ async function runEdgeCloakingSubscriptionGateTest() {
     assert(evalUpgraded.isFallback === false, 'isFallback is FALSE after upgrade');
 
     // -------------------------------------------------------------
-    // 4. Unified Analytics & Server CAPI Included Across Active Plans
+    // 4. Starter Plan Analytics Gating ($24 Plan)
     // -------------------------------------------------------------
-    console.log('\n4️⃣ Verifying Unified Plan Analytics & Server Tracking Unlock...');
-    assert(statusAfterUpgrade.subscription.maxLinks === 11, `Unified maxLinks is 11 (got: ${statusAfterUpgrade.subscription.maxLinks})`);
-    assert(statusAfterUpgrade.availablePlans.length === 1, 'availablePlans returns single unified All-in-One Sovereign plan');
-    assert(statusAfterUpgrade.subscription.hasAdvancedAnalytics === true, 'hasAdvancedAnalytics is TRUE for all active paid accounts');
-    assert(statusAfterUpgrade.subscription.cloakingEnabled === true, 'cloakingEnabled is TRUE for active paid accounts');
+    console.log('\n4️⃣ Verifying Starter Plan ($24) Analytics Gating...');
+    await TrafficDirectorBillingService.handleWebhookEvent({
+      event: 'subscription.activated',
+      data: {
+        subscriptionId: `sub_starter_${Date.now()}`,
+        planCode: 'starter-monthly',
+        amount: 24,
+        currency: 'USD',
+        metadata: {
+          userId: testUserId,
+          planTier: 'STARTER'
+        }
+      }
+    });
+
+    const statusStarter = await TrafficDirectorBillingService.getSubscriptionStatus(testUserId);
+    assert(statusStarter.subscription.planTier === 'STARTER', 'Plan tier is STARTER');
+    assert(statusStarter.subscription.hasAdvancedAnalytics === false, 'hasAdvancedAnalytics is FALSE for STARTER ($24 basic plan)');
+    assert(statusStarter.subscription.cloakingEnabled === true, 'Cloaking enabled is TRUE on STARTER');
+    assert(statusStarter.subscription.maxLinks === 1, 'maxLinks is 1 on STARTER');
 
     // Cleanup
     await (db as any).$executeRawUnsafe(`DELETE FROM "TrafficRule" WHERE "linkId" = $1`, link.id);

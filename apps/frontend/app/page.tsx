@@ -10,6 +10,7 @@ import { useMarketingAuth } from '../lib/useMarketingAuth';
 import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
 import { OrbitingPlatformBadges } from '@/components/shared/OrbitingPlatformBadges';
+import { HOME_SHOWCASE_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 export default function TrafficDirectorLandingPage() {
   const {
@@ -273,26 +274,59 @@ export default function TrafficDirectorLandingPage() {
 
       {/* Managed Services & Masterclasses Cross-Link */}
       <section className="py-10 px-4 sm:px-6 max-w-6xl mx-auto">
-        <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-2xl">
-            <span className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400">
-              Growth Services &amp; Masterclass
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white">
-              Done-For-You Ads Scaling, Server CAPI &amp; Operator Training
-            </h2>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Hire our performance engineers to manage your Meta &amp; Google campaigns, CRO funnels, and Server-Side CAPI—or train your in-house team with our step-by-step ₹999 masterclass on ad approvals, creatives, and scaling.
-            </p>
+        <div className="rounded-3xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-7 sm:p-10 space-y-7">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2.5 max-w-2xl">
+              <span className="font-mono text-xs font-bold uppercase tracking-widest text-primary-600 dark:text-primary-400">
+                Growth Services &amp; Masterclass
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white">
+                Done-For-You Ads Scaling, Server CAPI &amp; Operator Training
+              </h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                Hire our performance engineers to manage your Meta &amp; Google campaigns, CRO funnels, and Server-Side CAPI—or train your in-house team with our step-by-step ₹999 masterclass on ad approvals, creatives, and scaling.
+              </p>
+            </div>
+            <div className="shrink-0">
+              <Link
+                href="/services"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-6 py-3 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-primary-600/20 transition whitespace-nowrap"
+              >
+                <span>Explore Services &amp; Courses</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
-          <div className="shrink-0">
-            <Link
-              href="/services"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-6 py-3 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-primary-600/20 transition whitespace-nowrap"
-            >
-              <span>Explore Services &amp; Courses</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+
+          {/* Highlighted Creative Track Previews */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-zinc-200/70 dark:border-white/10">
+            {HOME_SHOWCASE_BANNERS.map((banner) => (
+              <Link
+                key={banner.id}
+                href={banner.scope === 'course' ? '/courses' : '/services'}
+                className="group rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/70 dark:bg-[#141722] overflow-hidden hover:border-primary-500/40 transition"
+              >
+                <div className="aspect-[16/9] overflow-hidden bg-zinc-100 dark:bg-[#0d1018]">
+                  <img
+                    src={banner.src}
+                    alt={banner.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="p-3.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-zinc-950 dark:text-white truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
+                      {banner.title}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                      {banner.badge}
+                    </p>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-primary-600 shrink-0 transition" />
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
       </section>

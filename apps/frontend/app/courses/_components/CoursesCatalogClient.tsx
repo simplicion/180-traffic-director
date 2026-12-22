@@ -18,6 +18,15 @@ import { DedicatedPortalHeader } from '@/components/layout/DedicatedPortalHeader
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { COURSE_OFFERINGS } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
+import {
+  CreativeShowcaseGallery,
+  type CreativeShowcaseFilter,
+} from '@/components/shared/CreativeShowcaseGallery';
+import {
+  COURSE_CORE_BANNERS,
+  COURSE_PROMO_BANNERS,
+  INDUSTRY_COURSE_BANNERS,
+} from '@/lib/creatives-gallery-catalog';
 
 const STUDENT_TESTIMONIALS_ROW_1 = [
   {
@@ -89,6 +98,33 @@ export default function CoursesCatalogClient() {
   });
 
   const course = COURSE_OFFERINGS[0];
+  const [courseIndustryFilter, setCourseIndustryFilter] = useState<string>('all');
+
+  const coreAndPromoCourseBanners = React.useMemo(
+    () => [...COURSE_CORE_BANNERS, ...COURSE_PROMO_BANNERS],
+    []
+  );
+
+  const visibleIndustryCourseBanners = React.useMemo(() => {
+    if (courseIndustryFilter === 'all') return INDUSTRY_COURSE_BANNERS;
+    return INDUSTRY_COURSE_BANNERS.filter(
+      (b) => b.industry === courseIndustryFilter
+    );
+  }, [courseIndustryFilter]);
+
+  const courseIndustryFilters: CreativeShowcaseFilter[] = React.useMemo(
+    () => [
+      { id: 'all', label: 'All 7 Verticals', count: INDUSTRY_COURSE_BANNERS.length },
+      { id: 'ayurvedic', label: 'Ayurvedic', count: 1 },
+      { id: 'ecommerce', label: 'E-Commerce', count: 1 },
+      { id: 'beauty', label: 'Beauty', count: 1 },
+      { id: 'stock', label: 'Stock Market', count: 1 },
+      { id: 'crypto', label: 'Crypto', count: 1 },
+      { id: 'gaming', label: 'Gaming', count: 1 },
+      { id: 'wellness18', label: '18+ Wellness', count: 1 },
+    ],
+    []
+  );
 
   const topicBadges = [
     'Ad Approvals',
@@ -329,6 +365,32 @@ export default function CoursesCatalogClient() {
               </div>
             </aside>
           </div>
+        </section>
+
+        {/* Visual Masterclass Tracks & Industry Training Playbooks */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10 space-y-10">
+          <CreativeShowcaseGallery
+            eyebrow="Included Inside The ₹999 English Masterclass"
+            heading="Training Tracks & Execution Blueprints"
+            description="Step-by-step video walkthroughs, policy compliance checklists, edge cloaking & bot-shielding playbooks, and Server CAPI scaling systems."
+            items={coreAndPromoCourseBanners}
+            actionLabel="Enroll ₹999"
+            onItemAction={() => setSheetOpen(true)}
+            columns={4}
+          />
+
+          <CreativeShowcaseGallery
+            eyebrow="Vertical Case Playbooks · 7 Specialized Industries"
+            heading="Industry-Specific Advertising Training Included"
+            description="Dedicated category playbooks showing safe copy frameworks, approval steps, and scaling metrics across Ayurvedic, D2C, Beauty, Finance, Crypto, Gaming & Wellness."
+            items={visibleIndustryCourseBanners}
+            filters={courseIndustryFilters}
+            activeFilter={courseIndustryFilter}
+            onFilterChange={setCourseIndustryFilter}
+            actionLabel="Enroll ₹999"
+            onItemAction={() => setSheetOpen(true)}
+            columns={4}
+          />
         </section>
 
         {/* Student Testimonials */}

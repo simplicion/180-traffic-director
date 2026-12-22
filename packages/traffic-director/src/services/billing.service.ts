@@ -12,16 +12,6 @@ function getCorePrisma(): any {
 }
 
 export type TrafficDirectorTier = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE' | 'LIFETIME';
-export const UNIFIED_PLAN_TIER: TrafficDirectorTier = 'PRO';
-
-export function normalizeSubscriptionTier(rawTier?: string | null): TrafficDirectorTier {
-  const upper = String(rawTier || '').trim().toUpperCase();
-  if (upper === 'UNIFIED' || upper === 'ALL_IN_ONE' || upper === 'SOVEREIGN') return 'PRO';
-  if (upper === 'FREE' || upper === 'STARTER' || upper === 'PRO' || upper === 'ENTERPRISE' || upper === 'LIFETIME') {
-    return upper as TrafficDirectorTier;
-  }
-  return UNIFIED_PLAN_TIER;
-}
 
 export interface PlanDefinition {
   tier: TrafficDirectorTier;
@@ -103,15 +93,13 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
     maxWebsites: 0,
     maxImageFrames: 0,
     features: [
-      'Activate the All-in-One Sovereign plan to unlock all modules and server tracking',
+      'Select Starter, Pro, Enterprise, or Lifetime to activate quotas',
     ],
   },
-  // Legacy tier definitions preserved strictly for historical DB/test quota rows;
-  // live catalog & checkouts use the single unified PRO ("All-in-One Sovereign") plan.
   STARTER: {
     tier: 'STARTER',
-    name: 'Legacy Starter (Grandfathered)',
-    price: 35,
+    name: 'Starter Edge',
+    price: 24,
     currency: 'USD',
     interval: 'monthly',
     maxLinks: 1,
@@ -119,33 +107,37 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
     maxWebsites: 1,
     maxImageFrames: 1,
     features: [
-      'Legacy Starter Subscription',
-      'All Server-Side Tracking & Forensic Analytics Included',
+      '1 Active Smart Link',
+      '1 180 Form & Headless Lead Endpoint',
+      '1 Published Website (Website Builder)',
+      '1 Creative Cloaking Image Frame',
+      'Zero-Latency Anycast Routing',
+      'Official Tor Exit Node Blacklist & Bot Shields',
     ],
   },
   PRO: {
     tier: 'PRO',
-    name: 'All-in-One Sovereign',
+    name: 'Pro Armor',
     price: 35,
     currency: 'USD',
     interval: 'monthly',
-    maxLinks: 11,
-    maxForms: 11,
-    maxWebsites: 11,
-    maxImageFrames: 11,
+    maxLinks: 3,
+    maxForms: 3,
+    maxWebsites: 3,
+    maxImageFrames: 3,
     features: [
-      '11 Active Smart Links with sub-5ms edge evaluation',
-      '11 180 Forms, 11 Websites & 11 Creative Cloaking Frames',
-      'All Server-Side Tracking Included (Meta CAPI, S2S Postbacks & Universal Pixel)',
-      'Full Forensic Analytics (ISP, ASN, Risk Score, Visitor Journeys & CSV Export)',
-      '11 Custom CNAME Domains, HTTP 200 In-Place Reverse Proxy & Team RBAC',
-      'Scoped Developer API Keys, Threat Intel Feeds & Multi-Channel UTMs',
+      'Up to 3 Active Smart Links',
+      'Up to 3 180 Forms & Headless Endpoints',
+      'Up to 3 Published Websites',
+      'Up to 3 Creative Cloaking Image Frames',
+      'Dynamic Client-Side Shield Injection',
+      'Full Forensic Telemetry, CAPI & Custom Domains (3)',
     ],
   },
   ENTERPRISE: {
     tier: 'ENTERPRISE',
-    name: 'Legacy Enterprise (Grandfathered)',
-    price: 35,
+    name: 'Enterprise Sovereign',
+    price: 119,
     currency: 'USD',
     interval: 'monthly',
     maxLinks: 11,
@@ -153,13 +145,17 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
     maxWebsites: 11,
     maxImageFrames: 11,
     features: [
-      '11 Active Smart Links, 11 Forms & 11 Websites',
-      '11 Creative Cloaking Image Frames & All Server CAPI Included',
+      'Up to 11 Active Smart Links, 11 Forms & 11 Websites',
+      'Up to 11 Creative Cloaking Image Frames',
+      'Sub-Millisecond Zero-Database Tor RAM Sets',
+      'Comprehensive Spy-Tool & Competitor Shields',
+      'Up to 11 Custom Domains & Safe Pages',
+      'Real-Time Live Edge Telemetry & Team RBAC',
     ],
   },
   LIFETIME: {
     tier: 'LIFETIME',
-    name: 'Lifetime Sovereign (Grandfathered)',
+    name: 'Lifetime Sovereign',
     price: 1199,
     currency: 'USD',
     interval: 'lifetime',
@@ -168,8 +164,12 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
     maxWebsites: 33,
     maxImageFrames: 33,
     features: [
-      '33 Active Smart Links, 33 Forms, 33 Websites & 33 Creative Cloaking',
-      'All Server-Side CAPI & Forensic Analytics Included',
+      'One-Time Payment — Never Pay Monthly Again',
+      '33 Active Smart Links, 33 Forms & 33 Websites',
+      '33 Creative Cloaking Image Frames for Lifetime',
+      '33 Custom Domains, Safe Pages & CAPI Pipelines',
+      'Full Enterprise Forensic Analytics & API Access',
+      'Priority Dedicated Edge Operations Support',
     ],
   },
 };
@@ -211,19 +211,19 @@ export class TrafficDirectorBillingService {
 
         for (const p of dbPlans) {
           const meta = (p.metadata as any) || {};
-          let tier: TrafficDirectorTier = UNIFIED_PLAN_TIER;
+          let tier: TrafficDirectorTier = 'STARTER';
 
           if (meta.tier) {
-            tier = normalizeSubscriptionTier(meta.tier);
+            tier = String(meta.tier).toUpperCase() as TrafficDirectorTier;
           } else if (p.planCode.includes('lifetime')) {
             tier = 'LIFETIME';
           } else if (p.planCode.includes('enterprise')) {
             tier = 'ENTERPRISE';
-          } else if (p.planCode.includes('pro') || p.planCode.includes('unified') || p.planCode.includes('sovereign')) {
+          } else if (p.planCode.includes('pro')) {
             tier = 'PRO';
           } else if (p.planCode.includes('free') || p.amount === 0) {
             tier = 'FREE';
-          } else if (p.planCode.includes('starter')) {
+          } else {
             tier = 'STARTER';
           }
 
@@ -233,21 +233,20 @@ export class TrafficDirectorBillingService {
             ? [meta.features]
             : DEFAULT_TRAFFIC_DIRECTOR_PLANS[tier].features;
 
-          const defaultMax = DEFAULT_TRAFFIC_DIRECTOR_PLANS[tier].maxLinks;
           const maxLinks = typeof meta.maxLinks === 'number'
-            ? (tier === 'PRO' ? Math.max(meta.maxLinks, defaultMax) : meta.maxLinks)
-            : defaultMax;
+            ? meta.maxLinks
+            : (tier === 'LIFETIME' ? 33 : tier === 'ENTERPRISE' ? 11 : tier === 'PRO' ? 3 : 1);
 
           resolved[tier] = {
             tier,
-            name: tier === 'PRO' ? DEFAULT_TRAFFIC_DIRECTOR_PLANS.PRO.name : (p.name || DEFAULT_TRAFFIC_DIRECTOR_PLANS[tier].name),
+            name: p.name || DEFAULT_TRAFFIC_DIRECTOR_PLANS[tier].name,
             price: p.amount,
             currency: p.currency || 'USD',
             interval: p.interval || (tier === 'LIFETIME' ? 'lifetime' : 'monthly'),
             maxLinks,
-            maxForms: typeof meta.maxForms === 'number' ? Math.max(meta.maxForms, maxLinks) : maxLinks,
-            maxWebsites: typeof meta.maxWebsites === 'number' ? Math.max(meta.maxWebsites, maxLinks) : maxLinks,
-            maxImageFrames: typeof meta.maxImageFrames === 'number' ? Math.max(meta.maxImageFrames, maxLinks) : maxLinks,
+            maxForms: typeof meta.maxForms === 'number' ? meta.maxForms : maxLinks,
+            maxWebsites: typeof meta.maxWebsites === 'number' ? meta.maxWebsites : maxLinks,
+            maxImageFrames: typeof meta.maxImageFrames === 'number' ? meta.maxImageFrames : maxLinks,
             features: rawFeatures.map((f: any) => (typeof f === 'object' && f ? f.text : String(f))),
           };
         }
@@ -408,8 +407,8 @@ export class TrafficDirectorBillingService {
            "updatedAt" = NOW()
          RETURNING *`,
         userId,
-        createData.planTier || 'PRO',
-        createData.maxLinks !== undefined ? createData.maxLinks : 11,
+        createData.planTier || 'STARTER',
+        createData.maxLinks !== undefined ? createData.maxLinks : 2,
         createData.status || 'ACTIVE',
         createData.oneEightySubId || null,
         createData.amountCharged || 25.0,
@@ -585,18 +584,16 @@ export class TrafficDirectorBillingService {
       (db as any).imageFrame?.count ? (db as any).imageFrame.count({ where: { userId } }).catch(() => 0) : Promise.resolve(0),
     ]);
 
-    const planTier = normalizeSubscriptionTier(sub.planTier || 'FREE');
+    const planTier = (sub.planTier?.toUpperCase() as TrafficDirectorTier) || 'FREE';
     const dynamicPlans = await this.getPlans();
-    const planMeta = dynamicPlans[planTier] || dynamicPlans.PRO;
+    const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
     const isLifetime = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
-    // Unified All-in-One Sovereign plan grants 11 of each module; preserve grandfathered DB quotas if explicitly set.
+    // Starter gets 1, Pro gets 3, Enterprise gets 11, Lifetime gets 33. Unpaid accounts get 0.
     const maxLinks =
       planTier === 'FREE'
         ? 0
         : planMeta.maxLinks === -1
         ? -1
-        : planTier === 'STARTER' && typeof sub.maxLinks === 'number' && sub.maxLinks > 0
-        ? sub.maxLinks
         : Math.max(sub.maxLinks !== undefined ? sub.maxLinks : 0, planMeta.maxLinks);
     const maxForms = maxLinks;
     const maxWebsites = maxLinks;
@@ -617,21 +614,22 @@ export class TrafficDirectorBillingService {
     const canCreateMoreWebsites = isSubscriptionActive && (isUnlimited || currentWebsitesCount < maxWebsites);
     const canCreateMoreImageFrames = isSubscriptionActive && (isUnlimited || currentImageFramesCount < maxImageFrames);
 
-    // All Server CAPI, Tracking & Forensic Analytics included on any active paid plan
-    const hasAdvancedAnalytics = isSubscriptionActive;
+    // Advanced analytics unlocked for PRO, ENTERPRISE, and LIFETIME when subscription is active
+    const hasAdvancedAnalytics = isSubscriptionActive && (planTier === 'PRO' || planTier === 'ENTERPRISE' || planTier === 'LIFETIME');
 
-    const unifiedPlan = dynamicPlans[UNIFIED_PLAN_TIER] || DEFAULT_TRAFFIC_DIRECTOR_PLANS.PRO;
-    const availablePlans = [unifiedPlan].map((p) => {
-      const localizedPrice = currency === 'INR' ? Math.round(p.price * rate) : Number((p.price * rate).toFixed(2));
-      return {
-        ...p,
-        basePriceUsd: p.price,
-        price: localizedPrice,
-        currency,
-        currencySymbol: symbol,
-        exchangeRate: rate,
-      };
-    });
+    const availablePlans = Object.values(dynamicPlans)
+      .filter((p) => p.tier !== 'FREE')
+      .map((p) => {
+        const localizedPrice = currency === 'INR' ? Math.round(p.price * rate) : Number((p.price * rate).toFixed(2));
+        return {
+          ...p,
+          basePriceUsd: p.price,
+          price: localizedPrice,
+          currency,
+          currencySymbol: symbol,
+          exchangeRate: rate,
+        };
+      });
 
     return {
       success: true,
@@ -798,7 +796,6 @@ export class TrafficDirectorBillingService {
    * 2. Validate discount coupon using existing platform coupon engine
    */
   static async validateCoupon(couponCode: string, targetTier: TrafficDirectorTier = 'PRO') {
-    const normalizedTier = normalizeSubscriptionTier(targetTier);
     if (!couponCode || !couponCode.trim()) {
       throw new Error('Please enter a coupon code');
     }
@@ -860,7 +857,7 @@ export class TrafficDirectorBillingService {
     }
 
     const dynamicPlans = await this.getPlans();
-    const tierMeta = dynamicPlans[normalizedTier] || dynamicPlans.PRO;
+    const tierMeta = dynamicPlans[targetTier] || dynamicPlans.PRO;
     const originalPrice = tierMeta.price;
 
     let discountAmount = 0;
@@ -898,13 +895,12 @@ export class TrafficDirectorBillingService {
     returnUrl?: string;
     cancelUrl?: string;
   }) {
-    const { userId, couponCode, returnUrl, cancelUrl } = options;
-    const planTier = normalizeSubscriptionTier(options.planTier);
+    const { userId, planTier, couponCode, returnUrl, cancelUrl } = options;
 
     const dynamicPlans = await this.getPlans();
-    const planMeta = dynamicPlans[planTier] || dynamicPlans.PRO;
-    if (!planMeta || planTier === 'FREE') {
-      throw new Error(`Invalid subscription plan tier: ${options.planTier}`);
+    const planMeta = dynamicPlans[planTier];
+    if (!planMeta) {
+      throw new Error(`Invalid subscription plan tier: ${planTier}`);
     }
 
     let finalAmountUsd = planMeta.price;
@@ -1044,26 +1040,34 @@ export class TrafficDirectorBillingService {
    */
   static async activateSubscriptionFromSessionRecord(userId: string, session: any): Promise<any> {
     const metadata = (session.metadata as any) || {};
-    let planTier: TrafficDirectorTier = UNIFIED_PLAN_TIER;
+    let planTier: TrafficDirectorTier = 'STARTER';
     const rawTier = metadata.planTier || metadata.tier;
     const rawCode = metadata.planCode || session.planId || '';
 
     if (rawTier) {
-      planTier = normalizeSubscriptionTier(rawTier);
+      planTier = String(rawTier).toUpperCase() as TrafficDirectorTier;
     } else if (rawCode) {
       const codeLower = String(rawCode).toLowerCase();
       if (codeLower.includes('lifetime')) planTier = 'LIFETIME';
       else if (codeLower.includes('enterprise')) planTier = 'ENTERPRISE';
+      else if (codeLower.includes('pro')) planTier = 'PRO';
       else if (codeLower.includes('starter')) planTier = 'STARTER';
-      else planTier = 'PRO';
     } else if (session.title?.toLowerCase().includes('lifetime')) {
       planTier = 'LIFETIME';
     } else if (session.title?.toLowerCase().includes('enterprise')) {
       planTier = 'ENTERPRISE';
+    } else if (session.title?.toLowerCase().includes('pro')) {
+      planTier = 'PRO';
     }
+    // NOTE: No amount-based tier fallback. The charged `amount` is in the
+    // customer's currency (e.g. INR), so a numeric threshold both misreads
+    // non-USD payments and over-grants in USD (an $80 PRO payment is >= 75 and
+    // would wrongly unlock ENTERPRISE). When tier can't be derived from
+    // planTier/planCode/title we default to STARTER (least privilege) rather
+    // than guessing high.
 
     const dynamicPlans = await this.getPlans();
-    const planMeta = dynamicPlans[planTier] || dynamicPlans.PRO;
+    const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
     const isLifetime = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
 
     const startDate = session.completedAt ? new Date(session.completedAt) : new Date();
@@ -1251,26 +1255,30 @@ export class TrafficDirectorBillingService {
       event === 'payment.succeeded' ||
       event === 'payment.captured'
     ) {
-      let planTier: TrafficDirectorTier = UNIFIED_PLAN_TIER;
+      let planTier: TrafficDirectorTier = 'STARTER';
       const rawTier = metadata.planTier || metadata.tier;
       const rawCode = data.planCode || metadata.planCode || '';
 
       if (rawTier) {
-        planTier = normalizeSubscriptionTier(rawTier);
+        planTier = String(rawTier).toUpperCase() as TrafficDirectorTier;
       } else if (rawCode) {
         const codeLower = String(rawCode).toLowerCase();
         if (codeLower.includes('lifetime')) planTier = 'LIFETIME';
         else if (codeLower.includes('enterprise')) planTier = 'ENTERPRISE';
+        else if (codeLower.includes('pro')) planTier = 'PRO';
         else if (codeLower.includes('starter')) planTier = 'STARTER';
-        else planTier = 'PRO';
       } else if (data.title?.toLowerCase().includes('lifetime')) {
         planTier = 'LIFETIME';
       } else if (data.title?.toLowerCase().includes('enterprise')) {
         planTier = 'ENTERPRISE';
+      } else if (data.title?.toLowerCase().includes('pro')) {
+        planTier = 'PRO';
       }
+      // NOTE: No amount-based tier fallback — see activateSubscriptionFromSessionRecord.
+      // Charged amount is currency-dependent and over-grants; default STARTER (least privilege).
 
       const dynamicPlans = await this.getPlans();
-      const planMeta = dynamicPlans[planTier] || dynamicPlans.PRO;
+      const planMeta = dynamicPlans[planTier] || dynamicPlans.STARTER;
       const isLifetime = planTier === 'LIFETIME' || planMeta.interval === 'lifetime';
 
       const startDate = data.currentPeriodStart

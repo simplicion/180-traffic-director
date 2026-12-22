@@ -20,6 +20,8 @@ import {
   type CourseOffering,
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
+import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
+import { COURSE_CORE_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 interface CourseDetailClientProps {
   course: CourseOffering;
@@ -217,6 +219,16 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
               </div>
             </div>
           </div>
+
+          {/* Core Training Visuals */}
+          <CreativeShowcaseGallery
+            eyebrow="Inside The Curriculum"
+            heading="Core Training & Strategy Modules Preview"
+            items={COURSE_CORE_BANNERS}
+            actionLabel="Enroll Now"
+            onItemAction={() => setSheetOpen(true)}
+            columns={4}
+          />
 
           {/* FAQs */}
           <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-4">

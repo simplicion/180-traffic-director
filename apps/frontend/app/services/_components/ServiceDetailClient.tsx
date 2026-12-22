@@ -20,6 +20,8 @@ import {
   type ServiceOffering,
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
+import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
+import { SERVICE_CORE_BANNERS } from '@/lib/creatives-gallery-catalog';
 
 interface ServiceDetailClientProps {
   service: ServiceOffering;
@@ -210,6 +212,20 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
               ))}
             </div>
           </div>
+
+          {/* Service Track Visual Overview */}
+          <CreativeShowcaseGallery
+            eyebrow="Service Execution Visuals"
+            heading={`${service.title} · Core Scope Creatives`}
+            items={SERVICE_CORE_BANNERS.filter((b) =>
+              service.slug === 'sales-leads'
+                ? ['core-02-creative-audit', 'core-03-campaign-readiness', 'core-06-rejection-help', 'core-08-lead-sales'].includes(b.id)
+                : ['core-01-compliance', 'core-04-transparent-ads', 'core-05-account-support', 'core-07-campaign-mgmt'].includes(b.id)
+            )}
+            actionLabel="Get Now"
+            onItemAction={() => setSheetOpen(true)}
+            columns={4}
+          />
 
           {/* Terms & Conditions Section */}
           <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 sm:p-8 space-y-4">

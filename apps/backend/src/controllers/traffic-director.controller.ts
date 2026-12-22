@@ -807,11 +807,13 @@ export class TrafficDirectorController {
       }
 
       const { planTier, couponCode, returnUrl, cancelUrl } = req.body || {};
-      const resolvedTier = planTier || 'PRO';
+      if (!planTier) {
+        return res.status(400).json({ success: false, error: 'Plan tier is required (STARTER, PRO, ENTERPRISE, or LIFETIME)' });
+      }
 
       const result = await TrafficDirectorBillingService.createSubscriptionCheckout({
         userId,
-        planTier: resolvedTier,
+        planTier,
         couponCode,
         returnUrl,
         cancelUrl,
