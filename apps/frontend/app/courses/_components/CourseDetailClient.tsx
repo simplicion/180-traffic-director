@@ -21,8 +21,12 @@ import {
 } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
+import { HeroAutoplayVideo } from '@/components/shared/HeroAutoplayVideo';
 import { MetaAdsWatermark } from '@/components/shared/MetaAdsWatermark';
 import { COURSE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
+
+const COURSE_HERO_VIDEO_URL =
+  'https://pub-f546a9b37bdd4c7d94addceab429e7f7.r2.dev/ADFIXER_BY_RAHUL_ANDROMEDA_REEL.mp4';
 
 interface CourseDetailClientProps {
   course: CourseOffering;
@@ -67,48 +71,36 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
               </span>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-              <div
-                onClick={() => setSheetOpen(true)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSheetOpen(true);
-                  }
-                }}
-                className="lg:col-span-8 group relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-950 cursor-pointer"
-              >
-                <img
-                  src={heroCourseBanner.src}
-                  alt={heroCourseBanner.title}
-                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent flex items-end justify-between px-4 pb-3">
-                  <p className="text-xs sm:text-sm font-bold text-white truncate">
-                    {course.title} &middot; {course.priceInr} ({course.priceUsd})
-                  </p>
-                  <span className="shrink-0 rounded-full bg-primary-600 px-3 py-1 text-[11px] font-bold text-white shadow">
-                    Enroll Now
-                  </span>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              <div className="lg:col-span-4 flex items-center justify-center rounded-2xl bg-zinc-50 dark:bg-[#141722] p-3 border border-zinc-200/80 dark:border-white/10">
+                <div className="w-[220px] sm:w-[240px]">
+                  <HeroAutoplayVideo
+                    src={COURSE_HERO_VIDEO_URL}
+                    poster={heroCourseBanner.src}
+                    title={`${course.title} hero walkthrough`}
+                    aspectRatio="reel"
+                    className="shadow-md ring-1 ring-black/10 dark:ring-white/10"
+                  />
                 </div>
               </div>
 
-              <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3">
-                {COURSE_PROMO_BANNERS.slice(1, 3).map((banner) => (
+              <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {COURSE_PROMO_BANNERS.slice(0, 2).map((banner) => (
                   <div
                     key={banner.id}
                     onClick={() => setSheetOpen(true)}
-                    className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-950 cursor-pointer"
+                    className="relative aspect-[16/10] sm:aspect-auto sm:min-h-[200px] rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/10 bg-zinc-950 cursor-pointer group"
                   >
                     <img
                       src={banner.src}
                       alt={banner.title}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
                     />
-                    <div className="absolute inset-x-0 bottom-0 bg-black/75 px-3 py-1.5">
-                      <p className="text-[10px] sm:text-xs font-bold text-white truncate">
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 py-3">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-primary-300">
+                        {banner.badge}
+                      </span>
+                      <p className="text-xs sm:text-sm font-bold text-white truncate">
                         {banner.title}
                       </p>
                     </div>

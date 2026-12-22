@@ -2562,6 +2562,17 @@ export class FormsService {
       this.formCache.set(validated.targetFormSlug, { form, cachedAt: Date.now() });
     }
 
+    // Ensure structured 180 Forms fields exist on `#dashw592sn` (Services) & `#ecmxay55mh` (Courses)
+    // so every submission captures full FormSubmissionValue rows without relaxing global schema locks.
+    await this.ensureVanityInquiryFields(form, validated.offeringType);
+
+    await db.form
+      .update({
+        where: { id: form.id },
+        data: { viewsCount: { increment: 1 } },
+      })
+      .catch(() => {});
+
     const result = await this.ingestHeadlessSubmission(
       validated.targetFormSlug,
       validated.normalizedPayload,
@@ -2575,6 +2586,100 @@ export class FormsService {
       selectedOffering: validated.normalizedPayload.selected_offering,
       sourcePage: validated.normalizedPayload.source_page,
     };
+  }
+
+  /**
+   * Idempotently ensures the fixed structured allowlist of inquiry fields is provisioned
+   * on the dedicated vanity forms (`dashw592sn` / `ecmxay55mh`).
+   */
+  static async ensureVanityInquiryFields(
+    formOrSlug: any,
+    offeringType: 'service' | 'course'
+  ): Promise<void> {
+    const form =
+      typeof formOrSlug === 'string'
+        ? await this.getCachedOrFetchForm(formOrSlug)
+        : formOrSlug;
+    if (!form?.id) return;
+
+    const existingFields: any[] = Array.isArray(form.fields)
+      ? form.fields
+      : await db.formField.findMany({
+          where: { formId: form.id },
+          orderBy: { order: 'asc' },
+        });
+
+    const existingMappings = new Set(
+      existingFields
+        .map((f: any) => sanitizeMappingKey(String(f.mapping || f.label || '')))
+        .filter(Boolean)
+    );
+
+    const spec: Array<{
+      mapping: string;
+      label: string;
+      type: string;
+      required: boolean;
+      order: number;
+    }> = [
+      { mapping: 'full_name', label: 'Full Name', type: 'TEXT', required: true, order: 0 },
+      { mapping: 'email', label: 'Email', type: 'EMAIL', required: true, order: 1 },
+      { mapping: 'phone', label: 'WhatsApp / Mobile', type: 'PHONE', required: true, order: 2 },
+      { mapping: 'selected_offering', label: 'Selected Offering', type: 'TEXT', required: true, order: 3 },
+      { mapping: 'offering_title', label: 'Offering Title', type: 'TEXT', required: false, order: 4 },
+      { mapping: 'price_tier', label: 'Package / Price Tier', type: 'TEXT', required: false, order: 5 },
+      {
+        mapping: 'company',
+        label: offeringType === 'course' ? 'Current Role / Brand' : 'Brand / Company Name',
+        type: 'TEXT',
+        required: false,
+        order: 6,
+      },
+      ...(offeringType === 'course'
+        ? [
+            { mapping: 'experience_level', label: 'Experience & Seat Type', type: 'TEXT', required: false, order: 7 },
+            { mapping: 'primary_goal', label: 'Primary Learning Goal', type: 'TEXT', required: false, order: 8 },
+          ]
+        : [
+            { mapping: 'monthly_budget', label: 'Monthly Ad Budget', type: 'TEXT', required: false, order: 7 },
+            { mapping: 'target_vertical', label: 'Business Category', type: 'TEXT', required: false, order: 8 },
+          ]),
+      { mapping: 'requirements_notes', label: 'Requirements / Notes', type: 'TEXTAREA', required: false, order: 9 },
+      { mapping: 'source_page', label: 'Source Page', type: 'TEXT', required: false, order: 10 },
+      { mapping: 'utm_source', label: 'UTM Source', type: 'TEXT', required: false, order: 11 },
+      { mapping: 'utm_medium', label: 'UTM Medium', type: 'TEXT', required: false, order: 12 },
+      { mapping: 'utm_campaign', label: 'UTM Campaign', type: 'TEXT', required: false, order: 13 },
+    ];
+
+    const missing = spec.filter((item) => !existingMappings.has(item.mapping));
+    if (missing.length === 0) return;
+
+    const created = await Promise.all(
+      missing.map((item) =>
+        db.formField
+          .create({
+            data: {
+              formId: form.id,
+              label: item.label,
+              type: item.type,
+              mapping: item.mapping,
+              required: item.required,
+              order: item.order,
+            },
+          })
+          .catch(() => null)
+      )
+    );
+
+    const createdValid = created.filter(Boolean);
+    if (createdValid.length > 0) {
+      if (!Array.isArray(form.fields)) form.fields = [];
+      form.fields.push(...createdValid);
+      this.invalidateFormCache(form.id);
+      if (form.slug) {
+        this.formCache.set(form.slug, { form, cachedAt: Date.now() });
+      }
+    }
   }
 
   // ─── Developer Schema Seeding & Terminal Form API ────────────────────────

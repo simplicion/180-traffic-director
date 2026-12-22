@@ -18,7 +18,7 @@ export const ADMIN_COURSE_CATALOG: CanonicalOfferingMeta[] = [
     badge: 'All-in-One ₹999 Masterclass',
     priceInr: 999,
     priceUsd: 12,
-    billingCycle: 'one-time lifetime access (English)',
+    billingCycle: 'one-time lifetime access (English & Hindi)',
   },
 ];
 

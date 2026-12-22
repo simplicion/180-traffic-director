@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   Mail,
   MessageSquarePlus,
+  Phone,
   Send,
   X,
   AlertCircle,
@@ -17,6 +18,10 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import { getApiBase, getAuthToken } from '@/lib/api';
 
 const SUPPORT_EMAIL = 'simplicion.com@gmail.com';
+const SUPPORT_PHONES = [
+  { display: '+91 6205170591', href: 'tel:+916205170591', wa: 'https://wa.me/916205170591' },
+  { display: '+91 9540136589', href: 'tel:+919540136589', wa: 'https://wa.me/919540136589' },
+];
 
 const CATEGORY_OPTIONS = [
   { value: 'GENERAL', label: 'General Platform Question' },
@@ -149,28 +154,42 @@ export function FloatingSupportWidget() {
             className="mb-3 w-[calc(100vw-2rem)] sm:w-[390px] rounded-2xl border border-zinc-200/90 dark:border-white/10 bg-white/95 dark:bg-[#101117]/95 backdrop-blur-2xl shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="px-4 py-3.5 border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between bg-zinc-50/80 dark:bg-[#141620]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-primary-600/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
-                  <LifeBuoy className="w-4 h-4" />
+            <div className="px-4 py-3.5 border-b border-zinc-200/80 dark:border-white/10 bg-zinc-50/80 dark:bg-[#141620] space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-primary-600/10 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+                    <LifeBuoy className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-zinc-950 dark:text-white leading-tight">
+                      180 Direct Support
+                    </p>
+                    <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                      {SUPPORT_EMAIL}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-zinc-950 dark:text-white leading-tight">
-                    180 Direct Support
-                  </p>
-                  <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-                    {SUPPORT_EMAIL}
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close support popover"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-white/10 transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close support popover"
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-white/10 transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SUPPORT_PHONES.map((num) => (
+                  <a
+                    key={num.display}
+                    href={num.href}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-2 py-1 text-[10px] font-mono font-semibold text-zinc-700 dark:text-zinc-200 hover:border-primary-500/50 hover:text-primary-600 dark:hover:text-primary-400 transition"
+                  >
+                    <Phone className="w-3 h-3 text-emerald-500" />
+                    <span>{num.display}</span>
+                  </a>
+                ))}
+              </div>
             </div>
 
             {/* Body */}

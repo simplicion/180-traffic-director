@@ -277,13 +277,13 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
     title:
       'Complete Ad Approvals, Image & Video Creatives, Website Cloaking & Lead/Sales Generation Masterclass',
     headline:
-      'One Unified English Masterclass Covering Fast Ad Approvals, Image & Video Creatives, Website Edge Cloaking & Bot Filtering, High-Scrutiny Health/Nutra/Wellness Campaigns, Lead Generation & Full-Funnel Sales Generation',
+      'One Unified English & Hindi Masterclass Covering Fast Ad Approvals, Image & Video Creatives, Website Edge Cloaking & Bot Filtering, High-Scrutiny Health/Nutra/Wellness Campaigns, Lead Generation & Full-Funnel Sales Generation',
     seoTitle:
-      'Ad Approvals, Image/Video Creatives, Website Cloaking & Lead/Sales Ads Course (₹999 English) | 180 Academy',
+      'Ad Approvals, Image/Video Creatives, Website Cloaking & Lead/Sales Ads Course (₹999 English & Hindi) | 180 Academy',
     seoDescription:
-      'All-in-one ₹999 English masterclass teaching Meta & Google ad approvals, high-converting image & video creatives, website edge cloaking & bot shielding, running nutra/wellness/health ads compliantly, Lead Generation, and Sales Generation with Server CAPI.',
+      'All-in-one ₹999 English & Hindi masterclass teaching Meta & Google ad approvals, high-converting image & video creatives, website edge cloaking & bot shielding, running nutra/wellness/health ads compliantly, Lead Generation, and Sales Generation with Server CAPI.',
     keywords: [
-      'meta ads approval and creatives course english',
+      'meta ads approval and creatives course english hindi',
       'website cloaking and bot filtering training',
       'nutra sexual wellness health ads compliance course',
       'lead generation and sales generation meta ads course',
@@ -291,21 +291,21 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       'server side capi and pixel deduplication course',
     ],
     summary:
-      'Every ad buying, creative, technical edge-routing, and campaign scaling skill merged into one accessible ₹999 English masterclass. Learn step-by-step how ad approvals work, craft winning image & video creatives, configure website edge cloaking and bot/spy-tool shields, structure high-scrutiny campaigns for Nutraceutical, Sexual Wellness & Health verticals cleanly, and scale Lead Generation and Sales Generation campaigns with Server-Side CAPI.',
+      'Every ad buying, creative, technical edge-routing, and campaign scaling skill merged into one accessible ₹999 English & Hindi masterclass. Learn step-by-step how ad approvals work, craft winning image & video creatives, configure website edge cloaking and bot/spy-tool shields, structure high-scrutiny campaigns for Nutraceutical, Sexual Wellness & Health verticals cleanly, and scale Lead Generation and Sales Generation campaigns with Server-Side CAPI.',
     priceInr: '₹999',
     priceUsd: '$12',
     billingCycle: 'one-time lifetime access',
-    format: 'HD English Video Modules + Swipe Files + CAPI & Edge Routing Blueprints',
-    duration: '24+ Hours (10 Modules · 65 Lessons)',
+    format: 'HD English & Hindi Video Modules + Swipe Files + CAPI & Edge Routing Blueprints',
+    duration: '6 Hours (10 Modules · 65 Lessons)',
     skillLevel: 'Beginners, D2C Founders, Performance Buyers & Agencies',
-    language: 'English (Clear Step-by-Step Walkthroughs)',
+    language: 'English & Hindi (Clear Step-by-Step Walkthroughs)',
     idealFor: [
       'Media buyers and founders wanting one complete blueprint for ad approvals, creatives, edge routing & scaling at ₹999',
       'Health, Nutraceutical, Ayurvedic, Cosmetic & Sexual Wellness brands navigating strict automated ad policies',
       'Performance teams running both high-intent Lead Generation campaigns and direct Sales Generation (D2C) funnels',
     ],
     deliverables: [
-      'Lifetime access to all 65 HD English lessons covering Ad Approvals, Image/Video Creatives & Edge Routing',
+      'Lifetime access to all 65 HD English & Hindi lessons covering Ad Approvals, Image/Video Creatives & Edge Routing',
       '50+ tested Image & Video Creative hooks, UGC scripts, typography hierarchy & Metadata hygiene SOPs',
       'Website Edge Cloaking, Bot/Spy-Tool Filtering, HTTP 200 Reverse Proxy & Cloudflare CNAME setup walkthroughs',
       'High-Scrutiny Vertical Playbooks for Health, Nutraceuticals & Wellness (Compliant claims + 40-point approval checklist)',
@@ -315,7 +315,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 01',
         title: 'Ad Approvals, Automated Policy Scanners & Business Manager Hygiene',
-        duration: '2h 20m',
+        duration: '35m',
         topics: [
           'How Meta & Google OCR, audio transcription, landing DOM checks & risk scoring actually work',
           'Bulletproof Business Manager, Domain Verification, Pages & billing resilience to avoid false rejections',
@@ -325,7 +325,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 02',
         title: 'High-Converting Image Creatives & Static Design Systems',
-        duration: '2h 15m',
+        duration: '35m',
         topics: [
           '5 proven static image ad layouts (Before/After-safe comparison, Us-vs-Them, Native UI & Social Proof)',
           'Ad-safe visual hierarchy, headline contrast, safe-zone ratios (1:1, 4:5, 9:16) & policy-safe framing',
@@ -335,7 +335,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 03',
         title: 'Scroll-Stopping Video Creatives, Hooks & UGC Scripting',
-        duration: '2h 30m',
+        duration: '40m',
         topics: [
           'Engineering 40%+ 3-Second Hook Rates, pattern interrupts & retention pacing',
           'Teleprompter-ready UGC, founder-led & problem-solution video scripts without prohibited claims',
@@ -345,7 +345,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 04',
         title: 'Website Cloaking, Edge Traffic Filtering & HTTP 200 Routing Architecture',
-        duration: '2h 40m',
+        duration: '40m',
         topics: [
           'Configuring Smart Links, IPv4/IPv6 CIDR & ASN datacenter/bot/spy-tool shields on 180 Traffic Director',
           'Serving clean HTTP 200 In-Place Reverse Proxy & Cloudflare Worker edge routes on first-party domains',
@@ -355,7 +355,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 05',
         title: 'Running High-Scrutiny Campaigns: Nutra, Sexual Wellness & Health Industry',
-        duration: '2h 45m',
+        duration: '40m',
         topics: [
           'Structuring compliant campaigns in sensitive health, nutraceutical, wellness & personal-care verticals',
           'Safe-word claim rewrites: turning flagged medical/personal-attribute copy into approved educational angles',
@@ -365,7 +365,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 06',
         title: 'Lead Generation Campaigns: High-Intent Funnels & CRM Qualification',
-        duration: '2h 20m',
+        duration: '35m',
         topics: [
           'Structuring Lead Campaigns for services, clinics, coaching, B2B & high-ticket bookings',
           'Filtering junk leads with multi-step 180 Forms qualification, WhatsApp verification & instant CRM webhooks',
@@ -375,7 +375,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 07',
         title: 'Sales Generation Campaigns: D2C Funnel Architecture & Scaling Math',
-        duration: '2h 30m',
+        duration: '35m',
         topics: [
           'Advantage+ Shopping, ABO creative testing sandboxes vs. CBO scaling budgets cleanly',
           'CRO product/offer landing pages engineered for Meta & Instagram in-app mobile browsers',
@@ -385,7 +385,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 08',
         title: 'Server-Side Meta CAPI, EMQ 9.0+ & S2S Checkout Webhooks',
-        duration: '2h 25m',
+        duration: '35m',
         topics: [
           'Why browser pixels drop UPI/iOS conversions & wiring first-party _td_eid, _fbp & _fbc cookies',
           'Dual Browser + Server CAPI deduplication (`event_id`) & SHA-256 PII matching verified via Test Event Code',
@@ -395,7 +395,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 09',
         title: 'Dynamic UTMs, Visitor Journey Telemetry & Post-Click Diagnostics',
-        duration: '1h 50m',
+        duration: '30m',
         topics: [
           'Dynamic Meta/Google/TikTok UTM governance & reading real Visitor Journey scroll/drop heatmaps',
           'Diagnosing why good-CTR ads fail to convert on the landing page and fixing drop-offs fast',
@@ -404,7 +404,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       {
         moduleNumber: 'Module 10',
         title: 'Live Account Teardowns, Offer Packaging & Profitable Growth Systems',
-        duration: '2h 10m',
+        duration: '35m',
         topics: [
           'End-to-end live walkthroughs across Health/Wellness, Lead-Gen & D2C Sales accounts',
           'Daily optimization checklist for protecting CPA, Customer Feedback Score & account longevity',
@@ -412,7 +412,7 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
       },
     ],
     prerequisites: [
-      'Zero prior coding or advanced media-buying experience required — everything is demonstrated step-by-step in English.',
+      'Zero prior coding or advanced media-buying experience required — everything is demonstrated step-by-step in English & Hindi.',
     ],
     termsAndConditions: [
       'One-time ₹999 ($12) enrollment grants lifetime personal educational access to all 10 modules and future updates.',
@@ -421,9 +421,9 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
     ],
     faqs: [
       {
-        question: 'Is everything really included in one ₹999 English course?',
+        question: 'Is everything really included in one ₹999 English & Hindi course?',
         answer:
-          'Yes! Every advertising, creative, edge-routing, and campaign-scaling track has been merged into one complete ₹999 ($12) English course covering Ad Approvals, Image & Video Creatives, Website Edge Cloaking & Bot Shields, Nutra/Sexual Wellness/Health vertical rules, Lead Generation, Sales Generation, and Server-Side CAPI.',
+          'Yes! Every advertising, creative, edge-routing, and campaign-scaling track has been merged into one complete ₹999 ($12) English & Hindi course covering Ad Approvals, Image & Video Creatives, Website Edge Cloaking & Bot Shields, Nutra/Sexual Wellness/Health vertical rules, Lead Generation, Sales Generation, and Server-Side CAPI.',
       },
       {
         question: 'Does this cover sensitive health, nutra, and wellness verticals responsibly?',
@@ -431,9 +431,9 @@ export const COURSE_OFFERINGS: CourseOffering[] = [
           'Yes. Module 05 specifically covers how strict/sensitive categories (Nutraceutical, Sexual Wellness, Skincare, Health) get flagged, how to rewrite risky claims into compliant educational pre-landers, how to isolate bot/scraper traffic safely, and how to sanitize sensitive parameters inside Server CAPI calls.',
       },
       {
-        question: 'What language is the course taught in?',
+        question: 'What languages is the course taught in?',
         answer:
-          'The entire curriculum is taught clearly in English with step-by-step screen recordings, copy templates, and real campaign examples.',
+          'The curriculum is available in both English and Hindi with clear step-by-step screen recordings, copy templates, and real campaign examples.',
       },
     ],
   },

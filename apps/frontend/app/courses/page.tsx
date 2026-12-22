@@ -6,11 +6,11 @@ const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://180trafficdirecto
 
 export const metadata: Metadata = {
   title:
-    '180 Advertising Masterclass (₹999 English) — Ad Approvals, Creatives, Website Cloaking & Lead/Sales Generation',
+    '180 Advertising Masterclass (₹999 English & Hindi) — Ad Approvals, Creatives, Website Cloaking & Lead/Sales Generation',
   description:
-    'One complete ₹999 English masterclass covering Meta & Google ad approvals, image & video creatives, website edge cloaking & bot filtering, Nutra/Sexual Wellness/Health vertical rules, Lead Generation, and Sales Generation with Server CAPI.',
+    'One complete ₹999 English & Hindi masterclass covering Meta & Google ad approvals, image & video creatives, website edge cloaking & bot filtering, Nutra/Sexual Wellness/Health vertical rules, Lead Generation, and Sales Generation with Server CAPI.',
   keywords: [
-    'meta ads approval course english',
+    'meta ads approval course english hindi',
     'image and video creatives course',
     'website cloaking and bot shielding training',
     'nutra wellness health ads compliance',
@@ -21,17 +21,17 @@ export const metadata: Metadata = {
     canonical: `${BASE_URL}/courses`,
   },
   openGraph: {
-    title: 'All-in-One Advertising & Growth Masterclass (₹999 English) | 180 Traffic Director',
+    title: 'All-in-One Advertising & Growth Masterclass (₹999 English & Hindi) | 180 Traffic Director',
     description:
-      'Learn Ad Approvals, Image & Video Creatives, Website Edge Cloaking, High-Scrutiny Health/Wellness Ads, Lead Generation & Sales Generation in one ₹999 English course.',
+      'Learn Ad Approvals, Image & Video Creatives, Website Edge Cloaking, High-Scrutiny Health/Wellness Ads, Lead Generation & Sales Generation in one ₹999 English & Hindi course.',
     url: `${BASE_URL}/courses`,
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'All-in-One Advertising Masterclass (₹999 English) | 180 Traffic Director',
+    title: 'All-in-One Advertising Masterclass (₹999 English & Hindi) | 180 Traffic Director',
     description:
-      'Ad approvals, creatives, website edge cloaking, nutra/wellness rules, lead gen & sales scaling in English.',
+      'Ad approvals, creatives, website edge cloaking, nutra/wellness rules, lead gen & sales scaling in English & Hindi.',
   },
 };
 

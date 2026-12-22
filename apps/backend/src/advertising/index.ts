@@ -17,6 +17,9 @@ advertisingProtectedRoutes.use('/websites', websiteRoutes);
 
 advertisingPublicRoutes.use('/forms', publicFormsRoutes);
 advertisingPublicRoutes.post('/inquiry', publicFormsController.submitPublicInquiry);
+advertisingPublicRoutes.post('/offerings/course-checkout', publicFormsController.createCourseCheckout);
+advertisingPublicRoutes.post('/offerings/confirm-course-payment', publicFormsController.confirmCoursePayment);
+advertisingPublicRoutes.post('/offerings/180pay-webhook', publicFormsController.handleCourse180PayWebhook);
 advertisingPublicRoutes.post('/capture/:slug', publicFormsController.captureHeadlessSubmission);
 advertisingPublicRoutes.use('/websites', websitePublicRoutes);
 advertisingPublicRoutes.get('/domains/resolve', websiteController.publicResolveDomain);

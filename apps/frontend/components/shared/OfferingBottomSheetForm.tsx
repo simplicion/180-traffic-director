@@ -6,7 +6,11 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
+  CreditCard,
+  ExternalLink,
   Loader2,
+  Mail,
+  Phone,
   Send,
   ShieldCheck,
   X,
@@ -22,6 +26,7 @@ import {
   type ServiceOffering,
 } from '@/lib/offerings-catalog';
 import { getApiBase } from '@/lib/api';
+import { OneEightyPay } from '@/lib/pay';
 
 export interface OfferingBottomSheetFormProps {
   isOpen: boolean;
@@ -111,12 +116,26 @@ export function OfferingBottomSheetForm({
   const [honeypot, setHoneypot] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingCourseCheckout, setPendingCourseCheckout] = useState<{
+    submissionId: string;
+    courseSlug: string;
+    offeringTitle: string;
+    studentEmail: string;
+    formSlug: string;
+  } | null>(null);
   const [submittedResult, setSubmittedResult] = useState<{
     submissionId: string;
     formSlug: string;
     message: string;
     offeringTitle: string;
+    paid?: boolean;
+    orderId?: string;
+    amountInr?: number;
+    studentEmail?: string;
+    welcomeEmailSent?: boolean;
+    whatsappGroupUrl?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -128,6 +147,7 @@ export function OfferingBottomSheetForm({
       setSelectedSlug(initialSlug || offeringsList[0]?.slug || '');
       setErrorMsg(null);
       setSubmittedResult(null);
+      setPendingCourseCheckout(null);
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -149,6 +169,144 @@ export function OfferingBottomSheetForm({
     () => offeringsList.find((item) => item.slug === selectedSlug) || offeringsList[0],
     [offeringsList, selectedSlug]
   );
+
+  const launchCourseInstantPayment = async (ctx: {
+    submissionId: string;
+    courseSlug: string;
+    offeringTitle: string;
+    studentEmail: string;
+    formSlug: string;
+  }) => {
+    const apiBase = getApiBase();
+    setErrorMsg(null);
+    setCheckoutBusy(true);
+
+    try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://180trafficdirector.pro';
+      const returnUrl = `${origin}/courses?td_sub=${encodeURIComponent(ctx.submissionId)}`;
+      const cancelUrl = `${origin}/courses`;
+
+      const sessionRes = await fetch(`${apiBase}/api/public/offerings/course-checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submissionId: ctx.submissionId,
+          courseSlug: ctx.courseSlug,
+          returnUrl,
+          cancelUrl,
+        }),
+      });
+
+      const sessionJson = await sessionRes.json().catch(() => ({}));
+      if (!sessionRes.ok || !sessionJson?.success || !sessionJson?.data) {
+        throw new Error(sessionJson?.error || 'Could not initialize ₹999 instant checkout.');
+      }
+
+      const sessionData = sessionJson.data;
+      if (sessionData.alreadyPaid) {
+        setPendingCourseCheckout(null);
+        setSubmittedResult({
+          submissionId: ctx.submissionId,
+          formSlug: ctx.formSlug,
+          offeringTitle: ctx.offeringTitle,
+          paid: true,
+          orderId: sessionData.orderId,
+          amountInr: sessionData.amount || 999,
+          studentEmail: ctx.studentEmail,
+          welcomeEmailSent: true,
+          whatsappGroupUrl: sessionData.whatsappGroupUrl,
+          message: 'Your ₹999 course enrollment is already confirmed and paid.',
+        });
+        return;
+      }
+
+      const sessionId = sessionData.sessionId;
+      await OneEightyPay.checkout({
+        sessionId,
+        amount: sessionData.amount || 999,
+        currency: sessionData.currency || 'INR',
+        planCode: `course-${ctx.courseSlug}`,
+        title: `${ctx.offeringTitle} (₹999)`,
+        description: '6 Hours · English & Hindi · 10 Modules · Lifetime Access',
+        returnUrl,
+        cancelUrl,
+        uxMode: 'popup',
+        onSuccess: async (paymentResult: any) => {
+          const confirmedSid = paymentResult?.sessionId || sessionId;
+          try {
+            const confirmRes = await fetch(`${apiBase}/api/public/offerings/confirm-course-payment`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                submissionId: ctx.submissionId,
+                sessionId: confirmedSid,
+              }),
+            });
+            const confirmJson = await confirmRes.json().catch(() => ({}));
+            const confirmData = confirmJson?.data || {};
+
+            if (typeof window !== 'undefined' && typeof (window as any).fbq === 'function') {
+              try {
+                (window as any).fbq(
+                  'track',
+                  'Purchase',
+                  {
+                    value: 999,
+                    currency: 'INR',
+                    content_name: ctx.offeringTitle,
+                    order_id: confirmData.orderId || confirmedSid,
+                  },
+                  { eventID: `purchase_${ctx.submissionId}` }
+                );
+              } catch {
+                // Ignore optional pixel errors
+              }
+            }
+
+            setPendingCourseCheckout(null);
+            setSubmittedResult({
+              submissionId: ctx.submissionId,
+              formSlug: ctx.formSlug,
+              offeringTitle: ctx.offeringTitle,
+              paid: true,
+              orderId: confirmData.orderId || confirmedSid,
+              amountInr: confirmData.amount || 999,
+              studentEmail: ctx.studentEmail,
+              welcomeEmailSent: Boolean(confirmData.welcomeEmailSent),
+              whatsappGroupUrl: confirmData.whatsappGroupUrl,
+              message: confirmData.welcomeEmailSent
+                ? `Payment confirmed (₹999)! Welcome email with course access & WhatsApp community invite has been sent to ${ctx.studentEmail}.`
+                : 'Payment confirmed (₹999)! Your enrollment is recorded — reach out via the WhatsApp numbers below if you need instant group onboarding.',
+            });
+          } catch (confirmErr: any) {
+            setErrorMsg(
+              confirmErr?.message ||
+                'Payment was captured, but confirmation sync had a brief delay. Contact support with your submission ref.'
+            );
+          } finally {
+            setCheckoutBusy(false);
+          }
+        },
+        onCancel: () => {
+          setPendingCourseCheckout(ctx);
+          setCheckoutBusy(false);
+          setErrorMsg(
+            'Your registration details are saved! Complete the ₹999 payment below whenever you are ready.'
+          );
+        },
+        onError: (payErr: Error) => {
+          setPendingCourseCheckout(ctx);
+          setCheckoutBusy(false);
+          setErrorMsg(payErr?.message || 'Payment was not completed. Retry below anytime.');
+        },
+      });
+    } catch (err: any) {
+      setPendingCourseCheckout(ctx);
+      setErrorMsg(err?.message || 'Unable to launch ₹999 instant checkout.');
+    } finally {
+      setCheckoutBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,10 +396,27 @@ export function OfferingBottomSheetForm({
         }
       }
 
+      const savedSubmissionId = json.data?.submissionId || eventId.slice(0, 12);
+      const savedFormSlug =
+        json.data?.formSlug || (offeringType === 'course' ? 'ecmxay55mh' : 'dashw592sn');
+
+      if (offeringType === 'course') {
+        const checkoutCtx = {
+          submissionId: savedSubmissionId,
+          courseSlug: activeOffering.slug,
+          offeringTitle: activeOffering.title,
+          studentEmail: trimmedEmail,
+          formSlug: savedFormSlug,
+        };
+        setPendingCourseCheckout(checkoutCtx);
+        setSubmitting(false);
+        await launchCourseInstantPayment(checkoutCtx);
+        return;
+      }
+
       setSubmittedResult({
-        submissionId: json.data?.submissionId || eventId.slice(0, 12),
-        formSlug:
-          json.data?.formSlug || (offeringType === 'course' ? 'ecmxay55mh' : 'dashw592sn'),
+        submissionId: savedSubmissionId,
+        formSlug: savedFormSlug,
         message:
           json.data?.message ||
           'Thank you! Your inquiry is logged in our team queue. Expect a reply via WhatsApp or Email shortly.',
@@ -260,7 +435,7 @@ export function OfferingBottomSheetForm({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[99990] flex items-end justify-center px-0 sm:px-4"
+          className="fixed inset-0 z-[9500] flex items-end justify-center px-0 sm:px-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="bottom-sheet-offering-title"
@@ -294,12 +469,16 @@ export function OfferingBottomSheetForm({
                 id="bottom-sheet-offering-title"
                 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-white leading-snug"
               >
-                {submittedResult
-                  ? 'Request Logged Successfully'
-                  : activeOffering?.title ||
-                    (offeringType === 'course'
-                      ? 'Masterclass Inquiry'
-                      : 'Service Inquiry')}
+                {submittedResult?.paid
+                  ? 'Payment Verified & Enrolled (₹999)'
+                  : submittedResult
+                    ? 'Request Logged Successfully'
+                    : pendingCourseCheckout
+                      ? 'Complete Instant Payment (₹999)'
+                      : activeOffering?.title ||
+                        (offeringType === 'course'
+                          ? 'Masterclass Enrollment'
+                          : 'Service Inquiry')}
               </h2>
               <button
                 type="button"
@@ -314,7 +493,7 @@ export function OfferingBottomSheetForm({
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 sm:py-6">
               {submittedResult ? (
-                <div className="py-6 text-center space-y-5 max-w-lg mx-auto">
+                <div className="py-5 text-center space-y-5 max-w-lg mx-auto">
                   <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-7 h-7" />
                   </div>
@@ -327,6 +506,22 @@ export function OfferingBottomSheetForm({
                     </p>
                   </div>
                   <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#141620] p-4 text-left font-mono text-xs space-y-1.5 text-zinc-600 dark:text-zinc-400">
+                    {submittedResult.paid && (
+                      <div className="flex justify-between gap-2">
+                        <span>Payment Status:</span>
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                          PAID · ₹{submittedResult.amountInr || 999} INR (180 Pay)
+                        </span>
+                      </div>
+                    )}
+                    {submittedResult.orderId && (
+                      <div className="flex justify-between gap-2">
+                        <span>Order Ref:</span>
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-200 break-all">
+                          {submittedResult.orderId}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between gap-2">
                       <span>180 Forms Endpoint:</span>
                       <span className="font-semibold text-zinc-900 dark:text-zinc-200">{submittedResult.formSlug}</span>
@@ -336,13 +531,81 @@ export function OfferingBottomSheetForm({
                       <span className="font-semibold text-zinc-900 dark:text-zinc-200">{submittedResult.submissionId}</span>
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+
+                  {submittedResult.paid && submittedResult.whatsappGroupUrl && (
+                    <a
+                      href={submittedResult.whatsappGroupUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-md transition"
+                    >
+                      <span>Join Private Student WhatsApp Group</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  )}
+
+                  <div className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1.5">
+                    <p className="font-bold text-zinc-900 dark:text-white">Direct Onboarding &amp; Support</p>
+                    <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-[11px]">
+                      <a href="tel:+916205170591" className="inline-flex items-center gap-1 hover:text-primary-600">
+                        <Phone className="w-3 h-3 text-emerald-500" /> +91 6205170591
+                      </a>
+                      <a href="tel:+919540136589" className="inline-flex items-center gap-1 hover:text-primary-600">
+                        <Phone className="w-3 h-3 text-emerald-500" /> +91 9540136589
+                      </a>
+                      <a href="mailto:simplicion.com@gmail.com" className="inline-flex items-center gap-1 hover:text-primary-600">
+                        <Mail className="w-3 h-3 text-primary-500" /> simplicion.com@gmail.com
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
                     <button
                       type="button"
                       onClick={onClose}
-                      className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition"
+                      className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition cursor-pointer"
                     >
-                      Done & Continue Browsing
+                      Done &amp; Continue Browsing
+                    </button>
+                  </div>
+                </div>
+              ) : pendingCourseCheckout ? (
+                <div className="py-5 text-center space-y-5 max-w-lg mx-auto">
+                  {errorMsg && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-left text-xs sm:text-sm text-amber-800 dark:text-amber-300">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+                  <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#141620] p-5 space-y-2 text-left">
+                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+                      Step 2 of 2 · 180 Pay Instant Checkout
+                    </p>
+                    <h3 className="text-lg font-black text-zinc-950 dark:text-white">
+                      {pendingCourseCheckout.offeringTitle}
+                    </h3>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                      Your form entry (<span className="font-mono">{pendingCourseCheckout.submissionId}</span>) is saved in #{pendingCourseCheckout.formSlug}. Complete your one-time ₹999 payment to receive your welcome email &amp; WhatsApp group invite.
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      disabled={checkoutBusy}
+                      onClick={() => launchCourseInstantPayment(pendingCourseCheckout)}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-primary-600/20 transition cursor-pointer"
+                    >
+                      {checkoutBusy ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Opening 180 Pay...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard className="w-4 h-4" />
+                          <span>Pay ₹999 Now via 180 Pay</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -510,19 +773,29 @@ export function OfferingBottomSheetForm({
                     </span>
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || checkoutBusy}
                       className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-primary-600/20 transition cursor-pointer"
                     >
-                      {submitting ? (
+                      {submitting || checkoutBusy ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Submitting Request...</span>
+                          <span>
+                            {offeringType === 'course'
+                              ? 'Launching ₹999 Checkout...'
+                              : 'Submitting Request...'}
+                          </span>
                         </>
                       ) : (
                         <>
-                          <Send className="w-4 h-4" />
+                          {offeringType === 'course' ? (
+                            <CreditCard className="w-4 h-4" />
+                          ) : (
+                            <Send className="w-4 h-4" />
+                          )}
                           <span>
-                            {offeringType === 'course' ? 'Request Seat & Syllabus' : 'Submit Service Request'}
+                            {offeringType === 'course'
+                              ? 'Continue to Pay ₹999'
+                              : 'Submit Service Request'}
                           </span>
                         </>
                       )}

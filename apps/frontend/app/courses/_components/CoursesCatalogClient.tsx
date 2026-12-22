@@ -1,25 +1,30 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
   BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
   Clock,
-  Globe,
+  ExternalLink,
   GraduationCap,
   PlayCircle,
-  ShieldCheck,
-  Sparkles,
+  X,
 } from 'lucide-react';
 import { DedicatedPortalHeader } from '@/components/layout/DedicatedPortalHeader';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { COURSE_OFFERINGS } from '@/lib/offerings-catalog';
 import { OfferingBottomSheetForm } from '@/components/shared/OfferingBottomSheetForm';
 import { CreativeShowcaseGallery } from '@/components/shared/CreativeShowcaseGallery';
+import { HeroAutoplayVideo } from '@/components/shared/HeroAutoplayVideo';
 import { COURSE_PROMO_BANNERS } from '@/lib/creatives-gallery-catalog';
+import { getApiBase } from '@/lib/api';
+
+const COURSE_HERO_VIDEO_URL =
+  'https://pub-f546a9b37bdd4c7d94addceab429e7f7.r2.dev/ADFIXER_BY_RAHUL_ANDROMEDA_REEL.mp4';
 
 const STUDENT_TESTIMONIALS_ROW_1 = [
   {
@@ -84,11 +89,50 @@ const STUDENT_TESTIMONIALS_ROW_2 = [
 export default function CoursesCatalogClient() {
   const { isDark, toggleTheme } = useMarketingAuth({ redirectIfAuthenticated: false });
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [redirectConfirmation, setRedirectConfirmation] = useState<{
+    orderId: string;
+    studentEmail?: string;
+    welcomeEmailSent?: boolean;
+    whatsappGroupUrl?: string;
+  } | null>(null);
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({
     'Module 01': true,
     'Module 04': true,
     'Module 05': true,
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tdSub = params.get('td_sub');
+    const sid = params.get('session_id') || params.get('sessionId');
+    if (!tdSub || !sid) return;
+
+    const apiBase = getApiBase();
+    fetch(`${apiBase}/api/public/offerings/confirm-course-payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submissionId: tdSub, sessionId: sid }),
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && json?.data?.paymentStatus === 'paid') {
+          setRedirectConfirmation({
+            orderId: json.data.orderId || sid,
+            studentEmail: json.data.studentEmail,
+            welcomeEmailSent: Boolean(json.data.welcomeEmailSent),
+            whatsappGroupUrl: json.data.whatsappGroupUrl,
+          });
+          const url = new URL(window.location.href);
+          url.searchParams.delete('td_sub');
+          url.searchParams.delete('session_id');
+          url.searchParams.delete('sessionId');
+          url.searchParams.delete('status');
+          window.history.replaceState({}, '', url.toString());
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const course = COURSE_OFFERINGS[0];
   const heroCourseBanner = COURSE_PROMO_BANNERS[2];
@@ -102,14 +146,6 @@ export default function CoursesCatalogClient() {
     { label: 'Sexual Wellness & Health Ads', note: 'Policy-Safe Copy & Pre-Landers' },
     { label: 'Image & Video Creatives', note: 'UGC Hooks & Metadata Clean' },
     { label: 'Server-Side Meta CAPI', note: 'EMQ 9.0+ & Dedup' },
-  ];
-
-  const compactDeliverables = [
-    '65 HD English lessons across 10 practical modules (24+ hours)',
-    'Website edge cloaking, bot shielding & Cloudflare CNAME setup',
-    'Rejected ads recovery + Sexual Wellness, Health & Nutra rules',
-    '50+ tested Image/Video hooks, UGC scripts & Metadata SOPs',
-    'Lead & Sales campaign templates + Server CAPI EMQ 9.0+ QA',
   ];
 
   const toggleModule = (modNum: string) => {
@@ -134,66 +170,146 @@ export default function CoursesCatalogClient() {
       <DedicatedPortalHeader activeTab="courses" isDark={isDark} toggleTheme={toggleTheme} />
 
       <main className="flex-1 pb-28">
-        {/* Curriculum Hub Header — Image at Top on Mobile, Side-by-Side on Desktop */}
-        <section className="relative w-full px-3 sm:px-6 pt-3 pb-8 overflow-hidden">
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Hero Course Visual Preview Card (Top on Mobile, Right on Desktop) */}
-            <div className="lg:col-span-5 order-first lg:order-last">
-              <div className="rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-4 shadow-xl space-y-3.5">
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
-                    {heroCourseBanner.badge}
-                  </span>
-                  <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    24+ Hours &middot; 10 Modules &middot; English
-                  </span>
+        {redirectConfirmation && (
+          <div className="w-full px-3 sm:px-6 pt-3">
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="text-xs sm:text-sm text-zinc-900 dark:text-zinc-100">
+                  <p className="font-bold">
+                    ₹999 Course Payment Confirmed! (Order: <span className="font-mono">{redirectConfirmation.orderId}</span>)
+                  </p>
+                  <p className="text-zinc-600 dark:text-zinc-300 mt-0.5">
+                    {redirectConfirmation.welcomeEmailSent && redirectConfirmation.studentEmail
+                      ? `Welcome email sent to ${redirectConfirmation.studentEmail}.`
+                      : 'Enrollment verified in #ecmxay55mh. Message +91 6205170591 / +91 9540136589 on WhatsApp for group access.'}
+                  </p>
                 </div>
-                <div
-                  onClick={() => setSheetOpen(true)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSheetOpen(true);
-                    }
-                  }}
-                  className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] p-2 overflow-hidden cursor-pointer group"
-                >
-                  <img
-                    src={heroCourseBanner.src}
-                    alt={heroCourseBanner.title}
-                    className="w-full h-auto rounded-xl object-contain transition-transform duration-500 group-hover:scale-[1.02]"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3 px-1">
-                  <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-zinc-950 dark:text-white truncate">
-                      {heroCourseBanner.title}
-                    </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                      {course.billingCycle} &middot; {course.priceInr} ({course.priceUsd})
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSheetOpen(true)}
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 px-4 py-2.5 text-xs font-bold text-white shadow-md transition cursor-pointer"
+              </div>
+              <div className="flex items-center gap-2">
+                {redirectConfirmation.whatsappGroupUrl && (
+                  <a
+                    href={redirectConfirmation.whatsappGroupUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition"
                   >
-                    <span>Enroll {course.priceInr}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                    <span>Join WhatsApp Group</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setRedirectConfirmation(null)}
+                  aria-label="Dismiss payment confirmation"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Curriculum Hub Header — Studio Portrait Reel + Rich Desktop Layout */}
+        <section className="relative w-full px-3 sm:px-6 pt-3 pb-8 overflow-hidden">
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-10 items-center">
+            {/* Hero Course Reel Card (Top on Mobile, Balanced Right Panel on PC) */}
+            <div className="lg:col-span-5 order-first lg:order-last">
+              <div className="rounded-3xl border border-zinc-200/90 dark:border-white/10 bg-white dark:bg-[#101117] p-3.5 sm:p-4 shadow-xl">
+                <div className="flex flex-col sm:flex-row items-center sm:items-stretch gap-4">
+                  {/* True 9:16 Portrait Reel — Zero Black Pillarboxes */}
+                  <div className="w-[240px] sm:w-[205px] xl:w-[230px] shrink-0 mx-auto sm:mx-0">
+                    <HeroAutoplayVideo
+                      src={COURSE_HERO_VIDEO_URL}
+                      poster={heroCourseBanner.src}
+                      title={heroCourseBanner.title}
+                      aspectRatio="reel"
+                      className="shadow-md ring-1 ring-black/10 dark:ring-white/10"
+                    />
+                  </div>
+
+                  {/* Clean Course Pass Summary Beside Portrait Reel */}
+                  <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-3 py-1">
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center rounded-full bg-primary-600/10 dark:bg-primary-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-300">
+                          {heroCourseBanner.badge}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <Clock className="w-3 h-3" />
+                          6 Hours
+                        </span>
+                      </div>
+
+                      <div>
+                        <p className="text-base sm:text-lg font-black text-zinc-950 dark:text-white leading-tight">
+                          {heroCourseBanner.title}
+                        </p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                          10 Modules &middot; 65 Lessons &middot; English &amp; Hindi
+                        </p>
+                      </div>
+
+                      <div className="flex items-baseline gap-2 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] px-3 py-2">
+                        <span className="text-2xl font-black text-zinc-950 dark:text-white">
+                          {course.priceInr}
+                        </span>
+                        <span className="font-mono text-xs font-bold text-primary-600 dark:text-primary-400">
+                          ({course.priceUsd})
+                        </span>
+                        <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                          Lifetime
+                        </span>
+                      </div>
+
+                      <ul className="space-y-1.5 pt-0.5">
+                        {[
+                          'Ad Approvals & Safe Appeals',
+                          'Website Edge Cloaking Setup',
+                          'Nutra, Wellness & Health Rules',
+                          'Lead & Sales Server CAPI',
+                        ].map((point) => (
+                          <li
+                            key={point}
+                            className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300"
+                          >
+                            <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <span className="truncate">{point}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSheetOpen(true)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-primary-600/20 transition cursor-pointer"
+                    >
+                      <span>Enroll Now ({course.priceInr})</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Scannable Course Highlights & Title */}
+            {/* Left Scannable Course Title, Pills & Actions */}
             <div className="lg:col-span-7 order-last lg:order-first space-y-5">
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-zinc-950 dark:text-white leading-[1.08]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-600/10 dark:bg-primary-500/15 border border-primary-500/20 px-3 py-1 text-xs font-bold text-primary-700 dark:text-primary-300">
+                  <Clock className="w-3.5 h-3.5" />
+                  6 Hours · English &amp; Hindi Course
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#101117] px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  10 Modules &middot; Lifetime Access
+                </span>
+              </div>
+
+              <h1 className="text-3xl sm:text-4xl xl:text-[46px] font-black tracking-tight text-zinc-950 dark:text-white leading-[1.08]">
                 {course.title}
               </h1>
-              <p className="text-sm sm:text-base font-medium text-zinc-600 dark:text-zinc-400">
-                Practical English walkthroughs covering everything needed to get ads approved, protect landing funnels, and scale Leads &amp; Sales cleanly.
+              <p className="text-sm sm:text-base font-medium text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
+                Focused 6-hour step-by-step English &amp; Hindi training covering everything needed to get ads approved, shield landing funnels at the edge, craft winning creatives, and scale Leads &amp; Sales cleanly.
               </p>
 
               {/* Highlighted Core Skills Grid */}
@@ -212,193 +328,33 @@ export default function CoursesCatalogClient() {
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
-        </section>
 
-        {/* Interactive 2-Column Syllabus Explorer + Sticky Enrollment Card */}
-        <section className="w-full px-3 sm:px-6 pb-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: Interactive 10-Module Accordion */}
-            <div className="lg:col-span-8 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <PlayCircle className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                  <div>
-                    <h2 className="text-base sm:text-lg font-extrabold text-zinc-950 dark:text-white">
-                      Interactive 10-Module Curriculum ({course.curriculum.length} Modules)
-                    </h2>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Click any module below to inspect the exact lessons &amp; execution playbooks taught
-                    </p>
-                  </div>
-                </div>
+              {/* Inline Desktop CTA Row */}
+              <div className="hidden lg:flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={() => setAllModules(!allExpanded)}
-                  className="rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] px-3.5 py-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-primary-500/40 transition cursor-pointer"
+                  onClick={() => setSheetOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-primary-600/20 transition cursor-pointer"
                 >
-                  {allExpanded ? 'Collapse All' : 'Expand All 10 Modules'}
+                  <span>Enroll Now — {course.priceInr} ({course.priceUsd})</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-              </div>
-
-              <div className="space-y-3">
-                {course.curriculum.map((mod) => {
-                  const isOpen = Boolean(expandedModules[mod.moduleNumber]);
-                  return (
-                    <div
-                      key={mod.moduleNumber}
-                      className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] overflow-hidden transition-colors"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleModule(mod.moduleNumber)}
-                        aria-expanded={isOpen}
-                        className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-zinc-50/80 dark:hover:bg-white/[0.02] transition cursor-pointer"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-2.5">
-                            <span className="font-mono text-xs font-bold text-primary-600 dark:text-primary-400">
-                              {mod.moduleNumber}
-                            </span>
-                            <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                              &middot; {mod.duration}
-                            </span>
-                          </div>
-                          <h3 className="text-sm sm:text-base font-bold text-zinc-950 dark:text-white">
-                            {mod.title}
-                          </h3>
-                        </div>
-                        <ChevronDown
-                          className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-180 text-primary-600 dark:text-primary-400' : ''
-                          }`}
-                        />
-                      </button>
-
-                      {isOpen && (
-                        <div className="border-t border-zinc-200/70 dark:border-white/10 bg-zinc-50/70 dark:bg-[#141722]/70 px-5 py-4 space-y-2">
-                          {mod.topics.map((topic) => (
-                            <div
-                              key={topic}
-                              className="flex items-start gap-2.5 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed"
-                            >
-                              <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                              <span>{topic}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                <a
+                  href="#course-syllabus"
+                  className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 dark:border-white/15 bg-white dark:bg-[#101117] hover:border-primary-500/40 px-5 py-3 text-sm font-semibold text-zinc-800 dark:text-zinc-200 transition"
+                >
+                  <BookOpen className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                  <span>Explore 10-Module Syllabus</span>
+                </a>
               </div>
             </div>
-
-            {/* Right: Sticky Enrollment Pass */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
-              <div className="rounded-3xl border-2 border-primary-600/80 dark:border-primary-500/70 bg-white dark:bg-[#101117] p-6 shadow-xl space-y-5">
-                <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    All-Inclusive Lifetime Pass
-                  </span>
-                  <div className="flex items-baseline gap-2 pt-1">
-                    <span className="text-4xl font-black text-zinc-950 dark:text-white">
-                      {course.priceInr}
-                    </span>
-                    <span className="font-mono text-base font-bold text-primary-600 dark:text-primary-400">
-                      ({course.priceUsd})
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    {course.billingCycle} &middot; Zero monthly subscriptions
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] p-3 text-xs">
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-zinc-500 block">
-                      Language
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-zinc-900 dark:text-white mt-0.5">
-                      <Globe className="w-3.5 h-3.5 text-primary-500" />
-                      English
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-zinc-500 block">
-                      Duration
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-zinc-900 dark:text-white mt-0.5">
-                      <Clock className="w-3.5 h-3.5 text-primary-500" />
-                      24+ Hours
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Included Inside Enrollment
-                  </p>
-                  <ul className="space-y-2">
-                    {compactDeliverables.map((item) => (
-                      <li key={item} className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300">
-                        <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="space-y-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSheetOpen(true)}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 hover:bg-primary-700 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/25 transition cursor-pointer"
-                  >
-                    <span>Enroll Now ({course.priceInr})</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <Link
-                    href={`/courses/${course.slug}`}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:border-primary-500/40 px-4 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 transition"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>Open Full Course Terms &amp; Details</span>
-                  </Link>
-                </div>
-
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 pt-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>7-Day Fair Refund Policy &middot; Instant Syllabus Access</span>
-                </div>
-              </div>
-
-              {/* Done-For-You Alternative Nudge */}
-              <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-5 space-y-2">
-                <p className="text-xs font-bold text-zinc-950 dark:text-white">
-                  Prefer our team to execute everything for you?
-                </p>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                  Explore our Done-For-You <strong>Lead Generation</strong> &amp; <strong>Sales Generation</strong>.
-                </p>
-                <Link
-                  href="/services"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
-                >
-                  <span>Switch to Services</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </aside>
           </div>
         </section>
 
-        {/* Course Visual Tracks (3 Clean Promo Cards Only) */}
+        {/* Course Visual Tracks (Placed Directly Below Hero Video) */}
         <section className="w-full px-0 pb-8">
           <CreativeShowcaseGallery
-            eyebrow="Included Inside The ₹999 English Masterclass"
+            eyebrow="Included Inside The ₹999 English & Hindi Masterclass"
             heading="Core Track, Operator Blueprint & Mastery Pass"
             description="Step-by-step video walkthroughs, policy compliance checklists, edge cloaking & bot-shielding playbooks, and Server CAPI scaling systems."
             items={COURSE_PROMO_BANNERS}
@@ -407,6 +363,91 @@ export default function CoursesCatalogClient() {
             columns={3}
             autoScroll={true}
           />
+        </section>
+
+        {/* Full-Width Interactive 10-Module Curriculum */}
+        <section id="course-syllabus" className="w-full px-3 sm:px-6 pb-10 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <PlayCircle className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+              <div>
+                <h2 className="text-base sm:text-lg font-extrabold text-zinc-950 dark:text-white">
+                  Interactive 10-Module Curriculum ({course.curriculum.length} Modules &middot; 6 Hours)
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Click any module below to inspect the exact lessons &amp; execution playbooks taught in English &amp; Hindi
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/courses/${course.slug}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-white dark:bg-[#141722] hover:border-primary-500/40 px-3.5 py-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 transition"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
+                <span>Course Terms &amp; Details</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setAllModules(!allExpanded)}
+                className="rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] px-3.5 py-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-primary-500/40 transition cursor-pointer"
+              >
+                {allExpanded ? 'Collapse All' : 'Expand All 10 Modules'}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+            {course.curriculum.map((mod) => {
+              const isOpen = Boolean(expandedModules[mod.moduleNumber]);
+              return (
+                <div
+                  key={mod.moduleNumber}
+                  className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] overflow-hidden transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleModule(mod.moduleNumber)}
+                    aria-expanded={isOpen}
+                    className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-zinc-50/80 dark:hover:bg-white/[0.02] transition cursor-pointer"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-mono text-xs font-bold text-primary-600 dark:text-primary-400">
+                          {mod.moduleNumber}
+                        </span>
+                        <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                          &middot; {mod.duration}
+                        </span>
+                      </div>
+                      <h3 className="text-sm sm:text-base font-bold text-zinc-950 dark:text-white">
+                        {mod.title}
+                      </h3>
+                    </div>
+                    <ChevronDown
+                      className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-primary-600 dark:text-primary-400' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="border-t border-zinc-200/70 dark:border-white/10 bg-zinc-50/70 dark:bg-[#141722]/70 px-5 py-4 space-y-2">
+                      {mod.topics.map((topic) => (
+                        <div
+                          key={topic}
+                          className="flex items-start gap-2.5 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed"
+                        >
+                          <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                          <span>{topic}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {/* Student Testimonials */}
@@ -420,7 +461,7 @@ export default function CoursesCatalogClient() {
                 &ldquo;From Students Who Scaled With the Masterclass&rdquo;
               </h2>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
-                Founders, media buyers, and engineers applying our ₹999 English playbooks across ad approvals, creatives, edge protection &amp; Server CAPI.
+                Founders, media buyers, and engineers applying our ₹999 English &amp; Hindi playbooks across ad approvals, creatives, edge protection &amp; Server CAPI.
               </p>
             </div>
 
@@ -542,7 +583,7 @@ export default function CoursesCatalogClient() {
         <section className="w-full px-0">
           <div className="w-full border-y border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] px-3 sm:px-6 py-6 sm:py-8 space-y-4">
             <h2 className="text-xl font-extrabold text-zinc-950 dark:text-white">
-              Common Questions About the ₹999 English Masterclass
+              Common Questions About the ₹999 English &amp; Hindi Masterclass
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {course.faqs.map((faq) => (
@@ -571,7 +612,7 @@ export default function CoursesCatalogClient() {
               {course.priceInr} ({course.priceUsd}) &middot; Lifetime Masterclass
             </p>
             <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-              10 Modules &middot; 65 Lessons &middot; Instant Syllabus Access
+              6 Hours &middot; 10 Modules &middot; Instant Syllabus Access
             </p>
           </div>
           <button

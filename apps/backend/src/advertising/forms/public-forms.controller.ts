@@ -3,6 +3,7 @@ import { FormPaymentWebhookService, FormValidationError, FormsService } from '@w
 import { extractMetaTrackingFromRequest } from '../utils/request-meta';
 import { PixelPaymentWebhookError, PixelPaymentWebhookService } from '@workspace/traffic-director';
 import { notifyOpsWebhookAsync } from '../../services/offering-catalog.shared';
+import { CourseCheckoutError, CourseCheckoutService } from '../../services/course-checkout.service';
 
 export const getFormBySlug = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -322,5 +323,65 @@ export const submitPublicInquiry = async (req: Request, res: Response) => {
       success: false,
       error: status === 500 ? 'Unable to submit inquiry right now.' : message,
     });
+  }
+};
+
+export const createCourseCheckout = async (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const result = await CourseCheckoutService.createCourseCheckoutSession({
+      submissionId: String(body.submissionId || ''),
+      courseSlug: typeof body.courseSlug === 'string' ? body.courseSlug : undefined,
+      returnUrl: typeof body.returnUrl === 'string' ? body.returnUrl : undefined,
+      cancelUrl: typeof body.cancelUrl === 'string' ? body.cancelUrl : undefined,
+    });
+    return res.status(200).json({ success: true, data: result });
+  } catch (error: any) {
+    if (error instanceof CourseCheckoutError) {
+      return res.status(error.statusCode).json({ success: false, error: error.message });
+    }
+    console.error('[PublicFormsController.createCourseCheckout]', error?.message);
+    return res.status(500).json({ success: false, error: 'Unable to start course checkout right now.' });
+  }
+};
+
+export const confirmCoursePayment = async (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const result = await CourseCheckoutService.confirmCoursePayment({
+      submissionId: String(body.submissionId || ''),
+      sessionId: String(body.sessionId || ''),
+    });
+    return res.status(200).json({ success: true, data: result });
+  } catch (error: any) {
+    if (error instanceof CourseCheckoutError) {
+      return res.status(error.statusCode).json({ success: false, error: error.message });
+    }
+    console.error('[PublicFormsController.confirmCoursePayment]', error?.message);
+    return res.status(500).json({ success: false, error: 'Unable to confirm course payment right now.' });
+  }
+};
+
+export const handleCourse180PayWebhook = async (req: Request, res: Response) => {
+  const rawBody = Buffer.isBuffer((req as any).rawBody)
+    ? (req as any).rawBody.toString('utf8')
+    : JSON.stringify(req.body || {});
+  const sigHeader = req.headers['x-180-signature'] || req.headers['stripe-signature'] || '';
+  const tsHeader = req.headers['x-180-timestamp'] || '';
+
+  try {
+    const result = await CourseCheckoutService.handle180PayWebhook({
+      rawBody,
+      signature: typeof sigHeader === 'string' ? sigHeader : '',
+      timestamp: typeof tsHeader === 'string' ? tsHeader : undefined,
+      decodedBody: req.body,
+    });
+    return res.status(200).json({ success: true, data: result });
+  } catch (error: any) {
+    if (error instanceof CourseCheckoutError) {
+      return res.status(error.statusCode).json({ success: false, error: error.message });
+    }
+    console.error('[PublicFormsController.handleCourse180PayWebhook]', error?.message);
+    return res.status(500).json({ success: false, error: 'Webhook processing failed.' });
   }
 };

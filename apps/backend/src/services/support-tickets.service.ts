@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { prisma } from '@workspace/db';
 import { notifyOpsWebhookAsync } from './offering-catalog.shared';
+import { CourseCheckoutService } from './course-checkout.service';
 
 const db = prisma as any;
 
@@ -124,27 +125,25 @@ export class SupportTicketsService {
       linkId: validated.linkId,
     });
 
-    // Best-effort server email dispatch when SMTP is configured
+    // Best-effort server email dispatch via .env Nodemailer SMTP (or Resend fallback)
     let emailDispatched = false;
     try {
-      const { EmailService } = require('@workspace/backend-common');
-      if (EmailService?.sendEmail) {
-        const res = await EmailService.sendEmail({
-          to: SUPPORT_RECIPIENT_EMAIL,
-          subject: `[180 Support][${validated.priority}][${validated.category}] ${validated.subject} (${ticketNumber})`,
-          html: `<div style="font-family:sans-serif;line-height:1.5;color:#111">
-            <h2>New 180 Traffic Director Support Request (${ticketNumber})</h2>
-            <p><strong>From:</strong> ${userName} (${userEmail})</p>
-            <p><strong>Plan:</strong> ${planTierSnapshot} &bull; <strong>Category:</strong> ${validated.category} &bull; <strong>Priority:</strong> ${validated.priority}</p>
-            ${validated.pagePath ? `<p><strong>Route:</strong> ${validated.pagePath}</p>` : ''}
-            ${validated.linkId ? `<p><strong>Link ID:</strong> ${validated.linkId}</p>` : ''}
-            <hr />
-            <p style="white-space:pre-wrap">${validated.message.replace(/</g, '&lt;')}</p>
-          </div>`,
-          category: EmailService.CATEGORIES?.SYSTEM || 'SYSTEM',
-        });
-        emailDispatched = Boolean(res?.success);
-      }
+      const res = await CourseCheckoutService.sendTransactionalHtmlEmail({
+        toEmail: SUPPORT_RECIPIENT_EMAIL,
+        subject: `[180 Support][${validated.priority}][${validated.category}] ${validated.subject} (${ticketNumber})`,
+        html: `<div style="font-family:sans-serif;line-height:1.5;color:#111">
+          <h2>New 180 Traffic Director Support Request (${ticketNumber})</h2>
+          <p><strong>From:</strong> ${userName} (${userEmail})</p>
+          <p><strong>Plan:</strong> ${planTierSnapshot} &bull; <strong>Category:</strong> ${validated.category} &bull; <strong>Priority:</strong> ${validated.priority}</p>
+          ${validated.pagePath ? `<p><strong>Route:</strong> ${validated.pagePath}</p>` : ''}
+          ${validated.linkId ? `<p><strong>Link ID:</strong> ${validated.linkId}</p>` : ''}
+          <hr />
+          <p style="white-space:pre-wrap">${validated.message.replace(/</g, '&lt;')}</p>
+        </div>`,
+        fromName: '180 Traffic Director Support',
+        replyTo: userEmail,
+      });
+      emailDispatched = Boolean(res?.sent);
     } catch {
       // Fall back cleanly to direct client mailto composer
     }

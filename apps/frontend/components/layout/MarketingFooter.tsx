@@ -134,16 +134,34 @@ export function MarketingFooter() {
 
           <div>
             <p className="font-bold text-zinc-900 dark:text-white">
-              Business Contact
+              Business Contact &amp; Support
             </p>
-            <p className="text-zinc-500 dark:text-zinc-400 mt-1 font-mono text-[11px]">
-              Email:{' '}
-              <a
-                href="mailto:simplicion.com@gmail.com"
-                className="hover:text-primary-600 dark:hover:text-primary-400 transition"
-              >
-                simplicion.com@gmail.com
-              </a>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1 font-mono text-[11px] space-y-1">
+              <span className="block">
+                Email:{' '}
+                <a
+                  href="mailto:simplicion.com@gmail.com"
+                  className="hover:text-primary-600 dark:hover:text-primary-400 transition"
+                >
+                  simplicion.com@gmail.com
+                </a>
+              </span>
+              <span className="block">
+                Support:{' '}
+                <a
+                  href="tel:+916205170591"
+                  className="hover:text-primary-600 dark:hover:text-primary-400 transition"
+                >
+                  +91 6205170591
+                </a>{' '}
+                &middot;{' '}
+                <a
+                  href="tel:+919540136589"
+                  className="hover:text-primary-600 dark:hover:text-primary-400 transition"
+                >
+                  +91 9540136589
+                </a>
+              </span>
             </p>
           </div>
         </div>

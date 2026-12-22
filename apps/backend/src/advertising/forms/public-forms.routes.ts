@@ -27,6 +27,15 @@ const publicSchemaLimiter = rateLimit({
 router.route('/inquiry')
   .post(publicFormsController.submitPublicInquiry);
 
+router.route('/offerings/course-checkout')
+  .post(publicFormsController.createCourseCheckout);
+
+router.route('/offerings/confirm-course-payment')
+  .post(publicFormsController.confirmCoursePayment);
+
+router.route('/offerings/180pay-webhook')
+  .post(paymentConfirmationLimiter, publicFormsController.handleCourse180PayWebhook);
+
 router.route('/:slug')
   .get(publicFormsController.getFormBySlug);
 

@@ -518,7 +518,11 @@ app.use('/api/v1/public/creative-sanitizer', publicApiLimiter, creativeSanitizer
 app.use(
   '/api/public',
   (req, res, next) => {
-    if (req.method === 'POST' && /^\/forms\/[^/]+\/payment-confirmation$/.test(req.path)) {
+    if (
+      req.method === 'POST' &&
+      (/^\/forms\/[^/]+\/payment-confirmation$/.test(req.path) ||
+        /^\/(?:forms\/)?offerings\/180pay-webhook$/.test(req.path))
+    ) {
       return next();
     }
     return publicApiLimiter(req, res, next);
