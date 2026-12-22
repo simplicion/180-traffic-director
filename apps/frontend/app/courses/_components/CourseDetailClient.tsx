@@ -14,8 +14,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
-import { MarketingFooter } from '@/components/layout/MarketingFooter';
+import { DedicatedPortalHeader } from '@/components/layout/DedicatedPortalHeader';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import {
   COURSE_OFFERINGS,
@@ -38,7 +37,7 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
       <div className="pointer-events-none absolute -top-36 left-1/2 -z-10 h-[380px] w-[700px] -translate-x-1/2 rounded-full bg-primary-600/12 blur-[120px]" />
 
-      <MarketingNavbar isDark={isDark} toggleTheme={toggleTheme} />
+      <DedicatedPortalHeader activeTab="courses" isDark={isDark} toggleTheme={toggleTheme} />
 
       <main className="flex-1 pb-24">
         {/* Hero */}
@@ -244,31 +243,54 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
             </div>
           </div>
 
-          {/* Other Tracks */}
-          <div className="space-y-4 pt-2">
-            <h2 className="text-lg font-extrabold text-zinc-950 dark:text-white">
-              Companion Masterclass Track
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {otherCourses.map((rel) => (
-                <Link
-                  key={rel.slug}
-                  href={`/courses/${rel.slug}`}
-                  className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-5 hover:border-primary-500/40 transition space-y-2"
-                >
-                  <span className="text-[11px] font-bold text-primary-600 dark:text-primary-400">
-                    {rel.category}
-                  </span>
-                  <h3 className="text-base font-bold text-zinc-950 dark:text-white">
-                    {rel.title}
-                  </h3>
-                  <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-                    {rel.priceInr} / {rel.priceUsd}
-                  </p>
-                </Link>
-              ))}
+          {/* Other Tracks or Done-For-You Link */}
+          {otherCourses.length > 0 ? (
+            <div className="space-y-4 pt-2">
+              <h2 className="text-lg font-extrabold text-zinc-950 dark:text-white">
+                Companion Masterclass Track
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {otherCourses.map((rel) => (
+                  <Link
+                    key={rel.slug}
+                    href={`/courses/${rel.slug}`}
+                    className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-5 hover:border-primary-500/40 transition space-y-2"
+                  >
+                    <span className="text-[11px] font-bold text-primary-600 dark:text-primary-400">
+                      {rel.category}
+                    </span>
+                    <h3 className="text-base font-bold text-zinc-950 dark:text-white">
+                      {rel.title}
+                    </h3>
+                    <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                      {rel.priceInr} / {rel.priceUsd}
+                    </p>
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#101117] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+                  Prefer Done-For-You Execution?
+                </span>
+                <h2 className="text-lg font-extrabold text-zinc-950 dark:text-white mt-0.5">
+                  Explore Sales Leads &amp; Sales Generation Services
+                </h2>
+                <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 mt-1">
+                  Want our team to build your creatives, configure Server CAPI, and run your Lead or Sales campaigns?
+                </p>
+              </div>
+              <Link
+                href="/services"
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-[#141722] hover:border-primary-500/40 px-4 py-2.5 text-xs font-bold text-zinc-900 dark:text-white transition"
+              >
+                <span>View Growth Services</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
         </section>
       </main>
 
@@ -293,8 +315,6 @@ export default function CourseDetailClient({ course }: CourseDetailClientProps) 
           </button>
         </div>
       </div>
-
-      <MarketingFooter />
 
       <OfferingBottomSheetForm
         isOpen={sheetOpen}

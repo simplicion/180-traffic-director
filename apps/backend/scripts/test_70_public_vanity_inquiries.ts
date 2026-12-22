@@ -63,7 +63,7 @@ async function run() {
 
   const invalidSlugFallback = FormsService.validatePublicVanityInquiryPayload({
     offeringType: 'course',
-    selectedOffering: 'creative-hooks-and-compliance-masterclass',
+    selectedOffering: 'meta-ads-mastery-bootcamp',
     fullName: 'Rohan Mehta',
     email: 'rohan@example.com',
     phone: '9876501234',
@@ -171,9 +171,9 @@ async function run() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         offeringType: 'course',
-        selectedOffering: 'creative-hooks-and-compliance-masterclass',
-        offeringTitle: 'High-Converting Creative Hooks, Hinglish Scripts & Ad Policy Compliance',
-        sourcePage: '/courses/creative-hooks-and-compliance-masterclass',
+        selectedOffering: 'meta-ads-mastery-bootcamp',
+        offeringTitle: 'Complete Ad Approvals, Image & Video Creatives, Website Cloaking & Lead/Sales Generation Masterclass',
+        sourcePage: '/courses/meta-ads-mastery-bootcamp',
         fullName: 'Kabir Gill',
         email: 'kabir@agency.io',
         phone: '+91 9810011223',

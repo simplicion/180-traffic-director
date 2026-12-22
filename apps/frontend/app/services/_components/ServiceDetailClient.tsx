@@ -14,8 +14,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
-import { MarketingFooter } from '@/components/layout/MarketingFooter';
+import { DedicatedPortalHeader } from '@/components/layout/DedicatedPortalHeader';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import {
   SERVICE_OFFERINGS,
@@ -38,7 +37,7 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
       <div className="absolute inset-0 bg-grid-pattern dark:bg-grid-pattern-dark [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-20" />
       <div className="pointer-events-none absolute -top-36 left-1/2 -z-10 h-[380px] w-[700px] -translate-x-1/2 rounded-full bg-primary-600/12 blur-[120px]" />
 
-      <MarketingNavbar isDark={isDark} toggleTheme={toggleTheme} />
+      <DedicatedPortalHeader activeTab="services" isDark={isDark} toggleTheme={toggleTheme} />
 
       <main className="flex-1 pb-24">
         {/* Top Breadcrumb + Hero */}
@@ -304,8 +303,6 @@ export default function ServiceDetailClient({ service }: ServiceDetailClientProp
           </button>
         </div>
       </div>
-
-      <MarketingFooter />
 
       <OfferingBottomSheetForm
         isOpen={sheetOpen}

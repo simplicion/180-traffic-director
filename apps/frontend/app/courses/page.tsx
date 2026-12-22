@@ -5,32 +5,33 @@ import { COURSE_OFFERINGS } from '@/lib/offerings-catalog';
 const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://180trafficdirector.pro').replace(/\/+$/, '');
 
 export const metadata: Metadata = {
-  title: '180 Advertising Masterclass — Meta Ads, Server CAPI & Creative Strategy Courses',
+  title:
+    '180 Advertising Masterclass (₹999 English) — Ad Approvals, Creatives, Website Cloaking & Lead/Sales Generation',
   description:
-    'Hands-on Meta Ads scaling bootcamp, Server-Side Conversions API (CAPI) lab, Hinglish UGC creative hook strategy, and advertising compliance courses by 180 Traffic Director.',
+    'One complete ₹999 English masterclass covering Meta & Google ad approvals, image & video creatives, website edge cloaking & bot filtering, Nutra/Sexual Wellness/Health vertical rules, Lead Generation, and Sales Generation with Server CAPI.',
   keywords: [
-    'meta ads course india',
-    'facebook ads masterclass',
-    'conversions api training course',
-    'performance marketing course hinglish',
-    'ugc ad script copywriting course',
+    'meta ads approval course english',
+    'image and video creatives course',
+    'website cloaking and bot shielding training',
+    'nutra wellness health ads compliance',
+    'lead generation and sales generation course',
     '180 advertising masterclass',
   ],
   alternates: {
     canonical: `${BASE_URL}/courses`,
   },
   openGraph: {
-    title: '180 Advertising Masterclass — Performance Ads & Tracking Courses',
+    title: 'All-in-One Advertising & Growth Masterclass (₹999 English) | 180 Traffic Director',
     description:
-      'Operator-led courses in Meta Ads scaling, Pixel + Server CAPI deduplication, creative hooks, and ad policy compliance.',
+      'Learn Ad Approvals, Image & Video Creatives, Website Edge Cloaking, High-Scrutiny Health/Wellness Ads, Lead Generation & Sales Generation in one ₹999 English course.',
     url: `${BASE_URL}/courses`,
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: '180 Advertising Masterclass | 180 Traffic Director',
+    title: 'All-in-One Advertising Masterclass (₹999 English) | 180 Traffic Director',
     description:
-      'Learn modern Meta Ads architecture, Server-Side CAPI, and high-CTR creative scripting.',
+      'Ad approvals, creatives, website edge cloaking, nutra/wellness rules, lead gen & sales scaling in English.',
   },
 };
 

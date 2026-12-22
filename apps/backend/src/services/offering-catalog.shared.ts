@@ -13,22 +13,12 @@ export const ADMIN_COURSE_CATALOG: CanonicalOfferingMeta[] = [
   {
     slug: 'meta-ads-mastery-bootcamp',
     offeringType: 'course',
-    title: 'Complete Meta Ads Scaling, Server-Side CAPI & Attribution Masterclass',
-    category: 'Media Buying & Server Tracking',
-    badge: 'Flagship Masterclass',
-    priceInr: 5999,
-    priceUsd: 72,
-    billingCycle: 'one-time lifetime',
-  },
-  {
-    slug: 'creative-hooks-and-compliance-masterclass',
-    offeringType: 'course',
-    title: 'High-Converting Creative Hooks, Hinglish Scripts & Ad Policy Compliance',
-    category: 'Creatives, Copy & Compliance',
-    badge: 'Hooks + Policy Bundle',
-    priceInr: 5999,
-    priceUsd: 69,
-    billingCycle: 'one-time lifetime',
+    title: 'Complete Ad Approvals, Creatives, Website Edge Cloaking & Lead/Sales Generation Masterclass',
+    category: 'All-in-One Ads, Creatives & Edge Routing',
+    badge: 'All-in-One ₹999 Masterclass',
+    priceInr: 999,
+    priceUsd: 12,
+    billingCycle: 'one-time lifetime access (English)',
   },
 ];
 

@@ -27,6 +27,15 @@
   --ring: #0060fd;
   --muted: #f4f4f5;
   --muted-foreground: #52525b;
+  --color-background: #fafafa;
+  --color-foreground: #09090b;
+  --color-card: #ffffff;
+  --color-muted-foreground: #52525b;
+  --chart-1: #0060fd;
+  --chart-2: #10b981;
+  --chart-3: #8b5cf6;
+  --chart-4: #f59e0b;
+  --chart-5: #ec4899;
   --radius: 1rem;
 }
 
@@ -51,6 +60,15 @@
   --ring: #2882ff;
   --muted: #151620;
   --muted-foreground: #a1a1aa;
+  --color-background: #090a0f;
+  --color-foreground: #f4f4f5;
+  --color-card: #101117;
+  --color-muted-foreground: #a1a1aa;
+  --chart-1: #2882ff;
+  --chart-2: #34d399;
+  --chart-3: #a78bfa;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
 }
 
 @layer base {
