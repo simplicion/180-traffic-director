@@ -1,5 +1,14 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { DocumentPageLayout } from '@/components/layout/DocumentPageLayout';
+import { SITE_URL } from '@/components/seo/StructuredData';
+
+export const metadata: Metadata = {
+  title: 'Security, Encryption & Tenant Isolation | 180 Traffic Director',
+  description:
+    'Multi-tenant userId isolation, AES-256-GCM encrypted Meta CAPI secrets, HMAC-SHA256 sticky cookies, SSRF protection, and TLS transport across 180 Traffic Director.',
+  alternates: { canonical: `${SITE_URL}/security` },
+};
 
 export default function SecurityPage() {
   return (

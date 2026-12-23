@@ -1,5 +1,14 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { DocumentPageLayout } from '@/components/layout/DocumentPageLayout';
+import { SITE_URL } from '@/components/seo/StructuredData';
+
+export const metadata: Metadata = {
+  title: 'Contact & Enterprise Support | 180 Traffic Director',
+  description:
+    'Contact SIMPLICION PRIVATE LIMITED for 180 Traffic Director technical integration, Meta CAPI onboarding, Growth Services, or Masterclass support.',
+  alternates: { canonical: `${SITE_URL}/contact` },
+};
 
 export default function ContactPage() {
   return (

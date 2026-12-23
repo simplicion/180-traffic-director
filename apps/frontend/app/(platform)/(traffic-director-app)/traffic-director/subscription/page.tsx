@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { OneEightyPay } from '@/lib/pay';
 import { AliveProgressBar, AliveListCard } from '@/components/ui/MotionPrimitives';
 import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
+import { CancelFlowModal } from '@/components/platform/CancelFlowModal';
 
 interface SubscriptionData {
   id: string;
@@ -80,6 +81,7 @@ export default function SubscriptionPage() {
 
   // Checkout trigger state
   const [initiatingPay, setInitiatingPay] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
   const fetchBillingStatus = async () => {
     try {
@@ -914,16 +916,33 @@ export default function SubscriptionPage() {
           </div>
         </div>
 
-        <a
-          href={process.env.NEXT_PUBLIC_PAY_URL || process.env.NEXT_PUBLIC_180_AUTH_URL || '#'}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-semibold text-violet-600 dark:text-violet-400 hover:underline shrink-0"
-        >
-          <span>Manage Sovereign Wallet</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
+        <div className="flex items-center gap-4 shrink-0">
+          {subData?.planTier && subData.planTier !== 'FREE' && (
+            <button
+              type="button"
+              onClick={() => setCancelModalOpen(true)}
+              className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline transition"
+            >
+              Pause or Cancel Plan
+            </button>
+          )}
+          <a
+            href={process.env.NEXT_PUBLIC_PAY_URL || process.env.NEXT_PUBLIC_180_AUTH_URL || '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-semibold text-violet-600 dark:text-violet-400 hover:underline shrink-0"
+          >
+            <span>Manage Sovereign Wallet</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </div>
+
+      <CancelFlowModal
+        isOpen={cancelModalOpen}
+        onClose={() => setCancelModalOpen(false)}
+        currentPlanName={subData?.planName || 'Current Plan'}
+      />
     </div>
   );
 }

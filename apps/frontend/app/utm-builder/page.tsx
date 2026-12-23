@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import UtmBuilderClient from './UtmBuilderClient';
-
-const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://180trafficdirector.pro').replace(/\/+$/, '');
+import {
+  StructuredData,
+  SITE_URL,
+  buildBreadcrumbSchema,
+} from '@/components/seo/StructuredData';
 
 export const metadata: Metadata = {
   title: 'Free UTM Builder & Query Explorer | 180 Traffic Director',
@@ -17,13 +20,13 @@ export const metadata: Metadata = {
     'utm link checker',
   ],
   alternates: {
-    canonical: `${BASE_URL}/utm-builder`,
+    canonical: `${SITE_URL}/utm-builder`,
   },
   openGraph: {
     title: 'Free Campaign UTM Builder & Query Explorer | 180 Traffic Director',
     description:
       'Generate consistent UTM campaign URLs with Google Ads, Meta Ads & TikTok dynamic macros and debug tracking parameters in real time.',
-    url: `${BASE_URL}/utm-builder`,
+    url: `${SITE_URL}/utm-builder`,
     type: 'website',
   },
   twitter: {
@@ -34,56 +37,34 @@ export const metadata: Metadata = {
   },
 };
 
-const JSON_LD_APP = {
+const UTM_GRAPH_JSON_LD = {
   '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: '180 Traffic Director UTM Builder & Query Explorer',
-  applicationCategory: 'BusinessApplication',
-  operatingSystem: 'Web',
-  url: `${BASE_URL}/utm-builder`,
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  description:
-    'Free online UTM link generator and URL query explorer supporting standard GA4 UTM parameters and dynamic ad macros.',
-};
-
-const JSON_LD_FAQ = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: [
+  '@graph': [
     {
-      '@type': 'Question',
-      name: 'Does this UTM Builder preserve dynamic platform macros?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Yes. Dynamic ad macros such as {{campaign.id}}, {keyword}, and __CAMPAIGN_ID__ remain unmangled so Meta Ads, Google Ads, and TikTok substitute live values cleanly.',
+      '@type': 'WebApplication',
+      name: '180 Traffic Director UTM Builder & Query Explorer',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web',
+      url: `${SITE_URL}/utm-builder`,
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
       },
+      description:
+        'Free online UTM link generator and URL query explorer supporting standard GA4 UTM parameters and dynamic ad macros.',
     },
-    {
-      '@type': 'Question',
-      name: 'Should UTM values use lowercase and underscores?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Yes. Analytics tools are case-sensitive. Enabling automatic lowercase normalization and underscore spacing prevents fragmented campaign reporting rows.',
-      },
-    },
+    buildBreadcrumbSchema([
+      { name: 'Home', path: '/' },
+      { name: 'Free UTM Builder', path: '/utm-builder' },
+    ]),
   ],
 };
 
 export default function UtmBuilderPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD_APP) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD_FAQ) }}
-      />
+      <StructuredData data={UTM_GRAPH_JSON_LD} />
       <UtmBuilderClient />
     </>
   );

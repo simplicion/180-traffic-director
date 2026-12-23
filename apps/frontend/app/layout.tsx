@@ -2,6 +2,12 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { Toaster } from 'react-hot-toast';
+import { AnalyticsProvider } from '@/components/analytics/AnalyticsProvider';
+import {
+  StructuredData,
+  buildOrganizationSchema,
+  buildWebSiteSchema,
+} from '@/components/seo/StructuredData';
 
 const ibmPlexSans = localFont({
   src: './fonts/ibm-plex-sans-latin.woff2',
@@ -47,6 +53,21 @@ export const metadata: Metadata = {
     title: '180 Traffic Director | Sovereign Edge Traffic Engine',
     description:
       'Edge traffic intelligence, Server-Side Meta CAPI infrastructure, managed performance ads services, and operator courses.',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: '180 Traffic Director — Edge Bot Screening, HTTP 200 Proxy & Server-Side Meta CAPI',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: '180 Traffic Director | Sovereign Edge Traffic Engine',
+    description:
+      'Protect ad spend from bot clicks, preserve fbclid/gclid across HTTP 200 reverse proxies, and dispatch deduplicated Server-Side Meta CAPI.',
+    images: ['/og-image.png'],
   },
   icons: {
     icon: '/traffic-director-icon.svg',
@@ -63,6 +84,12 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`} suppressHydrationWarning>
       <head>
+        <StructuredData
+          data={{
+            '@context': 'https://schema.org',
+            '@graph': [buildOrganizationSchema(), buildWebSiteSchema()],
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -81,6 +108,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${ibmPlexSans.className} min-h-screen bg-[#fafafa] dark:bg-[#090a0f] text-zinc-900 dark:text-zinc-100 antialiased selection:bg-primary-600 selection:text-white transition-colors duration-200`}>
+        <AnalyticsProvider />
         <Toaster
           position="top-right"
           toastOptions={{

@@ -5,8 +5,11 @@ import {
   SERVICE_OFFERINGS,
   getServiceBySlug,
 } from '@/lib/offerings-catalog';
-
-const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://180trafficdirector.pro').replace(/\/+$/, '');
+import {
+  StructuredData,
+  SITE_URL,
+  buildBreadcrumbSchema,
+} from '@/components/seo/StructuredData';
 
 export function generateStaticParams() {
   return SERVICE_OFFERINGS.map((service) => ({ slug: service.slug }));
@@ -30,12 +33,12 @@ export async function generateMetadata({
     description: service.seoDescription,
     keywords: service.keywords,
     alternates: {
-      canonical: `${BASE_URL}/services/${service.slug}`,
+      canonical: `${SITE_URL}/services/${service.slug}`,
     },
     openGraph: {
       title: service.seoTitle,
       description: service.seoDescription,
-      url: `${BASE_URL}/services/${service.slug}`,
+      url: `${SITE_URL}/services/${service.slug}`,
       type: 'article',
     },
     twitter: {
@@ -57,52 +60,40 @@ export default async function ServiceDetailPage({
     notFound();
   }
 
-  const serviceJsonLd = {
+  const graphJsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Service',
-    name: service.title,
-    serviceType: service.category,
-    description: service.seoDescription,
-    url: `${BASE_URL}/services/${service.slug}`,
-    provider: {
-      '@type': 'Organization',
-      name: 'SIMPLICION PRIVATE LIMITED (180 Traffic Director)',
-      url: BASE_URL,
-    },
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: 'INR',
-      price: service.priceInr.replace(/[^\d]/g, ''),
-      availability: 'https://schema.org/InStock',
-      url: `${BASE_URL}/services/${service.slug}`,
-    },
-  };
-
-  const faqJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: service.faqs.map((faq) => ({
-      '@type': 'Question',
-      name: faq.question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: faq.answer,
+    '@graph': [
+      {
+        '@type': 'Service',
+        name: service.title,
+        serviceType: service.category,
+        description: service.seoDescription,
+        url: `${SITE_URL}/services/${service.slug}`,
+        provider: {
+          '@type': 'Organization',
+          name: 'SIMPLICION PRIVATE LIMITED (180 Traffic Director)',
+          url: SITE_URL,
+        },
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'INR',
+          price: service.priceInr.replace(/[^\d]/g, ''),
+          availability: 'https://schema.org/InStock',
+          url: `${SITE_URL}/services/${service.slug}`,
+        },
       },
-    })),
+      buildBreadcrumbSchema([
+        { name: 'Home', path: '/' },
+        { name: 'Growth Services', path: '/services' },
+        { name: service.title, path: `/services/${service.slug}` },
+      ]),
+    ],
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
+      <StructuredData data={graphJsonLd} />
       <ServiceDetailClient service={service} />
     </>
   );
 }
-

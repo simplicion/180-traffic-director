@@ -19,6 +19,8 @@ import CreateLinkModal from '../../_components/CreateLinkModal';
 import EditLinkModal from '../../_components/EditLinkModal';
 import { getDefaultEdgeDomain, buildCustomDomainUrl, buildSmartLinkUrl } from '@/lib/domains';
 import { AliveProgressBar, AlivePillTabs, AliveListCard } from '@/components/ui/MotionPrimitives';
+import { ActivationChecklist } from '@/components/platform/ActivationChecklist';
+import { UpgradePaywallModal } from '@/components/platform/UpgradePaywallModal';
 
 export default function SmartLinksDirectoryPage() {
   const router = useRouter();
@@ -44,6 +46,7 @@ export default function SmartLinksDirectoryPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isPaywallOpen, setIsPaywallOpen] = useState(false);
   const [editingLink, setEditingLink] = useState<any>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; link: any; loading: boolean }>({
     isOpen: false,
@@ -278,6 +281,30 @@ export default function SmartLinksDirectoryPage() {
         </div>
       )}
 
+      {/* Quick Setup Activation Checklist */}
+      <ActivationChecklist
+        linksCount={links.length}
+        hasCustomDomainOrTag={links.some((l: any) => Boolean(l?.customDomain || l?.tagVerified))}
+        hasPixelConfigured={links.some((l: any) => Boolean(l?.pixelConfigured || l?.pixelId || l?.metaPixelId))}
+        onCreateFirstLink={() => {
+          if (isLimitReached || isTrialExpired) {
+            setIsPaywallOpen(true);
+            return;
+          }
+          setIsCreateModalOpen(true);
+        }}
+      />
+
+      <UpgradePaywallModal
+        isOpen={isPaywallOpen}
+        onClose={() => setIsPaywallOpen(false)}
+        resourceName="Smart Links"
+        currentUsage={links.length}
+        limit={isUnlimited ? links.length : quotaLimit}
+        recommendedPlan={planTier === 'PRO' ? 'Enterprise Sovereign' : 'Pro Armor'}
+        recommendedPrice={planTier === 'PRO' ? '$119/mo (~₹10,000/mo)' : '$35/mo (~₹3,000/mo)'}
+      />
+
       {/* ──────────────────────────────────────────────────────────────────────────
           SMART LINKS DIRECTORY & INTEGRATED CAPACITY CONTROLLER
           ────────────────────────────────────────────────────────────────────────── */}
@@ -293,14 +320,8 @@ export default function SmartLinksDirectoryPage() {
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               onClick={() => {
-                if (isTrialExpired) {
-                  toast.error('An active subscription is required to create new links.');
-                  router.push('/traffic-director/subscription');
-                  return;
-                }
-                if (isLimitReached) {
-                  toast.error(`Link quota limit reached (${links.length}/${isUnlimited ? '∞' : quotaLimit}). Upgrade your subscription to create more links.`);
-                  router.push('/traffic-director/subscription');
+                if (isTrialExpired || isLimitReached) {
+                  setIsPaywallOpen(true);
                   return;
                 }
                 setIsCreateModalOpen(true);
@@ -586,14 +607,8 @@ export default function SmartLinksDirectoryPage() {
           {statusFilter === 'all' && (
             <button
               onClick={() => {
-                if (isTrialExpired) {
-                  toast.error('An active subscription is required to create new links.');
-                  router.push('/traffic-director/subscription');
-                  return;
-                }
-                if (isLimitReached) {
-                  toast.error(`Link quota limit reached (${links.length}/${isUnlimited ? '∞' : quotaLimit}). Upgrade your subscription to create more links.`);
-                  router.push('/traffic-director/subscription');
+                if (isTrialExpired || isLimitReached) {
+                  setIsPaywallOpen(true);
                   return;
                 }
                 setIsCreateModalOpen(true);

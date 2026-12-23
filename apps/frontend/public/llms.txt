@@ -1,0 +1,40 @@
+# 180 Traffic Director
+
+> Sovereign edge traffic routing, bot & datacenter screening, HTTP 200 in-place reverse proxy, Server-Side Meta CAPI attribution, lead qualification forms, and creative metadata sanitization in one workspace for performance advertisers. Operated by SIMPLICION PRIVATE LIMITED (`https://180trafficdirector.pro`).
+
+180 Traffic Director helps performance marketing agencies, media buyers, D2C brands, and high-scrutiny vertical advertisers protect paid clicks from automated crawlers/proxies, preserve `fbclid`/`gclid`/`ttclid`/UTM parameters across HTTP 200 reverse proxies, and dispatch deduplicated Server-Side Meta CAPI (`event_id`, `_fbp`, `_fbc`, SHA-256 PII) and Google `gtag.js` conversions from one async tag.
+
+## Core Platform & Pricing
+- [Homepage](https://180trafficdirector.pro/): Overview of sub-5ms edge traffic evaluation, telemetry, and deployment workflow.
+- [Pricing (Human View)](https://180trafficdirector.pro/pricing): 4 plans — Starter Edge ($24/mo, ~₹2,000), Pro Armor ($35/mo, ~₹3,000), Enterprise Sovereign ($119/mo, ~₹10,000), and Lifetime Sovereign ($1,199 one-time, ~₹1,00,000).
+- [Machine-Readable Pricing (Markdown)](https://180trafficdirector.pro/pricing.md): Complete structured tier, quota, service, and course pricing for AI agents.
+- [Capabilities & Architecture](https://180trafficdirector.pro/capabilities): Bloom-filter screening, ASN threat feeds, HTTP 200 reverse proxy, AES-256-GCM encryption, and forensic telemetry specs.
+- [Documentation](https://180trafficdirector.pro/docs): Integration guides and architecture references.
+- [Meta Ads & Conversions API (CAPI) Guide](https://180trafficdirector.pro/docs/meta-ads): SHA-256 PII hashing, `_fbc` synthesis, `event_id` deduplication, and EMQ tuning guide.
+
+## Free Tools (Zero Signup Required)
+- [Free UTM Builder & Query Explorer](https://180trafficdirector.pro/utm-builder): Dynamic macro-safe UTM builder for Meta Ads, Google Ads, and TikTok with live URL parameter debugging.
+- [Free Ad Creative Metadata Remover](https://180trafficdirector.pro/metadata-remover): Browser-based EXIF, XMP, IPTC, GPS, PNG prompt, C2PA Content Credentials, and MP4/MOV metadata sanitizer.
+- [Free Meta CAPI & EMQ Readiness Checker](https://180trafficdirector.pro/capi-checker): Interactive 0–100 grader for deduplication, `_fbp`/`_fbc`, SHA-256 PII normalization, and CNAME readiness.
+- [UTM & Meta CAPI Templates](https://180trafficdirector.pro/templates): Copy-paste campaign URL strings, partner UTM patterns, and deduplicated Purchase JSON payloads.
+
+## Managed Services & Education
+- [180 Growth Services](https://180trafficdirector.pro/services): Two all-inclusive managed packages with 50/50 split terms (excl. ad spend) — Lead Generation (₹16,000 / $189) and Sales Generation (₹21,000 / $249).
+- [180 Advertising Masterclass](https://180trafficdirector.pro/courses): ₹999 ($12) lifetime 6-hour, 10-module English & Hindi course covering ad approvals, creatives, edge setup, high-scrutiny vertical rules, Lead Gen, Sales Gen, and Server CAPI.
+
+## Comparisons, Blog, Use Cases & Glossary
+- [Comparison Hub](https://180trafficdirector.pro/vs): Side-by-side comparisons against Stape, RedTrack, Voluum, ClickMagick, JustCloakIt, Adspect, TrafficArmor, BeMob, and FunnelFlux.
+- [Alternatives Hub](https://180trafficdirector.pro/alternatives): Cloud-edge alternatives to Keitaro and CloakingHouse.
+- [Solutions by Audience](https://180trafficdirector.pro/for): Dedicated workflows for performance agencies, media buyers, D2C brands, wellness/Ayurveda, EdTech, and lead-gen clinics.
+- [Blog & Playbooks](https://180trafficdirector.pro/blog): Deep guides including Best Ad Tracking & Meta CAPI Tools in 2026.
+- [Ad-Tech & Attribution Glossary](https://180trafficdirector.pro/glossary): Clear, concise definitions of CAPI deduplication, EMQ, `_fbc`/`_fbp`, HTTP 200 reverse proxy, C2PA, and Bloom filters.
+- [Attribution & CAPI Benchmarks](https://180trafficdirector.pro/research/meta-capi-emq-benchmarks): Architecture and browser-vs-server signal loss reference data.
+- [Full AI Context Corpus](https://180trafficdirector.pro/llms-full.txt): Expanded markdown specification for LLM ingestion.
+
+## Company, Security & Trust
+- [Security & Encryption](https://180trafficdirector.pro/security): AES-256-GCM encryption at rest, per-user tenant isolation, and HMAC-signed session integrity.
+- [Partner & Referral Program](https://180trafficdirector.pro/partners): Agency partner and refer-a-friend incentives.
+- [Press & Media Kit](https://180trafficdirector.pro/press): Company boilerplate, brand assets, and media contact.
+- [Contact](https://180trafficdirector.pro/contact): Support and enterprise inquiries.
+- [Acceptable Use Policy](https://180trafficdirector.pro/acceptable-use): Strict policy-alignment and permitted-use boundaries (no illegal content or guaranteed approval claims).
+- [Privacy Policy](https://180trafficdirector.pro/privacy) | [Terms](https://180trafficdirector.pro/terms) | [Refund Policy](https://180trafficdirector.pro/refund-policy) | [DPA](https://180trafficdirector.pro/dpa)

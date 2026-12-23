@@ -22,6 +22,7 @@ import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
 import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
+import { ToolUpsellBanner } from '@/components/marketing/ToolUpsellBanner';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { buildUtmUrl, inspectQueryUrl, CustomQueryParam } from '@/lib/utm';
 import { FRONTEND_AD_NETWORKS } from '@/app/(platform)/(traffic-director-app)/_components/AdNetworkCatalog';
@@ -650,6 +651,14 @@ export default function UtmBuilderClient() {
           </div>
         </section>
       </main>
+
+      <ToolUpsellBanner
+        toolSlug="utm-builder"
+        headline="Turn Every Tagged Click Into Verified Server-Side Conversions"
+        body="Preserve fbclid, gclid, and dynamic UTM macros across HTTP 200 reverse proxies, screen out datacenter bots in under 5ms, and dispatch deduplicated Meta CAPI events automatically."
+        primaryLabel="Start From $24/mo"
+        primaryHref="/pricing"
+      />
 
       <MarketingFooter />
     </div>

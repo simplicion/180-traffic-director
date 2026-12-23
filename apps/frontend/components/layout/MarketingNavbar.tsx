@@ -12,6 +12,8 @@ import {
   ChevronDown,
   Link2,
   ShieldOff,
+  ShieldCheck,
+  Code2,
   Briefcase,
   GraduationCap,
   Sparkles,
@@ -144,6 +146,44 @@ export function MarketingNavbar({
                       </p>
                     </div>
                   </Link>
+
+                  <Link
+                    href="/capi-checker"
+                    role="menuitem"
+                    onClick={() => setToolsOpen(false)}
+                    className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100/90 dark:hover:bg-white/5 transition group"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-800/50 flex items-center justify-center shrink-0 mt-0.5">
+                      <ShieldCheck className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-zinc-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
+                        CAPI Readiness Checker
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                        Grade EMQ &amp; Pixel deduplication free
+                      </p>
+                    </div>
+                  </Link>
+
+                  <Link
+                    href="/templates"
+                    role="menuitem"
+                    onClick={() => setToolsOpen(false)}
+                    className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100/90 dark:hover:bg-white/5 transition group"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/60 border border-primary-200/60 dark:border-primary-800/50 flex items-center justify-center shrink-0 mt-0.5">
+                      <Code2 className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-zinc-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
+                        UTM &amp; CAPI Templates
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                        Copy-paste macro &amp; JSON snippets
+                      </p>
+                    </div>
+                  </Link>
                 </div>
               </div>
             )}
@@ -151,6 +191,10 @@ export function MarketingNavbar({
 
           <Link href="/pricing" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
             Pricing
+          </Link>
+
+          <Link href="/blog" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
+            Blog
           </Link>
 
           <span aria-hidden="true" className="h-5 w-px bg-zinc-200 dark:bg-white/15" />

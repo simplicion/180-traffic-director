@@ -27,6 +27,7 @@ import {
 } from '@/lib/offerings-catalog';
 import { getApiBase } from '@/lib/api';
 import { OneEightyPay } from '@/lib/pay';
+import { getSelfReportedOptions, getStoredAttribution } from '@/lib/analytics';
 
 export interface OfferingBottomSheetFormProps {
   isOpen: boolean;
@@ -112,6 +113,7 @@ export function OfferingBottomSheetForm({
   const [experienceLevel, setExperienceLevel] = useState(COURSE_EXPERIENCE_OPTIONS[0]);
   const [goal, setGoal] = useState('');
   const [notes, setNotes] = useState('');
+  const [heardFrom, setHeardFrom] = useState('');
   const [agreedToTerms, setAgreedToTerms] = useState(true);
   const [honeypot, setHoneypot] = useState('');
 
@@ -403,6 +405,15 @@ export function OfferingBottomSheetForm({
         : `td_evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     const attribution = readAttributionFromUrl();
+    const storedAttr = getStoredAttribution();
+    const composedNotes = [
+      notes.trim(),
+      heardFrom ? `[Heard From: ${heardFrom}]` : '',
+      storedAttr.referralCode ? `[Ref: ${storedAttr.referralCode}]` : '',
+      storedAttr.firstTouch?.ai_assistant ? `[AI Ref: ${storedAttr.firstTouch.ai_assistant}]` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     setSubmitting(true);
     try {
@@ -429,7 +440,10 @@ export function OfferingBottomSheetForm({
           targetVertical: offeringType === 'service' ? targetVertical : undefined,
           experienceLevel: offeringType === 'course' ? experienceLevel : undefined,
           goal: goal.trim() || sourceLabel || activeOffering.badge,
-          notes: notes.trim(),
+          notes: composedNotes,
+          heardFrom: heardFrom || undefined,
+          anonymousId: storedAttr.anonymousId || undefined,
+          referralCode: storedAttr.referralCode || undefined,
           agreedToTerms,
           eventId,
           _gotcha: honeypot,
@@ -807,6 +821,24 @@ export function OfferingBottomSheetForm({
                       }
                       className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] px-3.5 py-2.5 text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 resize-y"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5">
+                      How did you first hear about 180? (Optional)
+                    </label>
+                    <select
+                      value={heardFrom}
+                      onChange={(e) => setHeardFrom(e.target.value)}
+                      className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#141722] px-3.5 py-2.5 text-sm text-zinc-950 dark:text-white focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                    >
+                      <option value="">Select source...</option>
+                      {getSelfReportedOptions().map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <label className="flex items-start gap-2.5 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/70 dark:bg-[#12151f] p-3 cursor-pointer">

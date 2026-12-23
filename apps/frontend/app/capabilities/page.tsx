@@ -24,13 +24,13 @@ export default function CapabilitiesPage() {
       title: 'Stop Ad Account Suspensions Before They Start',
       summary:
         'Ad network review crawlers, automated policy bots, and headless scanners are isolated at the network edge and served clean, compliant editorial pages—while real human buyers see your high-converting funnel.',
-      metric: '99.4% Bot Mitigation',
+      metric: 'Multi-Layer Bot Screening',
     },
     {
       title: 'Preserve Every Click ID & Attribution Token',
       summary:
         'Never lose fbclid, gclid, ttclid, or UTM parameters across hops. Our HTTP 200 In-Place Reverse Proxy streams your offer directly under your ad domain so Meta and Google see zero redirect mismatch.',
-      metric: '0ms Redirect Loss',
+      metric: 'Zero Redirect Hop',
     },
     {
       title: 'Feed Clean Conversion Signals Back to Ad Algorithms',

@@ -24,6 +24,7 @@ import {
 import toast from 'react-hot-toast';
 import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
 import { MarketingFooter } from '@/components/layout/MarketingFooter';
+import { ToolUpsellBanner } from '@/components/marketing/ToolUpsellBanner';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import { getApiBase } from '@/lib/api';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -1321,6 +1322,14 @@ export default function CreativeSanitizerClient() {
           </div>
         </section>
       </main>
+
+      <ToolUpsellBanner
+        toolSlug="metadata-remover"
+        headline="Want Clean Creatives + Protected Funnels + Server Meta CAPI?"
+        body="Go beyond metadata cleaning. Scale campaigns with Creative Cloaking Frames, sub-5ms bot screening, and deduplicated Meta CAPI attribution — or learn our full workflow in the ₹999 Masterclass."
+        primaryLabel="Explore Plans"
+        primaryHref="/pricing"
+      />
 
       <MarketingFooter />
     </div>

@@ -1,0 +1,60 @@
+# 180 Traffic Director — Expanded AI Context Corpus (llms-full.txt)
+
+Last updated: 2026-12-23
+Canonical Domain: https://180trafficdirector.pro
+Legal Operator: SIMPLICION PRIVATE LIMITED (CIN: U62099DL2026PTC469027), New Delhi, India
+Support: simplicion.com@gmail.com | +91 6205170591 | +91 9540136589
+
+---
+
+## 1. What 180 Traffic Director Does
+180 Traffic Director consolidates edge bot & datacenter screening, HTTP 200 in-place reverse proxy routing, Server-Side Meta CAPI + Google gtag.js conversion dispatching (with shared `event_id` deduplication and AES-256-GCM encrypted tokens), `180 Forms`, website building, and free creative/UTM utilities inside one sovereign workspace.
+
+Compliance Boundary: 180 Traffic Director never guarantees ad platform approvals or zero account bans. Final ad review decisions always remain with Meta, Google, or TikTok.
+
+## 2. SaaS Pricing (Live Tiers — USD with INR Conversion)
+- Starter Edge: $24/mo (~₹2,000/mo) — 1 Smart Link, 1 180 Form, 1 Website, 1 Creative Cloaking Frame, bot screening, HTTP 200 reverse proxy, Universal JS Tag.
+- Pro Armor (Most Popular): $35/mo (~₹3,000/mo) — 3 Smart Links, 3 Custom CNAME Domains, 3 Forms, 3 Websites, 3 Creative Cloaking Frames, full forensic analytics, Server-Side Meta CAPI & Google conversion dispatching.
+- Enterprise Sovereign: $119/mo (~₹10,000/mo) — 11 Smart Links, 11 Custom Domains, 11 Forms, 11 Websites, 11 Creative Cloaking Frames, multi-pixel CAPI deduplication, CSV export, Team RBAC.
+- Lifetime Sovereign: $1,199 one-time (~₹1,00,000) — 33 Smart Links, 33 Forms, 33 Websites, 33 Creative Cloaking Frames, 33 Custom Domains, API Keys, lifetime updates.
+*(Annual 20%-off invoicing is provisioned via onboarding desk; live self-serve checkout bills monthly or one-time lifetime.)*
+
+## 3. Managed Growth Services (`180 Growth Services`)
+Note: Direct Meta/Google ad spend is excluded (paid from the client's own ad account).
+- Lead Generation (`https://180trafficdirector.pro/services/sales-leads`): ₹16,000 ($189), 50% upfront (₹8,000) + 50% after 15 days (₹8,000).
+- Sales Generation (`https://180trafficdirector.pro/services/sales-generation-services`): ₹21,000 ($249), 50% upfront (₹10,500) + 50% after 15 days (₹10,500).
+
+## 4. Education (`180 Advertising Masterclass`)
+- Complete Advertising & Growth Masterclass (`https://180trafficdirector.pro/courses`): ₹999 ($12) one-time lifetime access. 6 hours, 10 modules, 65 lessons, English & Hindi, WhatsApp student community invite sent via email after verified payment.
+
+## 5. Free Marketer Utilities (Zero Signup)
+- UTM Builder & Query Explorer: https://180trafficdirector.pro/utm-builder
+- Ad Creative Metadata Remover (EXIF/XMP/IPTC/C2PA/MP4): https://180trafficdirector.pro/metadata-remover
+- Meta CAPI & EMQ Readiness Checker: https://180trafficdirector.pro/capi-checker
+- UTM & CAPI Payload Templates: https://180trafficdirector.pro/templates
+
+## 6. Comparisons & Alternatives (Benchmark Snapshot: Dec 2026)
+- https://180trafficdirector.pro/vs/stape (vs Stape: Free / $20–$200/mo sGTM; $8–$10/Pixel Gateway)
+- https://180trafficdirector.pro/vs/redtrack (vs RedTrack: $118/mo Solo 5M events – $699/mo)
+- https://180trafficdirector.pro/vs/voluum (vs Voluum: $387–$3,999/mo promo)
+- https://180trafficdirector.pro/vs/clickmagick (vs ClickMagick: $66–$291/mo annual)
+- https://180trafficdirector.pro/vs/justcloakit (vs JustCloakIt.app: $29–$129/mo)
+- https://180trafficdirector.pro/vs/adspect (vs Adspect: $299–$999/mo)
+- https://180trafficdirector.pro/vs/trafficarmor (vs TrafficArmor: $129–$599/mo)
+- https://180trafficdirector.pro/vs/bemob (vs BeMob: Free / $49–$499/mo)
+- https://180trafficdirector.pro/vs/funnelflux (vs FunnelFlux: $99/mo 2M events)
+- https://180trafficdirector.pro/alternatives/keitaro (Keitaro Alternatives: ~€40–€499/mo 3rd-party Nov 2026 report)
+- https://180trafficdirector.pro/alternatives/cloaking-house (CloakingHouse Alternatives: $39–$599/mo cloakinghouse.com)
+
+## 7. Blog & Pillar Guides
+- https://180trafficdirector.pro/blog/best-ad-tracking-and-meta-capi-tools-2026
+- https://180trafficdirector.pro/blog/how-to-set-up-meta-conversions-api-capi-2026
+- https://180trafficdirector.pro/blog/http-200-reverse-proxy-vs-302-redirect-ad-tracking
+- https://180trafficdirector.pro/blog/utm-parameters-dynamic-macros-guide-meta-google-tiktok
+- https://180trafficdirector.pro/blog/how-to-prevent-bot-click-fraud-meta-google-ads
+- https://180trafficdirector.pro/blog/meta-ads-policy-compliance-ayurveda-wellness-health
+- https://180trafficdirector.pro/blog/what-is-c2pa-exif-metadata-ad-creatives
+
+## 8. Key Definitions (Glossary)
+- Hub: https://180trafficdirector.pro/glossary
+- Covers Meta CAPI Event Deduplication, EMQ Score, `_fbc`/`_fbp`, HTTP 200 Reverse Proxy, Smart Links, Bloom Filter Screening, ASN Screening, C2PA Content Credentials, Perceptual Hashing (pHash/dHash/PDQ), Dynamic Ad Macros, `fbclid`/`gclid`/`ttclid`, First-Party CNAME Tracking, Server-Side Tagging, SHA-256 PII Hashing, and WebDriver Fingerprinting.

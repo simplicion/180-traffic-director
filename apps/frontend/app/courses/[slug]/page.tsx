@@ -5,8 +5,11 @@ import {
   COURSE_OFFERINGS,
   getCourseBySlug,
 } from '@/lib/offerings-catalog';
-
-const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://180trafficdirector.pro').replace(/\/+$/, '');
+import {
+  StructuredData,
+  SITE_URL,
+  buildBreadcrumbSchema,
+} from '@/components/seo/StructuredData';
 
 export function generateStaticParams() {
   return COURSE_OFFERINGS.map((course) => ({ slug: course.slug }));
@@ -30,12 +33,12 @@ export async function generateMetadata({
     description: course.seoDescription,
     keywords: course.keywords,
     alternates: {
-      canonical: `${BASE_URL}/courses/${course.slug}`,
+      canonical: `${SITE_URL}/courses/${course.slug}`,
     },
     openGraph: {
       title: course.seoTitle,
       description: course.seoDescription,
-      url: `${BASE_URL}/courses/${course.slug}`,
+      url: `${SITE_URL}/courses/${course.slug}`,
       type: 'article',
     },
     twitter: {
@@ -57,53 +60,41 @@ export default async function CourseDetailPage({
     notFound();
   }
 
-  const courseJsonLd = {
+  const graphJsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Course',
-    name: course.title,
-    description: course.seoDescription,
-    url: `${BASE_URL}/courses/${course.slug}`,
-    inLanguage: ['en', 'hi'],
-    educationalLevel: course.skillLevel,
-    provider: {
-      '@type': 'Organization',
-      name: 'SIMPLICION PRIVATE LIMITED (180 Advertising Masterclass)',
-      sameAs: BASE_URL,
-    },
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: 'INR',
-      price: course.priceInr.replace(/[^\d]/g, ''),
-      availability: 'https://schema.org/InStock',
-      url: `${BASE_URL}/courses/${course.slug}`,
-    },
-  };
-
-  const faqJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: course.faqs.map((faq) => ({
-      '@type': 'Question',
-      name: faq.question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: faq.answer,
+    '@graph': [
+      {
+        '@type': 'Course',
+        name: course.title,
+        description: course.seoDescription,
+        url: `${SITE_URL}/courses/${course.slug}`,
+        inLanguage: ['en', 'hi'],
+        educationalLevel: course.skillLevel,
+        provider: {
+          '@type': 'Organization',
+          name: 'SIMPLICION PRIVATE LIMITED (180 Advertising Masterclass)',
+          sameAs: SITE_URL,
+        },
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'INR',
+          price: course.priceInr.replace(/[^\d]/g, ''),
+          availability: 'https://schema.org/InStock',
+          url: `${SITE_URL}/courses/${course.slug}`,
+        },
       },
-    })),
+      buildBreadcrumbSchema([
+        { name: 'Home', path: '/' },
+        { name: 'Advertising Masterclass', path: '/courses' },
+        { name: course.title, path: `/courses/${course.slug}` },
+      ]),
+    ],
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
+      <StructuredData data={graphJsonLd} />
       <CourseDetailClient course={course} />
     </>
   );
 }
-

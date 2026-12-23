@@ -11,6 +11,7 @@ import trafficDirectorRoutes from './src/routes/traffic-director.routes';
 import publicRoutingRoutes from './src/routes/public-routing.routes';
 import creativeSanitizerRoutes from './src/routes/creative-sanitizer.routes';
 import supportRoutes from './src/routes/support.routes';
+import marketingRoutes from './src/routes/marketing.routes';
 import { PublicRoutingController } from './src/controllers/public-routing.controller';
 import {
   advertisingProtectedRoutes,
@@ -514,6 +515,7 @@ const publicApiLimiter = rateLimit({
 app.get('/i/:frameCode', ImageManipulationController.edgeServeImage);
 app.use('/api/public/frames', imagePublicRoutes);
 app.use('/api/v1/public/creative-sanitizer', publicApiLimiter, creativeSanitizerRoutes);
+app.use('/api/v1/marketing', marketingRoutes);
 
 app.use(
   '/api/public',

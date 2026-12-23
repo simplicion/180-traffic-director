@@ -1,0 +1,21 @@
+# Pricing — 180 Traffic Director (Plain Text)
+Updated: 2026-12-23
+Canonical URL: https://180trafficdirector.pro/pricing
+Operator: SIMPLICION PRIVATE LIMITED
+
+SaaS Plans (monthly / approx INR):
+- Starter Edge: $24/mo (~INR 2,000/mo) | Annual: $19/mo | 1 Smart Link, 1 Form, 1 Website, 1 Creative Cloaking Frame
+- Pro Armor (Recommended): $35/mo (~INR 3,000/mo) | Annual: $28/mo | 3 Smart Links, 3 CNAME Domains, 3 Forms, 3 Websites, 3 Creative Cloaking Frames, Server-Side Meta CAPI
+- Enterprise Sovereign: $119/mo (~INR 10,000/mo) | Annual: $95/mo | 11 Smart Links, 11 Domains, 11 Forms, 11 Websites, 11 Creative Cloaking Frames, Multi-Pixel CAPI Dedup, Team RBAC
+- Lifetime Sovereign: $1,199 one-time (~INR 1,00,000) | 33 Smart Links, 33 Forms, 33 Websites, 33 Creative Cloaking Frames, 33 Custom Domains, API Keys
+
+Free Tools ($0, no signup):
+- UTM Builder: https://180trafficdirector.pro/utm-builder
+- Ad Creative Metadata Remover: https://180trafficdirector.pro/metadata-remover
+
+Managed Growth Services (excl. ad spend, 50/50 split):
+- Lead Generation: INR 16,000 ($189) — 50% upfront (INR 8,000), 50% after 15 days (INR 8,000)
+- Sales Generation: INR 21,000 ($249) — 50% upfront (INR 10,500), 50% after 15 days (INR 10,500)
+
+Course:
+- 180 Advertising Masterclass: INR 999 ($12) lifetime (6 hours, 10 modules, English & Hindi)

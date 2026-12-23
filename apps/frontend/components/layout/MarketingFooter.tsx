@@ -26,6 +26,8 @@ export function MarketingFooter() {
         { label: 'Advertising Courses', href: '/courses' },
         { label: 'Free UTM Builder', href: '/utm-builder' },
         { label: 'Free Metadata Remover', href: '/metadata-remover' },
+        { label: 'Free CAPI Checker', href: '/capi-checker' },
+        { label: 'UTM & CAPI Templates', href: '/templates' },
         { label: 'Pricing', href: '/pricing' },
         { label: 'Smart Links', href: '/traffic-director/links' },
       ],
@@ -34,7 +36,13 @@ export function MarketingFooter() {
       title: 'Architecture',
       links: [
         { label: 'Docs', href: '/docs' },
+        { label: 'Blog & Playbooks', href: '/blog' },
         { label: 'Meta Ads & CAPI Guide', href: '/docs/meta-ads' },
+        { label: 'Ad-Tech Glossary', href: '/glossary' },
+        { label: 'CAPI Benchmarks', href: '/research/meta-capi-emq-benchmarks' },
+        { label: 'Compare Platforms', href: '/vs' },
+        { label: 'Alternatives', href: '/alternatives' },
+        { label: 'Solutions by Industry', href: '/for' },
         { label: 'Security', href: '/security' },
         { label: 'API Status', href: 'https://api.180trafficdirector.pro/health', external: true },
       ],
@@ -42,6 +50,9 @@ export function MarketingFooter() {
     {
       title: 'Company',
       links: [
+        { label: 'For Agencies', href: '/for/performance-agencies' },
+        { label: 'Partner Program', href: '/partners' },
+        { label: 'Press & Media Kit', href: '/press' },
         { label: 'Contact Us', href: '/contact' },
         { label: '180 Profile & Wallet', href: 'https://core.180core.cloud', external: true },
       ],
