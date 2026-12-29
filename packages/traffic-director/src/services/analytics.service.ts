@@ -206,6 +206,8 @@ export class TrafficAnalyticsService {
   private static totalBatches = 0;
   private static droppedLogs = 0;
   private static flushErrors = 0;
+  private static lastFlushMs = 0;
+  private static lastFlushAt: string | null = null;
 
   private static buildTrafficLogPayload(
     linkId: string,
@@ -423,17 +425,47 @@ export class TrafficAnalyticsService {
         const recoveredRuleIncrements = new Map<string, number>();
 
         if (typeof db?.trafficLog?.createMany === 'function') {
+          const tFlush0 = performance.now();
           try {
             const res = await db.trafficLog.createMany({ data: createPayloads });
             insertedCount = typeof res?.count === 'number' ? res.count : batch.length;
+            this.lastFlushMs = Math.round((performance.now() - tFlush0) * 100) / 100;
+            this.lastFlushAt = new Date().toISOString();
           } catch (batchErr: any) {
-            this.flushErrors += 1;
-            usedFallback = true;
-            StructuredLogger.error(
-              'analytics.flush_batch_error',
-              { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
-              batchErr?.message || 'Batched TrafficLog insert failed; falling back to isolated per-row recovery'
-            );
+            const msg = String(batchErr?.message || '');
+            const code = String(batchErr?.code || '');
+            const isConstraintOrOffline =
+              code === 'P2003' ||
+              code === 'P2002' ||
+              code === 'P1001' ||
+              /foreign key|unique constraint|econnrefused|not a function/i.test(msg);
+
+            if (!isConstraintOrOffline) {
+              // Transient DB/pool blip: perform 1 bounded retry before falling back to row-level isolation
+              try {
+                await new Promise((r) => setTimeout(r, 25));
+                const retryRes = await db.trafficLog.createMany({ data: createPayloads });
+                insertedCount = typeof retryRes?.count === 'number' ? retryRes.count : batch.length;
+                this.lastFlushMs = Math.round((performance.now() - tFlush0) * 100) / 100;
+                this.lastFlushAt = new Date().toISOString();
+              } catch (retryErr: any) {
+                this.flushErrors += 1;
+                usedFallback = true;
+                StructuredLogger.error(
+                  'analytics.flush_batch_error',
+                  { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
+                  retryErr?.message || msg || 'Batched TrafficLog retry failed; falling back to isolated per-row recovery'
+                );
+              }
+            } else {
+              this.flushErrors += 1;
+              usedFallback = true;
+              StructuredLogger.error(
+                'analytics.flush_batch_error',
+                { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
+                msg || 'Batched TrafficLog insert failed; falling back to isolated per-row recovery'
+              );
+            }
           }
         } else {
           usedFallback = true;
@@ -510,6 +542,8 @@ export class TrafficAnalyticsService {
       totalBatches: this.totalBatches,
       droppedLogs: this.droppedLogs,
       flushErrors: this.flushErrors,
+      lastFlushMs: this.lastFlushMs,
+      lastFlushAt: this.lastFlushAt,
       isFlushing: Boolean(this.activeFlushPromise),
     };
   }

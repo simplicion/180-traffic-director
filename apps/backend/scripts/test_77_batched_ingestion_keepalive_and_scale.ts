@@ -66,6 +66,7 @@ async function main() {
   const origGetById = TrafficLinksService.getLinkById;
   const origIsSubActive = TrafficDirectorBillingService.isUserSubscriptionActive;
   const origEdgeEnv = process.env.TRAFFIC_DIRECTOR_EDGE_EVAL_BASE_URL;
+  const origPublicEdgeEnv = process.env.PUBLIC_EDGE_WEB_URL;
   const origSampleEnv = process.env.TD_EDGE_LOG_SAMPLE_RATE;
 
   let createManyCalls: Array<any[]> = [];
@@ -441,6 +442,51 @@ async function main() {
       );
       assert.strictEqual(outCf.statusCode, 200);
       assert.ok(Buffer.from(outCf.body).toString('latin1').includes('https://180trafficdirector.pro/api/v1/traffic-director/evaluate/wp-scale-test'));
+
+      delete process.env.TRAFFIC_DIRECTOR_EDGE_EVAL_BASE_URL;
+      process.env.PUBLIC_EDGE_WEB_URL = 'https://edge.180trafficdirector.pro';
+      const { res: resEnv, out: outEnv } = makeMockRes();
+      await TrafficDirectorController.downloadWordPressPluginZip(
+        {
+          params: { linkId: 'link_wp_scale' },
+          query: {},
+          user: { userId: 'u_wp' },
+          get: (h: string) => (h.toLowerCase() === 'host' ? 'api.180trafficdirector.pro' : undefined),
+        } as any,
+        resEnv
+      );
+      assert.strictEqual(outEnv.statusCode, 200);
+      assert.ok(Buffer.from(outEnv.body).toString('latin1').includes('https://edge.180trafficdirector.pro/api/v1/traffic-director/evaluate/wp-scale-test'));
+    });
+
+    await check('8. Transient DB error retries createMany cleanly and records lastFlushMs telemetry', async () => {
+      await TrafficAnalyticsService.flushBufferedLogs();
+      resetMocks();
+      const prevCreateMany = db.trafficLog.createMany;
+      let attempts = 0;
+      db.trafficLog.createMany = async (args: { data: any[] }) => {
+        attempts++;
+        if (attempts === 1) {
+          throw new Error('Connection terminated unexpectedly');
+        }
+        createManyCalls.push(args.data);
+        return { count: args.data.length };
+      };
+      try {
+        for (let i = 0; i < 5; i++) {
+          TrafficAnalyticsService.enqueueTrafficLog('link_transient', baseResult('rule_t'), baseSignals(`198.51.105.${i + 1}`), 'user_scale_1');
+        }
+        const committed = await TrafficAnalyticsService.flushBufferedLogs();
+        assert.strictEqual(committed, 5);
+        assert.strictEqual(attempts, 2, 'Should retry transient connection failure once');
+        assert.strictEqual(createManyCalls[0].length, 5);
+        const stats = TrafficAnalyticsService.getIngestionStats();
+        assert.strictEqual(typeof stats.lastFlushMs, 'number');
+        assert.ok(stats.lastFlushMs >= 0);
+        assert.ok(typeof stats.lastFlushAt === 'string' && stats.lastFlushAt.length > 0);
+      } finally {
+        db.trafficLog.createMany = prevCreateMany;
+      }
     });
 
     console.log(`\n========================================================================`);
@@ -457,6 +503,8 @@ async function main() {
     (TrafficDirectorBillingService as any).isUserSubscriptionActive = origIsSubActive;
     if (origEdgeEnv === undefined) delete process.env.TRAFFIC_DIRECTOR_EDGE_EVAL_BASE_URL;
     else process.env.TRAFFIC_DIRECTOR_EDGE_EVAL_BASE_URL = origEdgeEnv;
+    if (origPublicEdgeEnv === undefined) delete process.env.PUBLIC_EDGE_WEB_URL;
+    else process.env.PUBLIC_EDGE_WEB_URL = origPublicEdgeEnv;
     if (origSampleEnv === undefined) delete process.env.TD_EDGE_LOG_SAMPLE_RATE;
     else process.env.TD_EDGE_LOG_SAMPLE_RATE = origSampleEnv;
   }
