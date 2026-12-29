@@ -1105,7 +1105,14 @@ export class TrafficDirectorController {
 
       const host = (req.get('x-forwarded-host') || req.get('host') || 'api.180trafficdirector.pro').split(',')[0].trim();
       const proto = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
-      const evaluateUrl = `${proto}://${host}/evaluate/${encodeURIComponent(link.slug)}`;
+      const isLocal = host.includes('localhost') || host.includes('127.0.0.1');
+      const edgeMode = typeof req.query.edge === 'string' ? req.query.edge.trim().toLowerCase() : '';
+      const configuredEdgeBase = (process.env.TRAFFIC_DIRECTOR_EDGE_EVAL_BASE_URL || '').trim().replace(/\/+$/, '');
+      const evaluateUrl = !isLocal && edgeMode === 'cloudflare'
+        ? `https://180trafficdirector.pro/api/v1/traffic-director/evaluate/${encodeURIComponent(link.slug)}`
+        : (!isLocal && edgeMode !== 'origin' && configuredEdgeBase
+            ? `${configuredEdgeBase}/${encodeURIComponent(link.slug)}`
+            : `${proto}://${host}/evaluate/${encodeURIComponent(link.slug)}`);
       const safeHostedUrl = `${proto}://${host}/r/_proxy/safe/${encodeURIComponent(link.slug)}`;
 
       const { filename, buffer } = WordPressPluginBuilderService.buildPluginZip({

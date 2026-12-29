@@ -186,6 +186,334 @@ export class TrafficAnalyticsService {
     return userId;
   }
 
+  // Write-behind batched ingestion state for enterprise PHP/Edge click throughput
+  private static readonly LOG_BATCH_SIZE = 100;
+  private static readonly LOG_FLUSH_INTERVAL_MS = 400;
+  private static readonly MAX_PENDING_LOGS = 20_000;
+  private static readonly MAX_VISITOR_CACHE = 100_000;
+  private static readonly BURST_WINDOW_MS = 10 * 60 * 1000;
+
+  private static pendingLogs: Array<{
+    data: Record<string, any>;
+    linkId: string;
+    ruleId: string | null;
+  }> = [];
+  private static visitorTrackingCache = new Map<string, { windowStartMs: number; countInWindow: number }>();
+  private static flushTimer: NodeJS.Timeout | null = null;
+  private static activeFlushPromise: Promise<number> | null = null;
+  private static totalEnqueued = 0;
+  private static totalFlushed = 0;
+  private static totalBatches = 0;
+  private static droppedLogs = 0;
+  private static flushErrors = 0;
+
+  private static buildTrafficLogPayload(
+    linkId: string,
+    result: EvaluationResult,
+    signals: ExtractedSignals,
+    attr: ReturnType<typeof AttributionClassifier.classifySource>,
+    visitorHash: string,
+    isUnique: boolean,
+    fraudScore: number,
+    userId?: string,
+    extra?: { visitSessionId?: string; externalId?: string; sessionJourneyJson?: unknown }
+  ) {
+    const decision = !result.isFallback ? 'target' : 'safe';
+    return {
+      linkId,
+      userId: userId || null,
+      ruleId: result.matchedRuleId,
+      timestamp: new Date(),
+      ipAddress: signals.ipAddress,
+      country: signals.country,
+      region: signals.region || null,
+      city: signals.city,
+      postalCode: signals.postalCode || null,
+      timezone: signals.timezone || null,
+      clientTimezone: signals.clientTimezone || null,
+      hasTimezoneDelta: Boolean(signals.hasTimezoneDelta),
+      deviceType: signals.deviceType,
+      os: signals.os,
+      browser: signals.browser,
+      userAgent: signals.userAgent,
+      language: signals.language || null,
+      referrer: signals.referrer,
+      referrerDomain: attr.referrerDomain,
+      trafficChannel: attr.trafficChannel,
+      clickId: attr.clickId,
+      clickIdType: attr.clickIdType,
+      utmSource: attr.utmSource,
+      utmMedium: attr.utmMedium,
+      utmCampaign: attr.utmCampaign,
+      utmContent: attr.utmContent,
+      utmTerm: attr.utmTerm,
+      adId: attr.adId,
+      adsetId: attr.adsetId,
+      campaignId: attr.campaignId,
+      queryParamsJson: attr.queryParamsJson ?? undefined,
+      isBot: signals.isBot,
+      botName: signals.botName || null,
+      isSpyService: Boolean(signals.isSpyService),
+      spyServiceName: signals.spyServiceName || null,
+      isVpn: Boolean(signals.isVpn),
+      vpnReason: signals.vpnReason || null,
+      isTor: Boolean(signals.isTor),
+      isWebdriver: Boolean(signals.isWebdriver),
+      networkType: signals.networkType || 'unknown',
+      asn: signals.asn || null,
+      asnOrg: signals.asnOrg || null,
+      isp: signals.isp || null,
+      gpuRenderer: signals.gpuRenderer || null,
+      touchPoints: signals.touchPoints !== undefined ? signals.touchPoints : null,
+      screenWidth: signals.screenWidth !== undefined ? signals.screenWidth : null,
+      screenHeight: signals.screenHeight !== undefined ? signals.screenHeight : null,
+      secFetchSite: signals.secFetchSite || null,
+      batteryLevel: signals.batteryLevel !== undefined ? signals.batteryLevel : null,
+      isEmulated: signals.isEmulated || false,
+      isFallback: result.isFallback,
+      decision,
+      actionType: result.actionType || null,
+      matchedRuleName: result.matchedRuleName || (result.threatBlocked ? 'Threat Shield Block' : (result.warmupBlocked ? 'DSP Warmup Lock' : null)),
+      threatReason: result.threatReason || null,
+      threatFeedMatched: result.threatFeedMatched || null,
+      integrationMethod: signals.integrationMethod || null,
+      entryDomain: signals.entryDomain || null,
+      requestPath: signals.requestPath || null,
+      visitorHash,
+      isUnique,
+      fraudScore,
+      deviceBrand: signals.deviceBrand || null,
+      connectionType: signals.connectionType || signals.networkType || null,
+      requestType: signals.requestType || null,
+      filterPassedCount: result.filterPassedCount ?? null,
+      filterTotalCount: result.filterTotalCount ?? null,
+      filterSummary: result.filterSummary || null,
+      filterEvaluations: result.filterEvaluations ?? undefined,
+      visitSessionId: extra?.visitSessionId || signals.visitSessionId || null,
+      externalId: extra?.externalId || signals.externalId || null,
+      sessionJourneyJson: extra?.sessionJourneyJson
+        ? sanitizeJourneyPayload(extra.sessionJourneyJson, extra.visitSessionId || signals.visitSessionId || 'default') ?? undefined
+        : undefined,
+      destinationUrl: result.destinationUrl,
+      responseStatus: result.responseStatus || (result.actionType === 'redirect_301' ? 301 : (result.actionType === 'redirect_307' ? 307 : 302)),
+      latencyMs: result.evaluationLatencyMs
+    };
+  }
+
+  private static trackVisitorInMemory(linkId: string, visitorHash: string): { isUnique: boolean; isHighBurstRepeat: boolean } {
+    const cacheKey = `${linkId}:${visitorHash}`;
+    const now = Date.now();
+    const existing = this.visitorTrackingCache.get(cacheKey);
+    if (!existing) {
+      if (this.visitorTrackingCache.size >= this.MAX_VISITOR_CACHE) {
+        const oldestKey = this.visitorTrackingCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.visitorTrackingCache.delete(oldestKey);
+        }
+      }
+      this.visitorTrackingCache.set(cacheKey, { windowStartMs: now, countInWindow: 1 });
+      return { isUnique: true, isHighBurstRepeat: false };
+    }
+
+    // Refresh LRU order in O(1)
+    this.visitorTrackingCache.delete(cacheKey);
+    if (now - existing.windowStartMs <= this.BURST_WINDOW_MS) {
+      existing.countInWindow += 1;
+    } else {
+      existing.windowStartMs = now;
+      existing.countInWindow = 1;
+    }
+    this.visitorTrackingCache.set(cacheKey, existing);
+    return {
+      isUnique: false,
+      isHighBurstRepeat: existing.countInWindow >= 5,
+    };
+  }
+
+  /**
+   * Non-blocking write-behind enqueue for high-throughput public routing & PHP edge hits.
+   * Converts 4-5 per-request DB roundtrips into batched `createMany` + aggregated counter updates.
+   */
+  static enqueueTrafficLog(
+    linkId: string,
+    result: EvaluationResult,
+    signals: ExtractedSignals,
+    userId?: string,
+    extra?: { visitSessionId?: string; externalId?: string; sessionJourneyJson?: unknown }
+  ): boolean {
+    try {
+      this.totalEnqueued += 1;
+      if (this.pendingLogs.length >= this.MAX_PENDING_LOGS) {
+        this.droppedLogs += 1;
+        if (this.droppedLogs === 1 || this.droppedLogs % 1000 === 0) {
+          StructuredLogger.warn('analytics.queue_overflow_drop', {
+            linkId,
+            tenantId: userId,
+            pendingCount: this.pendingLogs.length,
+            droppedLogs: this.droppedLogs,
+          });
+        }
+        return false;
+      }
+
+      const attr = AttributionClassifier.classifySource(signals);
+      const visitorHash = AttributionClassifier.computeVisitorHash(linkId, signals.ipAddress, signals.userAgent);
+      const { isUnique, isHighBurstRepeat } = this.trackVisitorInMemory(linkId, visitorHash);
+      const fraudScore = AttributionClassifier.computeFraudScore(signals, isHighBurstRepeat);
+      const data = this.buildTrafficLogPayload(linkId, result, signals, attr, visitorHash, isUnique, fraudScore, userId, extra);
+
+      this.pendingLogs.push({
+        data,
+        linkId,
+        ruleId: result.matchedRuleId || null,
+      });
+
+      if (this.pendingLogs.length >= this.LOG_BATCH_SIZE) {
+        void this.flushBufferedLogs();
+      } else if (!this.flushTimer) {
+        this.flushTimer = setTimeout(() => {
+          this.flushTimer = null;
+          void this.flushBufferedLogs();
+        }, this.LOG_FLUSH_INTERVAL_MS);
+        this.flushTimer.unref?.();
+      }
+      return true;
+    } catch (error: any) {
+      StructuredLogger.error(
+        'analytics.enqueue_traffic_log_error',
+        { linkId, tenantId: userId, errorCategory: 'INTERNAL_ERROR' },
+        error?.message || 'Error enqueueing traffic log'
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Drains all currently queued logs to PostgreSQL using batched `createMany`
+   * and aggregated per-link / per-rule counter increments. Safe under concurrent callers.
+   */
+  static async flushBufferedLogs(): Promise<number> {
+    if (this.activeFlushPromise) {
+      await this.activeFlushPromise;
+      if (this.pendingLogs.length === 0) return 0;
+    }
+
+    const runFlush = async (): Promise<number> => {
+      if (this.flushTimer) {
+        clearTimeout(this.flushTimer);
+        this.flushTimer = null;
+      }
+
+      let totalCommitted = 0;
+      while (this.pendingLogs.length > 0) {
+        const batch = this.pendingLogs.splice(0, this.LOG_BATCH_SIZE);
+        const linkIncrements = new Map<string, number>();
+        const ruleIncrements = new Map<string, number>();
+        const createPayloads = batch.map((item) => {
+          linkIncrements.set(item.linkId, (linkIncrements.get(item.linkId) || 0) + 1);
+          if (item.ruleId) {
+            ruleIncrements.set(item.ruleId, (ruleIncrements.get(item.ruleId) || 0) + 1);
+          }
+          return item.data;
+        });
+
+        let insertedCount = 0;
+        let usedFallback = false;
+        const recoveredLinkIncrements = new Map<string, number>();
+        const recoveredRuleIncrements = new Map<string, number>();
+
+        if (typeof db?.trafficLog?.createMany === 'function') {
+          try {
+            const res = await db.trafficLog.createMany({ data: createPayloads });
+            insertedCount = typeof res?.count === 'number' ? res.count : batch.length;
+          } catch (batchErr: any) {
+            this.flushErrors += 1;
+            usedFallback = true;
+            StructuredLogger.error(
+              'analytics.flush_batch_error',
+              { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
+              batchErr?.message || 'Batched TrafficLog insert failed; falling back to isolated per-row recovery'
+            );
+          }
+        } else {
+          usedFallback = true;
+        }
+
+        if (usedFallback) {
+          // Isolate any single deleted/invalid foreign-key row or test-mock without createMany
+          for (const item of batch) {
+            try {
+              await db.trafficLog.create({ data: item.data });
+              insertedCount += 1;
+              recoveredLinkIncrements.set(item.linkId, (recoveredLinkIncrements.get(item.linkId) || 0) + 1);
+              if (item.ruleId) {
+                recoveredRuleIncrements.set(item.ruleId, (recoveredRuleIncrements.get(item.ruleId) || 0) + 1);
+              }
+            } catch {
+              // Skip orphaned row whose parent link/rule was deleted mid-flight
+            }
+          }
+          linkIncrements.clear();
+          recoveredLinkIncrements.forEach((v, k) => linkIncrements.set(k, v));
+          ruleIncrements.clear();
+          recoveredRuleIncrements.forEach((v, k) => ruleIncrements.set(k, v));
+        }
+
+        if (insertedCount > 0) {
+          const counterUpdates: Promise<unknown>[] = [];
+          for (const [lId, count] of linkIncrements.entries()) {
+            counterUpdates.push(
+              db.trafficLink.update({
+                where: { id: lId },
+                data: { totalClicks: { increment: count } }
+              }).catch(() => null)
+            );
+          }
+          for (const [rId, count] of ruleIncrements.entries()) {
+            counterUpdates.push(
+              db.trafficRule.update({
+                where: { id: rId },
+                data: { matchCount: { increment: count } }
+              }).catch(() => null)
+            );
+          }
+          if (counterUpdates.length > 0) {
+            await Promise.all(counterUpdates);
+          }
+          totalCommitted += insertedCount;
+          this.totalFlushed += insertedCount;
+          this.totalBatches += 1;
+        }
+      }
+
+      return totalCommitted;
+    };
+
+    this.activeFlushPromise = runFlush();
+    try {
+      return await this.activeFlushPromise;
+    } finally {
+      this.activeFlushPromise = null;
+    }
+  }
+
+  static getIngestionStats() {
+    return {
+      pendingCount: this.pendingLogs.length,
+      maxBufferSize: this.MAX_PENDING_LOGS,
+      batchSize: this.LOG_BATCH_SIZE,
+      flushIntervalMs: this.LOG_FLUSH_INTERVAL_MS,
+      visitorCacheSize: this.visitorTrackingCache.size,
+      maxVisitorCacheSize: this.MAX_VISITOR_CACHE,
+      totalEnqueued: this.totalEnqueued,
+      totalFlushed: this.totalFlushed,
+      totalBatches: this.totalBatches,
+      droppedLogs: this.droppedLogs,
+      flushErrors: this.flushErrors,
+      isFlushing: Boolean(this.activeFlushPromise),
+    };
+  }
+
   static async recordTrafficLog(
     linkId: string,
     result: EvaluationResult,
@@ -197,11 +525,11 @@ export class TrafficAnalyticsService {
       const attr = AttributionClassifier.classifySource(signals);
       const visitorHash = AttributionClassifier.computeVisitorHash(linkId, signals.ipAddress, signals.userAgent);
 
-      // Indexed uniqueness & burst-repeat probe (runs asynchronously inside setImmediate)
+      // Indexed uniqueness & burst-repeat probe (used by synchronous/test callers)
       let isUnique = true;
       let isHighBurstRepeat = false;
       try {
-        const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000);
+        const tenMinAgo = new Date(Date.now() - this.BURST_WINDOW_MS);
         const [priorExists, burstCount] = await Promise.all([
           db.trafficLog.findFirst({
             where: { linkId, visitorHash },
@@ -218,88 +546,11 @@ export class TrafficAnalyticsService {
       }
 
       const fraudScore = AttributionClassifier.computeFraudScore(signals, isHighBurstRepeat);
-      const decision = !result.isFallback ? 'target' : 'safe';
+      const payload = this.buildTrafficLogPayload(linkId, result, signals, attr, visitorHash, isUnique, fraudScore, userId, extra);
 
       // 1. Create full forensic log record
       const log = await db.trafficLog.create({
-        data: {
-          linkId,
-          userId: userId || null,
-          ruleId: result.matchedRuleId,
-          ipAddress: signals.ipAddress,
-          country: signals.country,
-          region: signals.region || null,
-          city: signals.city,
-          postalCode: signals.postalCode || null,
-          timezone: signals.timezone || null,
-          clientTimezone: signals.clientTimezone || null,
-          hasTimezoneDelta: Boolean(signals.hasTimezoneDelta),
-          deviceType: signals.deviceType,
-          os: signals.os,
-          browser: signals.browser,
-          userAgent: signals.userAgent,
-          language: signals.language || null,
-          referrer: signals.referrer,
-          referrerDomain: attr.referrerDomain,
-          trafficChannel: attr.trafficChannel,
-          clickId: attr.clickId,
-          clickIdType: attr.clickIdType,
-          utmSource: attr.utmSource,
-          utmMedium: attr.utmMedium,
-          utmCampaign: attr.utmCampaign,
-          utmContent: attr.utmContent,
-          utmTerm: attr.utmTerm,
-          adId: attr.adId,
-          adsetId: attr.adsetId,
-          campaignId: attr.campaignId,
-          queryParamsJson: attr.queryParamsJson ?? undefined,
-          isBot: signals.isBot,
-          botName: signals.botName || null,
-          isSpyService: Boolean(signals.isSpyService),
-          spyServiceName: signals.spyServiceName || null,
-          isVpn: Boolean(signals.isVpn),
-          vpnReason: signals.vpnReason || null,
-          isTor: Boolean(signals.isTor),
-          isWebdriver: Boolean(signals.isWebdriver),
-          networkType: signals.networkType || 'unknown',
-          asn: signals.asn || null,
-          asnOrg: signals.asnOrg || null,
-          isp: signals.isp || null,
-          gpuRenderer: signals.gpuRenderer || null,
-          touchPoints: signals.touchPoints !== undefined ? signals.touchPoints : null,
-          screenWidth: signals.screenWidth !== undefined ? signals.screenWidth : null,
-          screenHeight: signals.screenHeight !== undefined ? signals.screenHeight : null,
-          secFetchSite: signals.secFetchSite || null,
-          batteryLevel: signals.batteryLevel !== undefined ? signals.batteryLevel : null,
-          isEmulated: signals.isEmulated || false,
-          isFallback: result.isFallback,
-          decision,
-          actionType: result.actionType || null,
-          matchedRuleName: result.matchedRuleName || (result.threatBlocked ? 'Threat Shield Block' : (result.warmupBlocked ? 'DSP Warmup Lock' : null)),
-          threatReason: result.threatReason || null,
-          threatFeedMatched: result.threatFeedMatched || null,
-          integrationMethod: signals.integrationMethod || null,
-          entryDomain: signals.entryDomain || null,
-          requestPath: signals.requestPath || null,
-          visitorHash,
-          isUnique,
-          fraudScore,
-          deviceBrand: signals.deviceBrand || null,
-          connectionType: signals.connectionType || signals.networkType || null,
-          requestType: signals.requestType || null,
-          filterPassedCount: result.filterPassedCount ?? null,
-          filterTotalCount: result.filterTotalCount ?? null,
-          filterSummary: result.filterSummary || null,
-          filterEvaluations: result.filterEvaluations ?? undefined,
-          visitSessionId: extra?.visitSessionId || signals.visitSessionId || null,
-          externalId: extra?.externalId || signals.externalId || null,
-          sessionJourneyJson: extra?.sessionJourneyJson
-            ? sanitizeJourneyPayload(extra.sessionJourneyJson, extra.visitSessionId || signals.visitSessionId || 'default') ?? undefined
-            : undefined,
-          destinationUrl: result.destinationUrl,
-          responseStatus: result.responseStatus || (result.actionType === 'redirect_301' ? 301 : (result.actionType === 'redirect_307' ? 307 : 302)),
-          latencyMs: result.evaluationLatencyMs
-        }
+        data: payload
       });
 
       // 2. Increment click counters

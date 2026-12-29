@@ -142,6 +142,25 @@ export class StructuredLogger {
     return this.emit('info', event, context, message);
   }
 
+  /**
+   * High-volume hot-path info log sampler (for `edge.evaluate` / `routing.decision` under bursts).
+   * Controlled by `TD_EDGE_LOG_SAMPLE_RATE` (0..1). Defaults to 0.2 in production and 1.0 otherwise.
+   * Warning/error events are never sampled out.
+   */
+  public static shouldSampleHotPath(): boolean {
+    const raw = process.env.TD_EDGE_LOG_SAMPLE_RATE;
+    let rate = process.env.NODE_ENV === 'production' ? 0.2 : 1;
+    if (typeof raw === 'string' && raw.trim() !== '') {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) {
+        rate = Math.min(1, Math.max(0, parsed));
+      }
+    }
+    if (rate >= 1) return true;
+    if (rate <= 0) return false;
+    return Math.random() < rate;
+  }
+
   public static warn(event: string, context: StructuredLogContext = {}, message?: string) {
     return this.emit('warn', event, context, message);
   }

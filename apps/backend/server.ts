@@ -23,7 +23,7 @@ import {
   domainsRoutes,
   uploadDir,
 } from './src/advertising';
-import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId } from '@workspace/traffic-director';
+import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId, TrafficAnalyticsService } from '@workspace/traffic-director';
 import { FormCapiService } from '@workspace/advertising';
 import { registerFormLinkedPixelBridge } from './src/advertising/forms/linked-pixel-bridge';
 import { ImageFrameService, frameRealtimeManager } from '@workspace/image-manipulation';
@@ -114,7 +114,8 @@ app.get(['/health', '/status'], (_req, res) => {
     status: 'healthy',
     service: '180 Traffic Director Dedicated Edge Backend',
     port: PORT,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
+    ingestionQueue: TrafficAnalyticsService.getIngestionStats(),
   });
 });
 
@@ -701,3 +702,28 @@ const httpServer = app.listen(PORT, () => {
   console.log(' 🩺 CAPI token-health & destination uptime sweeps scheduled');
 });
 frameRealtimeManager.attachToServer(httpServer);
+
+// Align HTTP keep-alive timeouts above Cloudflare/Render reverse-proxy pools (60s+)
+httpServer.keepAliveTimeout = 65_000;
+httpServer.headersTimeout = 66_000;
+httpServer.requestTimeout = 30_000;
+
+let isShuttingDown = false;
+async function gracefulShutdown(signal: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`\n[Shutdown] Received ${signal} — flushing buffered traffic logs...`);
+  try {
+    const flushed = await TrafficAnalyticsService.flushBufferedLogs();
+    console.log(`[Shutdown] Flushed ${flushed} pending traffic log(s). Closing HTTP server.`);
+  } catch (err: any) {
+    console.warn('[Shutdown] Error flushing buffered logs:', err?.message || err);
+  }
+  httpServer.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 5_000).unref?.();
+}
+
+process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => void gracefulShutdown('SIGINT'));

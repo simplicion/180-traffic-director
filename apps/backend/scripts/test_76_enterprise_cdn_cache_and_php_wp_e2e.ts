@@ -36,6 +36,7 @@ async function main() {
   const origGetByDomain = TrafficLinksService.getLinkByCustomDomain;
   const origIsSubActive = TrafficDirectorBillingService.isUserSubscriptionActive;
   const origRecordLog = TrafficAnalyticsService.recordTrafficLog;
+  const origEnqueueLog = TrafficAnalyticsService.enqueueTrafficLog;
 
   const mockLinks = new Map<string, any>([
     [
@@ -166,6 +167,7 @@ async function main() {
   (TrafficLinksService as any).getLinkByCustomDomain = async () => null;
   (TrafficDirectorBillingService as any).isUserSubscriptionActive = async () => true;
   (TrafficAnalyticsService as any).recordTrafficLog = async () => {};
+  (TrafficAnalyticsService as any).enqueueTrafficLog = () => true;
 
   const app = express();
   app.set('trust proxy', 1);
@@ -650,6 +652,7 @@ echo get_client_ip();
     (TrafficLinksService as any).getLinkByCustomDomain = origGetByDomain;
     (TrafficDirectorBillingService as any).isUserSubscriptionActive = origIsSubActive;
     (TrafficAnalyticsService as any).recordTrafficLog = origRecordLog;
+    (TrafficAnalyticsService as any).enqueueTrafficLog = origEnqueueLog;
     server.close();
   }
 

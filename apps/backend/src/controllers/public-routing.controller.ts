@@ -245,15 +245,9 @@ export class PublicRoutingController {
             signals
           );
 
-      // 4. Asynchronous Non-Blocking Log Ingestion (only on primary page loads, not static sub-assets)
+      // 4. Non-Blocking Write-Behind Log Ingestion (only on primary page loads, not static sub-assets)
       if (!sticky) {
-        setImmediate(async () => {
-          try {
-            await TrafficAnalyticsService.recordTrafficLog(link.id, result as any, signals, link.userId || undefined);
-          } catch (err) {
-            console.error('[PublicRoutingController] Async log error:', err);
-          }
-        });
+        TrafficAnalyticsService.enqueueTrafficLog(link.id, result as any, signals, link.userId || undefined);
       }
 
       // 5. Compute destination URL and handle subpaths for assets or deep routes
@@ -436,7 +430,7 @@ export class PublicRoutingController {
         }
       } catch {}
 
-      if (!sticky) {
+      if (!sticky && StructuredLogger.shouldSampleHotPath()) {
         const ni = (signals as any).networkIntelligence;
         StructuredLogger.info('routing.decision', {
           requestId,
@@ -605,14 +599,8 @@ export class PublicRoutingController {
         signals
       );
 
-      // Async log
-      setImmediate(async () => {
-        try {
-          await TrafficAnalyticsService.recordTrafficLog(link.id, result, signals);
-        } catch (err) {
-          console.error('[PublicRoutingController.shield] Async log error:', err);
-        }
-      });
+      // Non-blocking write-behind batched log
+      TrafficAnalyticsService.enqueueTrafficLog(link.id, result, signals);
 
       let finalDestination = result.destinationUrl;
       const originalQuery = req.url.includes('?') ? req.url.split('?')[1] : '';
@@ -1126,14 +1114,8 @@ export class PublicRoutingController {
         mergedSignals
       );
 
-      // Asynchronous traffic logging
-      setImmediate(async () => {
-        try {
-          await TrafficAnalyticsService.recordTrafficLog(link.id, result, mergedSignals, link.userId || undefined);
-        } catch (err) {
-          console.error('[PublicRoutingController.handleEdgeEvaluate] Log error:', err);
-        }
-      });
+      // Non-blocking write-behind batched traffic logging
+      TrafficAnalyticsService.enqueueTrafficLog(link.id, result, mergedSignals, link.userId || undefined);
 
       const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'https';
       const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'api.180trafficdirector.pro';
@@ -1157,17 +1139,19 @@ export class PublicRoutingController {
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       PublicRoutingController.applyNoStoreHeaders(res);
       const ni = (mergedSignals as any).networkIntelligence;
-      StructuredLogger.info('edge.evaluate', {
-        requestId: PublicRoutingController.getRequestId(req),
-        linkId: link.id,
-        slug: link.slug,
-        tenantId: link.userId || undefined,
-        decisionId: (result as any).matchedRuleId || (result.isFallback ? 'fallback' : 'default'),
-        provider: Array.isArray(ni?.source) ? ni.source.join(',') : 'local',
-        datasetVersion: ni?.datasetVersion || undefined,
-        classification: (result as any).assessment?.classification || 'unknown',
-        latencyMs: result.evaluationLatencyMs,
-      });
+      if (StructuredLogger.shouldSampleHotPath()) {
+        StructuredLogger.info('edge.evaluate', {
+          requestId: PublicRoutingController.getRequestId(req),
+          linkId: link.id,
+          slug: link.slug,
+          tenantId: link.userId || undefined,
+          decisionId: (result as any).matchedRuleId || (result.isFallback ? 'fallback' : 'default'),
+          provider: Array.isArray(ni?.source) ? ni.source.join(',') : 'local',
+          datasetVersion: ni?.datasetVersion || undefined,
+          classification: (result as any).assessment?.classification || 'unknown',
+          latencyMs: result.evaluationLatencyMs,
+        });
+      }
       return res.json({
         success: true,
         route: result.isFallback ? 'fallback' : 'target',

@@ -129,6 +129,7 @@ jobs:
           (cd apps/backend && ./node_modules/.bin/tsx scripts/test_image_manipulation_e2e.ts)
           (cd apps/backend && ./node_modules/.bin/tsx scripts/test_both_systems_master_battery.ts)
           (cd apps/backend && ./node_modules/.bin/tsx scripts/test_76_enterprise_cdn_cache_and_php_wp_e2e.ts)
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_77_batched_ingestion_keepalive_and_scale.ts)
 
       - name: Execute DB-Backed & Live Endpoint Verification Battery
         env:
