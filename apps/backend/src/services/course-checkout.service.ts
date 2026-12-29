@@ -34,7 +34,6 @@ const OFFICIAL_COURSES: Record<string, CourseProductSpec> = {
 
 const SUPPORT_EMAIL = (process.env.SUPPORT_EMAIL || 'simplicion.com@gmail.com').trim();
 const SUPPORT_PHONE_1 = '+91 6205170591';
-const SUPPORT_PHONE_2 = '+91 9540136589';
 const DEFAULT_COURSE_WHATSAPP_GROUP_URL = 'https://chat.whatsapp.com/J25ruKeNBRWBv6gz7PGEUm';
 
 function escapeHtml(text: string): string {
@@ -731,7 +730,7 @@ export class CourseCheckoutService {
                    </p>
                  </div>`
               : `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 14px;margin:0 0 20px;font-size:13px;color:#1e3a8a;">
-                   Message our onboarding desk on WhatsApp at <strong>${SUPPORT_PHONE_1}</strong> or <strong>${SUPPORT_PHONE_2}</strong> with your Order Reference <code>${safeOrder}</code> to receive immediate access and the private group invite.
+                   Message our onboarding desk on WhatsApp at <strong>${SUPPORT_PHONE_1}</strong> with your Order Reference <code>${safeOrder}</code> to receive immediate access and the private group invite.
                  </div>`
           }
 
@@ -739,7 +738,7 @@ export class CourseCheckoutService {
           <p style="font-size:12px;line-height:1.6;color:#52525b;margin:0;">
             Need help getting started? Contact our support desk:<br />
             Email: <a href="mailto:${SUPPORT_EMAIL}" style="color:#0060fd;">${SUPPORT_EMAIL}</a><br />
-            Phone / WhatsApp: ${SUPPORT_PHONE_1} &middot; ${SUPPORT_PHONE_2}
+            Phone / WhatsApp: ${SUPPORT_PHONE_1}
           </p>
         </div>
       </div>

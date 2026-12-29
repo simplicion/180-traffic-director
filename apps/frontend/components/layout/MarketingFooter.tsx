@@ -164,13 +164,6 @@ export function MarketingFooter() {
                   className="hover:text-primary-600 dark:hover:text-primary-400 transition"
                 >
                   +91 6205170591
-                </a>{' '}
-                &middot;{' '}
-                <a
-                  href="tel:+919540136589"
-                  className="hover:text-primary-600 dark:hover:text-primary-400 transition"
-                >
-                  +91 9540136589
                 </a>
               </span>
             </p>

@@ -20,7 +20,6 @@ import { getApiBase, getAuthToken } from '@/lib/api';
 const SUPPORT_EMAIL = 'simplicion.com@gmail.com';
 const SUPPORT_PHONES = [
   { display: '+91 6205170591', href: 'tel:+916205170591', wa: 'https://wa.me/916205170591' },
-  { display: '+91 9540136589', href: 'tel:+919540136589', wa: 'https://wa.me/919540136589' },
 ];
 
 const CATEGORY_OPTIONS = [

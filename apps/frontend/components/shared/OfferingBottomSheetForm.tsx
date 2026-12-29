@@ -627,9 +627,6 @@ export function OfferingBottomSheetForm({
                       <a href="tel:+916205170591" className="inline-flex items-center gap-1 hover:text-primary-600">
                         <Phone className="w-3 h-3 text-emerald-500" /> +91 6205170591
                       </a>
-                      <a href="tel:+919540136589" className="inline-flex items-center gap-1 hover:text-primary-600">
-                        <Phone className="w-3 h-3 text-emerald-500" /> +91 9540136589
-                      </a>
                       <a href="mailto:simplicion.com@gmail.com" className="inline-flex items-center gap-1 hover:text-primary-600">
                         <Mail className="w-3 h-3 text-primary-500" /> simplicion.com@gmail.com
                       </a>

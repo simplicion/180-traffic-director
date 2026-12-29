@@ -21,7 +21,7 @@ export default function ContactPage() {
           heading: 'Business & Support Channels',
           body: [
             'Email: simplicion.com@gmail.com',
-            'Support Phone / WhatsApp: +91 6205170591 · +91 9540136589',
+            'Support Phone / WhatsApp: +91 6205170591',
             'Support hours: Monday through Saturday, 10:00 AM – 7:00 PM IST.',
           ],
         },
