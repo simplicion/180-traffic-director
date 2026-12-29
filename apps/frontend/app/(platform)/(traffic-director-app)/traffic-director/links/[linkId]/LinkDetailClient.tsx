@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { 
   ArrowLeft, Plus, Play, Power, Check, Copy, 
-  Lock, ShieldCheck, Globe 
+  Lock, ShieldCheck, Globe, Info 
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -440,6 +440,14 @@ export default function SmartLinkRuleCanvasPage() {
             <Globe className="w-3.5 h-3.5 text-violet-500" />
             <span>Connect</span>
           </button>
+          <Link
+            href="/traffic-director/plugin-guide"
+            title="How to use plugins in all supported platforms"
+            aria-label="Open Plugin Setup Guide"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-gray-600 hover:text-violet-600 dark:text-gray-300 dark:hover:text-violet-400 transition"
+          >
+            <Info className="w-4 h-4" />
+          </Link>
           <button
             onClick={() => {
               if (!cloakingEnabled) {

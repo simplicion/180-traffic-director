@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { 
   Copy, Check, Shield, Globe, 
   Sparkles, CheckCircle2, AlertCircle, AlertTriangle,
   Terminal, MonitorSmartphone, Settings2,
-  Code, Code2, ChevronDown, Zap, Server, Download, Lock, Plus
+  Code, Code2, ChevronDown, Zap, Server, Download, Lock, Plus, Info
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getApiBase, getAuthToken } from '@/lib/api';
@@ -1372,7 +1373,20 @@ if (!empty($GLOBALS['__td_local_include'])) {
       <Drawer
         isOpen={isOpen}
         onClose={onClose}
-        title="Connect & Deploy"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <span>Connect &amp; Deploy</span>
+            <Link
+              href={`/traffic-director/plugin-guide?platform=${encodeURIComponent(snippetType)}`}
+              onClick={onClose}
+              title="How to use plugins in all supported platforms"
+              aria-label="Open plugin and platform setup guide"
+              className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-400 border border-violet-500/25 transition"
+            >
+              <Info className="w-3.5 h-3.5" />
+            </Link>
+          </span>
+        }
         description={
           customDomain
             ? `${linkName} (${cleanDomainHost(customDomain)})`
@@ -1541,12 +1555,23 @@ if (!empty($GLOBALS['__td_local_include'])) {
 
               {/* Custom Animated Framework Dropdown Selector */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-gray-700 dark:text-gray-300">
-                    Integration Method
-                  </span>
-                  <span className="text-[11px] text-gray-500 font-mono">
-                    📍 {selectedItem.targetFile}
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">
+                      Integration Method
+                    </span>
+                    <Link
+                      href={`/traffic-director/plugin-guide?platform=${encodeURIComponent(snippetType)}`}
+                      onClick={onClose}
+                      title="View full step-by-step installation guide for all supported platforms"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-400 border border-violet-500/20 text-[10px] font-semibold transition"
+                    >
+                      <Info className="w-3 h-3" />
+                      <span>All Platforms Guide</span>
+                    </Link>
+                  </div>
+                  <span className="text-[11px] text-gray-500 font-mono truncate">
+                    {selectedItem.targetFile}
                   </span>
                 </div>
 

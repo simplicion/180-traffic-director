@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { 
   GitFork, Link as LinkIcon, Plus, Search, ExternalLink,
   Trash2, Power, ArrowRight, Lock,
-  Users, ShieldCheck, RefreshCw
+  Users, ShieldCheck, RefreshCw, Info
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -318,6 +318,14 @@ export default function SmartLinksDirectoryPage() {
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
+            <Link
+              href="/traffic-director/plugin-guide"
+              title="How to use plugins & connectors across all supported platforms"
+              aria-label="Plugin Setup Guide"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-100 hover:bg-violet-50 dark:bg-zinc-800 dark:hover:bg-violet-950/40 text-gray-600 hover:text-violet-600 dark:text-zinc-300 dark:hover:text-violet-400 border border-gray-200 dark:border-zinc-700 transition"
+            >
+              <Info className="w-4 h-4" />
+            </Link>
             <button
               onClick={() => {
                 if (isTrialExpired || isLimitReached) {

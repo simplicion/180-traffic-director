@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Key,
   ShieldAlert,
@@ -17,6 +18,7 @@ import {
   Webhook,
   CheckCircle2,
   AlertTriangle,
+  Info,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
@@ -186,6 +188,14 @@ export default function IntegrationsHubPage() {
             Manage scoped API keys, S2S conversion postbacks, destination uptime monitors, team RBAC seats, and edge connectors.
           </p>
         </div>
+        <Link
+          href="/traffic-director/plugin-guide"
+          title="How to use plugins in all supported platforms"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-400 border border-violet-500/25 text-xs font-semibold transition shrink-0 self-start sm:self-center"
+        >
+          <Info className="w-4 h-4" />
+          <span>Plugin Setup Guide</span>
+        </Link>
       </div>
 
       {/* Tab Navigation */}
