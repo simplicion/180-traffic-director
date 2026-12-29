@@ -222,6 +222,10 @@ $GLOBALS['__td_cb']();
         fs.writeFileSync(fallbackPath, fallbackSim);
         const fallbackOut = execFileSync('php', [fallbackPath], { encoding: 'utf8' }).trim();
         assert.strictEqual(fallbackOut, '', 'Fallback route must stay on WordPress page without redirecting');
+
+        // Verify Standalone index.php executes local PHP target (inde.php) in global scope
+        const standaloneSrc = fs.readFileSync(standalonePath, 'utf8');
+        assert.ok(standaloneSrc.includes("include $GLOBALS['__td_local_include']"), 'Standalone index.php must include PHP targets in global top-level scope');
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }

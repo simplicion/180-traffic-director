@@ -629,13 +629,16 @@ function sanitize_local_file($rel_path) {
 
 function output_local_file($file_path) {
     http_response_code(200);
-    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+    if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
     if (strtolower(pathinfo($file_path, PATHINFO_EXTENSION)) === 'php') {
-        include $file_path;
-    } else {
-        header('Content-Type: text/html; charset=utf-8');
-        readfile($file_path);
+        $GLOBALS['__td_local_include'] = $file_path;
+        return true;
     }
+    header('Content-Type: text/html; charset=utf-8');
+    readfile($file_path);
     exit;
 }
 
@@ -675,6 +678,7 @@ function serve_safe_page($config, $data = []) {
         $chosen = sanitize_local_file($local_rel);
         if ($chosen) {
             output_local_file($chosen);
+            if (!empty($GLOBALS['__td_local_include'])) return;
         }
     }
 
@@ -704,6 +708,7 @@ function serve_safe_page($config, $data = []) {
         $f = sanitize_local_file($candidate);
         if ($f) {
             output_local_file($f);
+            if (!empty($GLOBALS['__td_local_include'])) return;
         }
     }
 
@@ -776,6 +781,7 @@ function serve_target_page($config, $data = []) {
         $chosen = sanitize_local_file($t_local);
         if ($chosen) {
             output_local_file($chosen);
+            if (!empty($GLOBALS['__td_local_include'])) return;
         }
     }
 
@@ -830,12 +836,17 @@ if ($http_code === 200 && $response) {
             serve_target_page($config, $data);
         }
     }
-    // Evaluated as bot, moderator, or fallback -> Serve configured safe page
-    serve_safe_page($config, $data ?? []);
+    if (empty($GLOBALS['__td_local_include'])) {
+        serve_safe_page($config, $data ?? []);
+    }
+} elseif (empty($GLOBALS['__td_local_include'])) {
+    serve_safe_page($config);
 }
 
-// Fail-open default: serve configured safe page
-serve_safe_page($config);
+if (!empty($GLOBALS['__td_local_include'])) {
+    include $GLOBALS['__td_local_include'];
+    exit;
+}
 ?>`;
   }
 
