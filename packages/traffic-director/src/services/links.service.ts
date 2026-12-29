@@ -133,8 +133,20 @@ export class TrafficLinksService {
     if (!slug && !customDomain) {
       this.linkLookupCache.clear();
     } else {
-      if (slug) this.linkLookupCache.delete(`slug:${slug.toLowerCase()}`);
-      if (customDomain) this.linkLookupCache.clear();
+      const cleanSlug = slug ? slug.toLowerCase() : '';
+      const cleanDomain = customDomain ? customDomain.toLowerCase().split(':')[0].trim() : '';
+      if (cleanSlug) this.linkLookupCache.delete(`slug:${cleanSlug}`);
+      for (const [key, entry] of this.linkLookupCache.entries()) {
+        if (!key.startsWith('domain:')) continue;
+        const entrySlug = String(entry?.link?.slug || '').toLowerCase();
+        const entryDomain = String(entry?.link?.customDomain || '').toLowerCase();
+        if (
+          (cleanSlug && entrySlug === cleanSlug) ||
+          (cleanDomain && (key === `domain:${cleanDomain}` || entryDomain === cleanDomain))
+        ) {
+          this.linkLookupCache.delete(key);
+        }
+      }
     }
     if (process.env.REDIS_URL?.trim()) {
       const redisOps = slug ? delCache(`td:link:slug:${slug.toLowerCase()}`) : Promise.resolve();
@@ -1028,7 +1040,10 @@ export class TrafficLinksService {
         this.domainBloom.add(prefix.replace(/[-_]/g, ''));
       }
     }
-    this.invalidateLinkCache();
+    this.invalidateLinkCache(updated.slug, updated.customDomain || undefined);
+    if (existing.slug !== updated.slug || existing.customDomain !== updated.customDomain) {
+      this.invalidateLinkCache(existing.slug, existing.customDomain || undefined);
+    }
 
     return { link: updated };
   }
@@ -1046,7 +1061,7 @@ export class TrafficLinksService {
     await db.trafficLink.delete({
       where: { id: linkId }
     });
-    this.invalidateLinkCache();
+    this.invalidateLinkCache(existing.slug, existing.customDomain || undefined);
 
     return { success: true };
   }

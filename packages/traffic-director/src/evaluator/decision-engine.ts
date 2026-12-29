@@ -129,6 +129,19 @@ export class DecisionEngine {
 
     const now = Date.now();
 
+    const resolveRuleTarget = (rule: EvaluatableRule): { sourceMode: 'url' | 'local_file' | 'hosted_html'; resolvedDest: string } => {
+      const sourceMode: 'url' | 'local_file' | 'hosted_html' =
+        rule.targetSourceMode === 'local_file'
+          ? 'local_file'
+          : rule.targetSourceMode === 'hosted_html'
+            ? 'hosted_html'
+            : 'url';
+      const resolvedDest =
+        ensureAbsoluteUrl(rule.destinationUrl || (rule as any).targetUrl) ||
+        (sourceMode !== 'url' ? 'https://target-page.internal' : '');
+      return { sourceMode, resolvedDest };
+    };
+
     // 0. Enterprise Custom IP Whitelist & Attached ALLOWLIST Priority Bypass:
     const threatCheck = ThreatIntelligenceService.checkThreat(
       signals,
@@ -144,16 +157,15 @@ export class DecisionEngine {
         .sort((a, b) => a.priority - b.priority);
       const primaryRule = sortedRules[0];
       if (primaryRule) {
-        const isLocalOrHosted = primaryRule.targetSourceMode === 'local_file' || primaryRule.targetSourceMode === 'hosted_html';
-        const dest = ensureAbsoluteUrl(primaryRule.destinationUrl) || (isLocalOrHosted ? safeFallbackUrl : '');
-        if (dest) {
+        const { resolvedDest, sourceMode } = resolveRuleTarget(primaryRule);
+        if (resolvedDest) {
           const elapsed = Math.round(performance.now() - startTime);
           return {
             matchedRuleId: primaryRule.id,
             matchedRuleName: threatCheck.reason || `IP Whitelist Bypass -> ${primaryRule.name}`,
-            destinationUrl: dest,
+            destinationUrl: resolvedDest,
             actionType: (primaryRule.actionType as TrafficActionType) || 'redirect_302',
-            targetSourceMode: (primaryRule.targetSourceMode as any) || 'url',
+            targetSourceMode: sourceMode,
             targetLocalPath: primaryRule.targetLocalPath ?? null,
             targetHtml: primaryRule.targetHtml ?? null,
             isFallback: false,
@@ -398,19 +410,6 @@ export class DecisionEngine {
       return { valid: true, conditions: Array.isArray(rule.conditions) ? rule.conditions : [] };
     };
 
-    const resolveRuleTarget = (rule: EvaluatableRule): { sourceMode: 'url' | 'local_file' | 'hosted_html'; resolvedDest: string } => {
-      const sourceMode: 'url' | 'local_file' | 'hosted_html' =
-        rule.targetSourceMode === 'local_file'
-          ? 'local_file'
-          : rule.targetSourceMode === 'hosted_html'
-            ? 'hosted_html'
-            : 'url';
-      const resolvedDest =
-        ensureAbsoluteUrl(rule.destinationUrl || (rule as any).targetUrl) ||
-        (sourceMode !== 'url' ? 'https://target-page.internal' : '');
-      return { sourceMode, resolvedDest };
-    };
-
     const processedSplitGroups = new Set<string>();
 
     for (const rule of activeRules) {
@@ -647,9 +646,12 @@ export class DecisionEngine {
         const threatCheck = ThreatIntelligenceService.checkThreat(
           signals,
           link?.threatFeeds,
-          link?.customThreatList
+          link?.customThreatList,
+          link?.attachedFilterLists
         );
-        const isThreat = Boolean(threatCheck.isThreat || signals.isBot || signals.isSpyService || signals.isTor || signals.networkType === 'datacenter');
+        const isThreat = !threatCheck.isWhitelisted && Boolean(
+          threatCheck.isThreat || signals.isBot || signals.isSpyService || signals.isTor || signals.networkType === 'datacenter'
+        );
         const exp = String(cond.value || '').toLowerCase().trim();
         if (exp === 'clean' || exp === 'false' || exp === 'safe') {
           return cond.operator === 'equals' ? !isThreat : isThreat;

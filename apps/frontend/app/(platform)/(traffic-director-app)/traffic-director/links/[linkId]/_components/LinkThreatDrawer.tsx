@@ -156,6 +156,7 @@ export default function LinkThreatDrawer({
   const [availableFilterLists, setAvailableFilterLists] = useState<any[]>([]);
   const [attachedFilterListIds, setAttachedFilterListIds] = useState<string[]>([]);
   const [savingShield, setSavingShield] = useState(false);
+  const [savingCustomRule, setSavingCustomRule] = useState(false);
   const [detectingIp, setDetectingIp] = useState(false);
   const [intelHealth, setIntelHealth] = useState<{
     torCount?: number;
@@ -182,6 +183,7 @@ export default function LinkThreatDrawer({
   const [newRuleAction, setNewRuleAction] = useState<'block' | 'allow'>('block');
   const [newRuleValue, setNewRuleValue] = useState('');
   const [newRuleNote, setNewRuleNote] = useState('');
+  const [pairedDetectedIps, setPairedDetectedIps] = useState<string[]>([]);
 
   // Synchronize state when drawer opens or linkData changes
   useEffect(() => {
@@ -373,7 +375,22 @@ export default function LinkThreatDrawer({
     return false;
   };
 
-  const handleAddCustomRule = () => {
+  const persistCustomThreatList = async (nextList: CustomThreatEntry[], prevList: CustomThreatEntry[]) => {
+    try {
+      setSavingCustomRule(true);
+      await api.put(`/api/v1/traffic-director/links/${linkId}`, { customThreatList: nextList });
+      if (onUpdated) onUpdated();
+      return true;
+    } catch (err: any) {
+      setCustomThreatList(prevList);
+      toast.error(err.response?.data?.error || 'Failed to save custom rule to link');
+      return false;
+    } finally {
+      setSavingCustomRule(false);
+    }
+  };
+
+  const handleAddCustomRule = async () => {
     const val = newRuleValue.trim();
     if (!val) {
       toast.error('Rule value is required');
@@ -388,49 +405,116 @@ export default function LinkThreatDrawer({
       return;
     }
 
-    const newEntry: CustomThreatEntry = {
-      id: `threat_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      type: newRuleType,
-      value: val,
-      action: newRuleAction,
-      note: newRuleNote.trim() || undefined,
-      createdAt: new Date().toISOString()
-    };
+    const noteVal = newRuleNote.trim() || undefined;
+    const nowIso = new Date().toISOString();
+    const valuesToAdd = newRuleType === 'ip' && pairedDetectedIps.includes(val)
+      ? pairedDetectedIps
+      : [val];
 
-    setCustomThreatList(prev => [newEntry, ...prev]);
+    const existingValues = new Set(
+      customThreatList
+        .filter((r) => r.type === newRuleType && r.action === newRuleAction)
+        .map((r) => r.value.trim().toLowerCase())
+    );
+    const newEntries: CustomThreatEntry[] = valuesToAdd
+      .filter((v) => !existingValues.has(v.trim().toLowerCase()))
+      .map((v, idx) => ({
+        id: `threat_${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 6)}`,
+        type: newRuleType,
+        value: v,
+        action: newRuleAction,
+        note: noteVal,
+        createdAt: nowIso
+      }));
+
+    if (newEntries.length === 0) {
+      toast.success('Rule already present in link configuration');
+      return;
+    }
+
+    const prevList = customThreatList;
+    const nextList = [...newEntries, ...prevList];
+    setCustomThreatList(nextList);
     setNewRuleValue('');
     setNewRuleNote('');
-    toast.success(`Added custom ${newRuleAction === 'block' ? 'blacklist' : 'whitelist'} rule`);
+    setPairedDetectedIps([]);
+    const saved = await persistCustomThreatList(nextList, prevList);
+    if (saved) {
+      toast.success(
+        newEntries.length > 1
+          ? `Added & saved ${newEntries.length} dual-stack ${newRuleAction === 'block' ? 'blacklist' : 'whitelist'} rules (IPv4 + IPv6)`
+          : `Added & saved custom ${newRuleAction === 'block' ? 'blacklist' : 'whitelist'} rule`
+      );
+    }
   };
 
-  const handleDeleteCustomRule = (id: string) => {
-    setCustomThreatList(prev => prev.filter(r => r.id !== id));
-    toast.success('Rule removed from link configuration');
+  const handleDeleteCustomRule = async (id: string) => {
+    const prevList = customThreatList;
+    const nextList = prevList.filter(r => r.id !== id);
+    setCustomThreatList(nextList);
+    const saved = await persistCustomThreatList(nextList, prevList);
+    if (saved) {
+      toast.success('Rule removed and saved');
+    }
   };
 
   const handleDetectMyIp = async () => {
     try {
       setDetectingIp(true);
-      let detectedIp = '';
-      try {
-        const res = await fetch(`${getApiBase().replace(/\/+$/, '')}/r/_proxy/my-ip`);
-        const json = await res.json();
-        if (json?.ip) detectedIp = json.ip;
-      } catch {}
-      if (!detectedIp) {
-        const res = await fetch('https://api.ipify.org?format=json');
-        const json = await res.json();
-        if (json?.ip) detectedIp = json.ip;
+      const probeUrls: string[] = [];
+      const customDom = typeof linkData?.customDomain === 'string' ? linkData.customDomain.trim() : '';
+      if (customDom) {
+        const edgeOrigin = customDom.startsWith('http') ? customDom.replace(/\/+$/, '') : `https://${customDom.replace(/\/+$/, '')}`;
+        probeUrls.push(`${edgeOrigin}/r/_proxy/my-ip`);
       }
-      if (!detectedIp) {
+      if (typeof window !== 'undefined' && window.location?.origin) {
+        probeUrls.push(`${window.location.origin.replace(/\/+$/, '')}/r/_proxy/my-ip`);
+      }
+      const apiBase = getApiBase().replace(/\/+$/, '');
+      if (apiBase) {
+        probeUrls.push(`${apiBase}/r/_proxy/my-ip`);
+      }
+
+      const uniqueProbes = Array.from(new Set(probeUrls));
+      const results = await Promise.all(
+        uniqueProbes.map(async (u) => {
+          try {
+            const res = await fetch(u, { cache: 'no-store' });
+            const json = await res.json();
+            return typeof json?.ip === 'string' ? json.ip.trim() : '';
+          } catch {
+            return '';
+          }
+        })
+      );
+
+      let detectedIps = Array.from(new Set(results.filter((ip) => ip && isValidIpOrCidrClient(ip, 'ip'))));
+      if (detectedIps.length === 0) {
+        try {
+          const res = await fetch('https://api64.ipify.org?format=json');
+          const json = await res.json();
+          if (typeof json?.ip === 'string' && isValidIpOrCidrClient(json.ip.trim(), 'ip')) {
+            detectedIps = [json.ip.trim()];
+          }
+        } catch {}
+      }
+
+      if (detectedIps.length === 0) {
         toast.error('Could not auto-detect your public IP');
         return;
       }
+
+      const primaryIp = detectedIps[0];
       setNewRuleType('ip');
       setNewRuleAction('allow');
-      setNewRuleValue(detectedIp);
+      setNewRuleValue(primaryIp);
+      setPairedDetectedIps(detectedIps);
       if (!newRuleNote.trim()) setNewRuleNote('Operator QA Whitelist');
-      toast.success(`Detected IP ${detectedIp} — click "Add Rule to Link" and Save to apply`);
+      toast.success(
+        detectedIps.length > 1
+          ? `Detected dual-stack IPs (${detectedIps.join(' & ')}) — click "Add Rule to Link" and "Save Shield Matrix" to apply both`
+          : `Detected IP ${primaryIp} — click "Add Rule to Link" and "Save Shield Matrix" to apply`
+      );
     } catch {
       toast.error('Failed to detect current IP address');
     } finally {
@@ -1161,7 +1245,10 @@ export default function LinkThreatDrawer({
                   <input
                     type="text"
                     value={newRuleValue}
-                    onChange={(e) => setNewRuleValue(e.target.value)}
+                    onChange={(e) => {
+                      setNewRuleValue(e.target.value);
+                      if (pairedDetectedIps.length > 0) setPairedDetectedIps([]);
+                    }}
                     placeholder={
                       newRuleType === 'ip' ? 'e.g. 198.51.100.45' :
                       newRuleType === 'cidr' ? 'e.g. 198.51.100.0/24' :
@@ -1192,10 +1279,11 @@ export default function LinkThreatDrawer({
                   <button
                     type="button"
                     onClick={handleAddCustomRule}
-                    className="flex-1 py-2 px-3 rounded-lg bg-gray-900 dark:bg-zinc-800 hover:bg-gray-800 dark:hover:bg-zinc-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    disabled={savingCustomRule}
+                    className="flex-1 py-2 px-3 rounded-lg bg-gray-900 dark:bg-zinc-800 hover:bg-gray-800 dark:hover:bg-zinc-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add Rule to Link</span>
+                    <span>{savingCustomRule ? 'Saving Rule...' : 'Add Rule to Link'}</span>
                   </button>
                 </div>
               </div>

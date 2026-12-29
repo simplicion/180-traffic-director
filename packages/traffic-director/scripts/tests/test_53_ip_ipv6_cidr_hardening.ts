@@ -148,4 +148,46 @@ const ruleEval = DecisionEngine.evaluate(
 assert.strictEqual(ruleEval.isFallback, false, 'DecisionEngine ip_address condition must match IPv6 CIDR');
 console.log('✓ Test 53.5: End-to-end IPv6 support across ThreatIntelligence, TorExitSync & DecisionEngine passed.');
 
+// 7. IPv6 Whitelist Bypass overrides blockIpv6, reviewMode, and unmet rule conditions
+const ipv6WhitelistEval = DecisionEngine.evaluate(
+  {
+    id: 'link-v6-wl',
+    fallbackUrl: 'https://safe.example.com',
+    isActive: true,
+    blockIpv6: true,
+    reviewMode: true,
+    threatFeeds: { meta_reviewers: true, google_compliance: true, tiktok_qa: true, spy_scrapers: true, tor_network: true, cloud_datacenters: true },
+    customThreatList: [
+      { id: 'wl-v6', type: 'ip', value: '2409:40f0:1015:cbdf:8416:f560:bb4d:3fe2', action: 'allow', createdAt: new Date().toISOString() },
+    ],
+    rules: [
+      {
+        id: 'r-tt',
+        name: 'Paid Buyers',
+        priority: 0,
+        isActive: true,
+        destinationUrl: 'https://target.example.com/offer',
+        actionType: 'proxy_target_offer',
+        conditions: [{ type: 'click_id', operator: 'equals', value: 'ttclid' }],
+      },
+    ],
+  },
+  baseSignals('2409:40f0:1015:cbdf:8416:f560:bb4d:3fe2')
+);
+assert.strictEqual(ipv6WhitelistEval.isFallback, false, 'Whitelisted IPv6 must bypass blockIpv6, reviewMode, and rule conditions');
+assert.strictEqual(ipv6WhitelistEval.destinationUrl, 'https://target.example.com/offer');
+
+// 8. threat_list rule condition honors attachedFilterLists ALLOWLIST
+const attachedAllowCondition = DecisionEngine.evaluateCondition(
+  { type: 'threat_list', operator: 'equals', value: 'clean' },
+  { ...baseSignals('203.0.113.55'), networkType: 'datacenter' },
+  {
+    threatFeeds: { cloud_datacenters: true },
+    customThreatList: [],
+    attachedFilterLists: [{ name: 'QA Office', listType: 'ALLOWLIST', isActive: true, ips: ['203.0.113.55'] }],
+  }
+);
+assert.strictEqual(attachedAllowCondition, true, 'threat_list=clean must pass for attached ALLOWLIST IPs');
+console.log('✓ Test 53.6: IPv6 whitelist bypass & attached ALLOWLIST threat_list consistency passed.');
+
 console.log('\n>>> TEST SUITE 53 ALL PASSED! <<<\n');

@@ -67,6 +67,14 @@ async function runTests() {
   assert.strictEqual(r4.totalHits, 1);
   console.log('✓ Test 59.4: RedisRateLimitStore fallback behavior verified.');
 
+  // 5. invalidateLinkCache(slug) also purges custom domain cache entries bound to that slug
+  (TrafficLinksService as any).setLinkCacheEntry('slug:goodweb', { id: 'link-gw', slug: 'goodweb', customDomain: 'goodweb.lokaya.shop' });
+  (TrafficLinksService as any).setLinkCacheEntry('domain:goodweb.lokaya.shop', { id: 'link-gw', slug: 'goodweb', customDomain: 'goodweb.lokaya.shop' });
+  TrafficLinksService.invalidateLinkCache('goodweb');
+  assert.strictEqual((TrafficLinksService as any).linkLookupCache.get('slug:goodweb'), undefined, 'Slug cache cleared');
+  assert.strictEqual((TrafficLinksService as any).linkLookupCache.get('domain:goodweb.lokaya.shop'), undefined, 'Custom domain cache cleared by slug invalidation');
+  console.log('✓ Test 59.5: Slug-scoped invalidation purges custom domain cache entries.');
+
   console.log('\n>>> TEST SUITE 59 ALL PASSED! <<<\n');
 }
 

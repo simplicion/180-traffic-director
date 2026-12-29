@@ -6,6 +6,7 @@ import {
   TrustedIpResolver,
   AttributionClassifier,
   DecisionEngine,
+  ThreatIntelligenceService,
   TrafficLinksService,
   TrafficAnalyticsService,
   ClientShieldGenerator,
@@ -196,7 +197,26 @@ export class PublicRoutingController {
         return res.status(400).send('Invalid subpath asset target');
       }
       const subpath = rawSubpath ? rawSubpath.replace(/^\/+/, '') : '';
-      const sticky = subpath ? PublicRoutingController.verifyStickyRoute(req.headers.cookie, link.id) : null;
+      const cleanSubpathNoQuery = subpath ? subpath.split('?')[0] : '';
+      const isNonGetReq = !['GET', 'HEAD'].includes((req.method || 'GET').toUpperCase());
+      const isStaticSubAsset = Boolean(
+        cleanSubpathNoQuery &&
+        /\.(png|jpe?g|svg|webp|avif|ico|gif|mp4|webm|ogv|mov|mp3|wav|ogg|oga|opus|m4a|aac|flac|weba|mid|midi|woff2?|ttf|eot|otf|css|js|mjs|map|json|webmanifest|txt|xml|pdf)$/i.test(cleanSubpathNoQuery)
+      );
+      const isApiSubRoute = Boolean(cleanSubpathNoQuery && (cleanSubpathNoQuery.startsWith('api/') || cleanSubpathNoQuery === 'api'));
+
+      let sticky = subpath ? PublicRoutingController.verifyStickyRoute(req.headers.cookie, link.id) : null;
+      if (sticky && sticky.isFallback && !isStaticSubAsset && !isNonGetReq && !isApiSubRoute) {
+        const whitelistCheck = ThreatIntelligenceService.checkThreat(
+          signals,
+          link.threatFeeds,
+          link.customThreatList,
+          link.attachedFilterLists
+        );
+        if (whitelistCheck.isWhitelisted) {
+          sticky = null;
+        }
+      }
 
       const result = sticky
         ? {
@@ -557,26 +577,7 @@ export class PublicRoutingController {
       const effectiveIsActive = Boolean(link.isActive && isSubActive);
 
       const result = DecisionEngine.evaluate(
-        {
-          id: link.id,
-          fallbackUrl: link.fallbackUrl,
-          isActive: effectiveIsActive,
-          warmupUntil: link.warmupUntil,
-          rampUpEnabled: link.rampUpEnabled,
-          rampUpDurationHours: link.rampUpDurationHours,
-          datacenterBlocked: link.datacenterBlocked,
-          blockSpyServices: (link as any).blockSpyServices,
-          blockVpn: (link as any).blockVpn,
-          safePageProxyMode: (link as any).safePageProxyMode,
-          reviewMode: Boolean((link as any).reviewMode),
-          safePageHtml: (link as any).safePageHtml,
-          threatFeeds: link.threatFeeds,
-          customThreatList: link.customThreatList,
-          createdAt: (link as any).createdAt,
-          maxClicksPerIpMinute: (link as any).maxClicksPerIpMinute,
-          maxClicksPerIpDay: (link as any).maxClicksPerIpDay,
-          rules: link.rules
-        },
+        PublicRoutingController.toEvaluatableLink(link, effectiveIsActive),
         signals
       );
 
