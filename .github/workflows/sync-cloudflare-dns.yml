@@ -85,6 +85,11 @@ jobs:
               const zoneId = zonesRes.result[0].id;
               console.log(`==> Zone ${rootDomain} confirmed (id: ${zoneId}). Syncing edge routing records...`);
 
+              const ipv6Patch = await cfRequest(`/zones/${zoneId}/settings/ipv6`, 'PATCH', { value: 'off' });
+              console.log(
+                `Cloudflare IPv6=off for ${rootDomain}: success=${ipv6Patch?.success}, value=${ipv6Patch?.result?.value}, errors=${JSON.stringify(ipv6Patch?.errors || [])}`
+              );
+
               const dnsRecords = await cfRequest(`/zones/${zoneId}/dns_records`);
               const records = dnsRecords.result || [];
 

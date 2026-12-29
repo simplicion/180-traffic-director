@@ -385,6 +385,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           RENDER_SERVICE_HOST: ${{ vars.RENDER_SERVICE_HOST }}
           ADMIN_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_ADMIN_PROJECT }}
+          DNS_SYNC_ZONES: ${{ vars.DNS_SYNC_ZONES }}
         run: |
           node << 'EOF'
           const https = require('https');
@@ -394,6 +395,7 @@ jobs:
           const accountId = (process.env.CF_ACCOUNT_ID || '').trim();
           const renderHost = (process.env.RENDER_SERVICE_HOST || 'traffic-director-backend.onrender.com').trim();
           const adminProject = (process.env.ADMIN_PAGES_PROJECT || '180-traffic-director-admin').trim();
+          const extraZones = (process.env.DNS_SYNC_ZONES || '').split(',').map((z) => z.trim().toLowerCase()).filter(Boolean);
 
           if (!authKey || !authEmail || !renderHost) {
             console.log('Skipping DNS sync: Cloudflare credentials or Render host not configured.');
@@ -461,6 +463,21 @@ jobs:
             } else {
               const createRes = await cfRequest(`/zones/${zoneId}/dns_records`, 'POST', payload);
               console.log(`Created ${fullRecordName} -> ${renderHost}: success=${createRes?.success}`);
+            }
+
+            // Disable Cloudflare IPv6 Compatibility on managed edge link zones so browsers connect strictly via IPv4
+            const ipv4OnlyZones = Array.from(new Set(['lokaya.shop', '180trafficdirector.pro', ...extraZones]));
+            for (const zoneDomain of ipv4OnlyZones) {
+              const zRes = await cfRequest(`/zones?name=${encodeURIComponent(zoneDomain)}`);
+              if (!zRes?.success || !zRes.result || zRes.result.length === 0) {
+                console.log(`Cloudflare zone ${zoneDomain} not found in this account; skipping IPv6 setting.`);
+                continue;
+              }
+              const zId = zRes.result[0].id;
+              const ipv6Patch = await cfRequest(`/zones/${zId}/settings/ipv6`, 'PATCH', { value: 'off' });
+              console.log(
+                `Cloudflare IPv6=off for ${zoneDomain} (zone ${zId}): success=${ipv6Patch?.success}, value=${ipv6Patch?.result?.value}, errors=${JSON.stringify(ipv6Patch?.errors || [])}`
+              );
             }
 
             // Idempotently remove retired admin.180trafficdirector.pro & 180-traffic-director-admin resources from Cloudflare
