@@ -281,10 +281,23 @@ export class PublicRoutingController {
 
             let body: any = undefined;
             if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+              const reqContentType = (req.get('content-type') || '').toLowerCase();
               if ((req as any).rawBody && Buffer.isBuffer((req as any).rawBody) && (req as any).rawBody.length > 0) {
                 body = (req as any).rawBody;
               } else if (req.body && typeof req.body === 'object' && Object.keys(req.body).length > 0) {
-                body = JSON.stringify(req.body);
+                if (reqContentType.includes('application/x-www-form-urlencoded')) {
+                  const params = new URLSearchParams();
+                  for (const [k, v] of Object.entries(req.body)) {
+                    if (Array.isArray(v)) {
+                      for (const item of v) params.append(k, String(item ?? ''));
+                    } else if (v !== undefined && v !== null) {
+                      params.append(k, String(v));
+                    }
+                  }
+                  body = params.toString();
+                } else {
+                  body = JSON.stringify(req.body);
+                }
               } else if (typeof req.body === 'string') {
                 body = req.body;
               }

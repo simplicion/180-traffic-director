@@ -100,7 +100,13 @@ app.use(express.json({
     req.rawBody = buf;
   }
 }));
-app.use(express.urlencoded({ extended: true, limit: '25mb' }));
+app.use(express.urlencoded({
+  extended: true,
+  limit: '25mb',
+  verify: (req: any, _res, buf) => {
+    req.rawBody = buf;
+  }
+}));
 
 // Health & Telemetry Status Check
 app.get(['/health', '/status'], (_req, res) => {
