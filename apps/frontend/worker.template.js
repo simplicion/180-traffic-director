@@ -58,8 +58,21 @@ function shouldProxy(pathname) {
   return PROXY_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
+function getUpstreamTimeoutMs(pathname) {
+  if (pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/evaluate/')) {
+    return 5000;
+  }
+  if (pathname.startsWith('/r/') || pathname === '/r' || pathname.startsWith('/shield/')) {
+    return 6500;
+  }
+  if (pathname.startsWith('/tag/') || pathname.startsWith('/pixel/')) {
+    return 12000;
+  }
+  return 25000;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -147,7 +160,8 @@ export default {
       }
 
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+      const timeoutMs = getUpstreamTimeoutMs(pathname);
+      const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
       try {
         const upstreamRes = await fetch(targetUrl.toString(), {
@@ -161,21 +175,27 @@ export default {
 
         const respHeaders = new Headers(upstreamRes.headers);
         respHeaders.set('X-TD-Edge-Cache', isEdgeScriptCacheable ? 'MISS' : 'BYPASS');
-        if (!isEdgeScriptCacheable && (pathname.startsWith('/r/') || pathname === '/r' || pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/evaluate/') || pathname.startsWith('/shield/'))) {
+        if (!isEdgeScriptCacheable && (pathname.startsWith('/r/') || pathname === '/r' || pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/') || pathname.startsWith('/shield/'))) {
           respHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
           respHeaders.set('CDN-Cache-Control', 'no-store');
           respHeaders.set('Cloudflare-CDN-Cache-Control', 'no-store');
+          respHeaders.set('Surrogate-Control', 'no-store');
         }
 
         if (edgeCache && cacheKeyReq && upstreamRes.status === 200) {
-          const clonedForCache = new Response(upstreamRes.clone().body, {
-            status: 200,
-            headers: {
-              'Content-Type': upstreamRes.headers.get('Content-Type') || 'application/javascript; charset=utf-8',
-              'Cache-Control': 'public, max-age=30',
-            },
-          });
-          edgeCache.put(cacheKeyReq, clonedForCache).catch(() => {});
+          try {
+            const clonedForCache = new Response(upstreamRes.clone().body, {
+              status: 200,
+              headers: {
+                'Content-Type': upstreamRes.headers.get('Content-Type') || 'application/javascript; charset=utf-8',
+                'Cache-Control': 'public, max-age=30',
+              },
+            });
+            const putPromise = edgeCache.put(cacheKeyReq, clonedForCache).catch(() => {});
+            if (ctx && typeof ctx.waitUntil === 'function') {
+              ctx.waitUntil(putPromise);
+            }
+          } catch {}
         }
 
         return new Response(upstreamRes.body, {
@@ -192,7 +212,10 @@ export default {
             { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-TD-Edge-Cache': 'FAILOPEN' } }
           );
         }
-        return new Response('Edge upstream temporarily unavailable', { status: 502 });
+        return new Response('Edge upstream temporarily unavailable', {
+          status: 502,
+          headers: { 'Cache-Control': 'no-store' },
+        });
       }
     }
 

@@ -453,9 +453,19 @@ app.post(['/oauth/exchange', '/oauth/token', '/api/auth/exchange'], async (req, 
 // Direct tag, evaluation, pixel event, and reverse proxy handlers
 app.options('/evaluate/:slug', (_req, res) => res.status(200).end());
 app.post('/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
+app.all('/evaluate/:slug', (_req, res) => {
+  res.setHeader('Allow', 'POST, OPTIONS');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(405).json({ success: false, error: 'Method Not Allowed. Use POST with visitor payload.' });
+});
 
 app.options('/api/v1/traffic-director/evaluate/:slug', (_req, res) => res.status(200).end());
 app.post('/api/v1/traffic-director/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
+app.all('/api/v1/traffic-director/evaluate/:slug', (_req, res) => {
+  res.setHeader('Allow', 'POST, OPTIONS');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(405).json({ success: false, error: 'Method Not Allowed. Use POST with visitor payload.' });
+});
 
 app.all('/tag/:slug', PublicRoutingController.handleDynamicTag);
 app.all('/api/v1/traffic-director/tag/:slug', PublicRoutingController.handleDynamicTag);

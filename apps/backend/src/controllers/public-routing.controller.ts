@@ -1502,6 +1502,7 @@ export class PublicRoutingController {
         decisionId: eventId,
       });
 
+      PublicRoutingController.applyNoStoreHeaders(res);
       return res.json({
         success: true,
         eventId,

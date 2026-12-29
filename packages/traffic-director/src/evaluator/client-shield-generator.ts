@@ -455,13 +455,15 @@ export class ClientShieldGenerator {
   } catch(fatal) {}
 })();`;
 
-    // Aggressively obfuscate the script to bypass static scanners (Meta/Google bots)
+    if (obfuscate === false) {
+      return rawScript;
+    }
+
+    // Obfuscate the script to evade static scanners while keeping cold-compile fast (<200ms)
     const obfuscated = JavaScriptObfuscator.obfuscate(rawScript, {
       compact: true,
-      controlFlowFlattening: true,
-      controlFlowFlatteningThreshold: 0.75,
-      deadCodeInjection: true,
-      deadCodeInjectionThreshold: 0.4,
+      controlFlowFlattening: false,
+      deadCodeInjection: false,
       debugProtection: false, // Don't crash legit users' devtools
       disableConsoleOutput: true,
       identifierNamesGenerator: 'hexadecimal',
@@ -471,24 +473,20 @@ export class ClientShieldGenerator {
       selfDefending: false,
       simplify: true,
       splitStrings: true,
-      splitStringsChunkLength: 5,
+      splitStringsChunkLength: 8,
       stringArray: true,
       stringArrayCallsTransform: true,
       stringArrayCallsTransformThreshold: 0.75,
-      stringArrayEncoding: ['base64', 'rc4'],
+      stringArrayEncoding: ['base64'],
       stringArrayIndexShift: true,
       stringArrayRotate: true,
       stringArrayShuffle: true,
-      stringArrayWrappersCount: 2,
-      stringArrayWrappersChainedCalls: true,
-      stringArrayWrappersParametersMaxCount: 4,
-      stringArrayWrappersType: 'function',
+      stringArrayWrappersCount: 1,
+      stringArrayWrappersChainedCalls: false,
+      stringArrayWrappersParametersMaxCount: 2,
+      stringArrayWrappersType: 'variable',
       unicodeEscapeSequence: false
     });
-
-    if (obfuscate === false) {
-      return rawScript;
-    }
 
     return obfuscated.getObfuscatedCode();
   }
@@ -497,50 +495,192 @@ export class ClientShieldGenerator {
    * Generates a drop-in WordPress PHP hook snippet for server-side evaluation
    */
   static generateWordPressPhpSnippet(config: { slug: string; apiBaseUrl: string }): string {
-    const { slug, apiBaseUrl } = config;
+    const cleanSlug = String(config.slug || 'smart-link').replace(/['"\\]/g, '');
+    const cleanBase = String(config.apiBaseUrl || '').replace(/\/+$/, '').replace(/['"\\]/g, '');
     return `<?php
 /**
- * 180workspace Traffic Director - Server-Side Safe Page Hook
- * Paste inside your active theme's functions.php or header.php
+ * 180workspace Traffic Director - Server-Side WordPress Hook (Enterprise v1.4)
+ * Paste inside your active theme's functions.php or a custom site plugin.
  */
-add_action('template_redirect', function() {
-    if (is_admin() || wp_doing_ajax() || wp_doing_cron()) {
+if (function_exists('add_filter')) {
+    add_filter('wp_headers', function ($headers) {
+        if (defined('DONOTCACHEPAGE') && DONOTCACHEPAGE && is_array($headers)) {
+            $headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0';
+            $headers['Pragma'] = 'no-cache';
+            $headers['CDN-Cache-Control'] = 'no-store';
+            $headers['Cloudflare-CDN-Cache-Control'] = 'no-store';
+            $headers['Surrogate-Control'] = 'no-store';
+            $headers['X-LiteSpeed-Cache-Control'] = 'no-cache';
+        }
+        return $headers;
+    }, 9999);
+}
+
+add_action('template_redirect', function () {
+    if (is_admin() || wp_doing_ajax() || wp_doing_cron() || (defined('REST_REQUEST') && REST_REQUEST)) {
+        return;
+    }
+    if ((function_exists('is_feed') && is_feed()) || (function_exists('is_robots') && is_robots()) || (function_exists('is_favicon') && is_favicon())) {
+        return;
+    }
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        return;
+    }
+    $uri = $_SERVER['REQUEST_URI'] ?? '/';
+    $uriPath = strtolower((string)parse_url($uri, PHP_URL_PATH));
+    if (strpos($uri, 'wp-login.php') !== false || strpos($uri, '/wp-json/') !== false) {
+        return;
+    }
+    if ($uriPath !== '' && preg_match('/\\.(?:css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|xml|txt)$/i', $uriPath)) {
         return;
     }
 
-    $slug = '${slug}';
-    $api_endpoint = '${apiBaseUrl.replace(/\/+$/, '')}/api/v1/traffic-director/evaluate/' . $slug;
+    if (!defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+    nocache_headers();
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('CDN-Cache-Control: no-store');
+        header('Cloudflare-CDN-Cache-Control: no-store');
+        header('Surrogate-Control: no-store');
+        header('X-LiteSpeed-Cache-Control: no-cache');
+        header('Vary: User-Agent, CF-Connecting-IP');
+    }
 
-    $ip = $_SERVER['HTTP_CF_CONNECTING_IP'] 
-        ?? $_SERVER['HTTP_X_FORWARDED_FOR'] 
-        ?? $_SERVER['REMOTE_ADDR'] 
-        ?? '';
-    $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
-    $ref = $_SERVER['HTTP_REFERER'] ?? '';
+    $slug = '${cleanSlug}';
+    $api_endpoint = '${cleanBase}/api/v1/traffic-director/evaluate/' . $slug;
+    $proxy_base = '${cleanBase}/r/_proxy/stream';
+
+    $ip = '';
+    $fallbackIp = '';
+    foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $hdr) {
+        if (empty($_SERVER[$hdr])) continue;
+        foreach (explode(',', (string)$_SERVER[$hdr]) as $rawPart) {
+            $cand = trim($rawPart);
+            if ($cand === '') continue;
+            if (stripos($cand, '::ffff:') === 0) $cand = substr($cand, 7);
+            if (!filter_var($cand, FILTER_VALIDATE_IP)) continue;
+            if ($fallbackIp === '') $fallbackIp = $cand;
+            if (filter_var($cand, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                $ip = $cand;
+                break 2;
+            }
+        }
+    }
+    if ($ip === '') $ip = $fallbackIp;
+
+    $isHttps = is_ssl() || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+    $currentUrl = ($isHttps ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . $uri;
 
     $response = wp_remote_post($api_endpoint, [
-        'timeout'     => 1.2,
+        'timeout'     => 3.0,
         'redirection' => 0,
         'httpversion' => '1.1',
         'blocking'    => true,
         'headers'     => ['Content-Type' => 'application/json'],
-        'body'        => json_encode([
-            'clientIp'    => $ip,
-            'userAgent'   => $ua,
-            'referrer'    => $ref,
-            'queryParams' => $_GET
+        'body'        => wp_json_encode([
+            'ip'                => $ip,
+            'userAgent'         => $_SERVER['HTTP_USER_AGENT'] ?? '',
+            'referrer'          => $_SERVER['HTTP_REFERER'] ?? '',
+            'language'          => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
+            'url'               => $currentUrl,
+            'queryParams'       => $_GET,
+            'integrationMethod' => 'wordpress_hook',
         ])
     ]);
 
-    if (!is_wp_error($response)) {
-        $body = wp_remote_retrieve_body($response);
-        $data = json_decode($body, true);
-        if (!empty($data['route']) && $data['route'] === 'target' && !empty($data['destinationUrl'])) {
-            wp_redirect($data['destinationUrl'], 302);
+    if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+        return;
+    }
+
+    $data = json_decode(wp_remote_retrieve_body($response), true);
+    if (!is_array($data) || empty($data['success'])) {
+        return;
+    }
+
+    $route = $data['route'] ?? 'fallback';
+    if (($data['responseStatus'] ?? 200) === 403 || (($data['defaultAction'] ?? '') === 'block_403' && $route === 'fallback')) {
+        status_header(403);
+        exit('Forbidden');
+    }
+
+    $currentHost = preg_replace('/^www\\./i', '', strtolower(preg_replace('/:\\d+$/', '', $_SERVER['HTTP_HOST'] ?? '')));
+
+    if ($route === 'fallback') {
+        $sMode = $data['safePageSourceMode'] ?? 'url';
+        if ($sMode === 'hosted_html' && !empty($data['safePageHostedUrl'])) {
+            $safeResp = wp_remote_get($data['safePageHostedUrl'], ['timeout' => 5]);
+            if (!is_wp_error($safeResp) && wp_remote_retrieve_response_code($safeResp) === 200) {
+                $safeHtml = wp_remote_retrieve_body($safeResp);
+                if (!empty($safeHtml)) {
+                    status_header(200);
+                    header('Content-Type: text/html; charset=utf-8');
+                    echo $safeHtml;
+                    exit;
+                }
+            }
+        }
+        return;
+    }
+
+    if ($route === 'target') {
+        $tMode = $data['targetSourceMode'] ?? 'url';
+        if ($tMode === 'local_file') {
+            $tLocal = ltrim(str_replace([chr(0), chr(92), '..'], '', (string)($data['targetLocalPath'] ?? '')), '/');
+            if ($tLocal !== '' && defined('ABSPATH')) {
+                $localFile = rtrim(ABSPATH, '/' . chr(92)) . '/' . $tLocal;
+                if (strtolower(pathinfo($localFile, PATHINFO_EXTENSION)) !== 'php' && is_file($localFile)) {
+                    status_header(200);
+                    header('Content-Type: text/html; charset=utf-8');
+                    readfile($localFile);
+                    exit;
+                }
+            }
+            return;
+        }
+        if ($tMode === 'hosted_html' && !empty($data['targetHostedUrl'])) {
+            $hostedResp = wp_remote_get($data['targetHostedUrl'], ['timeout' => 5]);
+            if (!is_wp_error($hostedResp) && wp_remote_retrieve_response_code($hostedResp) === 200) {
+                status_header(200);
+                header('Content-Type: text/html; charset=utf-8');
+                echo wp_remote_retrieve_body($hostedResp);
+                exit;
+            }
+        }
+        if (!empty($data['destinationUrl'])) {
+            $dest = esc_url_raw($data['destinationUrl']);
+            $destHost = preg_replace('/^www\\./i', '', strtolower((string)parse_url($dest, PHP_URL_HOST)));
+            if ($destHost && $destHost === $currentHost) {
+                return;
+            }
+            $act = strtolower(trim($data['actionType'] ?? 'redirect_302'));
+            if ($act === 'proxy_target_offer' || $act === 'rewrite' || strpos($act, 'proxy') !== false) {
+                $proxyResp = wp_remote_get($proxy_base . '?url=' . rawurlencode($dest), ['timeout' => 8]);
+                if (!is_wp_error($proxyResp) && wp_remote_retrieve_response_code($proxyResp) === 200) {
+                    $pBody = wp_remote_retrieve_body($proxyResp);
+                    if (!empty($pBody)) {
+                        status_header(200);
+                        header('Content-Type: text/html; charset=utf-8');
+                        echo $pBody;
+                        exit;
+                    }
+                }
+            }
+            if ($act === 'js_replace') {
+                status_header(200);
+                header('Content-Type: text/html; charset=utf-8');
+                echo '<!DOCTYPE html><html><head><meta charset="utf-8"><script>try{window.location.replace(' . wp_json_encode($dest) . ');}catch(e){window.location.href=' . wp_json_encode($dest) . ';}</script></head><body></body></html>';
+                exit;
+            }
+            $statusCode = ($act === 'redirect_301') ? 301 : (($act === 'redirect_307') ? 307 : 302);
+            wp_redirect($dest, $statusCode);
             exit;
         }
     }
-});
+}, -9999);
 ?>`;
   }
 
@@ -619,19 +759,24 @@ function get_client_ip() {
         'HTTP_X_FORWARDED_FOR',
         'REMOTE_ADDR'
     ];
+    $fallback_ip = '';
     foreach ($headers as $h) {
-        if (!empty($_SERVER[$h])) {
-            $ip_list = explode(',', $_SERVER[$h]);
-            $ip = trim($ip_list[0]);
+        if (empty($_SERVER[$h])) continue;
+        $ip_list = explode(',', (string)$_SERVER[$h]);
+        foreach ($ip_list as $raw_ip) {
+            $ip = trim($raw_ip);
+            if ($ip === '') continue;
             if (stripos($ip, '::ffff:') === 0) {
                 $ip = substr($ip, 7);
             }
-            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP)) continue;
+            if ($fallback_ip === '') $fallback_ip = $ip;
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
                 return $ip;
             }
         }
     }
-    return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    return $fallback_ip !== '' ? $fallback_ip : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
 }
 
 function sanitize_local_file($rel_path) {

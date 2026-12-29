@@ -512,6 +512,80 @@ $cb();
       const p99 = latencies[Math.floor(latencies.length * 0.99)];
       assert.ok(p99 < 2.0, `DecisionEngine p99 latency (${p99.toFixed(3)}ms) exceeded 2.0ms`);
     });
+
+    await check('5. Multi-proxy IP extraction, fast JS tag obfuscation, & WP snippet v1.4 lint parity', async () => {
+      const tPlain = performance.now();
+      const plainJs = ClientShieldGenerator.generateSelfHostedPixelJs({
+        slug: 'ent-goodweb',
+        apiBaseUrl: baseUrl,
+        obfuscate: false,
+      });
+      const plainMs = performance.now() - tPlain;
+      assert.ok(plainJs.includes('__td_cloak_hide__'), 'Plain script must return raw shield source');
+      assert.ok(plainMs < 150, `obfuscate:false took too long (${plainMs.toFixed(1)}ms)`);
+
+      const tObf = performance.now();
+      const obfJs = ClientShieldGenerator.generateSelfHostedPixelJs({
+        slug: 'ent-goodweb',
+        apiBaseUrl: baseUrl,
+        obfuscate: true,
+      });
+      const obfMs = performance.now() - tObf;
+      assert.ok(obfJs.length > 5000 && !obfJs.includes('navigator.webdriver'), 'Obfuscated script must hide literal probes');
+      assert.ok(obfMs < 1000, `Cold obfuscation exceeded 1000ms (${obfMs.toFixed(1)}ms)`);
+
+      const tmpDir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'td-suite76-v14-'));
+      try {
+        const snippet = ClientShieldGenerator.generateWordPressPhpSnippet({
+          slug: 'ent-goodweb',
+          apiBaseUrl: baseUrl,
+        });
+        assert.ok(snippet.includes('wp_headers') && snippet.includes('Cloudflare-CDN-Cache-Control'), 'WP snippet must enforce CDN no-store headers');
+        const snipPath = path.join(tmpDir2, 'wp-hook-snippet.php');
+        fs.writeFileSync(snipPath, snippet);
+        execFileSync('php', ['-l', snipPath], { stdio: 'pipe' });
+
+        // Test multi-proxy X-Forwarded-For with leading private proxy IP in Standalone index.php
+        const phpStandalone = ClientShieldGenerator.generateStandalonePhpFile({
+          slug: 'ent-goodweb',
+          apiBaseUrl: baseUrl,
+          safePageSourceMode: 'hosted_html',
+        });
+        const saPath = path.join(tmpDir2, 'index.php');
+        const runner = path.join(tmpDir2, 'proxy_ip_runner.php');
+        fs.writeFileSync(saPath, phpStandalone);
+        fs.writeFileSync(
+          runner,
+          `<?php
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI'] = '/?ttclid=abc';
+$_SERVER['HTTP_HOST'] = 'client.test';
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '127.0.0.1, 10.0.0.5, ::ffff:198.51.100.10';
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0';
+require ${JSON.stringify(saPath)};
+`
+        );
+        const { stdout } = await execFileAsync('php', [runner], { encoding: 'utf8' });
+        assert.ok(stdout.includes('SAFE_HOSTED_HTML') || stdout === '', 'Runner executed cleanly');
+        // Extract just get_client_ip behavior directly via isolated check
+        const ipTestPath = path.join(tmpDir2, 'ip_check.php');
+        const getIpFnMatch = phpStandalone.match(/function get_client_ip\(\)[\s\S]*?\n\}/);
+        assert.ok(getIpFnMatch, 'Standalone index.php must define get_client_ip()');
+        fs.writeFileSync(
+          ipTestPath,
+          `<?php
+${getIpFnMatch![0]}
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '127.0.0.1, 10.0.0.2, ::ffff:198.51.100.10';
+$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+echo get_client_ip();
+`
+        );
+        const { stdout: resolvedIp } = await execFileAsync('php', [ipTestPath], { encoding: 'utf8' });
+        assert.strictEqual(resolvedIp.trim(), '198.51.100.10', 'get_client_ip must skip internal proxies and strip ::ffff:');
+      } finally {
+        fs.rmSync(tmpDir2, { recursive: true, force: true });
+      }
+    });
   } finally {
     (TrafficLinksService as any).getLinkBySlug = origGetBySlug;
     (TrafficLinksService as any).getLinkByCustomDomain = origGetByDomain;

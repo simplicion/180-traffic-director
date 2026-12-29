@@ -1106,11 +1106,13 @@ export class TrafficDirectorController {
       const host = (req.get('x-forwarded-host') || req.get('host') || 'api.180trafficdirector.pro').split(',')[0].trim();
       const proto = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
       const evaluateUrl = `${proto}://${host}/evaluate/${encodeURIComponent(link.slug)}`;
+      const safeHostedUrl = `${proto}://${host}/r/_proxy/safe/${encodeURIComponent(link.slug)}`;
 
       const { filename, buffer } = WordPressPluginBuilderService.buildPluginZip({
         slug: link.slug,
         linkName: link.name,
         evaluateUrl,
+        safeHostedUrl,
         apiKeyPlaceholder: apiKeyHint,
       });
 

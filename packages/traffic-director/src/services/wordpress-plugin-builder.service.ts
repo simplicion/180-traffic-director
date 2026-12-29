@@ -103,6 +103,7 @@ export class WordPressPluginBuilderService {
     linkName: string;
     evaluateUrl: string;
     proxyStreamUrl?: string;
+    safeHostedUrl?: string;
     apiKeyPlaceholder?: string;
     edgeSecret?: string;
   }): { filename: string; buffer: Buffer } {
@@ -114,13 +115,17 @@ export class WordPressPluginBuilderService {
       ? options.proxyStreamUrl
       : options.evaluateUrl.replace(/\/(?:api\/v1\/traffic-director\/)?evaluate\/.*$/i, '/r/_proxy/stream');
     const safeProxyUrl = escapePhpSingleQuoted(inferredProxy);
+    const inferredSafeHosted = options.safeHostedUrl
+      ? options.safeHostedUrl
+      : options.evaluateUrl.replace(/\/(?:api\/v1\/traffic-director\/)?evaluate\/.*$/i, `/r/_proxy/safe/${encodeURIComponent(cleanSlug)}`);
+    const safeHostedUrl = escapePhpSingleQuoted(inferredSafeHosted);
     const safeApiKey = escapePhpSingleQuoted(options.apiKeyPlaceholder || '');
 
     const phpContent = `<?php
 /**
  * Plugin Name: 180 Traffic Director Edge Connector (${safeName})
  * Description: Real-time server-side traffic evaluation, bot filtering, and dynamic routing connector for Smart Link "${safeSlug}".
- * Version: 1.3.0
+ * Version: 1.4.0
  * Author: 180 Traffic Director
  */
 
@@ -131,6 +136,7 @@ if (!defined('ABSPATH')) {
 define('TD_EDGE_SLUG', '${safeSlug}');
 define('TD_EDGE_EVAL_URL', '${safeEvalUrl}');
 define('TD_EDGE_PROXY_URL', '${safeProxyUrl}');
+define('TD_EDGE_SAFE_HOSTED_URL', '${safeHostedUrl}');
 define('TD_EDGE_API_KEY', '${safeApiKey}');
 
 if (function_exists('add_filter')) {
@@ -184,18 +190,32 @@ add_action('template_redirect', function () {
   }
 
   $clientIp = '';
+  $fallbackValidIp = '';
   foreach (array('HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR') as $hdr) {
-    if (!empty($_SERVER[$hdr])) {
-      $parts = explode(',', (string)$_SERVER[$hdr]);
-      $candidate = trim($parts[0]);
+    if (empty($_SERVER[$hdr])) {
+      continue;
+    }
+    $parts = explode(',', (string)$_SERVER[$hdr]);
+    foreach ($parts as $rawPart) {
+      $candidate = trim($rawPart);
+      if ($candidate === '') continue;
       if (stripos($candidate, '::ffff:') === 0) {
         $candidate = substr($candidate, 7);
       }
-      if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+      if (!filter_var($candidate, FILTER_VALIDATE_IP)) {
+        continue;
+      }
+      if ($fallbackValidIp === '') {
+        $fallbackValidIp = $candidate;
+      }
+      if (filter_var($candidate, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
         $clientIp = $candidate;
-        break;
+        break 2;
       }
     }
+  }
+  if ($clientIp === '') {
+    $clientIp = $fallbackValidIp;
   }
 
   $headers = array(
@@ -206,9 +226,10 @@ add_action('template_redirect', function () {
     $headers['Authorization'] = 'Bearer ' . TD_EDGE_API_KEY;
   }
 
+  $isHttps = is_ssl() || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
   $payload = array(
     'ip' => $clientIp,
-    'url' => (is_ssl() ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . $uri,
+    'url' => ($isHttps ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . $uri,
     'userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
     'referrer' => $_SERVER['HTTP_REFERER'] ?? '',
     'language' => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
@@ -273,8 +294,9 @@ add_action('template_redirect', function () {
       }
       return;
     }
-    if ($sMode === 'hosted_html' && !empty($data['safePageHostedUrl'])) {
-      $safeResp = wp_remote_get($data['safePageHostedUrl'], array('timeout' => 5));
+    $hostedSafeUrl = !empty($data['safePageHostedUrl']) ? $data['safePageHostedUrl'] : TD_EDGE_SAFE_HOSTED_URL;
+    if ($sMode === 'hosted_html' && !empty($hostedSafeUrl)) {
+      $safeResp = wp_remote_get($hostedSafeUrl, array('timeout' => 5));
       if (!is_wp_error($safeResp) && wp_remote_retrieve_response_code($safeResp) === 200) {
         $safeHtml = wp_remote_retrieve_body($safeResp);
         if (!empty($safeHtml)) {
