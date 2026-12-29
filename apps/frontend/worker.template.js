@@ -60,10 +60,10 @@ function shouldProxy(pathname) {
 
 function getUpstreamTimeoutMs(pathname) {
   if (pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/evaluate/')) {
-    return 5000;
+    return 7500;
   }
   if (pathname.startsWith('/r/') || pathname === '/r' || pathname.startsWith('/shield/')) {
-    return 6500;
+    return 8500;
   }
   if (pathname.startsWith('/tag/') || pathname.startsWith('/pixel/')) {
     return 12000;

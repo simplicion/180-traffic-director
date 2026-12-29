@@ -626,19 +626,55 @@ export class PublicRoutingController {
     }
   }
 
-  // In-memory cache to prevent re-obfuscating scripts on high volume requests (bounded LRU)
-  private static dynamicTagCache = new Map<string, { scriptJs: string; expiresAt: number }>();
+  // In-memory cache to prevent re-obfuscating scripts on high volume requests (bounded LRU + SWR + single-flight)
+  private static dynamicTagCache = new Map<string, { scriptJs: string; expiresAt: number; staleExpiresAt: number }>();
+  private static inFlightTagBuilds = new Map<string, Promise<string>>();
   private static readonly MAX_TAG_CACHE_ENTRIES = 2000;
+  private static readonly TAG_FRESH_TTL_MS = 15 * 60 * 1000;
+  private static readonly TAG_STALE_TTL_MS = 60 * 60 * 1000;
 
-  private static setTagCacheEntry(cacheKey: string, scriptJs: string, ttlMs: number) {
+  private static setTagCacheEntry(cacheKey: string, scriptJs: string, ttlMs = PublicRoutingController.TAG_FRESH_TTL_MS) {
     if (this.dynamicTagCache.size >= this.MAX_TAG_CACHE_ENTRIES) {
       const firstKey = this.dynamicTagCache.keys().next().value;
       if (firstKey !== undefined) this.dynamicTagCache.delete(firstKey);
     }
+    const now = Date.now();
     this.dynamicTagCache.set(cacheKey, {
       scriptJs,
-      expiresAt: Date.now() + ttlMs
+      expiresAt: now + ttlMs,
+      staleExpiresAt: now + Math.max(ttlMs, this.TAG_STALE_TTL_MS),
     });
+  }
+
+  private static async getOrBuildCachedTagScript(cacheKey: string, builder: () => string): Promise<string> {
+    const now = Date.now();
+    const cached = PublicRoutingController.dynamicTagCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return cached.scriptJs;
+    }
+
+    const rebuild = (): Promise<string> => {
+      const existing = PublicRoutingController.inFlightTagBuilds.get(cacheKey);
+      if (existing) return existing;
+      const p = Promise.resolve()
+        .then(() => {
+          const js = builder();
+          PublicRoutingController.setTagCacheEntry(cacheKey, js);
+          return js;
+        })
+        .finally(() => {
+          PublicRoutingController.inFlightTagBuilds.delete(cacheKey);
+        });
+      PublicRoutingController.inFlightTagBuilds.set(cacheKey, p);
+      return p;
+    };
+
+    if (cached && cached.staleExpiresAt > now) {
+      void rebuild().catch(() => {});
+      return cached.scriptJs;
+    }
+
+    return rebuild();
   }
 
   public static clearTagCache(slug?: string) {
@@ -665,9 +701,11 @@ export class PublicRoutingController {
 
   private static sendJsResponse(res: Response, scriptJs: string) {
     res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    // Static collector/pixel loader script is CDN-cacheable for 30s (dynamic decisions stay no-store on /evaluate & /r)
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+    res.setHeader('CDN-Cache-Control', 'public, max-age=30');
+    res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=30');
+    res.setHeader('Vary', 'Accept-Encoding, X-Forwarded-Host, Host');
     res.setHeader('Access-Control-Allow-Origin', '*');
     return res.send(scriptJs);
   }
@@ -701,24 +739,14 @@ export class PublicRoutingController {
       
       const targetUrl = link.rules?.[0]?.destinationUrl || link.fallbackUrl;
       const cacheKey = `tag:${cleanSlug}:${targetUrl}:${apiBaseUrl}`;
-      const now = Date.now();
-      
-      // Cache for 15 minutes to avoid expensive JS generation on every edge hit
-      const cached = PublicRoutingController.dynamicTagCache.get(cacheKey);
-      let scriptJs = '';
-      
-      if (cached && cached.expiresAt > now) {
-        scriptJs = cached.scriptJs;
-      } else {
-        scriptJs = ClientShieldGenerator.generateSelfHostedPixelJs({
+      const scriptJs = await PublicRoutingController.getOrBuildCachedTagScript(cacheKey, () =>
+        ClientShieldGenerator.generateSelfHostedPixelJs({
           slug: link.slug,
           apiBaseUrl,
           targetUrl,
           fallbackUrl: link.fallbackUrl
-        });
-        
-        PublicRoutingController.setTagCacheEntry(cacheKey, scriptJs, 15 * 60 * 1000);
-      }
+        })
+      );
 
       return PublicRoutingController.sendJsResponse(res, scriptJs);
     } catch (error: any) {
@@ -758,15 +786,9 @@ export class PublicRoutingController {
       }
 
       const cacheKey = `pixel:${cleanSlug}:${apiBaseUrl}`;
-      const now = Date.now();
-      const cached = PublicRoutingController.dynamicTagCache.get(cacheKey);
-      let scriptJs = '';
-
-      if (cached && cached.expiresAt > now) {
-        scriptJs = cached.scriptJs;
-      } else {
-        const pixelCfg = (link as any).pixelConfig;
-        scriptJs = ClientShieldGenerator.generateUniversalPixelTag({
+      const pixelCfg = (link as any).pixelConfig;
+      const scriptJs = await PublicRoutingController.getOrBuildCachedTagScript(cacheKey, () =>
+        ClientShieldGenerator.generateUniversalPixelTag({
           slug: link.slug,
           apiBaseUrl,
           activePlatform: pixelCfg?.activePlatform || 'both',
@@ -783,10 +805,8 @@ export class PublicRoutingController {
           trackPageViews: pixelCfg?.trackPageViews ?? true,
           trackOutbound: pixelCfg?.trackOutbound ?? true,
           events: pixelCfg?.events || []
-        });
-
-        PublicRoutingController.setTagCacheEntry(cacheKey, scriptJs, 15 * 60 * 1000);
-      }
+        })
+      );
 
       return PublicRoutingController.sendJsResponse(res, scriptJs);
     } catch (error: any) {

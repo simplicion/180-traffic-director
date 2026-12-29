@@ -489,6 +489,76 @@ async function main() {
       }
     });
 
+    await check('9. Single-flight deduplication collapses 100 concurrent cold getLinkBySlug lookups into 1 DB query', async () => {
+      (TrafficLinksService as any).getLinkBySlug = origGetBySlug;
+      TrafficLinksService.invalidateLinkCache('stampede-slug');
+      const origFindUnique = db.trafficLink.findUnique;
+      const origFindMany = db.trafficLink.findMany;
+      let dbFindUniqueCalls = 0;
+      (TrafficLinksService as any).bloomWarmed = true;
+      (TrafficLinksService as any).bloomLastWarmedAt = Date.now();
+      (TrafficLinksService as any).slugBloom.add('stampede-slug');
+      db.trafficLink.findMany = async () => [];
+      db.trafficLink.findUnique = async (args: any) => {
+        dbFindUniqueCalls++;
+        await new Promise((r) => setTimeout(r, 30));
+        return {
+          id: 'link_stampede',
+          userId: 'user_stampede',
+          slug: args?.where?.slug || 'stampede-slug',
+          fallbackUrl: 'https://safe.example.com',
+          isActive: true,
+          tags: [],
+          rules: [],
+        };
+      };
+      try {
+        const results = await Promise.all(
+          Array.from({ length: 100 }, () => TrafficLinksService.getLinkBySlug('stampede-slug'))
+        );
+        assert.strictEqual(dbFindUniqueCalls, 1, `Expected 1 single-flight DB lookup for 100 concurrent requests, got ${dbFindUniqueCalls}`);
+        assert.ok(results.every((l) => l && l.id === 'link_stampede'));
+      } finally {
+        db.trafficLink.findUnique = origFindUnique;
+        db.trafficLink.findMany = origFindMany;
+        TrafficLinksService.invalidateLinkCache('stampede-slug');
+      }
+    });
+
+    await check('10. Lightweight isUserSubscriptionActive deduplicates 100 concurrent calls into 1 subscription read (0 FX/count queries)', async () => {
+      (TrafficDirectorBillingService as any).isUserSubscriptionActive = origIsSubActive;
+      TrafficDirectorBillingService.invalidateSubscriptionCache('user_sub_stampede');
+      const origSubFindUnique = db.trafficDirectorSubscription?.findUnique;
+      const origGetStatus = TrafficDirectorBillingService.getSubscriptionStatus;
+      let subQueries = 0;
+      let heavyStatusCalls = 0;
+      if (db.trafficDirectorSubscription) {
+        db.trafficDirectorSubscription.findUnique = async () => {
+          subQueries++;
+          await new Promise((r) => setTimeout(r, 25));
+          return { userId: 'user_sub_stampede', status: 'ACTIVE', planTier: 'PRO' };
+        };
+      }
+      (TrafficDirectorBillingService as any).getSubscriptionStatus = async () => {
+        heavyStatusCalls++;
+        return { subscription: { isSubscriptionActive: true, planTier: 'PRO' } };
+      };
+      try {
+        const flags = await Promise.all(
+          Array.from({ length: 100 }, () => TrafficDirectorBillingService.isUserSubscriptionActive('user_sub_stampede'))
+        );
+        assert.ok(flags.every((f) => f === true));
+        assert.strictEqual(subQueries, 1, `Expected 1 single-flight subscription query, got ${subQueries}`);
+        assert.strictEqual(heavyStatusCalls, 0, 'Active local subscription must bypass heavy getSubscriptionStatus');
+      } finally {
+        if (db.trafficDirectorSubscription && origSubFindUnique) {
+          db.trafficDirectorSubscription.findUnique = origSubFindUnique;
+        }
+        (TrafficDirectorBillingService as any).getSubscriptionStatus = origGetStatus;
+        TrafficDirectorBillingService.invalidateSubscriptionCache('user_sub_stampede');
+      }
+    });
+
     console.log(`\n========================================================================`);
     console.log(`  SUITE 77 SUMMARY: ${passed}/${total} CHECKS PASSED`);
     console.log(`========================================================================`);

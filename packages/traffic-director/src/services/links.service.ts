@@ -13,9 +13,13 @@ export class TrafficLinksService {
   private static domainBloom = new BloomFilter(10000, 0.001);
   private static bloomWarmed = false;
   private static bloomWarmPromise: Promise<void> | null = null;
-  private static linkLookupCache = new Map<string, { link: any; expiresAt: number }>();
+  private static bloomLastWarmedAt = 0;
+  private static readonly BLOOM_REFRESH_INTERVAL_MS = 60_000;
+  private static linkLookupCache = new Map<string, { link: any; expiresAt: number; staleExpiresAt: number }>();
+  private static inFlightLinkLookups = new Map<string, Promise<any>>();
   private static readonly MAX_LINK_CACHE_ENTRIES = 5000;
-  private static readonly LINK_CACHE_TTL_MS = 15_000;
+  private static readonly LINK_CACHE_TTL_MS = 30_000;
+  private static readonly LINK_STALE_TTL_MS = 300_000;
   private static localCacheEpoch = 0;
 
   private static setLinkCacheEntry(key: string, link: any): void {
@@ -23,7 +27,12 @@ export class TrafficLinksService {
       const firstKey = this.linkLookupCache.keys().next().value;
       if (firstKey !== undefined) this.linkLookupCache.delete(firstKey);
     }
-    this.linkLookupCache.set(key, { link, expiresAt: Date.now() + this.LINK_CACHE_TTL_MS });
+    const now = Date.now();
+    this.linkLookupCache.set(key, {
+      link,
+      expiresAt: now + this.LINK_CACHE_TTL_MS,
+      staleExpiresAt: now + this.LINK_STALE_TTL_MS,
+    });
   }
 
   private static normalizeSafePageFields(link: any): void {
@@ -84,7 +93,18 @@ export class TrafficLinksService {
   }
 
   static async ensureBloomWarmed(): Promise<void> {
-    if (this.bloomWarmed) return;
+    const now = Date.now();
+    if (this.bloomWarmed) {
+      if (now - this.bloomLastWarmedAt > this.BLOOM_REFRESH_INTERVAL_MS && !this.bloomWarmPromise) {
+        void this.runBloomWarmup();
+      }
+      return;
+    }
+    if (this.bloomWarmPromise) return this.bloomWarmPromise;
+    return this.runBloomWarmup();
+  }
+
+  private static runBloomWarmup(): Promise<void> {
     if (this.bloomWarmPromise) return this.bloomWarmPromise;
     this.bloomWarmPromise = (async () => {
       try {
@@ -119,6 +139,7 @@ export class TrafficLinksService {
           }
         }
         this.bloomWarmed = true;
+        this.bloomLastWarmedAt = Date.now();
       } catch {
         // Non-fatal: DB lookup still proceeds safely
       } finally {
@@ -132,10 +153,14 @@ export class TrafficLinksService {
     this.localCacheEpoch++;
     if (!slug && !customDomain) {
       this.linkLookupCache.clear();
+      this.inFlightLinkLookups.clear();
     } else {
       const cleanSlug = slug ? slug.toLowerCase() : '';
       const cleanDomain = customDomain ? customDomain.toLowerCase().split(':')[0].trim() : '';
-      if (cleanSlug) this.linkLookupCache.delete(`slug:${cleanSlug}`);
+      if (cleanSlug) {
+        this.linkLookupCache.delete(`slug:${cleanSlug}`);
+        this.inFlightLinkLookups.delete(`slug:${cleanSlug}`);
+      }
       for (const [key, entry] of this.linkLookupCache.entries()) {
         if (!key.startsWith('domain:')) continue;
         const entrySlug = String(entry?.link?.slug || '').toLowerCase();
@@ -145,6 +170,7 @@ export class TrafficLinksService {
           (cleanDomain && (key === `domain:${cleanDomain}` || entryDomain === cleanDomain))
         ) {
           this.linkLookupCache.delete(key);
+          this.inFlightLinkLookups.delete(key);
         }
       }
     }
@@ -469,47 +495,69 @@ export class TrafficLinksService {
     const cleanSlug = (slug || '').trim().toLowerCase();
     if (!cleanSlug) return null;
 
-    const cached = this.linkLookupCache.get(`slug:${cleanSlug}`);
-    if (cached && cached.expiresAt > Date.now()) {
+    const cacheKey = `slug:${cleanSlug}`;
+    const now = Date.now();
+    const cached = this.linkLookupCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
       return cached.link;
     }
-    if (process.env.REDIS_URL?.trim()) {
-      const redisCached = await getCache(`td:link:slug:${cleanSlug}`).catch(() => null);
-      if (redisCached) {
-        this.setLinkCacheEntry(`slug:${cleanSlug}`, redisCached);
-        return redisCached;
-      }
+
+    const fetchAndCache = (): Promise<any> => {
+      const existingFlight = this.inFlightLinkLookups.get(cacheKey);
+      if (existingFlight) return existingFlight;
+
+      const flight = (async () => {
+        try {
+          if (process.env.REDIS_URL?.trim()) {
+            const redisCached = await getCache(`td:link:slug:${cleanSlug}`).catch(() => null);
+            if (redisCached) {
+              this.setLinkCacheEntry(cacheKey, redisCached);
+              return redisCached;
+            }
+          }
+
+          await this.ensureBloomWarmed();
+          if (this.bloomWarmed && !this.slugBloom.mightContain(cleanSlug)) {
+            return null;
+          }
+
+          const link = await db.trafficLink.findUnique({
+            where: { slug },
+            include: this.ROUTING_LINK_INCLUDE,
+          });
+
+          if (link) {
+            const tags = Array.isArray(link.tags) ? link.tags : [];
+            (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
+            (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
+            this.normalizeSafePageFields(link);
+            if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
+            if (!link.customThreatList) link.customThreatList = [];
+            this.slugBloom.add(cleanSlug);
+            this.slugBloom.add(cleanSlug.replace(/[-_]/g, ''));
+            this.setLinkCacheEntry(cacheKey, link);
+            if (process.env.REDIS_URL?.trim()) {
+              setCache(`td:link:slug:${cleanSlug}`, link, Math.ceil(this.LINK_CACHE_TTL_MS / 1000)).catch(() => {});
+            }
+          }
+
+          return link;
+        } finally {
+          this.inFlightLinkLookups.delete(cacheKey);
+        }
+      })();
+
+      this.inFlightLinkLookups.set(cacheKey, flight);
+      return flight;
+    };
+
+    // Stale-while-revalidate: serve stale link immediately while 1 background fetch refreshes Postgres/Redis
+    if (cached && cached.staleExpiresAt > now) {
+      void fetchAndCache().catch(() => {});
+      return cached.link;
     }
 
-    await this.ensureBloomWarmed();
-    if (this.bloomWarmed && !this.slugBloom.mightContain(cleanSlug)) {
-      return null;
-    }
-
-    const link = await db.trafficLink.findUnique({
-      where: { slug },
-      include: this.ROUTING_LINK_INCLUDE,
-    });
-
-    if (link) {
-      const tags = Array.isArray(link.tags) ? link.tags : [];
-      (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
-      (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
-      this.normalizeSafePageFields(link);
-    }
-
-    if (link) {
-      if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
-      if (!link.customThreatList) link.customThreatList = [];
-      this.slugBloom.add(cleanSlug);
-      this.slugBloom.add(cleanSlug.replace(/[-_]/g, ''));
-      this.setLinkCacheEntry(`slug:${cleanSlug}`, link);
-      if (process.env.REDIS_URL?.trim()) {
-        setCache(`td:link:slug:${cleanSlug}`, link, Math.ceil(this.LINK_CACHE_TTL_MS / 1000)).catch(() => {});
-      }
-    }
-
-    return link;
+    return fetchAndCache();
   }
 
   private static readonly ROUTING_LINK_INCLUDE = {
@@ -565,120 +613,140 @@ export class TrafficLinksService {
 
   static async getLinkByCustomDomain(domain: string) {
     const cleanDomain = domain.toLowerCase().split(':')[0].trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-    const cached = this.linkLookupCache.get(`domain:${cleanDomain}`);
-    if (cached && cached.expiresAt > Date.now()) {
+    const cacheKey = `domain:${cleanDomain}`;
+    const now = Date.now();
+    const cached = this.linkLookupCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
       return cached.link;
     }
 
-    const cleanWithoutWww = cleanDomain.replace(/\.www\./i, '.').replace(/^www\./i, '');
-    const cleanWithWww = cleanDomain.includes('.www.') ? cleanDomain : cleanDomain.replace(/([^.]+)\.(180trafficdirector\.pro)/i, '$1.www.$2');
-    const subdomainPrefix = cleanWithoutWww.includes('.') ? cleanWithoutWww.split('.')[0] : cleanWithoutWww;
-    const compactPrefix = subdomainPrefix.replace(/[-_]/g, '');
-    const platformSubLabel = this.getPlatformSubdomainLabel(cleanWithoutWww);
+    const fetchAndCacheDomain = (): Promise<any> => {
+      const existingFlight = this.inFlightLinkLookups.get(cacheKey);
+      if (existingFlight) return existingFlight;
 
-    const candidateDomains = Array.from(new Set([
-      cleanDomain,
-      cleanWithoutWww,
-      cleanWithWww,
-      `${cleanDomain}.localhost`,
-      `${cleanWithoutWww}.localhost`,
-      cleanDomain.replace('.localhost', ''),
-      cleanWithoutWww.replace('.localhost', ''),
-    ])).filter(Boolean);
-
-    await this.ensureBloomWarmed();
-    const inDomainBloom =
-      candidateDomains.some((d) => this.domainBloom.mightContain(d)) ||
-      (compactPrefix ? this.domainBloom.mightContain(compactPrefix) : false);
-    const inSlugBloom = Boolean(
-      platformSubLabel &&
-      (this.slugBloom.mightContain(platformSubLabel) || (compactPrefix ? this.slugBloom.mightContain(compactPrefix) : false))
-    );
-    if (this.bloomWarmed && !inDomainBloom && !inSlugBloom) {
-      return null;
-    }
-
-    // 1. Try finding in DomainRegistry
-    const registry = await db.domainRegistry.findFirst({
-      where: {
-        domain: { in: candidateDomains },
-        type: 'TRAFFIC_LINK'
-      }
-    });
-
-    let link = null;
-    if (registry?.targetId) {
-      link = await db.trafficLink.findUnique({
-        where: { id: registry.targetId },
-        include: this.ROUTING_LINK_INCLUDE,
-      });
-    }
-
-    // 2. Fallback: Search TrafficLink directly by customDomain
-    if (!link) {
-      link = await db.trafficLink.findFirst({
-        where: {
-          OR: candidateDomains.map(d => ({ customDomain: d }))
-        },
-        include: this.ROUTING_LINK_INCLUDE,
-      });
-    }
-
-    // 3. Fallback for managed platform subdomains (e.g. *.180trafficdirector.pro or *.lokaya.shop):
-    // resolve by slug, cross-platform customDomain prefix, or hyphen/underscore-normalized match.
-    if (!link && platformSubLabel) {
-      link = await db.trafficLink.findUnique({
-        where: { slug: platformSubLabel },
-        include: this.ROUTING_LINK_INCLUDE,
-      });
-
-      if (!link) {
-        link = await db.trafficLink.findFirst({
-          where: {
-            customDomain: { startsWith: `${platformSubLabel}.` },
-          },
-          include: this.ROUTING_LINK_INCLUDE,
-        });
-      }
-
-      if (!link && compactPrefix) {
+      const flight = (async () => {
         try {
-          const matchedRows: Array<{ id: string }> = await db.$queryRawUnsafe(
-            `SELECT "id" FROM "TrafficLink"
-             WHERE LOWER(REPLACE(REPLACE("slug", '-', ''), '_', '')) = $1
-                OR LOWER(REPLACE(REPLACE(SPLIT_PART(COALESCE("customDomain", ''), '.', 1), '-', ''), '_', '')) = $1
-             LIMIT 1`,
-            compactPrefix
+          const cleanWithoutWww = cleanDomain.replace(/\.www\./i, '.').replace(/^www\./i, '');
+          const cleanWithWww = cleanDomain.includes('.www.') ? cleanDomain : cleanDomain.replace(/([^.]+)\.(180trafficdirector\.pro)/i, '$1.www.$2');
+          const subdomainPrefix = cleanWithoutWww.includes('.') ? cleanWithoutWww.split('.')[0] : cleanWithoutWww;
+          const compactPrefix = subdomainPrefix.replace(/[-_]/g, '');
+          const platformSubLabel = this.getPlatformSubdomainLabel(cleanWithoutWww);
+
+          const candidateDomains = Array.from(new Set([
+            cleanDomain,
+            cleanWithoutWww,
+            cleanWithWww,
+            `${cleanDomain}.localhost`,
+            `${cleanWithoutWww}.localhost`,
+            cleanDomain.replace('.localhost', ''),
+            cleanWithoutWww.replace('.localhost', ''),
+          ])).filter(Boolean);
+
+          await this.ensureBloomWarmed();
+          const inDomainBloom =
+            candidateDomains.some((d) => this.domainBloom.mightContain(d)) ||
+            (compactPrefix ? this.domainBloom.mightContain(compactPrefix) : false);
+          const inSlugBloom = Boolean(
+            platformSubLabel &&
+            (this.slugBloom.mightContain(platformSubLabel) || (compactPrefix ? this.slugBloom.mightContain(compactPrefix) : false))
           );
-          if (matchedRows?.[0]?.id) {
+          if (this.bloomWarmed && !inDomainBloom && !inSlugBloom) {
+            return null;
+          }
+
+          // 1. Try finding in DomainRegistry
+          const registry = await db.domainRegistry.findFirst({
+            where: {
+              domain: { in: candidateDomains },
+              type: 'TRAFFIC_LINK'
+            }
+          });
+
+          let link = null;
+          if (registry?.targetId) {
             link = await db.trafficLink.findUnique({
-              where: { id: matchedRows[0].id },
+              where: { id: registry.targetId },
               include: this.ROUTING_LINK_INCLUDE,
             });
           }
-        } catch (e) {}
-      }
+
+          // 2. Fallback: Search TrafficLink directly by customDomain
+          if (!link) {
+            link = await db.trafficLink.findFirst({
+              where: {
+                OR: candidateDomains.map(d => ({ customDomain: d }))
+              },
+              include: this.ROUTING_LINK_INCLUDE,
+            });
+          }
+
+          // 3. Fallback for managed platform subdomains (e.g. *.180trafficdirector.pro or *.lokaya.shop):
+          // resolve by slug, cross-platform customDomain prefix, or hyphen/underscore-normalized match.
+          if (!link && platformSubLabel) {
+            link = await db.trafficLink.findUnique({
+              where: { slug: platformSubLabel },
+              include: this.ROUTING_LINK_INCLUDE,
+            });
+
+            if (!link) {
+              link = await db.trafficLink.findFirst({
+                where: {
+                  customDomain: { startsWith: `${platformSubLabel}.` },
+                },
+                include: this.ROUTING_LINK_INCLUDE,
+              });
+            }
+
+            if (!link && compactPrefix) {
+              try {
+                const matchedRows: Array<{ id: string }> = await db.$queryRawUnsafe(
+                  `SELECT "id" FROM "TrafficLink"
+                   WHERE LOWER(REPLACE(REPLACE("slug", '-', ''), '_', '')) = $1
+                      OR LOWER(REPLACE(REPLACE(SPLIT_PART(COALESCE("customDomain", ''), '.', 1), '-', ''), '_', '')) = $1
+                   LIMIT 1`,
+                  compactPrefix
+                );
+                if (matchedRows?.[0]?.id) {
+                  link = await db.trafficLink.findUnique({
+                    where: { id: matchedRows[0].id },
+                    include: this.ROUTING_LINK_INCLUDE,
+                  });
+                }
+              } catch (e) {}
+            }
+          }
+
+          if (link) {
+            const tags = Array.isArray(link.tags) ? link.tags : [];
+            (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
+            (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
+            this.normalizeSafePageFields(link);
+            if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
+            if (!link.customThreatList) link.customThreatList = [];
+            this.domainBloom.add(cleanDomain);
+            if (subdomainPrefix) {
+              this.domainBloom.add(subdomainPrefix);
+              this.domainBloom.add(subdomainPrefix.replace(/[-_]/g, ''));
+            }
+            this.setLinkCacheEntry(cacheKey, link);
+          }
+
+          return link;
+        } finally {
+          this.inFlightLinkLookups.delete(cacheKey);
+        }
+      })();
+
+      this.inFlightLinkLookups.set(cacheKey, flight);
+      return flight;
+    };
+
+    if (cached && cached.staleExpiresAt > now) {
+      void fetchAndCacheDomain().catch(() => {});
+      return cached.link;
     }
 
-    if (link) {
-      const tags = Array.isArray(link.tags) ? link.tags : [];
-      (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
-      (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
-      this.normalizeSafePageFields(link);
-    }
-
-    if (link) {
-      if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
-      if (!link.customThreatList) link.customThreatList = [];
-      this.domainBloom.add(cleanDomain);
-      if (subdomainPrefix) {
-        this.domainBloom.add(subdomainPrefix);
-        this.domainBloom.add(subdomainPrefix.replace(/[-_]/g, ''));
-      }
-      this.setLinkCacheEntry(`domain:${cleanDomain}`, link);
-    }
-
-    return link;
+    return fetchAndCacheDomain();
   }
 
   private static sanitizeLocalSafePath(rawPath?: string | null): string | null {

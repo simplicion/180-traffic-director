@@ -177,7 +177,10 @@ export const DEFAULT_TRAFFIC_DIRECTOR_PLANS: Record<TrafficDirectorTier, PlanDef
 export const TRAFFIC_DIRECTOR_PLANS = DEFAULT_TRAFFIC_DIRECTOR_PLANS;
 
 export class TrafficDirectorBillingService {
-  private static activeSubCache = new Map<string, { isActive: boolean; expiresAt: number }>();
+  private static activeSubCache = new Map<string, { isActive: boolean; expiresAt: number; staleExpiresAt: number }>();
+  private static inFlightSubChecks = new Map<string, Promise<boolean>>();
+  private static readonly SUB_FRESH_TTL_MS = 60_000;
+  private static readonly SUB_STALE_TTL_MS = 300_000;
 
   private static cachedPlans: Record<TrafficDirectorTier, PlanDefinition> | null = null;
   private static lastPlansFetchTime = 0;
@@ -265,12 +268,14 @@ export class TrafficDirectorBillingService {
   static invalidateSubscriptionCache(userId: string) {
     if (userId) {
       this.activeSubCache.delete(userId);
+      this.inFlightSubChecks.delete(userId);
     }
   }
 
   /**
    * Fast edge check if user has an active paid subscription.
-   * Cached for 30 seconds for high throughput, invalidated on billing webhooks.
+   * Uses lightweight record lookup (no FX conversion or 5-table quota counts),
+   * single-flight deduplication, and 60s fresh / 5m stale-while-revalidate caching.
    */
   static async isUserSubscriptionActive(userId: string): Promise<boolean> {
     if (!userId) return true;
@@ -280,14 +285,45 @@ export class TrafficDirectorBillingService {
       return cached.isActive;
     }
 
-    try {
-      const statusRes = await this.getSubscriptionStatus(userId);
-      const isActive = Boolean(statusRes?.subscription?.isSubscriptionActive);
-      this.activeSubCache.set(userId, { isActive, expiresAt: now + 30000 });
-      return isActive;
-    } catch {
-      return true; // Fail open if error
+    const refresh = (): Promise<boolean> => {
+      const existingFlight = this.inFlightSubChecks.get(userId);
+      if (existingFlight) return existingFlight;
+
+      const flight = (async () => {
+        try {
+          let sub = await this.getSubscriptionRecord(userId);
+          if (!sub || sub.status !== 'ACTIVE' || (sub.planTier?.toUpperCase() || 'FREE') === 'FREE') {
+            // Only invoke heavy full status self-healing if no active local record exists
+            const statusRes = await this.getSubscriptionStatus(userId);
+            sub = statusRes?.subscription
+              ? { status: statusRes.subscription.isSubscriptionActive ? 'ACTIVE' : 'INACTIVE', planTier: statusRes.subscription.planTier || 'STARTER' }
+              : sub;
+          }
+          const isActive = Boolean(sub && sub.status === 'ACTIVE' && (String(sub.planTier || 'FREE').toUpperCase() !== 'FREE'));
+          const ts = Date.now();
+          this.activeSubCache.set(userId, {
+            isActive,
+            expiresAt: ts + this.SUB_FRESH_TTL_MS,
+            staleExpiresAt: ts + this.SUB_STALE_TTL_MS,
+          });
+          return isActive;
+        } catch {
+          return cached ? cached.isActive : true; // Fail open if DB error
+        } finally {
+          this.inFlightSubChecks.delete(userId);
+        }
+      })();
+
+      this.inFlightSubChecks.set(userId, flight);
+      return flight;
+    };
+
+    if (cached && cached.staleExpiresAt > now) {
+      void refresh().catch(() => {});
+      return cached.isActive;
     }
+
+    return refresh();
   }
 
 

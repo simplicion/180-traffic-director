@@ -459,7 +459,7 @@ export class ClientShieldGenerator {
       return rawScript;
     }
 
-    // Obfuscate the script to evade static scanners while keeping cold-compile fast (<200ms)
+    // Obfuscate the script to evade static scanners while keeping cold-compile fast (<150ms)
     const obfuscated = JavaScriptObfuscator.obfuscate(rawScript, {
       compact: true,
       controlFlowFlattening: false,
@@ -468,15 +468,14 @@ export class ClientShieldGenerator {
       disableConsoleOutput: true,
       identifierNamesGenerator: 'hexadecimal',
       log: false,
-      numbersToExpressions: true,
+      numbersToExpressions: false,
       renameGlobals: false,
       selfDefending: false,
       simplify: true,
-      splitStrings: true,
-      splitStringsChunkLength: 8,
+      splitStrings: false,
       stringArray: true,
       stringArrayCallsTransform: true,
-      stringArrayCallsTransformThreshold: 0.75,
+      stringArrayCallsTransformThreshold: 0.35,
       stringArrayEncoding: ['base64'],
       stringArrayIndexShift: true,
       stringArrayRotate: true,
