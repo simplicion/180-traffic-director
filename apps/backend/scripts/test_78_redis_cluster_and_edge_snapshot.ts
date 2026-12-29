@@ -271,6 +271,29 @@ async function main() {
         assert.strictEqual(telJson.enqueued, 2);
         await TrafficAnalyticsService.flushBufferedLogs();
         assert.strictEqual(createdLogs.length, 2);
+
+        // Verify 512MB RSS memory-pressure circuit breaker cleanly sheds excess telemetry
+        const prevShedEnv = process.env.TD_TELEMETRY_SHED_RSS_MB;
+        process.env.TD_TELEMETRY_SHED_RSS_MB = '1';
+        try {
+          const shedRes = await fetch(`${baseUrl}/api/v1/traffic-director/edge-telemetry/edge-fast-78`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              linkId: eligibleLink.id,
+              telemetryExp: cachedSnap.telemetryExp,
+              telemetrySig: cachedSnap.telemetrySig,
+              events: [{ ipAddress: '49.36.120.10', userAgent: 'Mozilla/5.0' }],
+            }),
+          });
+          assert.strictEqual(shedRes.status, 202);
+          const shedJson: any = await shedRes.json();
+          assert.strictEqual(shedJson.shed, true);
+          assert.strictEqual(shedJson.enqueued, 0);
+        } finally {
+          if (prevShedEnv === undefined) delete process.env.TD_TELEMETRY_SHED_RSS_MB;
+          else process.env.TD_TELEMETRY_SHED_RSS_MB = prevShedEnv;
+        }
       });
 
       await check('6. Cloudflare worker.template.js evaluates eligible POST /evaluate & GET /r autonomously at edge (<5ms) with parity', async () => {

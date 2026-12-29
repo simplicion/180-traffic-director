@@ -1443,6 +1443,18 @@ export class PublicRoutingController {
         return res.status(404).json({ success: false, error: 'Smart Link Not Found' });
       }
 
+      const memRssMb = process.memoryUsage().rss / (1024 * 1024);
+      const qStats = TrafficAnalyticsService.getIngestionStats();
+      const maxRssMb = Number(process.env.TD_TELEMETRY_SHED_RSS_MB || 410);
+      if (memRssMb > maxRssMb || qStats.pendingCount >= Math.floor(qStats.maxBufferSize * 0.85)) {
+        return res.status(202).json({
+          success: true,
+          shed: true,
+          enqueued: 0,
+          rssMb: Math.round(memRssMb),
+        });
+      }
+
       const rawEvents = Array.isArray(body.events) ? body.events.slice(0, 100) : [body.event || body];
       let enqueued = 0;
       for (const ev of rawEvents) {
