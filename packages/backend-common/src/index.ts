@@ -11,9 +11,17 @@ export {
 export { emitSocket, registerSocketProvider } from './socket';
 export { EmailService } from './email.service';
 export {
+  redisClient,
+  getRedisClient,
   getCache,
   setCache,
   delCache,
+  atomicIncrWithTtl,
+  atomicDecr,
+  pingRedis,
+  publishInvalidation,
+  subscribeInvalidation,
+  closeRedisConnections,
   getCachedData,
   setCachedData,
   clearCache,

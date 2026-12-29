@@ -1,5 +1,5 @@
 import { prisma, requestContext } from '@workspace/db';
-import { getCache, setCache, delCache } from '@workspace/backend-infra';
+import { getCache, setCache, delCache, publishInvalidation, subscribeInvalidation } from '@workspace/backend-infra';
 import { CreateTrafficLinkDTO, UpdateTrafficLinkDTO, DEFAULT_LINK_THREAT_FEEDS } from '../types';
 import { TrafficDirectorBillingService } from './billing.service';
 import { BloomFilter } from '../utils/bloom-filter';
@@ -21,6 +21,47 @@ export class TrafficLinksService {
   private static readonly LINK_CACHE_TTL_MS = 30_000;
   private static readonly LINK_STALE_TTL_MS = 300_000;
   private static localCacheEpoch = 0;
+  private static pubSubInitialized = false;
+
+  static ensureCrossWorkerInvalidation(): void {
+    if (this.pubSubInitialized || !process.env.REDIS_URL?.trim()) return;
+    this.pubSubInitialized = true;
+    subscribeInvalidation('td:events:invalidate', (msg: any) => {
+      if (!msg || msg.originPid === process.pid && !msg.forceLocal) return;
+      if (msg.type === 'link') {
+        this.clearLocalLinkEntries(msg.slug, msg.customDomain);
+      } else if (msg.type === 'all_links') {
+        this.clearLocalLinkEntries();
+      }
+    });
+  }
+
+  private static clearLocalLinkEntries(slug?: string, customDomain?: string): void {
+    this.localCacheEpoch++;
+    if (!slug && !customDomain) {
+      this.linkLookupCache.clear();
+      this.inFlightLinkLookups.clear();
+      return;
+    }
+    const cleanSlug = slug ? slug.toLowerCase() : '';
+    const cleanDomain = customDomain ? customDomain.toLowerCase().split(':')[0].trim() : '';
+    if (cleanSlug) {
+      this.linkLookupCache.delete(`slug:${cleanSlug}`);
+      this.inFlightLinkLookups.delete(`slug:${cleanSlug}`);
+    }
+    for (const [key, entry] of this.linkLookupCache.entries()) {
+      if (!key.startsWith('domain:')) continue;
+      const entrySlug = String(entry?.link?.slug || '').toLowerCase();
+      const entryDomain = String(entry?.link?.customDomain || '').toLowerCase();
+      if (
+        (cleanSlug && entrySlug === cleanSlug) ||
+        (cleanDomain && (key === `domain:${cleanDomain}` || entryDomain === cleanDomain))
+      ) {
+        this.linkLookupCache.delete(key);
+        this.inFlightLinkLookups.delete(key);
+      }
+    }
+  }
 
   private static setLinkCacheEntry(key: string, link: any): void {
     if (this.linkLookupCache.size >= this.MAX_LINK_CACHE_ENTRIES) {
@@ -150,34 +191,17 @@ export class TrafficLinksService {
   }
 
   static invalidateLinkCache(slug?: string, customDomain?: string) {
-    this.localCacheEpoch++;
-    if (!slug && !customDomain) {
-      this.linkLookupCache.clear();
-      this.inFlightLinkLookups.clear();
-    } else {
-      const cleanSlug = slug ? slug.toLowerCase() : '';
-      const cleanDomain = customDomain ? customDomain.toLowerCase().split(':')[0].trim() : '';
-      if (cleanSlug) {
-        this.linkLookupCache.delete(`slug:${cleanSlug}`);
-        this.inFlightLinkLookups.delete(`slug:${cleanSlug}`);
-      }
-      for (const [key, entry] of this.linkLookupCache.entries()) {
-        if (!key.startsWith('domain:')) continue;
-        const entrySlug = String(entry?.link?.slug || '').toLowerCase();
-        const entryDomain = String(entry?.link?.customDomain || '').toLowerCase();
-        if (
-          (cleanSlug && entrySlug === cleanSlug) ||
-          (cleanDomain && (key === `domain:${cleanDomain}` || entryDomain === cleanDomain))
-        ) {
-          this.linkLookupCache.delete(key);
-          this.inFlightLinkLookups.delete(key);
-        }
-      }
-    }
+    this.clearLocalLinkEntries(slug, customDomain);
     if (process.env.REDIS_URL?.trim()) {
       const redisOps = slug ? delCache(`td:link:slug:${slug.toLowerCase()}`) : Promise.resolve();
       redisOps.catch(() => {});
       setCache('td:link:epoch', this.localCacheEpoch, 86400).catch(() => {});
+      publishInvalidation('td:events:invalidate', {
+        type: !slug && !customDomain ? 'all_links' : 'link',
+        slug: slug || undefined,
+        customDomain: customDomain || undefined,
+        originPid: process.pid,
+      }).catch(() => {});
     }
   }
 
@@ -492,6 +516,7 @@ export class TrafficLinksService {
   }
 
   static async getLinkBySlug(slug: string) {
+    this.ensureCrossWorkerInvalidation();
     const cleanSlug = (slug || '').trim().toLowerCase();
     if (!cleanSlug) return null;
 
@@ -612,6 +637,7 @@ export class TrafficLinksService {
   }
 
   static async getLinkByCustomDomain(domain: string) {
+    this.ensureCrossWorkerInvalidation();
     const cleanDomain = domain.toLowerCase().split(':')[0].trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
     const cacheKey = `domain:${cleanDomain}`;
     const now = Date.now();

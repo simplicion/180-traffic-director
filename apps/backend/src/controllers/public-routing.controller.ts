@@ -22,7 +22,10 @@ import {
   generateRequestId,
   ClickVelocityService,
   DeveloperApiKeyService,
-  DestinationHealthMonitorService
+  DestinationHealthMonitorService,
+  IpIntelligenceService,
+  NetworkIntelligenceService,
+  parseAndNormalizeIp
 } from '@workspace/traffic-director';
 
 interface StickyRoutePayload {
@@ -1198,6 +1201,298 @@ export class PublicRoutingController {
         statusCode: 500,
       }, error?.message);
       return res.status(500).json({ success: false, error: 'Evaluation Error' });
+    }
+  }
+
+  private static readonly EDGE_ELIGIBLE_CONDITION_TYPES = new Set([
+    'traffic_channel',
+    'click_id',
+    'bot_status',
+    'vpn_status',
+    'country',
+    'device',
+    'device_type',
+    'os',
+    'browser',
+    'referrer',
+    'url_param',
+    'ip',
+    'ip_address',
+    'isp',
+    'asn',
+  ]);
+
+  private static readonly EDGE_ELIGIBLE_OPERATORS = new Set([
+    'equals',
+    'not_equals',
+    'in',
+    'not_in',
+    'contains',
+    'not_contains',
+  ]);
+
+  private static readonly EDGE_ELIGIBLE_ACTIONS = new Set([
+    'redirect_301',
+    'redirect_302',
+    'redirect_307',
+    'js_replace',
+    'route_safe',
+    'route_target',
+    'block_403',
+  ]);
+
+  private static signEdgeCapability(kind: string, subject: string, expMs: number): string {
+    const payload = `${kind}:${subject}:${expMs}`;
+    return crypto.createHmac('sha256', getJwtSecret()).update(payload).digest('base64url');
+  }
+
+  private static verifyEdgeCapability(kind: string, subject: string, expMs: number, sig: string): boolean {
+    if (!sig || !Number.isFinite(expMs) || Date.now() > expMs) return false;
+    const expected = PublicRoutingController.signEdgeCapability(kind, subject, expMs);
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(String(sig), 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  }
+
+  /**
+   * Public sanitized rule snapshot for Cloudflare Workers edge evaluation.
+   * Strips tenant userId, CAPI tokens, private notes, and webhook secrets.
+   */
+  static async handleEdgeSnapshot(req: Request, res: Response) {
+    try {
+      const slug = String(req.params.slug || '').replace(/\.js$/, '').trim();
+      const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
+      const hasExplicitSlug = Boolean(slug && slug !== '_domain');
+
+      let link = hasExplicitSlug ? await TrafficLinksService.getLinkBySlug(slug) : null;
+      if (!link && !hasExplicitSlug && domainQuery) {
+        link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
+      }
+      if (!link) {
+        return res.status(404).json({ success: false, error: 'Smart Link Not Found' });
+      }
+
+      const activeRules = Array.isArray(link.rules) ? link.rules.filter((r: any) => r && r.isActive !== false) : [];
+      const sanitizedRules = activeRules.map((r: any) => ({
+        id: String(r.id),
+        name: String(r.name || ''),
+        priority: Number(r.priority || 0),
+        destinationUrl: String(r.destinationUrl || ''),
+        actionType: String(r.actionType || 'redirect_302'),
+        weight: typeof r.weight === 'number' ? r.weight : 100,
+        splitGroup: r.splitGroup || null,
+        expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
+        conditions: Array.isArray(r.conditions) ? r.conditions : [],
+      }));
+
+      const usesSplitOrExpiry = sanitizedRules.some(
+        (r: any) =>
+          Boolean(r.splitGroup) ||
+          r.weight < 100 ||
+          Boolean(r.expiresAt) ||
+          !PublicRoutingController.EDGE_ELIGIBLE_ACTIONS.has(String(r.actionType).toLowerCase()) ||
+          !r.conditions.every(
+            (c: any) =>
+              c &&
+              PublicRoutingController.EDGE_ELIGIBLE_CONDITION_TYPES.has(String(c.type || '').toLowerCase()) &&
+              PublicRoutingController.EDGE_ELIGIBLE_OPERATORS.has(String(c.operator || 'equals').toLowerCase())
+          )
+      );
+
+      const safeSourceMode = String((link as any).safePageSourceMode || 'url').toLowerCase();
+      const hasOriginOnlySafe = Boolean((link as any).safePageProxyMode || (link as any).safePageHtml || safeSourceMode === 'hosted_html' || safeSourceMode === 'local_file');
+      const hasOriginOnlyRuleTarget = activeRules.some(
+        (r: any) =>
+          String(r.targetSourceMode || 'url').toLowerCase() !== 'url' ||
+          Boolean(r.targetHtml) ||
+          Boolean(r.targetLocalPath)
+      );
+      const hasWarmup = Boolean(link.warmupUntil && new Date(link.warmupUntil).getTime() > Date.now());
+      const hasOriginOnlyFlags = Boolean(
+        link.shieldMode === 'client_shield' ||
+        (link as any).underAttackMode ||
+        (link as any).rampUpEnabled ||
+        Number((link as any).gracePeriodClicks || 0) > 0 ||
+        Number((link as any).maxClicksPerIpMinute || 0) > 0 ||
+        Number((link as any).maxClicksPerIpDay || 0) > 0 ||
+        (Array.isArray((link as any).attachedFilterLists) && (link as any).attachedFilterLists.length > 0) ||
+        (Array.isArray((link as any).requiredUtmKeys) && (link as any).requiredUtmKeys.length > 0) ||
+        ((link as any).referrerFilterMode && (link as any).referrerFilterMode !== 'disabled')
+      );
+
+      const edgeEligible = Boolean(
+        link.isActive &&
+        !usesSplitOrExpiry &&
+        !hasOriginOnlySafe &&
+        !hasOriginOnlyRuleTarget &&
+        !hasWarmup &&
+        !hasOriginOnlyFlags
+      );
+
+      const telemetryExp = Date.now() + 15 * 60_000;
+      const telemetrySig = PublicRoutingController.signEdgeCapability('edge-telemetry', `${link.slug}:${link.id}`, telemetryExp);
+      const ipIntelSig = PublicRoutingController.signEdgeCapability('edge-ip-intel', link.slug, telemetryExp);
+
+      const sanitizedThreatList = Array.isArray(link.customThreatList)
+        ? link.customThreatList
+            .filter((item: any) => item && item.type && item.value && item.action)
+            .map((item: any) => ({
+              type: String(item.type).toLowerCase(),
+              value: String(item.value).trim(),
+              action: String(item.action).toLowerCase(),
+            }))
+        : [];
+
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+      res.setHeader('CDN-Cache-Control', 'public, max-age=15');
+      res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=15');
+      return res.json({
+        success: true,
+        edgeEligible,
+        slug: link.slug,
+        linkId: link.id,
+        isActive: Boolean(link.isActive),
+        defaultAction: (link as any).defaultAction || 'route_safe',
+        fallbackUrl: link.fallbackUrl,
+        datacenterBlocked: Boolean(link.datacenterBlocked),
+        blockSpyServices: Boolean((link as any).blockSpyServices),
+        blockVpn: Boolean((link as any).blockVpn),
+        blockIpv6: Boolean((link as any).blockIpv6),
+        blockWithoutIsp: Boolean((link as any).blockWithoutIsp),
+        blockBlankReferrer: Boolean((link as any).blockBlankReferrer),
+        blockUnknownBot: Boolean((link as any).blockUnknownBot),
+        threatFeeds: link.threatFeeds || {},
+        customThreatList: sanitizedThreatList,
+        rules: sanitizedRules,
+        telemetryExp,
+        telemetrySig,
+        ipIntelSig,
+      });
+    } catch (error: any) {
+      StructuredLogger.error('edge.snapshot_error', {
+        requestId: PublicRoutingController.getRequestId(req),
+        slug: String(req.params?.slug || ''),
+        errorCategory: 'INTERNAL_ERROR',
+        statusCode: 500,
+      }, error?.message);
+      return res.status(500).json({ success: false, error: 'Snapshot Error' });
+    }
+  }
+
+  /**
+   * High-speed offline MMDB IP intelligence lookup for Cloudflare Workers when evaluating
+   * server-to-server PHP payloads whose visitor IP differs from Cloudflare's TCP peer IP.
+   * Requires a signed edge snapshot capability token.
+   */
+  static handleEdgeIpIntel(req: Request, res: Response) {
+    try {
+      const slug = String(req.query.slug || '').trim();
+      const ip = String(req.query.ip || '').trim();
+      const exp = Number(req.query.exp || 0);
+      const sig = String(req.query.sig || '');
+
+      if (!slug || !PublicRoutingController.verifyEdgeCapability('edge-ip-intel', slug, exp, sig)) {
+        return res.status(401).json({ success: false, error: 'Unauthorized edge capability token' });
+      }
+
+      const parsed = parseAndNormalizeIp(ip);
+      if (!parsed.valid) {
+        return res.status(400).json({ success: false, error: 'Invalid IP address' });
+      }
+
+      const ipInfo = IpIntelligenceService.lookup(parsed.ip);
+      const ni = NetworkIntelligenceService.classifySync(parsed.ip);
+      const isDatacenter = Boolean(ni.hosting || ni.connectionType === 'hosting' || ni.connectionType === 'cloud');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      return res.json({
+        success: true,
+        ip: parsed.ip,
+        country: ipInfo.country || 'XX',
+        asn: ni.asn ? String(ni.asn) : (ipInfo.asn || ''),
+        asnOrg: ni.organization || ni.isp || ipInfo.asnOrg || '',
+        networkType: ni.connectionType || 'unknown',
+        isDatacenter,
+        isVpn: Boolean(ni.vpn),
+        isTor: Boolean(ni.tor),
+        isProxy: Boolean(ni.proxy),
+      });
+    } catch {
+      return res.status(500).json({ success: false, error: 'IP lookup failed' });
+    }
+  }
+
+  /**
+   * Authenticated async edge telemetry ingestion endpoint called via ctx.waitUntil
+   * after Cloudflare Workers complete <5ms autonomous edge evaluation.
+   */
+  static async handleEdgeTelemetry(req: Request, res: Response) {
+    try {
+      const slug = String(req.params.slug || '').trim();
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const exp = Number(body.telemetryExp || 0);
+      const sig = String(body.telemetrySig || '');
+      const linkId = String(body.linkId || '').trim();
+
+      if (!slug || !linkId || !PublicRoutingController.verifyEdgeCapability('edge-telemetry', `${slug}:${linkId}`, exp, sig)) {
+        return res.status(401).json({ success: false, error: 'Invalid edge telemetry signature' });
+      }
+
+      const link = await TrafficLinksService.getLinkBySlug(slug);
+      if (!link || link.id !== linkId) {
+        return res.status(404).json({ success: false, error: 'Smart Link Not Found' });
+      }
+
+      const rawEvents = Array.isArray(body.events) ? body.events.slice(0, 100) : [body.event || body];
+      let enqueued = 0;
+      for (const ev of rawEvents) {
+        if (!ev || typeof ev !== 'object') continue;
+        const syntheticReq = {
+          ...req,
+          headers: {
+            'user-agent': String(ev.userAgent || ''),
+            referer: String(ev.referrer || ''),
+            'x-forwarded-host': String(ev.entryDomain || ''),
+          },
+          query: ev.queryParams && typeof ev.queryParams === 'object' ? ev.queryParams : {},
+          ip: String(ev.ipAddress || '127.0.0.1'),
+          body: {
+            ip: String(ev.ipAddress || '127.0.0.1'),
+            userAgent: String(ev.userAgent || ''),
+            referrer: String(ev.referrer || ''),
+            url: String(ev.url || ''),
+            integrationMethod: String(ev.integrationMethod || 'cloudflare_edge'),
+          },
+        };
+        const signals = SignalExtractor.extractFromRequest(syntheticReq, { allowBodyIp: true });
+        if (ev.country) signals.country = String(ev.country);
+        if (ev.asn) signals.asn = String(ev.asn);
+        if (ev.asnOrg) signals.asnOrg = String(ev.asnOrg);
+        if (ev.networkType) signals.networkType = String(ev.networkType) as any;
+        if (typeof ev.isBot === 'boolean') signals.isBot = ev.isBot;
+        if (typeof ev.isVpn === 'boolean') signals.isVpn = ev.isVpn;
+        if (typeof ev.isTor === 'boolean') signals.isTor = ev.isTor;
+
+        const evalRes: any = {
+          destinationUrl: String(ev.destinationUrl || link.fallbackUrl),
+          isFallback: Boolean(ev.isFallback),
+          matchedRuleId: ev.matchedRuleId || null,
+          matchedRuleName: ev.matchedRuleName || (ev.isFallback ? 'Edge Safe Fallback' : null),
+          actionType: ev.actionType || 'redirect_302',
+          responseStatus: Number(ev.responseStatus || (ev.isFallback ? 200 : 302)),
+          evaluationLatencyMs: Number(ev.latencyMs || 1),
+          threatBlocked: Boolean(ev.threatBlocked),
+          threatReason: ev.threatReason || null,
+        };
+
+        if (TrafficAnalyticsService.enqueueTrafficLog(link.id, evalRes, signals, link.userId || undefined)) {
+          enqueued++;
+        }
+      }
+
+      return res.status(202).json({ success: true, enqueued });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || 'Edge telemetry error' });
     }
   }
 

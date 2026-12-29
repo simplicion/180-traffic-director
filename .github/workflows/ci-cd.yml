@@ -130,6 +130,7 @@ jobs:
           (cd apps/backend && ./node_modules/.bin/tsx scripts/test_both_systems_master_battery.ts)
           (cd apps/backend && ./node_modules/.bin/tsx scripts/test_76_enterprise_cdn_cache_and_php_wp_e2e.ts)
           (cd apps/backend && ./node_modules/.bin/tsx scripts/test_77_batched_ingestion_keepalive_and_scale.ts)
+          (cd apps/backend && ./node_modules/.bin/tsx scripts/test_78_redis_cluster_and_edge_snapshot.ts)
 
       - name: Execute DB-Backed & Live Endpoint Verification Battery
         env:
@@ -228,6 +229,7 @@ jobs:
           RENDER_SERVICE_HOST: ${{ vars.RENDER_SERVICE_HOST }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
           TRAFFIC_DIRECTOR_CLIENT_ID: ${{ vars.TRAFFIC_DIRECTOR_CLIENT_ID }}
           TRAFFIC_DIRECTOR_CLIENT_SECRET: ${{ secrets.TRAFFIC_DIRECTOR_CLIENT_SECRET }}
           TRAFFIC_DIRECTOR_WEBHOOK_SECRET: ${{ secrets.TRAFFIC_DIRECTOR_WEBHOOK_SECRET }}
@@ -268,6 +270,7 @@ jobs:
             { key: 'NODE_VERSION', value: '22' },
             { key: 'JWT_SECRET', value: process.env.JWT_SECRET },
             { key: 'DATABASE_URL', value: process.env.DATABASE_URL },
+            { key: 'REDIS_URL', value: process.env.REDIS_URL },
             { key: 'TRAFFIC_DIRECTOR_CLIENT_ID', value: process.env.TRAFFIC_DIRECTOR_CLIENT_ID },
             { key: 'TRAFFIC_DIRECTOR_CLIENT_SECRET', value: process.env.TRAFFIC_DIRECTOR_CLIENT_SECRET },
             { key: 'TRAFFIC_DIRECTOR_WEBHOOK_SECRET', value: process.env.TRAFFIC_DIRECTOR_WEBHOOK_SECRET },

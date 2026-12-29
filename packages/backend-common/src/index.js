@@ -2,7 +2,7 @@
 // === @workspace/backend-common ===
 // Shared backend utilities for Traffic Director
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.decodeCursor = exports.encodeCursor = exports.extractPaginationParams = exports.paginateWithCursor = exports.clearCache = exports.setCachedData = exports.getCachedData = exports.delCache = exports.setCache = exports.getCache = exports.registerSocketProvider = exports.emitSocket = exports.registerAutomationProvider = exports.triggerAutomation = exports.logAction = exports.eventBus = void 0;
+exports.decodeCursor = exports.encodeCursor = exports.extractPaginationParams = exports.paginateWithCursor = exports.clearCache = exports.setCachedData = exports.getCachedData = exports.closeRedisConnections = exports.subscribeInvalidation = exports.publishInvalidation = exports.pingRedis = exports.atomicDecr = exports.atomicIncrWithTtl = exports.delCache = exports.setCache = exports.getCache = exports.getRedisClient = exports.redisClient = exports.EmailService = exports.registerSocketProvider = exports.emitSocket = exports.registerAutomationProvider = exports.triggerAutomation = exports.logAction = exports.eventBus = void 0;
 var eventBus_1 = require("./eventBus");
 Object.defineProperty(exports, "eventBus", { enumerable: true, get: function () { return eventBus_1.eventBus; } });
 var audit_1 = require("./audit");
@@ -13,10 +13,20 @@ Object.defineProperty(exports, "registerAutomationProvider", { enumerable: true,
 var socket_1 = require("./socket");
 Object.defineProperty(exports, "emitSocket", { enumerable: true, get: function () { return socket_1.emitSocket; } });
 Object.defineProperty(exports, "registerSocketProvider", { enumerable: true, get: function () { return socket_1.registerSocketProvider; } });
+var email_service_1 = require("./email.service");
+Object.defineProperty(exports, "EmailService", { enumerable: true, get: function () { return email_service_1.EmailService; } });
 var cache_1 = require("./cache");
+Object.defineProperty(exports, "redisClient", { enumerable: true, get: function () { return cache_1.redisClient; } });
+Object.defineProperty(exports, "getRedisClient", { enumerable: true, get: function () { return cache_1.getRedisClient; } });
 Object.defineProperty(exports, "getCache", { enumerable: true, get: function () { return cache_1.getCache; } });
 Object.defineProperty(exports, "setCache", { enumerable: true, get: function () { return cache_1.setCache; } });
 Object.defineProperty(exports, "delCache", { enumerable: true, get: function () { return cache_1.delCache; } });
+Object.defineProperty(exports, "atomicIncrWithTtl", { enumerable: true, get: function () { return cache_1.atomicIncrWithTtl; } });
+Object.defineProperty(exports, "atomicDecr", { enumerable: true, get: function () { return cache_1.atomicDecr; } });
+Object.defineProperty(exports, "pingRedis", { enumerable: true, get: function () { return cache_1.pingRedis; } });
+Object.defineProperty(exports, "publishInvalidation", { enumerable: true, get: function () { return cache_1.publishInvalidation; } });
+Object.defineProperty(exports, "subscribeInvalidation", { enumerable: true, get: function () { return cache_1.subscribeInvalidation; } });
+Object.defineProperty(exports, "closeRedisConnections", { enumerable: true, get: function () { return cache_1.closeRedisConnections; } });
 Object.defineProperty(exports, "getCachedData", { enumerable: true, get: function () { return cache_1.getCachedData; } });
 Object.defineProperty(exports, "setCachedData", { enumerable: true, get: function () { return cache_1.setCachedData; } });
 Object.defineProperty(exports, "clearCache", { enumerable: true, get: function () { return cache_1.clearCache; } });

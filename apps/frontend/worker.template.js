@@ -1,14 +1,15 @@
 /**
  * Cloudflare Pages Advanced Mode Worker (_worker.js)
  *
- * Cloudflare Pages `_redirects` only supports same-origin 200 rewrites and
- * ignores external 200 proxy rules. This worker transparently proxies public
- * edge routing & API endpoints (/r/*, /tag/*, /evaluate/*, /pixel/*, /shield/*,
- * /stream-proxy, /asset-proxy, /api/v1/traffic-director/*, /oauth/*, /health)
- * to the dedicated Traffic Director Express backend while preserving the
- * visitor's real IP/geo/ASN telemetry and HTTP 301/302/307 redirect responses.
- *
- * Generated automatically from worker.template.js during static export build.
+ * Dual-Tier Global Edge Architecture:
+ *   1. Edge Autonomous Evaluation (< 5ms POP execution for eligible Smart Links):
+ *      - Caches sanitized link rule snapshots & IP MMDB intelligence in `caches.default`
+ *      - Evaluates `/evaluate/:slug`, `/api/v1/traffic-director/evaluate/:slug`, & `/r/:slug`
+ *        at Cloudflare's nearest anycast POP using `request.cf` + threat/bot/rule parity
+ *      - Batches telemetry asynchronously via `ctx.waitUntil` without stalling visitors
+ *   2. Seamless Origin Fallback & SPA Routing:
+ *      - Complex rules, reverse-proxy HTML rewriting, warmup windows, & API routes
+ *        proxy transparently to Express backend with signed `x-td-visitor-ip` telemetry.
  */
 
 const API_ORIGIN = '__API_URL__';
@@ -71,10 +72,547 @@ function getUpstreamTimeoutMs(pathname) {
   return 25000;
 }
 
+// ─── Autonomous Edge Evaluation Helpers (Zero External Dependencies) ──────────
+const EDGE_BOT_UA_RE = /facebookexternalhit|facebot|instagram|googlebot|adsbot-google|mediapartners-google|google-read-aloud|bingbot|bytespider|bytedance|tiktok|twitterbot|linkedinbot|slackbot|telegrambot|whatsapp|pinterest|applebot|discordbot|python-requests|curl\/|wget\/|postmanruntime|headlesschrome|phantomjs|ahrefsbot|semrushbot|playwright|puppeteer|selenium/i;
+const EDGE_SPY_UA_RE = /adplexity|spyover|anstrex|dropispy|bigspy|poweradspy|adheart|advault|whatrunswhere|nativeadbuzz|adbeat|pikasso|adscraper|puppeteer-extra/i;
+const EDGE_CLOUD_ASN_SET = new Set([
+  '32934', '63293', // Meta
+  '138699', // ByteDance / TikTok
+  '16509', '14618', '8987', // AWS
+  '15169', '396982', '36040', // Google Cloud
+  '8075', '8068', '8069', // Microsoft Azure
+  '14061', // DigitalOcean
+  '24940', '213230', // Hetzner
+  '16276', // OVH
+  '31898', // Oracle
+  '209242', '9009', '212238', '62240', '20473', // Proxy/Scraper datacenters
+]);
+const EDGE_CLOUD_ORG_RE = /facebook|meta platforms|bytedance|amazon|aws|google.*cloud|microsoft|azure|digitalocean|hetzner|ovh|oracle|linode|vultr|choopa|m247|datacamp|clouvider|packethub/i;
+
+function ipv4ToInt(ip) {
+  const parts = String(ip || '').split('.');
+  if (parts.length !== 4) return null;
+  let num = 0;
+  for (let i = 0; i < 4; i++) {
+    const o = Number(parts[i]);
+    if (!Number.isInteger(o) || o < 0 || o > 255) return null;
+    num = (num << 8) | o;
+  }
+  return num >>> 0;
+}
+
+function ipMatchesPattern(ip, pattern) {
+  const cleanIp = String(ip || '').trim().toLowerCase();
+  const cleanPat = String(pattern || '').trim().toLowerCase();
+  if (!cleanIp || !cleanPat) return false;
+  if (cleanIp === cleanPat) return true;
+  if (cleanPat.includes('/')) {
+    const slash = cleanPat.split('/');
+    const base = ipv4ToInt(slash[0]);
+    const ipInt = ipv4ToInt(cleanIp);
+    const bits = Number(slash[1]);
+    if (base !== null && ipInt !== null && Number.isInteger(bits) && bits >= 0 && bits <= 32) {
+      const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+      return (base & mask) === (ipInt & mask);
+    }
+  }
+  return false;
+}
+
+function parseUserAgentBasic(ua) {
+  const s = String(ua || '');
+  const lower = s.toLowerCase();
+  let deviceType = 'unknown';
+  if (s) {
+    if (/ipad|tablet|playbook|silk/i.test(lower)) deviceType = 'tablet';
+    else if (/mobile|iphone|ipod|android.*mobile|windows phone|blackberry/i.test(lower)) deviceType = 'mobile';
+    else if (/android/i.test(lower)) deviceType = 'tablet';
+    else deviceType = 'desktop';
+  }
+  let os = 'Unknown';
+  if (/iphone|ipad|ipod/i.test(lower)) os = 'iOS';
+  else if (/android/i.test(lower)) os = 'Android';
+  else if (/windows/i.test(lower)) os = 'Windows';
+  else if (/mac os x|macintosh/i.test(lower)) os = 'macOS';
+  else if (/linux/i.test(lower)) os = 'Linux';
+
+  let browser = 'Unknown';
+  if (/tiktok|musical_ly|trill/i.test(lower)) browser = 'TikTok In-App';
+  else if (/fban|fbav/i.test(lower)) browser = 'Facebook In-App';
+  else if (/instagram/i.test(lower)) browser = 'Instagram In-App';
+  else if (/edg\//i.test(lower)) browser = 'Edge';
+  else if (/firefox\//i.test(lower)) browser = 'Firefox';
+  else if (/chrome|crios/i.test(lower)) browser = 'Chrome';
+  else if (/safari/i.test(lower)) browser = 'Safari';
+
+  return { deviceType, os, browser };
+}
+
+function parseQueryParamsFromUrl(urlStr, fallbackUrlObj) {
+  const out = {};
+  if (fallbackUrlObj && fallbackUrlObj.searchParams) {
+    for (const [k, v] of fallbackUrlObj.searchParams.entries()) {
+      out[k] = v;
+    }
+  }
+  if (urlStr) {
+    try {
+      const parsed = new URL(urlStr, 'https://placeholder.local');
+      for (const [k, v] of parsed.searchParams.entries()) {
+        out[k] = v;
+      }
+    } catch {}
+  }
+  return out;
+}
+
+function classifyTrafficSourceEdge(qp, referrer, ua) {
+  const refLower = String(referrer || '').toLowerCase();
+  const uaLower = String(ua || '').toLowerCase();
+  const utmSource = String(qp.utm_source || '').toLowerCase();
+
+  let clickId = null;
+  let clickIdType = null;
+  if (qp.ttclid) { clickId = String(qp.ttclid); clickIdType = 'ttclid'; }
+  else if (qp.fbclid) { clickId = String(qp.fbclid); clickIdType = 'fbclid'; }
+  else if (qp.gclid) { clickId = String(qp.gclid); clickIdType = 'gclid'; }
+  else if (qp.msclkid) { clickId = String(qp.msclkid); clickIdType = 'msclkid'; }
+
+  let trafficChannel = 'Direct / Dark Social';
+  if (clickIdType === 'ttclid' || utmSource === 'tiktok' || refLower.includes('tiktok.com') || uaLower.includes('tiktok') || uaLower.includes('musical_ly')) {
+    trafficChannel = 'TikTok Ads';
+  } else if (clickIdType === 'fbclid' || utmSource === 'instagram' || refLower.includes('instagram.com') || uaLower.includes('instagram')) {
+    trafficChannel = (refLower.includes('instagram') || utmSource === 'instagram' || uaLower.includes('instagram')) ? 'Instagram' : 'Meta Ads';
+  } else if (utmSource === 'facebook' || utmSource === 'fb' || refLower.includes('facebook.com') || uaLower.includes('fban') || uaLower.includes('fbav')) {
+    trafficChannel = 'Meta Ads';
+  } else if (clickIdType === 'gclid' || utmSource === 'google' || refLower.includes('google.')) {
+    trafficChannel = 'Google Ads';
+  } else if (refLower) {
+    trafficChannel = 'Referral';
+  }
+
+  return { trafficChannel, clickId, clickIdType };
+}
+
+function evalConditionOperator(actualVal, op, expectedRaw) {
+  const actual = String(actualVal || '').toLowerCase();
+  const exp = String(expectedRaw || '').toLowerCase();
+  const list = exp.split(',').map((s) => s.trim()).filter(Boolean);
+  switch (String(op || 'equals').toLowerCase()) {
+    case 'equals': return actual === exp;
+    case 'not_equals': return actual !== exp;
+    case 'contains': return Boolean(exp) && actual.includes(exp);
+    case 'not_contains': return !exp || !actual.includes(exp);
+    case 'in': return list.includes(actual);
+    case 'not_in': return !list.includes(actual);
+    default: return false;
+  }
+}
+
+function evaluateSnapshotAtEdge(snap, ctxSignals) {
+  const t0 = Date.now();
+  const defaultIsTarget = snap.defaultAction === 'route_target';
+  const defaultStatus = snap.defaultAction === 'block_403' ? 403 : (defaultIsTarget ? 302 : 200);
+
+  // 1. Custom threat list (allowlist & blocklist)
+  let isWhitelisted = false;
+  for (const entry of snap.customThreatList || []) {
+    let matched = false;
+    if (entry.type === 'ip') matched = ipMatchesPattern(ctxSignals.ipAddress, entry.value);
+    else if (entry.type === 'asn') matched = String(ctxSignals.asn || '').replace(/^AS/i, '') === String(entry.value || '').replace(/^AS/i, '');
+    else if (entry.type === 'country') matched = String(ctxSignals.country || '').toUpperCase() === String(entry.value || '').toUpperCase();
+    if (!matched) continue;
+    if (entry.action === 'allow') {
+      isWhitelisted = true;
+      break;
+    }
+    if (entry.action === 'block') {
+      return {
+        isFallback: true,
+        matchedRuleId: null,
+        matchedRuleName: 'Threat Shield Block',
+        destinationUrl: snap.fallbackUrl,
+        actionType: 'redirect_302',
+        responseStatus: 200,
+        threatBlocked: true,
+        threatReason: `Custom blocklist match (${entry.type})`,
+        latencyMs: Math.max(1, Date.now() - t0),
+      };
+    }
+  }
+
+  // 2. Threat Shield checks unless explicitly whitelisted
+  if (!isWhitelisted) {
+    if (ctxSignals.isSpyService && snap.blockSpyServices) {
+      return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Threat Shield Block', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: 200, threatBlocked: true, threatReason: 'Spy scraper blocked at edge', latencyMs: 1 };
+    }
+    if (ctxSignals.isBot && snap.blockUnknownBot !== false) {
+      return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Threat Shield Block', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: 200, threatBlocked: true, threatReason: 'Automated crawler blocked at edge', latencyMs: 1 };
+    }
+    if (ctxSignals.isDatacenter && snap.datacenterBlocked) {
+      return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Threat Shield Block', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: 200, threatBlocked: true, threatReason: 'Datacenter ASN blocked at edge', latencyMs: 1 };
+    }
+    if ((ctxSignals.isVpn || ctxSignals.isTor) && snap.blockVpn) {
+      return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Threat Shield Block', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: 200, threatBlocked: true, threatReason: 'VPN/Tor blocked at edge', latencyMs: 1 };
+    }
+    if (snap.blockIpv6 && String(ctxSignals.ipAddress || '').includes(':')) {
+      return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Threat Shield Block', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: 200, threatBlocked: true, threatReason: 'IPv6 blocked at edge', latencyMs: 1 };
+    }
+    if (snap.blockBlankReferrer && !String(ctxSignals.referrer || '').trim()) {
+      return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Threat Shield Block', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: 200, threatBlocked: true, threatReason: 'Blank referrer blocked at edge', latencyMs: 1 };
+    }
+    if (snap.blockWithoutIsp && !String(ctxSignals.asnOrg || '').trim()) {
+      return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Threat Shield Block', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: 200, threatBlocked: true, threatReason: 'Missing ISP blocked at edge', latencyMs: 1 };
+    }
+  }
+
+  // 3. Evaluate priority-ordered rules (AND logic across conditions per rule)
+  for (const rule of snap.rules || []) {
+    const conds = Array.isArray(rule.conditions) ? rule.conditions : [];
+    let allMatch = true;
+    for (const c of conds) {
+      const type = String(c.type || '').toLowerCase();
+      let actual = '';
+      if (type === 'traffic_channel') actual = ctxSignals.trafficChannel;
+      else if (type === 'click_id') actual = ctxSignals.clickIdType || '';
+      else if (type === 'bot_status') actual = ctxSignals.isBot ? 'bot' : 'human';
+      else if (type === 'vpn_status') actual = (ctxSignals.isVpn || ctxSignals.isTor) ? 'vpn' : 'clean';
+      else if (type === 'country') actual = ctxSignals.country;
+      else if (type === 'device' || type === 'device_type') actual = ctxSignals.deviceType;
+      else if (type === 'os') actual = ctxSignals.os;
+      else if (type === 'browser') actual = ctxSignals.browser;
+      else if (type === 'referrer') actual = ctxSignals.referrer || '';
+      else if (type === 'ip' || type === 'ip_address') actual = ctxSignals.ipAddress;
+      else if (type === 'isp') actual = ctxSignals.asnOrg || '';
+      else if (type === 'asn') actual = ctxSignals.asn || '';
+      else if (type === 'url_param') {
+        const paramParts = String(c.value || '').split('=');
+        if (paramParts.length === 2) {
+          actual = ctxSignals.queryParams[paramParts[0].trim()] || '';
+          if (!evalConditionOperator(actual, c.operator, paramParts[1].trim())) {
+            allMatch = false;
+            break;
+          }
+          continue;
+        }
+        actual = Object.keys(ctxSignals.queryParams).includes(String(c.value || '').trim()) ? String(c.value || '').trim() : '';
+      }
+      if (!evalConditionOperator(actual, c.operator, c.value)) {
+        allMatch = false;
+        break;
+      }
+    }
+
+    if (allMatch) {
+      return {
+        isFallback: false,
+        matchedRuleId: rule.id,
+        matchedRuleName: rule.name,
+        destinationUrl: rule.destinationUrl,
+        actionType: rule.actionType || 'redirect_302',
+        responseStatus: rule.actionType === 'redirect_301' ? 301 : (rule.actionType === 'redirect_307' ? 307 : 302),
+        threatBlocked: false,
+        threatReason: null,
+        latencyMs: Math.max(1, Date.now() - t0),
+      };
+    }
+  }
+
+  return {
+    isFallback: !defaultIsTarget,
+    matchedRuleId: null,
+    matchedRuleName: defaultIsTarget ? 'Default Target Route' : 'Safe Fallback',
+    destinationUrl: snap.fallbackUrl,
+    actionType: snap.defaultAction || 'redirect_302',
+    responseStatus: defaultStatus,
+    threatBlocked: false,
+    threatReason: null,
+    latencyMs: Math.max(1, Date.now() - t0),
+  };
+}
+
+// Per-isolate micro-batch queue for async telemetry without overwhelming Origin at 10k RPS
+const pendingTelemetryBySlug = new Map();
+let activeTelemetryFlushes = 0;
+
+function queueEdgeTelemetry(ctx, snap, eventPayload) {
+  if (!snap || !snap.telemetrySig || !ctx || typeof ctx.waitUntil !== 'function') return;
+  const slug = snap.slug;
+  let queue = pendingTelemetryBySlug.get(slug);
+  if (!queue) {
+    queue = [];
+    pendingTelemetryBySlug.set(slug, queue);
+  }
+  if (queue.length < 250) {
+    queue.push(eventPayload);
+  }
+
+  // Trigger an async batch flush whenever no flush is active for this burst or batch hits 20
+  if (activeTelemetryFlushes < 4 && (queue.length >= 20 || activeTelemetryFlushes === 0)) {
+    activeTelemetryFlushes++;
+    const flushPromise = (async () => {
+      try {
+        while (true) {
+          const q = pendingTelemetryBySlug.get(slug);
+          if (!q || q.length === 0) break;
+          const batch = q.splice(0, 50);
+          await fetch(`${API_ORIGIN}/api/v1/traffic-director/edge-telemetry/${encodeURIComponent(slug)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              linkId: snap.linkId,
+              telemetryExp: snap.telemetryExp,
+              telemetrySig: snap.telemetrySig,
+              events: batch,
+            }),
+          }).catch(() => {});
+        }
+      } finally {
+        activeTelemetryFlushes = Math.max(0, activeTelemetryFlushes - 1);
+      }
+    })();
+    ctx.waitUntil(flushPromise);
+  }
+}
+
+function applyEdgeNoStore(headers) {
+  headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+  headers.set('CDN-Cache-Control', 'no-store');
+  headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+  headers.set('Surrogate-Control', 'no-store');
+}
+
+async function fetchEdgeSnapshot(edgeCache, ctx, originHost, slug, domainHost) {
+  const key = `https://${originHost}/__td_snapshot_v2__/${encodeURIComponent(slug)}`;
+  const cacheReq = new Request(key, { method: 'GET' });
+  if (edgeCache) {
+    try {
+      const hit = await edgeCache.match(cacheReq);
+      if (hit) {
+        return await hit.json();
+      }
+    } catch {}
+  }
+
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tid = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+  try {
+    const qs = slug === '_domain' && domainHost ? `?domain=${encodeURIComponent(domainHost)}` : '';
+    const res = await fetch(`${API_ORIGIN}/api/v1/traffic-director/edge-snapshot/${encodeURIComponent(slug)}${qs}`, {
+      method: 'GET',
+      headers: { 'x-forwarded-host': originHost },
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    if (tid) clearTimeout(tid);
+    if (!res.ok) return null;
+    const text = await res.text();
+    const json = JSON.parse(text);
+    if (edgeCache && json && json.success) {
+      const putRes = new Response(text, {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30' },
+      });
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(edgeCache.put(cacheReq, putRes).catch(() => {}));
+      }
+    }
+    return json;
+  } catch {
+    if (tid) clearTimeout(tid);
+    return null;
+  }
+}
+
+async function resolveEdgeIpIntel(edgeCache, ctx, originHost, snap, ip, cfData, peerIp) {
+  if (!ip || ip === peerIp) {
+    const asnStr = cfData && cfData.asn ? String(cfData.asn) : '';
+    const orgStr = cfData && cfData.asOrganization ? String(cfData.asOrganization) : '';
+    const isDc = EDGE_CLOUD_ASN_SET.has(asnStr) || EDGE_CLOUD_ORG_RE.test(orgStr);
+    return {
+      country: (cfData && cfData.country) || 'XX',
+      asn: asnStr,
+      asnOrg: orgStr,
+      networkType: isDc ? 'datacenter' : (asnStr ? 'residential' : 'unknown'),
+      isDatacenter: isDc,
+      isVpn: false,
+      isTor: false,
+    };
+  }
+
+  // External body IP from PHP server / API client: check 1-hour Edge IP cache backed by Origin MMDB
+  const ipCacheKey = new Request(`https://${originHost}/__td_ip_v1__/${encodeURIComponent(ip)}`, { method: 'GET' });
+  if (edgeCache) {
+    try {
+      const hit = await edgeCache.match(ipCacheKey);
+      if (hit) return await hit.json();
+    } catch {}
+  }
+
+  try {
+    const res = await fetch(
+      `${API_ORIGIN}/api/v1/traffic-director/edge-ip-intel?slug=${encodeURIComponent(snap.slug)}&ip=${encodeURIComponent(ip)}&exp=${snap.telemetryExp}&sig=${encodeURIComponent(snap.ipIntelSig)}`,
+      { method: 'GET' }
+    );
+    if (res.ok) {
+      const txt = await res.text();
+      const intel = JSON.parse(txt);
+      if (edgeCache && intel && intel.success && ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(
+          edgeCache.put(ipCacheKey, new Response(txt, { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } })).catch(() => {})
+        );
+      }
+      return intel;
+    }
+  } catch {}
+
+  return null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
+    const method = request.method.toUpperCase();
+    const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+
+    // 0. Autonomous Edge Fast Path for Eligible Smart Links (5k-10k+ RPS Global POP Execution)
+    let rawEvalBodyText = null;
+    const bypassEdge = url.searchParams.get('edge') === 'origin' || request.headers.get('x-td-edge-bypass') === '1';
+    const isEvalRoute = method === 'POST' && (pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/evaluate/'));
+    const isDirectRedirect = (method === 'GET' || method === 'HEAD') && pathname.startsWith('/r/') && !pathname.startsWith('/r/_proxy/');
+
+    if (!bypassEdge && (isEvalRoute || isDirectRedirect)) {
+      const rawSlug = isEvalRoute
+        ? pathname.replace('/api/v1/traffic-director/evaluate/', '').replace('/evaluate/', '')
+        : pathname.replace('/r/', '');
+      const cleanSlug = decodeURIComponent(rawSlug.split('/')[0] || '').replace(/\.js$/, '').trim();
+      const hasSubpath = !isEvalRoute && rawSlug.includes('/') && rawSlug.split('/')[1];
+
+      if (cleanSlug && !hasSubpath) {
+        let evalBody = {};
+        if (isEvalRoute) {
+          try {
+            rawEvalBodyText = await request.text();
+            if (rawEvalBodyText) evalBody = JSON.parse(rawEvalBodyText);
+          } catch {
+            evalBody = {};
+          }
+        }
+
+        const snap = await fetchEdgeSnapshot(edgeCache, ctx, url.host, cleanSlug, url.host);
+        if (snap && snap.edgeEligible) {
+          const cfIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-real-ip') || '127.0.0.1';
+          const visitorIp = isEvalRoute ? String(evalBody.ip || evalBody.clientIp || cfIp) : cfIp;
+          const ipIntel = await resolveEdgeIpIntel(edgeCache, ctx, url.host, snap, visitorIp, request.cf || {}, cfIp);
+
+          if (ipIntel) {
+            const ua = isEvalRoute ? String(evalBody.userAgent || request.headers.get('user-agent') || '') : String(request.headers.get('user-agent') || '');
+            const referrer = isEvalRoute ? String(evalBody.referrer || request.headers.get('referer') || '') : String(request.headers.get('referer') || '');
+            const fullReqUrl = isEvalRoute ? String(evalBody.url || evalBody.requestPath || '') : request.url;
+            const queryParams = parseQueryParamsFromUrl(fullReqUrl, isEvalRoute ? null : url);
+            const { deviceType, os, browser } = parseUserAgentBasic(ua);
+            const { trafficChannel, clickId, clickIdType } = classifyTrafficSourceEdge(queryParams, referrer, ua);
+
+            const isBotUa = EDGE_BOT_UA_RE.test(ua);
+            const isSpyUa = EDGE_SPY_UA_RE.test(ua);
+            const isHeadless = Boolean(evalBody.isWebdriver);
+            const ctxSignals = {
+              ipAddress: ipIntel.ip || visitorIp,
+              country: ipIntel.country || 'XX',
+              asn: ipIntel.asn || '',
+              asnOrg: ipIntel.asnOrg || '',
+              networkType: ipIntel.networkType || 'unknown',
+              isDatacenter: Boolean(ipIntel.isDatacenter),
+              isVpn: Boolean(ipIntel.isVpn),
+              isTor: Boolean(ipIntel.isTor),
+              isBot: isBotUa || isHeadless,
+              isSpyService: isSpyUa,
+              deviceType,
+              os,
+              browser,
+              referrer,
+              queryParams,
+              trafficChannel,
+              clickId,
+              clickIdType,
+            };
+
+            const verdict = evaluateSnapshotAtEdge(snap, ctxSignals);
+            queueEdgeTelemetry(ctx, snap, {
+              ipAddress: ctxSignals.ipAddress,
+              userAgent: ua,
+              referrer,
+              url: fullReqUrl,
+              queryParams,
+              entryDomain: url.host,
+              integrationMethod: isEvalRoute ? 'cloudflare_edge_evaluate' : 'cloudflare_edge_redirect',
+              country: ctxSignals.country,
+              asn: ctxSignals.asn,
+              asnOrg: ctxSignals.asnOrg,
+              networkType: ctxSignals.networkType,
+              isBot: ctxSignals.isBot,
+              isVpn: ctxSignals.isVpn,
+              isTor: ctxSignals.isTor,
+              destinationUrl: verdict.destinationUrl,
+              isFallback: verdict.isFallback,
+              matchedRuleId: verdict.matchedRuleId,
+              matchedRuleName: verdict.matchedRuleName,
+              actionType: verdict.actionType,
+              responseStatus: verdict.responseStatus,
+              threatBlocked: verdict.threatBlocked,
+              threatReason: verdict.threatReason,
+              latencyMs: verdict.latencyMs,
+            });
+
+            if (isEvalRoute) {
+              const h = new Headers({
+                'Content-Type': 'application/json',
+                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Headers': 'Content-Type',
+                'X-TD-Edge-Eval': 'HIT',
+              });
+              applyEdgeNoStore(h);
+              return new Response(
+                JSON.stringify({
+                  success: true,
+                  route: verdict.isFallback ? 'fallback' : 'target',
+                  defaultAction: snap.defaultAction || 'route_safe',
+                  responseStatus: verdict.responseStatus || 200,
+                  destinationUrl: verdict.destinationUrl,
+                  safePageSourceMode: 'url',
+                  safePageLocalPath: null,
+                  safePageHostedUrl: null,
+                  targetSourceMode: 'url',
+                  targetLocalPath: null,
+                  targetHostedUrl: null,
+                  actionType: verdict.actionType,
+                  matchedRule: verdict.matchedRuleName,
+                  filterSummary: 'edge-fast-path',
+                  isBot: Boolean(ctxSignals.isBot || ctxSignals.isDatacenter),
+                  latencyMs: verdict.latencyMs,
+                }),
+                { status: 200, headers: h }
+              );
+            } else {
+              // Direct /r/:slug redirect at Edge
+              let dest = verdict.destinationUrl;
+              const qsRaw = url.search || '';
+              if (qsRaw && dest) {
+                dest += (dest.includes('?') ? '&' : '?') + qsRaw.slice(1);
+              }
+              const h = new Headers({ 'X-TD-Edge-Eval': 'HIT' });
+              applyEdgeNoStore(h);
+              if (verdict.responseStatus === 403 || snap.defaultAction === 'block_403' && verdict.isFallback) {
+                return new Response('Access Denied', { status: 403, headers: h });
+              }
+              const redirectCode = (verdict.responseStatus === 301 || verdict.responseStatus === 307) ? verdict.responseStatus : 302;
+              h.set('Location', dest);
+              return new Response(null, { status: redirectCode, headers: h });
+            }
+          }
+        }
+      }
+    }
 
     // 1. Reverse proxy public edge routing & backend APIs to Express backend
     if (shouldProxy(pathname)) {
@@ -131,15 +669,12 @@ export default {
         headers.set('x-td-visitor-as-org', String(cf.asOrganization));
       }
 
-      const method = request.method.toUpperCase();
       const hasBody = method !== 'GET' && method !== 'HEAD';
       const isEdgeScriptCacheable =
         method === 'GET' &&
         (pathname.startsWith('/tag/') || pathname.startsWith('/pixel/')) &&
         !headers.has('authorization');
 
-      // Edge Cache API lookup for high-throughput static/tag bundles (30s TTL)
-      const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
       const cacheKeyReq = isEdgeScriptCacheable
         ? new Request(`https://${url.host}/__td_edge_cache__${pathname}${url.search}`, { method: 'GET' })
         : null;
@@ -164,10 +699,11 @@ export default {
       const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
       try {
+        const upstreamBody = hasBody ? (rawEvalBodyText !== null ? rawEvalBodyText : request.body) : undefined;
         const upstreamRes = await fetch(targetUrl.toString(), {
           method: request.method,
           headers,
-          body: hasBody ? request.body : undefined,
+          body: upstreamBody,
           redirect: 'manual',
           ...(controller ? { signal: controller.signal } : {}),
         });
@@ -176,10 +712,7 @@ export default {
         const respHeaders = new Headers(upstreamRes.headers);
         respHeaders.set('X-TD-Edge-Cache', isEdgeScriptCacheable ? 'MISS' : 'BYPASS');
         if (!isEdgeScriptCacheable && (pathname.startsWith('/r/') || pathname === '/r' || pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/') || pathname.startsWith('/shield/'))) {
-          respHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-          respHeaders.set('CDN-Cache-Control', 'no-store');
-          respHeaders.set('Cloudflare-CDN-Cache-Control', 'no-store');
-          respHeaders.set('Surrogate-Control', 'no-store');
+          applyEdgeNoStore(respHeaders);
         }
 
         if (edgeCache && cacheKeyReq && upstreamRes.status === 200) {

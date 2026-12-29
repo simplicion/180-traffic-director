@@ -1,4 +1,4 @@
-import { getCache, setCache } from '@workspace/backend-infra';
+import { getCache, setCache, atomicIncrWithTtl } from '@workspace/backend-infra';
 import { parseAndNormalizeIp } from '../utils/ip-address';
 
 export interface VelocityTelemetry {
@@ -126,7 +126,7 @@ export class ClickVelocityService {
       ipBucket.minuteCount > this.DEFAULT_BURST_1M ||
       subBucket.minuteCount > this.DEFAULT_SUBNET_BURST_1M;
 
-    if (process.env.REDIS_URL?.trim()) {
+    if (process.env.REDIS_URL?.trim() && (isBurst || ipBucket.minuteCount % 5 === 0)) {
       setCache(`td:vel:${ipKey}`, { m: ipBucket.minuteCount, d: ipBucket.dayCount, t: nowMs }, 86400).catch(() => {});
     }
 
@@ -195,7 +195,7 @@ export class ClickVelocityService {
     }
     this.linkWarmupCounters.set(linkId, next);
     if (process.env.REDIS_URL?.trim()) {
-      setCache(`td:warmup:${linkId}`, { c: next }, 7 * 86400).catch(() => {});
+      atomicIncrWithTtl(`td:warmup:${linkId}`, 7 * 86400 * 1000).catch(() => {});
     }
     return next;
   }

@@ -1,4 +1,4 @@
-import { getCache, setCache, delCache } from '@workspace/backend-infra';
+import { atomicIncrWithTtl, atomicDecr, delCache } from '@workspace/backend-infra';
 
 export interface RateLimitStoreResult {
   totalHits: number;
@@ -7,7 +7,8 @@ export interface RateLimitStoreResult {
 
 /**
  * Distributed Redis-backed rate-limit store compatible with express-rate-limit v7.
- * Falls back transparently to bounded in-memory counters if Redis is unconfigured or errors.
+ * Uses single-roundtrip atomic Lua INCR + PEXPIRE when Redis is connected and falls back
+ * transparently to bounded in-memory counters if Redis is unconfigured or errors.
  */
 export class RedisRateLimitStore {
   private windowMs = 60_000;
@@ -47,18 +48,14 @@ export class RedisRateLimitStore {
     }
     const fullKey = `${this.prefix}${key}`;
     try {
-      const now = Date.now();
-      const existing = await getCache(fullKey);
-      if (existing && typeof existing.count === 'number' && typeof existing.resetAt === 'number' && existing.resetAt > now) {
-        const nextCount = existing.count + 1;
-        const ttlSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
-        await setCache(fullKey, { count: nextCount, resetAt: existing.resetAt }, ttlSec);
-        return { totalHits: nextCount, resetTime: new Date(existing.resetAt) };
+      const atomic = await atomicIncrWithTtl(fullKey, this.windowMs);
+      if (atomic) {
+        return {
+          totalHits: atomic.count,
+          resetTime: new Date(Date.now() + atomic.ttlMs),
+        };
       }
-      const resetAt = now + this.windowMs;
-      const ttlSec = Math.max(1, Math.ceil(this.windowMs / 1000));
-      await setCache(fullKey, { count: 1, resetAt }, ttlSec);
-      return { totalHits: 1, resetTime: new Date(resetAt) };
+      return this.incrementFallback(key);
     } catch {
       return this.incrementFallback(key);
     }
@@ -71,12 +68,7 @@ export class RedisRateLimitStore {
       return;
     }
     try {
-      const fullKey = `${this.prefix}${key}`;
-      const existing = await getCache(fullKey);
-      if (existing && typeof existing.count === 'number' && existing.count > 0 && existing.resetAt > Date.now()) {
-        const ttlSec = Math.max(1, Math.ceil((existing.resetAt - Date.now()) / 1000));
-        await setCache(fullKey, { count: existing.count - 1, resetAt: existing.resetAt }, ttlSec);
-      }
+      await atomicDecr(`${this.prefix}${key}`);
     } catch {}
   }
 

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import axios from 'axios';
 import { prisma as db } from '@workspace/db';
+import { getCache, setCache, delCache, publishInvalidation, subscribeInvalidation } from '@workspace/backend-infra';
 
 function getCorePrisma(): any {
   try {
@@ -181,6 +182,19 @@ export class TrafficDirectorBillingService {
   private static inFlightSubChecks = new Map<string, Promise<boolean>>();
   private static readonly SUB_FRESH_TTL_MS = 60_000;
   private static readonly SUB_STALE_TTL_MS = 300_000;
+  private static subPubSubInitialized = false;
+
+  static ensureCrossWorkerSubSync(): void {
+    if (this.subPubSubInitialized || !process.env.REDIS_URL?.trim()) return;
+    this.subPubSubInitialized = true;
+    subscribeInvalidation('td:events:invalidate', (msg: any) => {
+      if (!msg || msg.originPid === process.pid) return;
+      if (msg.type === 'sub' && msg.userId) {
+        this.activeSubCache.delete(String(msg.userId));
+        this.inFlightSubChecks.delete(String(msg.userId));
+      }
+    });
+  }
 
   private static cachedPlans: Record<TrafficDirectorTier, PlanDefinition> | null = null;
   private static lastPlansFetchTime = 0;
@@ -269,16 +283,25 @@ export class TrafficDirectorBillingService {
     if (userId) {
       this.activeSubCache.delete(userId);
       this.inFlightSubChecks.delete(userId);
+      if (process.env.REDIS_URL?.trim()) {
+        delCache(`td:sub:${userId}`).catch(() => {});
+        publishInvalidation('td:events:invalidate', {
+          type: 'sub',
+          userId,
+          originPid: process.pid,
+        }).catch(() => {});
+      }
     }
   }
 
   /**
    * Fast edge check if user has an active paid subscription.
    * Uses lightweight record lookup (no FX conversion or 5-table quota counts),
-   * single-flight deduplication, and 60s fresh / 5m stale-while-revalidate caching.
+   * Redis L2 shared cache, single-flight deduplication, and 60s fresh / 5m stale SWR.
    */
   static async isUserSubscriptionActive(userId: string): Promise<boolean> {
     if (!userId) return true;
+    this.ensureCrossWorkerSubSync();
     const now = Date.now();
     const cached = this.activeSubCache.get(userId);
     if (cached && cached.expiresAt > now) {
@@ -291,6 +314,19 @@ export class TrafficDirectorBillingService {
 
       const flight = (async () => {
         try {
+          if (process.env.REDIS_URL?.trim()) {
+            const redisSub = await getCache(`td:sub:${userId}`).catch(() => null);
+            if (redisSub && typeof redisSub.isActive === 'boolean') {
+              const ts = Date.now();
+              this.activeSubCache.set(userId, {
+                isActive: redisSub.isActive,
+                expiresAt: ts + this.SUB_FRESH_TTL_MS,
+                staleExpiresAt: ts + this.SUB_STALE_TTL_MS,
+              });
+              return redisSub.isActive;
+            }
+          }
+
           let sub = await this.getSubscriptionRecord(userId);
           if (!sub || sub.status !== 'ACTIVE' || (sub.planTier?.toUpperCase() || 'FREE') === 'FREE') {
             // Only invoke heavy full status self-healing if no active local record exists
@@ -306,6 +342,9 @@ export class TrafficDirectorBillingService {
             expiresAt: ts + this.SUB_FRESH_TTL_MS,
             staleExpiresAt: ts + this.SUB_STALE_TTL_MS,
           });
+          if (process.env.REDIS_URL?.trim()) {
+            setCache(`td:sub:${userId}`, { isActive }, Math.ceil(this.SUB_FRESH_TTL_MS / 1000)).catch(() => {});
+          }
           return isActive;
         } catch {
           return cached ? cached.isActive : true; // Fail open if DB error

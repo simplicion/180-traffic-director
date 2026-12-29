@@ -23,7 +23,8 @@ import {
   domainsRoutes,
   uploadDir,
 } from './src/advertising';
-import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId, TrafficAnalyticsService } from '@workspace/traffic-director';
+import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId, TrafficAnalyticsService, TrafficLinksService } from '@workspace/traffic-director';
+import { pingRedis, closeRedisConnections } from '@workspace/backend-infra';
 import { FormCapiService } from '@workspace/advertising';
 import { registerFormLinkedPixelBridge } from './src/advertising/forms/linked-pixel-bridge';
 import { ImageFrameService, frameRealtimeManager } from '@workspace/image-manipulation';
@@ -113,12 +114,15 @@ app.use(express.urlencoded({
 }));
 
 // Health & Telemetry Status Check
-app.get(['/health', '/status'], (_req, res) => {
+app.get(['/health', '/status'], async (_req, res) => {
+  const redis = await pingRedis();
   res.json({
     status: 'healthy',
     service: '180 Traffic Director Dedicated Edge Backend',
     port: PORT,
+    workerPid: process.pid,
     timestamp: new Date().toISOString(),
+    redis,
     ingestionQueue: TrafficAnalyticsService.getIngestionStats(),
   });
 });
@@ -466,6 +470,9 @@ app.all('/evaluate/:slug', (_req, res) => {
 
 app.options('/api/v1/traffic-director/evaluate/:slug', (_req, res) => res.status(200).end());
 app.post('/api/v1/traffic-director/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
+app.get('/api/v1/traffic-director/edge-snapshot/:slug', PublicRoutingController.handleEdgeSnapshot);
+app.get('/api/v1/traffic-director/edge-ip-intel', PublicRoutingController.handleEdgeIpIntel);
+app.post('/api/v1/traffic-director/edge-telemetry/:slug', PublicRoutingController.handleEdgeTelemetry);
 app.all('/api/v1/traffic-director/evaluate/:slug', (_req, res) => {
   res.setHeader('Allow', 'POST, OPTIONS');
   res.setHeader('Cache-Control', 'no-store');
@@ -672,11 +679,15 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
   });
 });
 
+const isMaintenanceWorker = !process.env.TD_CLUSTER_WORKER_INDEX || process.env.TD_CLUSTER_WORKER_INDEX === '0';
+
 // Wire WebSocket Auth & Start Server
-ImageFrameService.wireRealtimeAuth();
+if (isMaintenanceWorker) {
+  ImageFrameService.wireRealtimeAuth();
+}
 const httpServer = app.listen(PORT, () => {
   console.log(`\n================================================================`);
-  console.log(` 🚀 180 TRAFFIC DIRECTOR DEDICATED BACKEND ONLINE`);
+  console.log(` 🚀 180 TRAFFIC DIRECTOR DEDICATED BACKEND ONLINE (PID ${process.pid})`);
   console.log(` 🌐 Dedicated Edge Port: ${PORT}`);
   console.log(` 🛡️  Edge Public Redirects: /r/:slug`);
   console.log(` 🖼️  Remote Image Studio:   /api/v1/image-manipulation & /i/:frameCode`);
@@ -685,25 +696,30 @@ const httpServer = app.listen(PORT, () => {
   console.log(` 🔑 Management API:       /api/v1/traffic-director`);
   console.log(`================================================================\n`);
 
-  // Ensure Image Manipulation / MirrorFrame tables exist cleanly in Postgres
-  ImageFrameService.ensureSchema().catch((e: any) => {
-    console.warn('[ImageFrameService] Schema sync warning:', e?.message || e);
-  });
+  // Pre-warm Bloom filters & L1 routing state asynchronously on every worker boot
+  TrafficLinksService.ensureBloomWarmed().catch(() => {});
 
-  // Start background Tor exit node synchronization
-  TorExitSyncService.syncTorExitNodes().catch((e: any) => {
-    console.warn('[TorExitSync] Initial sync warning:', e.message);
-  });
+  if (isMaintenanceWorker) {
+    // Ensure Image Manipulation / MirrorFrame tables exist cleanly in Postgres
+    ImageFrameService.ensureSchema().catch((e: any) => {
+      console.warn('[ImageFrameService] Schema sync warning:', e?.message || e);
+    });
 
-  // Ensure FormSubmission Meta CAPI columns exist cleanly in Postgres
-  FormCapiService.ensureSubmissionCapiColumns().catch((e: any) => {
-    console.warn('[FormCapiService] Column sync warning:', e?.message || e);
-  });
+    // Start background Tor exit node synchronization
+    TorExitSyncService.syncTorExitNodes().catch((e: any) => {
+      console.warn('[TorExitSync] Initial sync warning:', e.message);
+    });
 
-  // Start daily CAPI access-token health sweep (expiry alerting)
-  CapiTokenHealthService.startScheduledSweep();
-  DestinationHealthMonitorService.startScheduledSweep();
-  console.log(' 🩺 CAPI token-health & destination uptime sweeps scheduled');
+    // Ensure FormSubmission Meta CAPI columns exist cleanly in Postgres
+    FormCapiService.ensureSubmissionCapiColumns().catch((e: any) => {
+      console.warn('[FormCapiService] Column sync warning:', e?.message || e);
+    });
+
+    // Start daily CAPI access-token health sweep (expiry alerting)
+    CapiTokenHealthService.startScheduledSweep();
+    DestinationHealthMonitorService.startScheduledSweep();
+    console.log(' 🩺 CAPI token-health & destination uptime sweeps scheduled');
+  }
 });
 frameRealtimeManager.attachToServer(httpServer);
 
@@ -719,10 +735,11 @@ async function gracefulShutdown(signal: string) {
   console.log(`\n[Shutdown] Received ${signal} — flushing buffered traffic logs...`);
   try {
     const flushed = await TrafficAnalyticsService.flushBufferedLogs();
-    console.log(`[Shutdown] Flushed ${flushed} pending traffic log(s). Closing HTTP server.`);
+    console.log(`[Shutdown] Flushed ${flushed} pending traffic log(s). Closing Redis & HTTP server.`);
   } catch (err: any) {
     console.warn('[Shutdown] Error flushing buffered logs:', err?.message || err);
   }
+  await closeRedisConnections().catch(() => {});
   httpServer.close(() => {
     process.exit(0);
   });
