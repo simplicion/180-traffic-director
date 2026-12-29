@@ -102,6 +102,7 @@ export class WordPressPluginBuilderService {
     slug: string;
     linkName: string;
     evaluateUrl: string;
+    proxyStreamUrl?: string;
     apiKeyPlaceholder?: string;
     edgeSecret?: string;
   }): { filename: string; buffer: Buffer } {
@@ -109,13 +110,17 @@ export class WordPressPluginBuilderService {
     const safeName = escapePhpSingleQuoted(options.linkName || cleanSlug);
     const safeSlug = escapePhpSingleQuoted(cleanSlug);
     const safeEvalUrl = escapePhpSingleQuoted(options.evaluateUrl);
+    const inferredProxy = options.proxyStreamUrl
+      ? options.proxyStreamUrl
+      : options.evaluateUrl.replace(/\/(?:api\/v1\/traffic-director\/)?evaluate\/.*$/i, '/r/_proxy/stream');
+    const safeProxyUrl = escapePhpSingleQuoted(inferredProxy);
     const safeApiKey = escapePhpSingleQuoted(options.apiKeyPlaceholder || '');
 
     const phpContent = `<?php
 /**
  * Plugin Name: 180 Traffic Director Edge Connector (${safeName})
  * Description: Real-time server-side traffic evaluation, bot filtering, and dynamic routing connector for Smart Link "${safeSlug}".
- * Version: 1.2.0
+ * Version: 1.3.0
  * Author: 180 Traffic Director
  */
 
@@ -125,11 +130,16 @@ if (!defined('ABSPATH')) {
 
 define('TD_EDGE_SLUG', '${safeSlug}');
 define('TD_EDGE_EVAL_URL', '${safeEvalUrl}');
+define('TD_EDGE_PROXY_URL', '${safeProxyUrl}');
 define('TD_EDGE_API_KEY', '${safeApiKey}');
 
 add_action('template_redirect', function () {
-  // Never interfere with wp-admin, REST APIs, CLI, cron, feeds, or POST submissions
+  // Never interfere with wp-admin, REST APIs, CLI, cron, feeds, or non-GET/HEAD form/checkout submissions
   if (is_admin() || wp_doing_ajax() || wp_doing_cron() || (defined('REST_REQUEST') && REST_REQUEST)) {
+    return;
+  }
+  $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+  if ($method !== 'GET' && $method !== 'HEAD') {
     return;
   }
   $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
@@ -146,6 +156,10 @@ add_action('template_redirect', function () {
   $clientIp = '';
   if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
     $clientIp = trim($_SERVER['HTTP_CF_CONNECTING_IP']);
+  } elseif (!empty($_SERVER['HTTP_TRUE_CLIENT_IP'])) {
+    $clientIp = trim($_SERVER['HTTP_TRUE_CLIENT_IP']);
+  } elseif (!empty($_SERVER['HTTP_X_REAL_IP'])) {
+    $clientIp = trim($_SERVER['HTTP_X_REAL_IP']);
   } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
     $parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
     $clientIp = trim($parts[0]);
@@ -166,16 +180,24 @@ add_action('template_redirect', function () {
     'url' => (is_ssl() ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '') . $uri,
     'userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
     'referrer' => $_SERVER['HTTP_REFERER'] ?? '',
+    'language' => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
+    'queryParams' => $_GET,
     'headers' => array(
       'user-agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
       'accept-language' => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
       'referer' => $_SERVER['HTTP_REFERER'] ?? '',
+      'sec-ch-ua' => $_SERVER['HTTP_SEC_CH_UA'] ?? '',
+      'sec-ch-ua-mobile' => $_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? '',
+      'sec-ch-ua-platform' => $_SERVER['HTTP_SEC_CH_UA_PLATFORM'] ?? '',
+      'sec-fetch-site' => $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '',
+      'sec-fetch-mode' => $_SERVER['HTTP_SEC_FETCH_MODE'] ?? '',
+      'sec-fetch-dest' => $_SERVER['HTTP_SEC_FETCH_DEST'] ?? '',
     ),
     'integrationMethod' => 'wordpress_plugin',
   );
 
   $response = wp_remote_post(TD_EDGE_EVAL_URL, array(
-    'timeout'     => 1.5,
+    'timeout'     => 3.0,
     'blocking'    => true,
     'headers'     => $headers,
     'body'        => wp_json_encode($payload),
@@ -206,7 +228,7 @@ add_action('template_redirect', function () {
   if ($route === 'target') {
     $tMode = $data['targetSourceMode'] ?? 'url';
     if ($tMode === 'hosted_html' && !empty($data['targetHostedUrl'])) {
-      $hostedResp = wp_remote_get($data['targetHostedUrl'], array('timeout' => 4));
+      $hostedResp = wp_remote_get($data['targetHostedUrl'], array('timeout' => 5));
       if (!is_wp_error($hostedResp) && wp_remote_retrieve_response_code($hostedResp) === 200) {
         status_header(200);
         header('Content-Type: text/html; charset=utf-8');
@@ -217,8 +239,32 @@ add_action('template_redirect', function () {
     if (!empty($data['destinationUrl'])) {
       $dest = esc_url_raw($data['destinationUrl']);
       $act = strtolower(trim($data['actionType'] ?? 'redirect_302'));
-      $statusCode = ($act === 'redirect_301') ? 301 : (($act === 'redirect_307') ? 307 : 302);
       if (!empty($dest) && preg_match('#^https?://#i', $dest)) {
+        if ($act === 'proxy_target_offer' || $act === 'rewrite' || strpos($act, 'proxy') !== false) {
+          $proxyResp = wp_remote_get(TD_EDGE_PROXY_URL . '?url=' . rawurlencode($dest), array(
+            'timeout' => 8,
+            'headers' => array(
+              'User-Agent' => $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0',
+              'Accept-Language' => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
+            ),
+          ));
+          if (!is_wp_error($proxyResp) && wp_remote_retrieve_response_code($proxyResp) === 200) {
+            $pBody = wp_remote_retrieve_body($proxyResp);
+            if (!empty($pBody)) {
+              status_header(200);
+              header('Content-Type: text/html; charset=utf-8');
+              echo $pBody;
+              exit;
+            }
+          }
+        }
+        if ($act === 'js_replace') {
+          status_header(200);
+          header('Content-Type: text/html; charset=utf-8');
+          echo '<!DOCTYPE html><html><head><meta charset="utf-8"><script>try{window.location.replace(' . wp_json_encode($dest) . ');}catch(e){window.location.href=' . wp_json_encode($dest) . ';}</script></head><body></body></html>';
+          exit;
+        }
+        $statusCode = ($act === 'redirect_301') ? 301 : (($act === 'redirect_307') ? 307 : 302);
         wp_redirect($dest, $statusCode, '180-Traffic-Director');
         exit;
       }

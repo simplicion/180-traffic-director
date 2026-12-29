@@ -378,18 +378,30 @@ app.use(async (req, res, next) => {
  */
 
 add_action('template_redirect', function() {
-    // 1. Skip admin panel, AJAX requests, WP-Cron, and REST API calls
+    // 1. Skip admin panel, AJAX requests, WP-Cron, REST API calls, and form/checkout POSTs
     if (is_admin() || wp_doing_ajax() || wp_doing_cron() || (defined('REST_REQUEST') && REST_REQUEST)) {
         return;
     }
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        return;
+    }
+
+    if (!defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+    nocache_headers();
 
     $slug = '${slug}';
     $api_url = '${activeEvaluateUrl}';
+    $proxy_base = '${activeProxyBase}';
 
     // 2. Extract visitor headers (Cloudflare, Proxy, or Direct IP)
-    $ip = $_SERVER['HTTP_CF_CONNECTING_IP'] 
-        ?? $_SERVER['HTTP_X_FORWARDED_FOR'] 
-        ?? $_SERVER['REMOTE_ADDR'] 
+    $ip = $_SERVER['HTTP_CF_CONNECTING_IP']
+        ?? $_SERVER['HTTP_TRUE_CLIENT_IP']
+        ?? $_SERVER['HTTP_X_REAL_IP']
+        ?? (isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]) : null)
+        ?? $_SERVER['REMOTE_ADDR']
         ?? '';
     $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
     $ref = $_SERVER['HTTP_REFERER'] ?? '';
@@ -397,27 +409,77 @@ add_action('template_redirect', function() {
 
     // 3. Query 180workspace Edge Evaluation API
     $response = wp_remote_post($api_url, [
-        'timeout'     => 1.2, // 1.2s timeout for fast page TTFB
+        'timeout'     => 3.0,
         'redirection' => 0,
         'httpversion' => '1.1',
         'blocking'    => true,
         'headers'     => ['Content-Type' => 'application/json'],
         'body'        => wp_json_encode([
-            'ip'        => $ip,
-            'userAgent' => $ua,
-            'referrer'  => $ref,
-            'url'       => $current_url
+            'ip'                => $ip,
+            'userAgent'         => $ua,
+            'referrer'          => $ref,
+            'language'          => $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '',
+            'url'               => $current_url,
+            'queryParams'       => $_GET,
+            'integrationMethod' => 'wordpress_hook',
+            'headers'           => [
+                'sec-ch-ua'          => $_SERVER['HTTP_SEC_CH_UA'] ?? '',
+                'sec-ch-ua-mobile'   => $_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? '',
+                'sec-ch-ua-platform' => $_SERVER['HTTP_SEC_CH_UA_PLATFORM'] ?? '',
+                'sec-fetch-site'     => $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '',
+                'sec-fetch-mode'     => $_SERVER['HTTP_SEC_FETCH_MODE'] ?? '',
+                'sec-fetch-dest'     => $_SERVER['HTTP_SEC_FETCH_DEST'] ?? '',
+            ]
         ])
     ]);
 
     // 4. Handle Routing Result
     if (!is_wp_error($response)) {
         $body = json_decode(wp_remote_retrieve_body($response), true);
-        if (!empty($body['success']) && $body['route'] === 'target' && !empty($body['destinationUrl'])) {
-            $dest = $body['destinationUrl'];
-            if ($current_url !== $dest && strpos($current_url, $dest) !== 0) {
-                wp_redirect($dest, 302);
-                exit;
+        if (!is_array($body) || empty($body['success'])) {
+            return;
+        }
+        $route = $body['route'] ?? 'fallback';
+        if (($body['responseStatus'] ?? 200) === 403 || (($body['defaultAction'] ?? '') === 'block_403' && $route === 'fallback')) {
+            status_header(403);
+            exit('Forbidden');
+        }
+        if ($route === 'target') {
+            if (($body['targetSourceMode'] ?? 'url') === 'hosted_html' && !empty($body['targetHostedUrl'])) {
+                $hostedResp = wp_remote_get($body['targetHostedUrl'], ['timeout' => 5]);
+                if (!is_wp_error($hostedResp) && wp_remote_retrieve_response_code($hostedResp) === 200) {
+                    status_header(200);
+                    header('Content-Type: text/html; charset=utf-8');
+                    echo wp_remote_retrieve_body($hostedResp);
+                    exit;
+                }
+            }
+            if (!empty($body['destinationUrl'])) {
+                $dest = esc_url_raw($body['destinationUrl']);
+                $act = strtolower(trim($body['actionType'] ?? 'redirect_302'));
+                if ($act === 'proxy_target_offer' || $act === 'rewrite' || strpos($act, 'proxy') !== false) {
+                    $proxyResp = wp_remote_get($proxy_base . '?url=' . rawurlencode($dest), ['timeout' => 8]);
+                    if (!is_wp_error($proxyResp) && wp_remote_retrieve_response_code($proxyResp) === 200) {
+                        $pBody = wp_remote_retrieve_body($proxyResp);
+                        if (!empty($pBody)) {
+                            status_header(200);
+                            header('Content-Type: text/html; charset=utf-8');
+                            echo $pBody;
+                            exit;
+                        }
+                    }
+                }
+                if ($act === 'js_replace') {
+                    status_header(200);
+                    header('Content-Type: text/html; charset=utf-8');
+                    echo '<!DOCTYPE html><html><head><meta charset="utf-8"><script>try{window.location.replace(' . wp_json_encode($dest) . ');}catch(e){window.location.href=' . wp_json_encode($dest) . ';}</script></head><body></body></html>';
+                    exit;
+                }
+                if ($current_url !== $dest && strpos($current_url, $dest) !== 0) {
+                    $statusCode = ($act === 'redirect_301') ? 301 : (($act === 'redirect_307') ? 307 : 302);
+                    wp_redirect($dest, $statusCode);
+                    exit;
+                }
             }
         }
     }
@@ -449,7 +511,7 @@ $config = [
     'slug'         => '${slug}',
     'api_endpoint' => '${activeEvaluateUrl}',
     'proxy_stream' => '${activeProxyBase}',
-    'timeout_sec'  => 1.5,
+    'timeout_sec'  => 3.0,
     'safe_mode'    => '${safePageSourceMode}',
     'local_path'   => '${cleanPhpLocalPath}',
     'fallback_url' => '${cleanPhpFallback}',
@@ -612,14 +674,17 @@ $ch = curl_init($config['api_endpoint']);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+if (defined('CURLOPT_CONNECTTIMEOUT_MS')) {
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, 1500);
+}
 if (defined('CURLOPT_TIMEOUT_MS')) {
     curl_setopt($ch, CURLOPT_TIMEOUT_MS, (int)($config['timeout_sec'] * 1000));
 } else {
-    curl_setopt($ch, CURLOPT_TIMEOUT, max(2, (int)ceil($config['timeout_sec'])));
+    curl_setopt($ch, CURLOPT_TIMEOUT, max(3, (int)ceil($config['timeout_sec'])));
 }
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.1');
+curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.2');
 
 $response = curl_exec($ch);
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -661,10 +726,19 @@ function serve_target_page($config, $data = []) {
         if ($action === 'proxy_target_offer' || $action === 'rewrite' || strpos($action, 'proxy') !== false) {
             serve_remote_url_200($dest, $config);
         }
+        if ($action === 'js_replace') {
+            http_response_code(200);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            $safeJsUrl = json_encode($dest);
+            echo '<!DOCTYPE html><html><head><meta charset="utf-8"><script>try{window.location.replace(' . $safeJsUrl . ');}catch(e){window.location.href=' . $safeJsUrl . ';}</script></head><body></body></html>';
+            exit;
+        }
         $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         $curr = ($is_https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
         if ($curr !== $dest && strpos($curr, $dest) !== 0) {
             $code = ($action === 'redirect_301') ? 301 : (($action === 'redirect_307') ? 307 : 302);
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
             header("Location: " . $dest, true, $code);
             exit;
         }

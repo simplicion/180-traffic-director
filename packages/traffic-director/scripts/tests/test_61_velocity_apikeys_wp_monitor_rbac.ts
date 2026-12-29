@@ -1,8 +1,13 @@
 import assert from 'assert';
 import crypto from 'crypto';
+import fs from 'fs';
 import http from 'http';
+import os from 'os';
+import path from 'path';
+import { execFileSync } from 'child_process';
 import zlib from 'zlib';
 import {
+  ClientShieldGenerator,
   ClickVelocityService,
   DecisionEngine,
   DeveloperApiKeyService,
@@ -130,6 +135,97 @@ async function main() {
     const expectedCrc = buffer.readUInt32LE(14);
     const fileSlice = buffer.subarray(30 + nameLen, 30 + nameLen + compSize);
     assert.strictEqual(zlib.crc32(fileSlice), expectedCrc, 'PKZIP CRC32 must match uncompressed payload');
+
+    const wpPhpText = fileSlice.toString('utf8');
+    assert.ok(wpPhpText.includes('TD_EDGE_PROXY_URL'), 'WP plugin must include proxy stream constant');
+    assert.ok(wpPhpText.includes('sec-ch-ua'), 'WP plugin must forward client hint headers');
+    assert.ok(wpPhpText.includes('js_replace'), 'WP plugin must support js_replace action');
+    assert.ok(wpPhpText.includes('queryParams'), 'WP plugin must forward queryParams');
+
+    // Verify PHP syntax & simulated WordPress runtime execution when php CLI is present
+    let hasPhp = false;
+    try {
+      execFileSync('php', ['-v'], { stdio: 'ignore' });
+      hasPhp = true;
+    } catch {}
+
+    if (hasPhp) {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-wp-test-'));
+      try {
+        const wpPath = path.join(tmpDir, '180-traffic-director.php');
+        const standalonePath = path.join(tmpDir, 'index.php');
+        const hookPath = path.join(tmpDir, 'hook.php');
+        fs.writeFileSync(wpPath, wpPhpText);
+        fs.writeFileSync(
+          standalonePath,
+          ClientShieldGenerator.generateStandalonePhpFile({
+            slug: 'summer-promo',
+            apiBaseUrl: 'https://180trafficdirector.pro',
+            safePageSourceMode: 'local_file',
+            safePageLocalPath: 'safe.html',
+            fallbackUrl: 'https://safe.example.com',
+          })
+        );
+        fs.writeFileSync(
+          hookPath,
+          ClientShieldGenerator.generateWordPressPhpSnippet({
+            slug: 'summer-promo',
+            apiBaseUrl: 'https://180trafficdirector.pro',
+          })
+        );
+
+        execFileSync('php', ['-l', wpPath], { stdio: 'pipe' });
+        execFileSync('php', ['-l', standalonePath], { stdio: 'pipe' });
+        execFileSync('php', ['-l', hookPath], { stdio: 'pipe' });
+
+        // Simulate WordPress template_redirect callback for whitelisted IP (302) and fallback
+        const simScript = `<?php
+$GLOBALS['__td_events'] = [];
+function add_action($hook, $fn, $prio = 10) { $GLOBALS['__td_cb'] = $fn; }
+function is_admin() { return false; }
+function wp_doing_ajax() { return false; }
+function wp_doing_cron() { return false; }
+function nocache_headers() {}
+function is_ssl() { return true; }
+function wp_json_encode($v) { return json_encode($v); }
+function is_wp_error($v) { return false; }
+function wp_remote_retrieve_response_code($r) { return $r['code']; }
+function wp_remote_retrieve_body($r) { return $r['body']; }
+function status_header($c) { $GLOBALS['__td_events'][] = 'STATUS:' . $c; }
+function esc_url_raw($u) { return $u; }
+function wp_redirect($u, $s = 302, $by = '') { echo 'REDIRECT:' . $s . ':' . $u . PHP_EOL; }
+function wp_remote_post($url, $args) {
+  $p = json_decode($args['body'], true);
+  if (($p['ip'] ?? '') === '152.59.198.63') {
+    return ['code' => 200, 'body' => json_encode(['success' => true, 'route' => 'target', 'destinationUrl' => 'https://op.corpcentral.in/?go=ca5f541a', 'actionType' => 'redirect_302'])];
+  }
+  return ['code' => 200, 'body' => json_encode(['success' => true, 'route' => 'fallback'])];
+}
+function wp_remote_get($url, $args) { return ['code' => 404, 'body' => '']; }
+define('ABSPATH', '/tmp/');
+require '${wpPath.replace(/\\/g, '/')}';
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI'] = '/?ttclid=abc';
+$_SERVER['HTTP_HOST'] = 'clientsite.com';
+$_SERVER['REMOTE_ADDR'] = '152.59.198.63';
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0';
+$GLOBALS['__td_cb']();
+`;
+        const simPath = path.join(tmpDir, 'sim.php');
+        fs.writeFileSync(simPath, simScript);
+        const simOut = execFileSync('php', [simPath], { encoding: 'utf8' }).trim();
+        assert.strictEqual(simOut, 'REDIRECT:302:https://op.corpcentral.in/?go=ca5f541a', 'Simulated WP plugin must redirect whitelisted IP to target');
+
+        // Verify fallback does not redirect and fails open cleanly to WordPress page
+        const fallbackSim = simScript.replace("'152.59.198.63'", "'198.51.100.77'");
+        const fallbackPath = path.join(tmpDir, 'sim_fallback.php');
+        fs.writeFileSync(fallbackPath, fallbackSim);
+        const fallbackOut = execFileSync('php', [fallbackPath], { encoding: 'utf8' }).trim();
+        assert.strictEqual(fallbackOut, '', 'Fallback route must stay on WordPress page without redirecting');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    }
   });
 
   await runTest('DestinationHealthMonitorService blocks SSRF webhooks and signs alerts cleanly', async () => {

@@ -587,7 +587,7 @@ $config = [
     'slug'         => '${slug}',
     'api_endpoint' => '${cleanApi}/api/v1/traffic-director/evaluate/${slug}',
     'proxy_stream' => '${cleanApi}/r/_proxy/stream',
-    'timeout_sec'  => 1.5,
+    'timeout_sec'  => 3.0,
     'safe_mode'    => '${safePageSourceMode}',
     'local_path'   => '${cleanLocal || 'safe.html'}',
     'fallback_url' => '${cleanFallback}',
@@ -749,34 +749,85 @@ $ch = curl_init($config['api_endpoint']);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+if (defined('CURLOPT_CONNECTTIMEOUT_MS')) {
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, 1500);
+}
 if (defined('CURLOPT_TIMEOUT_MS')) {
     curl_setopt($ch, CURLOPT_TIMEOUT_MS, (int)($config['timeout_sec'] * 1000));
 } else {
-    curl_setopt($ch, CURLOPT_TIMEOUT, max(2, (int)ceil($config['timeout_sec'])));
+    curl_setopt($ch, CURLOPT_TIMEOUT, max(3, (int)ceil($config['timeout_sec'])));
 }
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.1');
+curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.2');
 
 $response = curl_exec($ch);
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
-if ($http_code === 200 && $response) {
-    $data = json_decode($response, true);
-    if (!empty($data['success']) && !empty($data['route']) && $data['route'] === 'target' && !empty($data['destinationUrl'])) {
-        $dest = $data['destinationUrl'];
-        $action = strtolower(trim($data['actionType'] ?? 'redirect_302'));
+// 2b. Symmetric Multi-Mode Target Offer Handler (url | local_file | hosted_html)
+function serve_target_page($config, $data = []) {
+    $t_mode = $data['targetSourceMode'] ?? 'url';
+    $t_local = $data['targetLocalPath'] ?? 'offer.html';
+    $dest = $data['destinationUrl'] ?? '';
+    $action = strtolower(trim($data['actionType'] ?? 'redirect_302'));
 
-        // Transparent Reverse-Proxy Mode (Loads offer without changing browser URL)
+    if ($t_mode === 'local_file') {
+        $chosen = sanitize_local_file($t_local);
+        if ($chosen) {
+            output_local_file($chosen);
+        }
+    }
+
+    if ($t_mode === 'hosted_html' && !empty($data['targetHostedUrl']) && function_exists('curl_init')) {
+        $ch = curl_init($data['targetHostedUrl']);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        $html = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($code === 200 && !empty($html)) {
+            http_response_code(200);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            echo $html;
+            exit;
+        }
+    }
+
+    if (!empty($dest)) {
         if ($action === 'proxy_target_offer' || $action === 'rewrite' || strpos($action, 'proxy') !== false) {
             serve_remote_url_200($dest, $config);
         }
-
-        // Standard 302 Redirect
-        if ($current_url !== $dest && strpos($current_url, $dest) !== 0) {
-            header("Location: " . $dest, true, 302);
+        if ($action === 'js_replace') {
+            http_response_code(200);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            $safeJsUrl = json_encode($dest);
+            echo '<!DOCTYPE html><html><head><meta charset="utf-8"><script>try{window.location.replace(' . $safeJsUrl . ');}catch(e){window.location.href=' . $safeJsUrl . ';}</script></head><body></body></html>';
             exit;
+        }
+        $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $curr = ($is_https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
+        if ($curr !== $dest && strpos($curr, $dest) !== 0) {
+            $code = ($action === 'redirect_301') ? 301 : (($action === 'redirect_307') ? 307 : 302);
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header("Location: " . $dest, true, $code);
+            exit;
+        }
+    }
+}
+
+if ($http_code === 200 && $response) {
+    $data = json_decode($response, true);
+    if (!empty($data['success'])) {
+        if (($data['responseStatus'] ?? 200) === 403 || (($data['defaultAction'] ?? '') === 'block_403' && ($data['route'] ?? '') === 'fallback')) {
+            http_response_code(403);
+            exit('Forbidden');
+        }
+        if (!empty($data['route']) && $data['route'] === 'target') {
+            serve_target_page($config, $data);
         }
     }
     // Evaluated as bot, moderator, or fallback -> Serve configured safe page
