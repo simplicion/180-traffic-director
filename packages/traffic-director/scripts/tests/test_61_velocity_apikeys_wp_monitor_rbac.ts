@@ -223,9 +223,59 @@ $GLOBALS['__td_cb']();
         const fallbackOut = execFileSync('php', [fallbackPath], { encoding: 'utf8' }).trim();
         assert.strictEqual(fallbackOut, '', 'Fallback route must stay on WordPress page without redirecting');
 
-        // Verify Standalone index.php executes local PHP target (inde.php) in global scope
+        // Verify Standalone index.php executes local PHP target (inde.php) in global scope & sends CDN no-store headers
         const standaloneSrc = fs.readFileSync(standalonePath, 'utf8');
         assert.ok(standaloneSrc.includes("include $GLOBALS['__td_local_include']"), 'Standalone index.php must include PHP targets in global top-level scope');
+        assert.ok(standaloneSrc.includes('Cloudflare-CDN-Cache-Control: no-store'), 'Standalone index.php must emit Cloudflare-CDN-Cache-Control: no-store');
+        assert.ok(wpPhpText.includes('Cloudflare-CDN-Cache-Control: no-store'), 'WP plugin must emit Cloudflare-CDN-Cache-Control: no-store');
+
+        // Simulate WP plugin serving hosted Safe Page on fallback and letting WP render natively on local_file target
+        const wpSafeFallbackSim = `<?php
+function add_action($hook, $fn, $prio = 10) { $GLOBALS['__td_cb'] = $fn; }
+function is_admin() { return false; }
+function wp_doing_ajax() { return false; }
+function wp_doing_cron() { return false; }
+function nocache_headers() {}
+function is_ssl() { return true; }
+function wp_json_encode($v) { return json_encode($v); }
+function is_wp_error($v) { return false; }
+function wp_remote_retrieve_response_code($r) { return $r['code']; }
+function wp_remote_retrieve_body($r) { return $r['body']; }
+function status_header($c) {}
+function esc_url_raw($u) { return $u; }
+function wp_redirect($u, $s = 302, $by = '') { echo 'REDIRECT:' . $u; }
+function wp_remote_post($url, $args) {
+  $p = json_decode($args['body'], true);
+  if (($p['ip'] ?? '') === '152.59.198.63') {
+    return ['code' => 200, 'body' => json_encode(['success' => true, 'route' => 'target', 'targetSourceMode' => 'local_file', 'targetLocalPath' => 'inde.php', 'destinationUrl' => 'https://op.corpcentral.in/?go=ca5f541a'])];
+  }
+  return ['code' => 200, 'body' => json_encode(['success' => true, 'route' => 'fallback', 'safePageSourceMode' => 'hosted_html', 'safePageHostedUrl' => 'https://180trafficdirector.pro/r/_proxy/safe/goodweb'])];
+}
+function wp_remote_get($url, $args) {
+  if (strpos($url, '/r/_proxy/safe/goodweb') !== false) {
+    return ['code' => 200, 'body' => 'SAFE_HOSTED_HTML_OK'];
+  }
+  return ['code' => 404, 'body' => ''];
+}
+define('ABSPATH', '/tmp/');
+require '${wpPath.replace(/\\/g, '/')}';
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI'] = '/?go=ca5f541a';
+$_SERVER['HTTP_HOST'] = 'op.corpcentral.in';
+$_SERVER['REMOTE_ADDR'] = '157.240.1.35';
+$_SERVER['HTTP_USER_AGENT'] = 'facebookexternalhit/1.1';
+$GLOBALS['__td_cb']();
+`;
+        const wpSafeSimPath = path.join(tmpDir, 'sim_wp_safe.php');
+        fs.writeFileSync(wpSafeSimPath, wpSafeFallbackSim);
+        const wpSafeOut = execFileSync('php', [wpSafeSimPath], { encoding: 'utf8' }).trim();
+        assert.strictEqual(wpSafeOut, 'SAFE_HOSTED_HTML_OK', 'WP plugin must serve hosted Safe Page HTML on fallback when configured');
+
+        const wpLocalTargetSim = wpSafeFallbackSim.replace("'157.240.1.35'", "'152.59.198.63'").replace("'facebookexternalhit/1.1'", "'Mozilla/5.0'");
+        const wpLocalSimPath = path.join(tmpDir, 'sim_wp_target.php');
+        fs.writeFileSync(wpLocalSimPath, wpLocalTargetSim);
+        const wpLocalOut = execFileSync('php', [wpLocalSimPath], { encoding: 'utf8' }).trim();
+        assert.strictEqual(wpLocalOut, '', 'WP plugin must allow WordPress to render natively when targetSourceMode is local_file PHP');
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }

@@ -582,6 +582,20 @@ add_action('template_redirect', function() {
  * - Qualifying human traffic -> Routed to Target Offer (HTTP 302 or transparent 200 OK Proxy).
  */
 
+// Disable upstream CDN & server page caches (Cloudflare, LiteSpeed, Nginx, Varnish) for dynamic cloaking
+if (!defined('DONOTCACHEPAGE')) {
+    define('DONOTCACHEPAGE', true);
+}
+if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('CDN-Cache-Control: no-store');
+    header('Cloudflare-CDN-Cache-Control: no-store');
+    header('Surrogate-Control: no-store');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+    header('Vary: User-Agent, CF-Connecting-IP');
+}
+
 // Default Fail-Open Configuration (also auto-updated live via API response)
 $config = [
     'slug'         => '${slug}',

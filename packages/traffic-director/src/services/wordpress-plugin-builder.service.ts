@@ -147,11 +147,20 @@ add_action('template_redirect', function () {
     return;
   }
 
-  // Bypass WordPress page cache plugins (WP Rocket / LiteSpeed / W3TC) on evaluated routes
+  // Bypass WordPress page cache plugins & CDN edge caches (Cloudflare, LiteSpeed, WP Rocket, W3TC)
   if (!defined('DONOTCACHEPAGE')) {
     define('DONOTCACHEPAGE', true);
   }
   nocache_headers();
+  if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('CDN-Cache-Control: no-store');
+    header('Cloudflare-CDN-Cache-Control: no-store');
+    header('Surrogate-Control: no-store');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+    header('Vary: User-Agent, CF-Connecting-IP');
+  }
 
   $clientIp = '';
   if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
@@ -224,9 +233,62 @@ add_action('template_redirect', function () {
     exit('Forbidden');
   }
 
-  // Only redirect or render offer when DecisionEngine routes visitor to a non-fallback offer destination
+  $currentHost = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+
+  // Serve configured Hosted HTML or external Safe Page when DecisionEngine routes visitor to fallback
+  if ($route === 'fallback') {
+    $sMode = $data['safePageSourceMode'] ?? 'url';
+    if ($sMode === 'hosted_html' && !empty($data['safePageHostedUrl'])) {
+      $safeResp = wp_remote_get($data['safePageHostedUrl'], array('timeout' => 5));
+      if (!is_wp_error($safeResp) && wp_remote_retrieve_response_code($safeResp) === 200) {
+        $safeHtml = wp_remote_retrieve_body($safeResp);
+        if (!empty($safeHtml)) {
+          status_header(200);
+          header('Content-Type: text/html; charset=utf-8');
+          echo $safeHtml;
+          exit;
+        }
+      }
+    }
+    $sDest = !empty($data['destinationUrl']) ? esc_url_raw($data['destinationUrl']) : '';
+    $sHost = $sDest ? strtolower((string)parse_url($sDest, PHP_URL_HOST)) : '';
+    if ($sMode === 'url' && !empty($sDest) && $sHost && $sHost !== $currentHost && $sHost !== 'safe-page.internal') {
+      $sAct = strtolower(trim($data['actionType'] ?? ''));
+      if ($sAct === 'proxy_safe_page' || strpos($sAct, 'proxy') !== false) {
+        $proxySafe = wp_remote_get(TD_EDGE_PROXY_URL . '?url=' . rawurlencode($sDest), array('timeout' => 8));
+        if (!is_wp_error($proxySafe) && wp_remote_retrieve_response_code($proxySafe) === 200) {
+          $pSafeBody = wp_remote_retrieve_body($proxySafe);
+          if (!empty($pSafeBody)) {
+            status_header(200);
+            header('Content-Type: text/html; charset=utf-8');
+            echo $pSafeBody;
+            exit;
+          }
+        }
+      }
+    }
+    return; // Otherwise let WordPress render its own page as the Safe Page
+  }
+
+  // Serve or redirect to Offer Target when DecisionEngine routes visitor to target
   if ($route === 'target') {
     $tMode = $data['targetSourceMode'] ?? 'url';
+    if ($tMode === 'local_file') {
+      $tLocal = ltrim(str_replace(array(chr(0), chr(92), '..'), '', (string)($data['targetLocalPath'] ?? '')), '/');
+      if ($tLocal !== '' && defined('ABSPATH')) {
+        $baseDir = rtrim(ABSPATH, '/' . chr(92));
+        $localFile = $baseDir . '/' . $tLocal;
+        $ext = strtolower(pathinfo($localFile, PATHINFO_EXTENSION));
+        // If local target is a static HTML file on disk, serve it directly; if WordPress itself, return so WP renders natively
+        if ($ext !== 'php' && is_file($localFile)) {
+          status_header(200);
+          header('Content-Type: text/html; charset=utf-8');
+          readfile($localFile);
+          exit;
+        }
+      }
+      return;
+    }
     if ($tMode === 'hosted_html' && !empty($data['targetHostedUrl'])) {
       $hostedResp = wp_remote_get($data['targetHostedUrl'], array('timeout' => 5));
       if (!is_wp_error($hostedResp) && wp_remote_retrieve_response_code($hostedResp) === 200) {
@@ -238,6 +300,10 @@ add_action('template_redirect', function () {
     }
     if (!empty($data['destinationUrl'])) {
       $dest = esc_url_raw($data['destinationUrl']);
+      $destHost = strtolower((string)parse_url($dest, PHP_URL_HOST));
+      if ($destHost && $destHost === $currentHost) {
+        return; // Same-domain WordPress target: let WordPress render natively without redirect loop
+      }
       $act = strtolower(trim($data['actionType'] ?? 'redirect_302'));
       if (!empty($dest) && preg_match('#^https?://#i', $dest)) {
         if ($act === 'proxy_target_offer' || $act === 'rewrite' || strpos($act, 'proxy') !== false) {
