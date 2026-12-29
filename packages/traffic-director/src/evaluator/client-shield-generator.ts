@@ -796,7 +796,7 @@ function serve_target_page($config, $data = []) {
         }
     }
 
-    if (!empty($dest)) {
+    if (!empty($dest) && $dest !== 'https://target-page.internal') {
         if ($action === 'proxy_target_offer' || $action === 'rewrite' || strpos($action, 'proxy') !== false) {
             serve_remote_url_200($dest, $config);
         }
