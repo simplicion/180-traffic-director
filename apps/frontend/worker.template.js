@@ -161,6 +161,11 @@ export default {
 
         const respHeaders = new Headers(upstreamRes.headers);
         respHeaders.set('X-TD-Edge-Cache', isEdgeScriptCacheable ? 'MISS' : 'BYPASS');
+        if (!isEdgeScriptCacheable && (pathname.startsWith('/r/') || pathname === '/r' || pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/evaluate/') || pathname.startsWith('/shield/'))) {
+          respHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+          respHeaders.set('CDN-Cache-Control', 'no-store');
+          respHeaders.set('Cloudflare-CDN-Cache-Control', 'no-store');
+        }
 
         if (edgeCache && cacheKeyReq && upstreamRes.status === 200) {
           const clonedForCache = new Response(upstreamRes.clone().body, {
@@ -181,10 +186,10 @@ export default {
       } catch (upstreamErr) {
         if (timeoutId) clearTimeout(timeoutId);
         // Fail-open JSON response for /evaluate so WordPress/PHP origins keep rendering normally if backend restarts
-        if (pathname.startsWith('/evaluate/')) {
+        if (pathname.startsWith('/evaluate/') || pathname.startsWith('/api/v1/traffic-director/evaluate/')) {
           return new Response(
             JSON.stringify({ success: false, route: 'fallback', failOpen: true, error: 'Edge upstream timeout' }),
-            { status: 200, headers: { 'Content-Type': 'application/json', 'X-TD-Edge-Cache': 'FAILOPEN' } }
+            { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-TD-Edge-Cache': 'FAILOPEN' } }
           );
         }
         return new Response('Edge upstream temporarily unavailable', { status: 502 });

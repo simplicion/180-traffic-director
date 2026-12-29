@@ -133,9 +133,26 @@ define('TD_EDGE_EVAL_URL', '${safeEvalUrl}');
 define('TD_EDGE_PROXY_URL', '${safeProxyUrl}');
 define('TD_EDGE_API_KEY', '${safeApiKey}');
 
+if (function_exists('add_filter')) {
+  add_filter('wp_headers', function ($headers) {
+    if (defined('DONOTCACHEPAGE') && DONOTCACHEPAGE && is_array($headers)) {
+      $headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0';
+      $headers['Pragma'] = 'no-cache';
+      $headers['CDN-Cache-Control'] = 'no-store';
+      $headers['Cloudflare-CDN-Cache-Control'] = 'no-store';
+      $headers['Surrogate-Control'] = 'no-store';
+      $headers['X-LiteSpeed-Cache-Control'] = 'no-cache';
+    }
+    return $headers;
+  }, 9999);
+}
+
 add_action('template_redirect', function () {
-  // Never interfere with wp-admin, REST APIs, CLI, cron, feeds, or non-GET/HEAD form/checkout submissions
+  // Never interfere with wp-admin, REST APIs, CLI, cron, feeds, robots, favicon, or non-GET/HEAD form/checkout submissions
   if (is_admin() || wp_doing_ajax() || wp_doing_cron() || (defined('REST_REQUEST') && REST_REQUEST)) {
+    return;
+  }
+  if ((function_exists('is_feed') && is_feed()) || (function_exists('is_robots') && is_robots()) || (function_exists('is_favicon') && is_favicon())) {
     return;
   }
   $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
@@ -143,7 +160,11 @@ add_action('template_redirect', function () {
     return;
   }
   $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
+  $uriPath = strtolower((string)parse_url($uri, PHP_URL_PATH));
   if (strpos($uri, 'wp-login.php') !== false || strpos($uri, '/wp-json/') !== false) {
+    return;
+  }
+  if ($uriPath !== '' && preg_match('/\\.(?:css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|xml|txt)$/i', $uriPath)) {
     return;
   }
 
@@ -163,17 +184,18 @@ add_action('template_redirect', function () {
   }
 
   $clientIp = '';
-  if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-    $clientIp = trim($_SERVER['HTTP_CF_CONNECTING_IP']);
-  } elseif (!empty($_SERVER['HTTP_TRUE_CLIENT_IP'])) {
-    $clientIp = trim($_SERVER['HTTP_TRUE_CLIENT_IP']);
-  } elseif (!empty($_SERVER['HTTP_X_REAL_IP'])) {
-    $clientIp = trim($_SERVER['HTTP_X_REAL_IP']);
-  } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-    $parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-    $clientIp = trim($parts[0]);
-  } elseif (!empty($_SERVER['REMOTE_ADDR'])) {
-    $clientIp = trim($_SERVER['REMOTE_ADDR']);
+  foreach (array('HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR') as $hdr) {
+    if (!empty($_SERVER[$hdr])) {
+      $parts = explode(',', (string)$_SERVER[$hdr]);
+      $candidate = trim($parts[0]);
+      if (stripos($candidate, '::ffff:') === 0) {
+        $candidate = substr($candidate, 7);
+      }
+      if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+        $clientIp = $candidate;
+        break;
+      }
+    }
   }
 
   $headers = array(
@@ -233,11 +255,24 @@ add_action('template_redirect', function () {
     exit('Forbidden');
   }
 
-  $currentHost = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+  $currentHost = preg_replace('/^www\\./i', '', strtolower(preg_replace('/:\\d+$/', '', $_SERVER['HTTP_HOST'] ?? '')));
 
-  // Serve configured Hosted HTML or external Safe Page when DecisionEngine routes visitor to fallback
+  // Serve configured Hosted HTML, Local File, or external Safe Page when DecisionEngine routes visitor to fallback
   if ($route === 'fallback') {
     $sMode = $data['safePageSourceMode'] ?? 'url';
+    if ($sMode === 'local_file') {
+      $sLocal = ltrim(str_replace(array(chr(0), chr(92), '..'), '', (string)($data['safePageLocalPath'] ?? 'safe.html')), '/');
+      if ($sLocal !== '' && defined('ABSPATH')) {
+        $safeFile = rtrim(ABSPATH, '/' . chr(92)) . '/' . $sLocal;
+        if (strtolower(pathinfo($safeFile, PATHINFO_EXTENSION)) !== 'php' && is_file($safeFile)) {
+          status_header(200);
+          header('Content-Type: text/html; charset=utf-8');
+          readfile($safeFile);
+          exit;
+        }
+      }
+      return;
+    }
     if ($sMode === 'hosted_html' && !empty($data['safePageHostedUrl'])) {
       $safeResp = wp_remote_get($data['safePageHostedUrl'], array('timeout' => 5));
       if (!is_wp_error($safeResp) && wp_remote_retrieve_response_code($safeResp) === 200) {
@@ -251,7 +286,7 @@ add_action('template_redirect', function () {
       }
     }
     $sDest = !empty($data['destinationUrl']) ? esc_url_raw($data['destinationUrl']) : '';
-    $sHost = $sDest ? strtolower((string)parse_url($sDest, PHP_URL_HOST)) : '';
+    $sHost = $sDest ? preg_replace('/^www\\./i', '', strtolower((string)parse_url($sDest, PHP_URL_HOST))) : '';
     if ($sMode === 'url' && !empty($sDest) && $sHost && $sHost !== $currentHost && $sHost !== 'safe-page.internal') {
       $sAct = strtolower(trim($data['actionType'] ?? ''));
       if ($sAct === 'proxy_safe_page' || strpos($sAct, 'proxy') !== false) {
@@ -300,7 +335,7 @@ add_action('template_redirect', function () {
     }
     if (!empty($data['destinationUrl'])) {
       $dest = esc_url_raw($data['destinationUrl']);
-      $destHost = strtolower((string)parse_url($dest, PHP_URL_HOST));
+      $destHost = preg_replace('/^www\\./i', '', strtolower((string)parse_url($dest, PHP_URL_HOST)));
       if ($destHost && $destHost === $currentHost) {
         return; // Same-domain WordPress target: let WordPress render natively without redirect loop
       }
@@ -336,7 +371,7 @@ add_action('template_redirect', function () {
       }
     }
   }
-}, 1);
+}, -9999);
 `;
 
     const readmeContent = `=== 180 Traffic Director Edge Connector (${cleanSlug}) ===

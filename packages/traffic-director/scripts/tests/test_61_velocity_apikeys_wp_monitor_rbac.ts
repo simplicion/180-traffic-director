@@ -182,6 +182,7 @@ async function main() {
         const simScript = `<?php
 $GLOBALS['__td_events'] = [];
 function add_action($hook, $fn, $prio = 10) { $GLOBALS['__td_cb'] = $fn; }
+function add_filter($hook, $fn, $prio = 10) {}
 function is_admin() { return false; }
 function wp_doing_ajax() { return false; }
 function wp_doing_cron() { return false; }
@@ -232,6 +233,7 @@ $GLOBALS['__td_cb']();
         // Simulate WP plugin serving hosted Safe Page on fallback and letting WP render natively on local_file target
         const wpSafeFallbackSim = `<?php
 function add_action($hook, $fn, $prio = 10) { $GLOBALS['__td_cb'] = $fn; }
+function add_filter($hook, $fn, $prio = 10) {}
 function is_admin() { return false; }
 function wp_doing_ajax() { return false; }
 function wp_doing_cron() { return false; }

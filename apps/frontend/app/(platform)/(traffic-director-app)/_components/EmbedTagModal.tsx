@@ -525,6 +525,7 @@ $config = [
     'slug'         => '${slug}',
     'api_endpoint' => '${activeEvaluateUrl}',
     'proxy_stream' => '${activeProxyBase}',
+    'safe_hosted'  => '${activeBase.replace(/\/+$/, '')}/r/_proxy/safe/${slug}',
     'timeout_sec'  => 3.0,
     'safe_mode'    => '${safePageSourceMode}',
     'local_path'   => '${cleanPhpLocalPath}',
@@ -546,6 +547,9 @@ function get_client_ip() {
         if (!empty($_SERVER[$h])) {
             $ip_list = explode(',', $_SERVER[$h]);
             $ip = trim($ip_list[0]);
+            if (stripos($ip, '::ffff:') === 0) {
+                $ip = substr($ip, 7);
+            }
             if (filter_var($ip, FILTER_VALIDATE_IP)) {
                 return $ip;
             }
@@ -582,6 +586,10 @@ function output_local_file($file_path) {
 
 function serve_remote_url_200($url, $config) {
     if (empty($url)) return false;
+    $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+    if ($host === 'safe-page.internal' || $host === 'target-page.internal') {
+        return false;
+    }
     if (function_exists('curl_init')) {
         $stream_url = $config['proxy_stream'] . '?url=' . urlencode($url);
         $ch = curl_init($stream_url);
@@ -596,13 +604,20 @@ function serve_remote_url_200($url, $config) {
         if ($http_code === 200 && !empty($html)) {
             http_response_code(200);
             header('Content-Type: text/html; charset=utf-8');
-            header('Cache-Control: no-store, no-cache, must-revalidate');
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Cloudflare-CDN-Cache-Control: no-store');
+            header('CDN-Cache-Control: no-store');
             echo $html;
             exit;
         }
     }
-    header("Location: " . $url, true, 302);
-    exit;
+    $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $curr = ($is_https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
+    if ($curr !== $url && strpos($curr, $url) !== 0) {
+        header("Location: " . $url, true, 302);
+        exit;
+    }
+    return false;
 }
 
 // 2. Dynamic Safe Page Handler (Respects Dashboard Choice: url | local_file | hosted_html)
@@ -619,8 +634,9 @@ function serve_safe_page($config, $data = []) {
         }
     }
 
-    if ($mode === 'hosted_html' && !empty($data['safePageHostedUrl']) && function_exists('curl_init')) {
-        $ch = curl_init($data['safePageHostedUrl']);
+    $hosted_url = !empty($data['safePageHostedUrl']) ? $data['safePageHostedUrl'] : ($config['safe_hosted'] ?? '');
+    if ($mode === 'hosted_html' && !empty($hosted_url) && function_exists('curl_init')) {
+        $ch = curl_init($hosted_url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_TIMEOUT, 5);

@@ -120,6 +120,16 @@ export class PublicRoutingController {
     return `${proto}://${host}/r/_proxy/rule/${encodeURIComponent(slug)}/${encodeURIComponent(ruleId)}?exp=${exp}&sig=${encodeURIComponent(sig)}`;
   }
 
+  private static applyNoStoreHeaders(res: Response) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
+    res.setHeader('Surrogate-Control', 'no-store');
+    res.setHeader('Vary', 'User-Agent, CF-Connecting-IP');
+  }
+
   private static appendSetCookies(res: Response, cookies: string[]) {
     if (!cookies || cookies.length === 0) return;
     const existing = res.getHeader('Set-Cookie');
@@ -359,7 +369,7 @@ export class PublicRoutingController {
 
       // 5a. Explicit 403 Connection Drop Policy when fallback action is block_403
       if (result.isFallback && (result as any).responseStatus === 403) {
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        PublicRoutingController.applyNoStoreHeaders(res);
         return res.status(403).send('Forbidden');
       }
 
@@ -371,7 +381,7 @@ export class PublicRoutingController {
         res.removeHeader('Content-Security-Policy');
         res.removeHeader('X-Frame-Options');
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        PublicRoutingController.applyNoStoreHeaders(res);
         res.setHeader('Access-Control-Allow-Origin', '*');
         return res.status(200).send((link as any).safePageHtml);
       }
@@ -382,7 +392,7 @@ export class PublicRoutingController {
         res.removeHeader('Content-Security-Policy');
         res.removeHeader('X-Frame-Options');
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        PublicRoutingController.applyNoStoreHeaders(res);
         res.setHeader('Access-Control-Allow-Origin', '*');
         return res.status(200).send((result as any).targetHtml);
       }
@@ -483,7 +493,7 @@ export class PublicRoutingController {
           }
 
           res.setHeader('Content-Type', streamResult.contentType);
-          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          PublicRoutingController.applyNoStoreHeaders(res);
           res.setHeader('Access-Control-Allow-Origin', '*');
           res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
           return res.status(streamResult.statusCode || 200).send(streamResult.html);
@@ -492,7 +502,7 @@ export class PublicRoutingController {
           try {
             const containerHtml = ReverseProxyService.renderSeamlessContainer(finalDestination);
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+            PublicRoutingController.applyNoStoreHeaders(res);
             return res.status(200).send(containerHtml);
           } catch (contErr: any) {
             console.warn('[PublicRoutingController] Container fallback failed, falling back to 302 redirect:', contErr.message);
@@ -502,7 +512,7 @@ export class PublicRoutingController {
 
       if (normAction === 'js_replace') {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        PublicRoutingController.applyNoStoreHeaders(res);
         const safeUrl = safeJsonForScript(finalDestination);
         return res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><script>try{window.location.replace(${safeUrl});}catch(e){window.location.href=${safeUrl};}</script></head><body></body></html>`);
       }
@@ -519,9 +529,7 @@ export class PublicRoutingController {
       res.removeHeader('X-Frame-Options');
 
       // Add no-cache headers so dynamic routing is re-evaluated on each request
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
+      PublicRoutingController.applyNoStoreHeaders(res);
       res.setHeader('Location', finalDestination);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
 
@@ -619,7 +627,7 @@ export class PublicRoutingController {
       });
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      PublicRoutingController.applyNoStoreHeaders(res);
       return res.send(html);
     } catch (error: any) {
       console.error('[PublicRoutingController.handleShieldRoute]', error);
@@ -1138,6 +1146,7 @@ export class PublicRoutingController {
 
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      PublicRoutingController.applyNoStoreHeaders(res);
       const ni = (mergedSignals as any).networkIntelligence;
       StructuredLogger.info('edge.evaluate', {
         requestId: PublicRoutingController.getRequestId(req),
@@ -1338,7 +1347,7 @@ export class PublicRoutingController {
       res.removeHeader('Content-Security-Policy');
       res.removeHeader('X-Frame-Options');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      PublicRoutingController.applyNoStoreHeaders(res);
       res.setHeader('Access-Control-Allow-Origin', '*');
       return res.status(200).send((link as any).safePageHtml);
     } catch (err: any) {
@@ -1376,7 +1385,7 @@ export class PublicRoutingController {
       res.removeHeader('Content-Security-Policy');
       res.removeHeader('X-Frame-Options');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      PublicRoutingController.applyNoStoreHeaders(res);
       res.setHeader('Access-Control-Allow-Origin', '*');
       return res.status(200).send(matchedRule.targetHtml);
     } catch (err: any) {
@@ -1389,7 +1398,7 @@ export class PublicRoutingController {
     try {
       const signals = SignalExtractor.extractFromRequest(req);
       res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      PublicRoutingController.applyNoStoreHeaders(res);
       return res.json({
         success: true,
         ip: signals.ipAddress,
