@@ -183,7 +183,6 @@ export default function LinkThreatDrawer({
   const [newRuleAction, setNewRuleAction] = useState<'block' | 'allow'>('block');
   const [newRuleValue, setNewRuleValue] = useState('');
   const [newRuleNote, setNewRuleNote] = useState('');
-  const [pairedDetectedIps, setPairedDetectedIps] = useState<string[]>([]);
 
   // Synchronize state when drawer opens or linkData changes
   useEffect(() => {
@@ -349,28 +348,51 @@ export default function LinkThreatDrawer({
     }
   };
 
+  const isValidIpv4 = (addr: string): boolean => {
+    const parts = addr.split('.');
+    if (parts.length !== 4) return false;
+    return parts.every((p) => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) <= 255);
+  };
+
+  const normalizeSingleIpInput = (raw: string): string => {
+    let clean = raw.trim();
+    if (!clean) return '';
+    if (/^::ffff:/i.test(clean)) {
+      clean = clean.replace(/^::ffff:/i, '');
+    }
+    if (clean.startsWith('[') && clean.includes(']')) {
+      const end = clean.indexOf(']');
+      const inside = clean.slice(1, end);
+      const rest = clean.slice(end + 1);
+      if (!rest || /^:\d{1,5}$/.test(rest)) {
+        clean = inside;
+      }
+    } else if (clean.includes('.') && clean.includes(':') && clean.indexOf(':') === clean.lastIndexOf(':')) {
+      const [host, port] = clean.split(':');
+      if (/^\d{1,5}$/.test(port)) {
+        clean = host;
+      }
+    }
+    return clean;
+  };
+
   const isValidIpOrCidrClient = (rawValue: string, kind: 'ip' | 'cidr'): boolean => {
-    const clean = rawValue.trim();
+    const clean = normalizeSingleIpInput(rawValue);
     if (!clean) return false;
-    const isValidV4 = (addr: string) => {
-      const parts = addr.split('.');
-      if (parts.length !== 4) return false;
-      return parts.every((p) => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) <= 255);
-    };
     const isValidV6 = (addr: string) => {
       if (!addr.includes(':')) return false;
       const stripped = addr.replace(/^\[|\]$/g, '').split('%')[0];
       return /^[0-9a-fA-F:]+(\.\d{1,3}){0,3}$/.test(stripped) && stripped.split('::').length <= 2;
     };
     if (kind === 'ip') {
-      return isValidV4(clean) || isValidV6(clean);
+      return isValidIpv4(clean) || isValidV6(clean);
     }
     const [addrPart, prefixPart, extra] = clean.split('/');
     if (!addrPart || prefixPart === undefined || extra !== undefined || !/^\d+$/.test(prefixPart)) {
       return false;
     }
     const prefix = Number(prefixPart);
-    if (isValidV4(addrPart)) return prefix >= 0 && prefix <= 32;
+    if (isValidIpv4(addrPart)) return prefix >= 0 && prefix <= 32;
     if (isValidV6(addrPart)) return prefix >= 0 && prefix <= 128;
     return false;
   };
@@ -391,37 +413,53 @@ export default function LinkThreatDrawer({
   };
 
   const handleAddCustomRule = async () => {
-    const val = newRuleValue.trim();
-    if (!val) {
+    const rawInput = newRuleValue.trim();
+    if (!rawInput) {
       toast.error('Rule value is required');
-      return;
-    }
-    if ((newRuleType === 'ip' || newRuleType === 'cidr') && !isValidIpOrCidrClient(val, newRuleType)) {
-      toast.error(
-        newRuleType === 'ip'
-          ? 'Enter a valid IPv4 (e.g. 192.0.2.10) or IPv6 (e.g. 2001:db8::1) address'
-          : 'Enter a valid IPv4 (/0–/32) or IPv6 (/0–/128) CIDR range'
-      );
       return;
     }
 
     const noteVal = newRuleNote.trim() || undefined;
     const nowIso = new Date().toISOString();
-    const valuesToAdd = newRuleType === 'ip' && pairedDetectedIps.includes(val)
-      ? pairedDetectedIps
-      : [val];
+    const candidates: Array<{ type: CustomThreatEntry['type']; value: string }> = [];
 
-    const existingValues = new Set(
+    if (newRuleType === 'ip' || newRuleType === 'cidr') {
+      const tokens = rawInput.split(/[\s,;]+/).map((t) => normalizeSingleIpInput(t)).filter(Boolean);
+      for (const token of tokens) {
+        if (token.includes('/')) {
+          if (!isValidIpOrCidrClient(token, 'cidr')) {
+            toast.error(`Invalid CIDR range "${token}". Enter a valid IPv4 (/0–/32) or IPv6 (/0–/128) CIDR.`);
+            return;
+          }
+          candidates.push({ type: 'cidr', value: token });
+        } else {
+          if (!isValidIpOrCidrClient(token, 'ip')) {
+            toast.error(`Invalid IP "${token}". Enter a valid IPv4 (e.g. 152.58.58.153) or IPv6 address.`);
+            return;
+          }
+          candidates.push({ type: 'ip', value: token });
+        }
+      }
+    } else {
+      candidates.push({ type: newRuleType, value: rawInput });
+    }
+
+    const existingKeys = new Set(
       customThreatList
-        .filter((r) => r.type === newRuleType && r.action === newRuleAction)
-        .map((r) => r.value.trim().toLowerCase())
+        .filter((r) => r.action === newRuleAction)
+        .map((r) => `${r.type}:${r.value.trim().toLowerCase()}`)
     );
-    const newEntries: CustomThreatEntry[] = valuesToAdd
-      .filter((v) => !existingValues.has(v.trim().toLowerCase()))
-      .map((v, idx) => ({
+    const newEntries: CustomThreatEntry[] = candidates
+      .filter((c) => {
+        const key = `${c.type}:${c.value.trim().toLowerCase()}`;
+        if (existingKeys.has(key)) return false;
+        existingKeys.add(key);
+        return true;
+      })
+      .map((c, idx) => ({
         id: `threat_${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 6)}`,
-        type: newRuleType,
-        value: v,
+        type: c.type,
+        value: c.value,
         action: newRuleAction,
         note: noteVal,
         createdAt: nowIso
@@ -437,13 +475,12 @@ export default function LinkThreatDrawer({
     setCustomThreatList(nextList);
     setNewRuleValue('');
     setNewRuleNote('');
-    setPairedDetectedIps([]);
     const saved = await persistCustomThreatList(nextList, prevList);
     if (saved) {
       toast.success(
         newEntries.length > 1
-          ? `Added & saved ${newEntries.length} dual-stack ${newRuleAction === 'block' ? 'blacklist' : 'whitelist'} rules (IPv4 + IPv6)`
-          : `Added & saved custom ${newRuleAction === 'block' ? 'blacklist' : 'whitelist'} rule`
+          ? `Added & saved ${newEntries.length} ${newRuleAction === 'block' ? 'blacklist' : 'whitelist'} rules`
+          : `Added & saved custom ${newRuleAction === 'block' ? 'blacklist' : 'whitelist'} rule (${newEntries[0].value})`
       );
     }
   };
@@ -461,60 +498,53 @@ export default function LinkThreatDrawer({
   const handleDetectMyIp = async () => {
     try {
       setDetectingIp(true);
-      const probeUrls: string[] = [];
-      const customDom = typeof linkData?.customDomain === 'string' ? linkData.customDomain.trim() : '';
-      if (customDom) {
-        const edgeOrigin = customDom.startsWith('http') ? customDom.replace(/\/+$/, '') : `https://${customDom.replace(/\/+$/, '')}`;
-        probeUrls.push(`${edgeOrigin}/r/_proxy/my-ip`);
-      }
-      if (typeof window !== 'undefined' && window.location?.origin) {
-        probeUrls.push(`${window.location.origin.replace(/\/+$/, '')}/r/_proxy/my-ip`);
-      }
+      let detectedIpv4 = '';
+      let fallbackIp = '';
+
       const apiBase = getApiBase().replace(/\/+$/, '');
-      if (apiBase) {
-        probeUrls.push(`${apiBase}/r/_proxy/my-ip`);
-      }
+      const probeUrls: string[] = [];
+      if (apiBase) probeUrls.push(`${apiBase}/r/_proxy/my-ip`);
+      probeUrls.push('https://api.ipify.org?format=json');
 
-      const uniqueProbes = Array.from(new Set(probeUrls));
-      const results = await Promise.all(
-        uniqueProbes.map(async (u) => {
-          try {
-            const res = await fetch(u, { cache: 'no-store' });
-            const json = await res.json();
-            return typeof json?.ip === 'string' ? json.ip.trim() : '';
-          } catch {
-            return '';
-          }
-        })
-      );
-
-      let detectedIps = Array.from(new Set(results.filter((ip) => ip && isValidIpOrCidrClient(ip, 'ip'))));
-      if (detectedIps.length === 0) {
+      for (const u of probeUrls) {
         try {
-          const res = await fetch('https://api64.ipify.org?format=json');
+          const res = await fetch(u, { cache: 'no-store' });
           const json = await res.json();
-          if (typeof json?.ip === 'string' && isValidIpOrCidrClient(json.ip.trim(), 'ip')) {
-            detectedIps = [json.ip.trim()];
+          const candidate = typeof json?.ip === 'string' ? normalizeSingleIpInput(json.ip) : '';
+          if (candidate && isValidIpv4(candidate)) {
+            detectedIpv4 = candidate;
+            break;
+          }
+          if (!fallbackIp && candidate && isValidIpOrCidrClient(candidate, 'ip')) {
+            fallbackIp = candidate;
           }
         } catch {}
       }
 
-      if (detectedIps.length === 0) {
+      if (!detectedIpv4 && typeof window !== 'undefined' && window.location?.origin) {
+        try {
+          const res = await fetch(`${window.location.origin.replace(/\/+$/, '')}/r/_proxy/my-ip`, { cache: 'no-store' });
+          const json = await res.json();
+          const candidate = typeof json?.ip === 'string' ? normalizeSingleIpInput(json.ip) : '';
+          if (candidate && isValidIpv4(candidate)) {
+            detectedIpv4 = candidate;
+          } else if (!fallbackIp && candidate && isValidIpOrCidrClient(candidate, 'ip')) {
+            fallbackIp = candidate;
+          }
+        } catch {}
+      }
+
+      const detectedIp = detectedIpv4 || fallbackIp;
+      if (!detectedIp) {
         toast.error('Could not auto-detect your public IP');
         return;
       }
 
-      const primaryIp = detectedIps[0];
       setNewRuleType('ip');
       setNewRuleAction('allow');
-      setNewRuleValue(primaryIp);
-      setPairedDetectedIps(detectedIps);
+      setNewRuleValue(detectedIp);
       if (!newRuleNote.trim()) setNewRuleNote('Operator QA Whitelist');
-      toast.success(
-        detectedIps.length > 1
-          ? `Detected dual-stack IPs (${detectedIps.join(' & ')}) — click "Add Rule to Link" and "Save Shield Matrix" to apply both`
-          : `Detected IP ${primaryIp} — click "Add Rule to Link" and "Save Shield Matrix" to apply`
-      );
+      toast.success(`Detected IP ${detectedIp} — click "Add Rule to Link" to whitelist`);
     } catch {
       toast.error('Failed to detect current IP address');
     } finally {
@@ -1245,10 +1275,7 @@ export default function LinkThreatDrawer({
                   <input
                     type="text"
                     value={newRuleValue}
-                    onChange={(e) => {
-                      setNewRuleValue(e.target.value);
-                      if (pairedDetectedIps.length > 0) setPairedDetectedIps([]);
-                    }}
+                    onChange={(e) => setNewRuleValue(e.target.value)}
                     placeholder={
                       newRuleType === 'ip' ? 'e.g. 198.51.100.45' :
                       newRuleType === 'cidr' ? 'e.g. 198.51.100.0/24' :
