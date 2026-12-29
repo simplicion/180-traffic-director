@@ -584,7 +584,6 @@ export class TrafficLinksService {
       `${cleanWithoutWww}.localhost`,
       cleanDomain.replace('.localhost', ''),
       cleanWithoutWww.replace('.localhost', ''),
-      subdomainPrefix
     ])).filter(Boolean);
 
     await this.ensureBloomWarmed();

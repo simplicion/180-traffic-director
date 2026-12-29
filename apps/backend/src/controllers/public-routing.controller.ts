@@ -156,11 +156,13 @@ export class PublicRoutingController {
       const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
 
       let link = null;
+      const isCustomDomainDispatch = !req.baseUrl?.includes('/r');
       if (slug && slug !== '_domain') {
         link = await TrafficLinksService.getLinkBySlug(slug);
+      } else if (isCustomDomainDispatch && domainQuery) {
+        link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
       }
-      
-      if (!link && domainQuery) {
+      if (!link && !slug && domainQuery) {
         link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
       }
 
@@ -579,10 +581,11 @@ export class PublicRoutingController {
           ? existingLink
           : null;
       let link = preloaded;
-      if (!link && rawSlug && rawSlug !== '_domain') {
+      const hasExplicitSlug = Boolean(rawSlug && rawSlug !== '_domain');
+      if (!link && hasExplicitSlug) {
         link = await TrafficLinksService.getLinkBySlug(rawSlug);
       }
-      if (!link && domainQuery) {
+      if (!link && !hasExplicitSlug && domainQuery) {
         link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
       }
       if (!link) {
@@ -692,10 +695,11 @@ export class PublicRoutingController {
       const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
 
       let link = null;
-      if (cleanSlug && cleanSlug !== '_domain') {
+      const hasExplicitSlug = Boolean(cleanSlug && cleanSlug !== '_domain');
+      if (hasExplicitSlug) {
         link = await TrafficLinksService.getLinkBySlug(cleanSlug);
       }
-      if (!link && domainQuery) {
+      if (!link && !hasExplicitSlug && domainQuery) {
         link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
       }
       if (!link) {
@@ -748,8 +752,12 @@ export class PublicRoutingController {
       }
 
       const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
-      let link = await TrafficLinksService.getLinkBySlug(cleanSlug);
-      if (!link && domainQuery) {
+      let link = null;
+      const hasExplicitSlug = Boolean(cleanSlug && cleanSlug !== '_domain');
+      if (hasExplicitSlug) {
+        link = await TrafficLinksService.getLinkBySlug(cleanSlug);
+      }
+      if (!link && !hasExplicitSlug && domainQuery) {
         link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
       }
       if (!link) {
@@ -1094,10 +1102,11 @@ export class PublicRoutingController {
       const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
 
       let link = null;
-      if (cleanSlug && cleanSlug !== '_domain') {
+      const hasExplicitSlug = Boolean(cleanSlug && cleanSlug !== '_domain');
+      if (hasExplicitSlug) {
         link = await TrafficLinksService.getLinkBySlug(cleanSlug);
       }
-      if (!link && domainQuery) {
+      if (!link && !hasExplicitSlug && domainQuery) {
         link = await TrafficLinksService.getLinkByCustomDomain(domainQuery);
       }
       if (!link) {

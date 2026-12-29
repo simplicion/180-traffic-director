@@ -14,8 +14,10 @@ import { promisify } from 'util';
 const execFileAsync = promisify(execFile);
 import zlib from 'zlib';
 import {
+  AttributionClassifier,
   ClientShieldGenerator,
   DecisionEngine,
+  SignalExtractor,
   TrafficAnalyticsService,
   TrafficDirectorBillingService,
   TrafficLinksService,
@@ -585,6 +587,63 @@ echo get_client_ip();
       } finally {
         fs.rmSync(tmpDir2, { recursive: true, force: true });
       }
+    });
+
+    await check('6. Strict multi-link isolation & honest attribution (no fake Meta Ads/US/residential defaults)', async () => {
+      // Missing explicit slug with another project's custom domain host must return 404, never cross-route
+      (TrafficLinksService as any).getLinkByCustomDomain = async (dom: string) =>
+        dom.includes('ent.example.test') ? mockLinks.get('ent-goodweb') : null;
+
+      const crossSlugEval = await fetch(`${baseUrl}/api/v1/traffic-director/evaluate/missing-other-project`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-host': 'ent.example.test' },
+        body: JSON.stringify({ ip: '198.51.100.10', userAgent: 'Mozilla/5.0' }),
+      });
+      assert.strictEqual(crossSlugEval.status, 404, 'Explicit missing slug must never cross-fallback to another project custom domain');
+
+      const crossSlugRedirect = await fetch(`${baseUrl}/r/missing-other-project`, {
+        headers: { 'x-forwarded-host': 'ent.example.test', 'User-Agent': 'Mozilla/5.0' },
+        redirect: 'manual',
+      });
+      assert.strictEqual(crossSlugRedirect.status, 404, '/r/:missingSlug must return 404 instead of leaking another project domain');
+
+      // Explicit _domain route resolves custom domain properly
+      const explicitDomEval = await fetch(`${baseUrl}/evaluate/_domain`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-host': 'ent.example.test' },
+        body: JSON.stringify({ ip: '198.51.100.10', userAgent: 'Mozilla/5.0' }),
+      });
+      assert.strictEqual(explicitDomEval.status, 200);
+
+      (TrafficLinksService as any).getLinkByCustomDomain = async () => null;
+
+      // Spoofed FBAN datacenter scraper with google.com/gshort.net/Direct referrer and NO fbclid must NOT be labeled Meta Ads
+      const spoofedFbBotSignals = SignalExtractor.extractFromRequest({
+        headers: {
+          'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) [FBAN/FBIOS;FBAV/440.0]',
+          referer: 'https://google.com/',
+          'x-real-ip': '54.180.10.2',
+        },
+        query: {},
+        body: {},
+      });
+      assert.strictEqual(spoofedFbBotSignals.isBot, true);
+      assert.strictEqual(
+        AttributionClassifier.classifySource(spoofedFbBotSignals).trafficChannel,
+        'Bot / Automated Probe',
+        'Datacenter bot spoofing FBAN without fbclid must be classified as Bot / Automated Probe, not Meta Ads'
+      );
+
+      // Private/unresolvable IP with no headers must report XX / unknown instead of faking US / residential
+      const unknownSignals = SignalExtractor.extractFromRequest({
+        headers: { 'x-real-ip': '127.0.0.1' },
+        query: {},
+        body: {},
+      });
+      assert.strictEqual(unknownSignals.country, 'XX', 'Unidentifiable IP must report XX instead of fake US');
+      assert.strictEqual(unknownSignals.networkType, 'unknown', 'Missing ASN/Org must report unknown instead of fake residential');
+      assert.strictEqual(unknownSignals.language, '', 'Missing Accept-Language must stay empty instead of fake en');
+      assert.strictEqual(unknownSignals.deviceType, 'unknown', 'Missing User-Agent must report unknown instead of desktop');
     });
   } finally {
     (TrafficLinksService as any).getLinkBySlug = origGetBySlug;

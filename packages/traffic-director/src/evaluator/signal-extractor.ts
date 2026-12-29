@@ -204,7 +204,7 @@ export class SignalExtractor {
       : (typeof query.country === 'string' ? query.country : '');
     const country = headerCountry && headerCountry.toUpperCase() !== 'XX'
       ? headerCountry
-      : (ipIntel.country || 'US');
+      : (ipIntel.country || 'XX');
 
     const city = trustNetworkHeaders
       ? ((typeof headers['x-td-visitor-city'] === 'string' ? headers['x-td-visitor-city'] : '') ||
@@ -239,7 +239,9 @@ export class SignalExtractor {
           (typeof headers['x-timezone'] === 'string' ? headers['x-timezone'] : ''))
         : '') ||
       (typeof query.tz === 'string' ? query.tz : undefined);
-    const language = typeof headers['accept-language'] === 'string' ? headers['accept-language'].split(',')[0]?.split(';')[0]?.trim() || 'en' : 'en';
+    const language = typeof headers['accept-language'] === 'string'
+      ? (headers['accept-language'].split(',')[0]?.split(';')[0]?.trim() || '')
+      : '';
 
     // Fetch Metadata headers (Detect direct scrapers mimicking ad clicks)
     const secFetchSite = (headers['sec-fetch-site'] as string) || undefined;
@@ -293,7 +295,8 @@ export class SignalExtractor {
       ipIntel.asnOrg ||
       '';
     
-    let networkType: 'residential' | 'datacenter' | 'cellular' | 'vpn' | 'unknown' = 'residential';
+    let networkType: 'residential' | 'datacenter' | 'cellular' | 'vpn' | 'unknown' =
+      (rawAsn || rawAsnOrg) ? 'residential' : 'unknown';
     let asnOrg: string | undefined = undefined;
 
     for (const cloud of CLOUD_ASN_PATTERNS) {
@@ -530,7 +533,7 @@ export class SignalExtractor {
     if (/comcast|charter|spectrum|cox|cable|virgin media|rogers/i.test(lowerOrg)) return 'cable';
     if (/corp|enterprise|llc|inc\.|gmbh|bank|technologies/i.test(lowerOrg)) return 'corporate';
     if (intelConnection && intelConnection !== 'unknown') return intelConnection;
-    return networkType || 'residential';
+    return networkType || 'unknown';
   }
 
   static parseClientCharacteristics(ua: string): {
@@ -541,13 +544,13 @@ export class SignalExtractor {
   } {
     const lower = ua.toLowerCase();
 
-    let deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown' = 'desktop';
+    let deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown' = 'unknown';
     if (/tablet|ipad|playbook|silk/i.test(lower)) {
       deviceType = 'tablet';
     } else if (/mobile|iphone|ipod|android.*mobile|blackberry|iemobile|opera mini/i.test(lower)) {
       deviceType = 'mobile';
-    } else if (lower === '' || lower === 'curl' || lower === 'wget') {
-      deviceType = 'unknown';
+    } else if (/(windows nt|macintosh|mac os x|x11|cros|linux x86_64|ubuntu|fedora)/i.test(lower)) {
+      deviceType = 'desktop';
     }
 
     let deviceBrand = 'Unknown';

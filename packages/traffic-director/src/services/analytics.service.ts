@@ -261,7 +261,7 @@ export class TrafficAnalyticsService {
           vpnReason: signals.vpnReason || null,
           isTor: Boolean(signals.isTor),
           isWebdriver: Boolean(signals.isWebdriver),
-          networkType: signals.networkType || 'residential',
+          networkType: signals.networkType || 'unknown',
           asn: signals.asn || null,
           asnOrg: signals.asnOrg || null,
           isp: signals.isp || null,
@@ -614,11 +614,11 @@ export class TrafficAnalyticsService {
       // 5. Devices
       db.$queryRawUnsafe(`
         SELECT 
-          COALESCE("deviceType", 'desktop') as name,
+          COALESCE(NULLIF("deviceType", ''), 'unknown') as name,
           COUNT(*)::int as count
         FROM "TrafficLog"
         ${whereSql}
-        GROUP BY "deviceType"
+        GROUP BY 1
         ORDER BY count DESC
       `, ...sqlParams) as Promise<any[]>,
 
@@ -691,8 +691,8 @@ export class TrafficAnalyticsService {
       // 11. Acquisition Channels & Campaign Attribution
       db.$queryRawUnsafe(`
         SELECT
-          COALESCE("trafficChannel", 'Direct / Dark Social') as channel,
-          COALESCE("referrerDomain", 'Direct') as referrer_domain,
+          COALESCE(NULLIF("trafficChannel", ''), 'Unknown') as channel,
+          COALESCE(NULLIF("referrerDomain", ''), 'Direct') as referrer_domain,
           COALESCE("utmSource", '') as utm_source,
           COALESCE("utmCampaign", '') as utm_campaign,
           COALESCE("clickIdType", '') as click_id_type,
@@ -712,9 +712,9 @@ export class TrafficAnalyticsService {
       db.$queryRawUnsafe(`
         SELECT
           COALESCE(NULLIF("asn", ''), 'Unknown') as asn,
-          COALESCE(NULLIF("asnOrg", ''), 'Residential / Unclassified') as asn_org,
-          COALESCE(NULLIF("isp", ''), NULLIF("asnOrg", ''), 'Unknown ISP') as isp,
-          COALESCE("networkType", 'residential') as network_type,
+          COALESCE(NULLIF("asnOrg", ''), 'Unknown') as asn_org,
+          COALESCE(NULLIF("isp", ''), NULLIF("asnOrg", ''), 'Unknown') as isp,
+          COALESCE(NULLIF("networkType", ''), 'unknown') as network_type,
           COUNT(*)::int as total,
           COUNT(*) FILTER (WHERE ${targetCond})::int as target,
           COUNT(*) FILTER (WHERE "isBot" = true)::int as bots,
@@ -777,7 +777,7 @@ export class TrafficAnalyticsService {
             SELECT
               COALESCE(
                 (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND tl."ipAddress" = tpl."ipAddress" ORDER BY tl."timestamp" DESC LIMIT 1),
-                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Direct / Dark Social' END
+                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Unknown' END
               ) as channel,
               COUNT(*)::int as conversions
             FROM "TrafficPixelLog" tpl
@@ -788,7 +788,7 @@ export class TrafficAnalyticsService {
             SELECT
               COALESCE(
                 (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND tl."ipAddress" = tpl."ipAddress" ORDER BY tl."timestamp" DESC LIMIT 1),
-                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Direct / Dark Social' END
+                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Unknown' END
               ) as channel,
               COUNT(*)::int as conversions
             FROM "TrafficPixelLog" tpl
@@ -1284,10 +1284,10 @@ export class TrafficAnalyticsService {
       if (log.networkType === 'datacenter') totalDatacenter++;
       totalLatency += (log.latencyMs || 0);
 
-      const c = (log.country || 'Unknown').toUpperCase();
+      const c = (log.country || 'XX').toUpperCase();
       countryCountMap.set(c, (countryCountMap.get(c) || 0) + 1);
 
-      const d = log.deviceType ? log.deviceType.charAt(0).toUpperCase() + log.deviceType.slice(1) : 'Desktop';
+      const d = log.deviceType ? log.deviceType.charAt(0).toUpperCase() + log.deviceType.slice(1) : 'Unknown';
       deviceCountMap.set(d, (deviceCountMap.get(d) || 0) + 1);
     }
 
@@ -1602,13 +1602,13 @@ export class TrafficAnalyticsService {
     flows: { sqlExpr: `COALESCE(NULLIF("matchedRuleName", ''), 'Default Safe Fallback')`, orderBy: `hits DESC` },
     countries: { sqlExpr: `COALESCE(NULLIF("country", ''), 'XX')`, orderBy: `hits DESC` },
     cities: { sqlExpr: `COALESCE(NULLIF("city", ''), 'Unknown')`, orderBy: `hits DESC` },
-    devices: { sqlExpr: `COALESCE(NULLIF("deviceType", ''), 'desktop')`, orderBy: `hits DESC` },
+    devices: { sqlExpr: `COALESCE(NULLIF("deviceType", ''), 'unknown')`, orderBy: `hits DESC` },
     os: { sqlExpr: `COALESCE(NULLIF("os", ''), 'Unknown OS')`, orderBy: `hits DESC` },
     browsers: { sqlExpr: `COALESCE(NULLIF("browser", ''), 'Unknown Browser')`, orderBy: `hits DESC` },
     brands: { sqlExpr: `COALESCE(NULLIF("deviceBrand", ''), 'Unknown')`, orderBy: `hits DESC` },
-    languages: { sqlExpr: `COALESCE(NULLIF("language", ''), 'en')`, orderBy: `hits DESC` },
-    timezones: { sqlExpr: `COALESCE(NULLIF("timezone", ''), 'UTC')`, orderBy: `hits DESC` },
-    connection_type: { sqlExpr: `COALESCE(NULLIF("connectionType", ''), COALESCE("networkType", 'residential'))`, orderBy: `hits DESC` },
+    languages: { sqlExpr: `COALESCE(NULLIF("language", ''), 'Unknown')`, orderBy: `hits DESC` },
+    timezones: { sqlExpr: `COALESCE(NULLIF("timezone", ''), 'Unknown')`, orderBy: `hits DESC` },
+    connection_type: { sqlExpr: `COALESCE(NULLIF("connectionType", ''), COALESCE(NULLIF("networkType", ''), 'unknown'))`, orderBy: `hits DESC` },
     request_type: { sqlExpr: `COALESCE(NULLIF("requestType", ''), COALESCE("integrationMethod", 'Direct Edge'))`, orderBy: `hits DESC` },
     filters: { sqlExpr: `COALESCE(NULLIF("filterSummary", ''), 'Evaluated')`, orderBy: `hits DESC` },
     domains: { sqlExpr: `COALESCE(NULLIF("entryDomain", ''), 'Direct Host')`, orderBy: `hits DESC` },

@@ -117,13 +117,25 @@ export class AttributionClassifier {
 
     const srcLower = (utmSource || '').toLowerCase();
     const browserLower = (signals.browser || '').toLowerCase();
+    const isAutomatedTraffic = Boolean(
+      signals.isBot ||
+      signals.isSpyService ||
+      signals.isEmulated ||
+      signals.isTor ||
+      signals.networkType === 'datacenter'
+    );
 
-    let trafficChannel = 'Direct / Dark Social';
-    if (
+    let trafficChannel = referrerDomain === 'Direct' && !clickId && !utmSource ? 'Direct' : 'Unknown';
+
+    if (isAutomatedTraffic && !clickId && !utmSource) {
+      // Never attribute unverified bots/datacenter scrapers spoofing Facebook/Instagram User-Agents
+      // or probing random referrers to paid Meta Ads / Instagram campaigns.
+      trafficChannel = 'Bot / Automated Probe';
+    } else if (
       refLower.includes('instagram.com') ||
       srcLower === 'ig' ||
       srcLower.includes('instagram') ||
-      browserLower.includes('instagram')
+      (!isAutomatedTraffic && browserLower.includes('instagram'))
     ) {
       trafficChannel = 'Instagram';
     } else if (
@@ -133,7 +145,7 @@ export class AttributionClassifier {
       srcLower === 'fb' ||
       srcLower.includes('facebook') ||
       srcLower.includes('meta') ||
-      browserLower.includes('facebook')
+      (!isAutomatedTraffic && browserLower.includes('facebook'))
     ) {
       trafficChannel = 'Meta Ads';
     } else if (
@@ -150,7 +162,7 @@ export class AttributionClassifier {
       clickIdType === 'ttclid' ||
       refLower.includes('tiktok.com') ||
       srcLower.includes('tiktok') ||
-      browserLower.includes('tiktok')
+      (!isAutomatedTraffic && browserLower.includes('tiktok'))
     ) {
       trafficChannel = 'TikTok Ads';
     } else {
@@ -161,10 +173,10 @@ export class AttributionClassifier {
         if (clickIdType && net.clickIdParams.some((p) => p.toLowerCase() === clickIdType?.toLowerCase())) {
           return true;
         }
-        if (net.referrerDomains.some((dom) => refLower === dom || refLower.endsWith(`.${dom}`))) {
+        if (!isAutomatedTraffic && net.referrerDomains.some((dom) => refLower === dom || refLower.endsWith(`.${dom}`))) {
           return true;
         }
-        if (net.browserHints?.some((hint) => browserLower.includes(hint))) {
+        if (!isAutomatedTraffic && net.browserHints?.some((hint) => browserLower.includes(hint))) {
           return true;
         }
         if (srcLower && (srcLower === net.id || srcLower === net.utmSourceDefault.toLowerCase())) {
@@ -176,11 +188,7 @@ export class AttributionClassifier {
         trafficChannel = matchedNetwork.channelName;
       } else if (/^(google|bing|duckduckgo|search\.yahoo|yandex|baidu)\./i.test(refLower)) {
         trafficChannel = 'Organic Search';
-      } else if (
-        (signals.isBot || signals.isSpyService || signals.networkType === 'datacenter') &&
-        referrerDomain === 'Direct' &&
-        !clickId
-      ) {
+      } else if (isAutomatedTraffic) {
         trafficChannel = 'Bot / Automated Probe';
       } else if (referrerDomain !== 'Direct' || utmSource) {
         trafficChannel = 'Referral';
