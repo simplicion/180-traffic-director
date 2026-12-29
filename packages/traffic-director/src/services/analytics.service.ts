@@ -186,11 +186,11 @@ export class TrafficAnalyticsService {
     return userId;
   }
 
-  // Write-behind batched ingestion state for enterprise PHP/Edge click throughput
+  // Write-behind batched ingestion state for enterprise PHP/Edge click throughput (tuned for 512MB+ containers)
   private static readonly LOG_BATCH_SIZE = 100;
   private static readonly LOG_FLUSH_INTERVAL_MS = 400;
-  private static readonly MAX_PENDING_LOGS = 20_000;
-  private static readonly MAX_VISITOR_CACHE = 100_000;
+  private static readonly MAX_PENDING_LOGS = 5_000;
+  private static readonly MAX_VISITOR_CACHE = 25_000;
   private static readonly BURST_WINDOW_MS = 10 * 60 * 1000;
 
   private static pendingLogs: Array<{

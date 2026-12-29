@@ -66,7 +66,12 @@ function getUpstreamTimeoutMs(pathname) {
   if (pathname.startsWith('/r/') || pathname === '/r' || pathname.startsWith('/shield/')) {
     return 8500;
   }
-  if (pathname.startsWith('/tag/') || pathname.startsWith('/pixel/')) {
+  if (
+    pathname.startsWith('/tag/') ||
+    pathname.startsWith('/pixel/') ||
+    pathname.startsWith('/api/v1/traffic-director/tag/') ||
+    pathname.startsWith('/api/v1/traffic-director/pixel/')
+  ) {
     return 12000;
   }
   return 25000;
@@ -333,6 +338,7 @@ function evaluateSnapshotAtEdge(snap, ctxSignals) {
 
 // Per-isolate micro-batch queue for async telemetry without overwhelming Origin at 10k RPS
 const pendingTelemetryBySlug = new Map();
+const snapshotRefreshLocks = new Set();
 let activeTelemetryFlushes = 0;
 
 function queueEdgeTelemetry(ctx, snap, eventPayload) {
@@ -343,31 +349,39 @@ function queueEdgeTelemetry(ctx, snap, eventPayload) {
     queue = [];
     pendingTelemetryBySlug.set(slug, queue);
   }
-  if (queue.length < 250) {
+  if (queue.length < 300) {
     queue.push(eventPayload);
   }
 
-  // Trigger an async batch flush whenever no flush is active for this burst or batch hits 20
-  if (activeTelemetryFlushes < 4 && (queue.length >= 20 || activeTelemetryFlushes === 0)) {
+  // Keep at most 2 concurrent telemetry flushes per Worker isolate; shed load cleanly under extreme flood
+  if (activeTelemetryFlushes < 2 && (queue.length >= 40 || activeTelemetryFlushes === 0)) {
     activeTelemetryFlushes++;
     const flushPromise = (async () => {
       try {
         while (true) {
           const q = pendingTelemetryBySlug.get(slug);
           if (!q || q.length === 0) break;
-          const batch = q.splice(0, 50);
-          await fetch(`${API_ORIGIN}/api/v1/traffic-director/edge-telemetry/${encodeURIComponent(slug)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              linkId: snap.linkId,
-              telemetryExp: snap.telemetryExp,
-              telemetrySig: snap.telemetrySig,
-              events: batch,
-            }),
-          }).catch(() => {});
+          const batch = q.splice(0, 100);
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const tid = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
+          try {
+            await fetch(`${API_ORIGIN}/api/v1/traffic-director/edge-telemetry/${encodeURIComponent(slug)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                linkId: snap.linkId,
+                telemetryExp: snap.telemetryExp,
+                telemetrySig: snap.telemetrySig,
+                events: batch,
+              }),
+              ...(ctrl ? { signal: ctrl.signal } : {}),
+            });
+          } finally {
+            if (tid) clearTimeout(tid);
+          }
         }
-      } finally {
+      } catch {}
+      finally {
         activeTelemetryFlushes = Math.max(0, activeTelemetryFlushes - 1);
       }
     })();
@@ -382,18 +396,7 @@ function applyEdgeNoStore(headers) {
   headers.set('Surrogate-Control', 'no-store');
 }
 
-async function fetchEdgeSnapshot(edgeCache, ctx, originHost, slug, domainHost) {
-  const key = `https://${originHost}/__td_snapshot_v2__/${encodeURIComponent(slug)}`;
-  const cacheReq = new Request(key, { method: 'GET' });
-  if (edgeCache) {
-    try {
-      const hit = await edgeCache.match(cacheReq);
-      if (hit) {
-        return await hit.json();
-      }
-    } catch {}
-  }
-
+async function refreshSnapshotFromOrigin(edgeCache, cacheReq, originHost, slug, domainHost) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const tid = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
   try {
@@ -405,22 +408,49 @@ async function fetchEdgeSnapshot(edgeCache, ctx, originHost, slug, domainHost) {
     });
     if (tid) clearTimeout(tid);
     if (!res.ok) return null;
-    const text = await res.text();
-    const json = JSON.parse(text);
-    if (edgeCache && json && json.success) {
-      const putRes = new Response(text, {
-        status: 200,
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30' },
-      });
-      if (ctx && typeof ctx.waitUntil === 'function') {
-        ctx.waitUntil(edgeCache.put(cacheReq, putRes).catch(() => {}));
-      }
+    const json = await res.json();
+    if (!json || !json.success) return null;
+    const wrapped = { ...json, _edgeCachedAt: Date.now() };
+    if (edgeCache) {
+      await edgeCache.put(
+        cacheReq,
+        new Response(JSON.stringify(wrapped), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' },
+        })
+      ).catch(() => {});
     }
-    return json;
+    return wrapped;
   } catch {
     if (tid) clearTimeout(tid);
     return null;
   }
+}
+
+async function fetchEdgeSnapshot(edgeCache, ctx, originHost, slug, domainHost) {
+  const lockKey = `${originHost}:${slug}`;
+  const key = `https://${originHost}/__td_snapshot_v3__/${encodeURIComponent(slug)}`;
+  const cacheReq = new Request(key, { method: 'GET' });
+  if (edgeCache) {
+    try {
+      const hit = await edgeCache.match(cacheReq);
+      if (hit) {
+        const snap = await hit.json();
+        const ageMs = Date.now() - Number(snap._edgeCachedAt || 0);
+        // Background Stale-While-Revalidate after 25s without stalling any incoming VUs or stampeding Origin
+        if (ageMs > 25_000 && !snapshotRefreshLocks.has(lockKey) && ctx && typeof ctx.waitUntil === 'function') {
+          snapshotRefreshLocks.add(lockKey);
+          ctx.waitUntil(
+            refreshSnapshotFromOrigin(edgeCache, cacheReq, originHost, slug, domainHost)
+              .finally(() => snapshotRefreshLocks.delete(lockKey))
+          );
+        }
+        return snap;
+      }
+    } catch {}
+  }
+
+  return refreshSnapshotFromOrigin(edgeCache, cacheReq, originHost, slug, domainHost);
 }
 
 async function resolveEdgeIpIntel(edgeCache, ctx, originHost, snap, ip, cfData, peerIp) {
@@ -672,7 +702,12 @@ export default {
       const hasBody = method !== 'GET' && method !== 'HEAD';
       const isEdgeScriptCacheable =
         method === 'GET' &&
-        (pathname.startsWith('/tag/') || pathname.startsWith('/pixel/')) &&
+        (
+          pathname.startsWith('/tag/') ||
+          pathname.startsWith('/pixel/') ||
+          pathname.startsWith('/api/v1/traffic-director/tag/') ||
+          pathname.startsWith('/api/v1/traffic-director/pixel/')
+        ) &&
         !headers.has('authorization');
 
       const cacheKeyReq = isEdgeScriptCacheable
