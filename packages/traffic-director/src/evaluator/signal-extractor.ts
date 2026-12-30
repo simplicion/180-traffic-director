@@ -164,11 +164,11 @@ export class SignalExtractor {
       }
     }
 
-    // Merge query params from URL query, body.queryParams, and body.url search string
+    // Merge query params from URL query, body.queryParams, and body.url search string (bounded length for CPU safety)
     const queryFromBodyUrl: Record<string, any> = {};
     if (typeof body.url === 'string' && body.url.includes('?')) {
       try {
-        const parsedUrl = new URL(body.url);
+        const parsedUrl = new URL(body.url.slice(0, 2048));
         parsedUrl.searchParams.forEach((v, k) => {
           queryFromBodyUrl[k] = v;
         });
@@ -187,12 +187,14 @@ export class SignalExtractor {
     const trustNetworkHeaders = ipResolution.trustedProxyHeaders;
     const ipIntel = IpIntelligenceService.lookup(rawIp);
 
-    const userAgent =
+    const rawUserAgent =
       (typeof body.userAgent === 'string' && body.userAgent.trim() ? body.userAgent : '') ||
       (typeof headers['user-agent'] === 'string' ? headers['user-agent'] : '');
-    const referrer =
+    const userAgent = rawUserAgent.slice(0, 512);
+    const rawReferrer =
       (typeof body.referrer === 'string' && body.referrer.trim() ? body.referrer : '') ||
       (typeof headers['referer'] === 'string' ? headers['referer'] : (typeof headers['referrer'] === 'string' ? headers['referrer'] : ''));
+    const referrer = rawReferrer.slice(0, 1024);
 
     // Country detection (Trusted Edge headers -> Offline MMDB lookup -> Fallback)
     const headerCountry = trustNetworkHeaders

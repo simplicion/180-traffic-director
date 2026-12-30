@@ -421,54 +421,90 @@ export class TrafficAnalyticsService {
 
         let insertedCount = 0;
         let usedFallback = false;
+        let deferredTransient = false;
         const recoveredLinkIncrements = new Map<string, number>();
         const recoveredRuleIncrements = new Map<string, number>();
 
         if (typeof db?.trafficLog?.createMany === 'function') {
           const tFlush0 = performance.now();
-          try {
-            const res = await db.trafficLog.createMany({ data: createPayloads });
-            insertedCount = typeof res?.count === 'number' ? res.count : batch.length;
-            this.lastFlushMs = Math.round((performance.now() - tFlush0) * 100) / 100;
-            this.lastFlushAt = new Date().toISOString();
-          } catch (batchErr: any) {
-            const msg = String(batchErr?.message || '');
-            const code = String(batchErr?.code || '');
-            const isConstraintOrOffline =
-              code === 'P2003' ||
-              code === 'P2002' ||
-              code === 'P1001' ||
-              /foreign key|unique constraint|econnrefused|not a function/i.test(msg);
+          let lastErr: any = null;
+          let batchSucceeded = false;
 
-            if (!isConstraintOrOffline) {
-              // Transient DB/pool blip: perform 1 bounded retry before falling back to row-level isolation
-              try {
-                await new Promise((r) => setTimeout(r, 25));
-                const retryRes = await db.trafficLog.createMany({ data: createPayloads });
-                insertedCount = typeof retryRes?.count === 'number' ? retryRes.count : batch.length;
-                this.lastFlushMs = Math.round((performance.now() - tFlush0) * 100) / 100;
-                this.lastFlushAt = new Date().toISOString();
-              } catch (retryErr: any) {
-                this.flushErrors += 1;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const res = await db.trafficLog.createMany({ data: createPayloads });
+              insertedCount = typeof res?.count === 'number' ? res.count : batch.length;
+              this.lastFlushMs = Math.round((performance.now() - tFlush0) * 100) / 100;
+              this.lastFlushAt = new Date().toISOString();
+              batchSucceeded = true;
+              break;
+            } catch (batchErr: any) {
+              lastErr = batchErr;
+              const msg = String(batchErr?.message || '');
+              const code = String(batchErr?.code || '');
+              const isRowConstraint = code === 'P2003' || code === 'P2002' || /foreign key|unique constraint/i.test(msg);
+              const isOfflineMock = /not a function/i.test(msg);
+              if (isRowConstraint || isOfflineMock) {
+                if (isRowConstraint) {
+                  this.flushErrors += 1;
+                  StructuredLogger.error(
+                    'analytics.flush_batch_error',
+                    { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
+                    msg || 'Row constraint error during batched TrafficLog flush; falling back to per-row recovery'
+                  );
+                }
                 usedFallback = true;
-                StructuredLogger.error(
-                  'analytics.flush_batch_error',
-                  { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
-                  retryErr?.message || msg || 'Batched TrafficLog retry failed; falling back to isolated per-row recovery'
-                );
+                break;
               }
-            } else {
-              this.flushErrors += 1;
-              usedFallback = true;
+              if (attempt < 2) {
+                await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
+              }
+            }
+          }
+
+          if (!batchSucceeded && !usedFallback) {
+            this.flushErrors += 1;
+            const errMsg = String(lastErr?.message || '');
+            const errCode = String(lastErr?.code || '');
+            const isTransientDbDrop =
+              errCode === 'P1001' ||
+              errCode === 'P1017' ||
+              errCode === 'P2024' ||
+              /server has closed|econnreset|econnrefused|etimedout|connection pool|connection/i.test(errMsg);
+
+            if (isTransientDbDrop) {
+              // Avoid turning a transient socket drop into 500 blocking sequential queries; re-queue within capacity
+              const headroom = Math.max(0, this.MAX_PENDING_LOGS - this.pendingLogs.length);
+              if (headroom > 0) {
+                this.pendingLogs.unshift(...batch.slice(0, headroom));
+                if (batch.length > headroom) {
+                  this.droppedLogs += batch.length - headroom;
+                }
+              } else {
+                this.droppedLogs += batch.length;
+              }
+              deferredTransient = true;
               StructuredLogger.error(
                 'analytics.flush_batch_error',
                 { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
-                msg || 'Batched TrafficLog insert failed; falling back to isolated per-row recovery'
+                errMsg || 'Transient PostgreSQL failure during batched TrafficLog flush; batch deferred'
               );
+              break;
             }
+
+            usedFallback = true;
+            StructuredLogger.error(
+              'analytics.flush_batch_error',
+              { errorCategory: 'DATABASE_FAILURE', batchSize: batch.length },
+              errMsg || 'Batched TrafficLog retry failed; falling back to isolated per-row recovery'
+            );
           }
         } else {
           usedFallback = true;
+        }
+
+        if (deferredTransient) {
+          break;
         }
 
         if (usedFallback) {
@@ -492,9 +528,9 @@ export class TrafficAnalyticsService {
         }
 
         if (insertedCount > 0) {
-          const counterUpdates: Promise<unknown>[] = [];
+          const counterUpdates: Array<() => Promise<unknown>> = [];
           for (const [lId, count] of linkIncrements.entries()) {
-            counterUpdates.push(
+            counterUpdates.push(() =>
               db.trafficLink.update({
                 where: { id: lId },
                 data: { totalClicks: { increment: count } }
@@ -502,15 +538,16 @@ export class TrafficAnalyticsService {
             );
           }
           for (const [rId, count] of ruleIncrements.entries()) {
-            counterUpdates.push(
+            counterUpdates.push(() =>
               db.trafficRule.update({
                 where: { id: rId },
                 data: { matchCount: { increment: count } }
               }).catch(() => null)
             );
           }
-          if (counterUpdates.length > 0) {
-            await Promise.all(counterUpdates);
+          // Bound counter update concurrency to protect Prisma connection pool during multi-link bursts
+          for (let i = 0; i < counterUpdates.length; i += 5) {
+            await Promise.all(counterUpdates.slice(i, i + 5).map((fn) => fn()));
           }
           totalCommitted += insertedCount;
           this.totalFlushed += insertedCount;

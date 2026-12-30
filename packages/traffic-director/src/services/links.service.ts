@@ -163,6 +163,9 @@ export class TrafficLinksService {
   }
 
   static async ensureBloomWarmed(): Promise<void> {
+    if (!process.env.DATABASE_URL?.trim()) {
+      return;
+    }
     const now = Date.now();
     if (this.bloomWarmed) {
       if (now - this.bloomLastWarmedAt > this.BLOOM_REFRESH_INTERVAL_MS && !this.bloomWarmPromise) {
@@ -176,38 +179,78 @@ export class TrafficLinksService {
 
   private static runBloomWarmup(): Promise<void> {
     if (this.bloomWarmPromise) return this.bloomWarmPromise;
+    if (!process.env.DATABASE_URL?.trim()) {
+      return Promise.resolve();
+    }
     this.bloomWarmPromise = (async () => {
       try {
-        const [links, registries] = await Promise.all([
-          db.trafficLink.findMany({ select: { slug: true, customDomain: true }, take: 10000 }),
-          typeof db.domainRegistry?.findMany === 'function'
-            ? db.domainRegistry.findMany({ where: { type: 'TRAFFIC_LINK' }, select: { domain: true }, take: 10000 })
-            : Promise.resolve([]),
-        ]);
-        for (const l of links || []) {
+        const PAGE_SIZE = 500;
+        const MAX_WARM_ROWS = 50_000;
+        const links: Array<{ id: string; slug: string | null; customDomain: string | null }> = [];
+        let linkCursor: string | undefined;
+        while (links.length < MAX_WARM_ROWS) {
+          const batch = await db.trafficLink.findMany({
+            select: { id: true, slug: true, customDomain: true },
+            orderBy: { id: 'asc' },
+            take: PAGE_SIZE,
+            ...(linkCursor ? { cursor: { id: linkCursor }, skip: 1 } : {}),
+          });
+          if (!Array.isArray(batch) || batch.length === 0) break;
+          links.push(...batch);
+          if (batch.length < PAGE_SIZE) break;
+          linkCursor = batch[batch.length - 1].id;
+        }
+
+        const registries: Array<{ id: string; domain: string | null }> = [];
+        if (typeof db.domainRegistry?.findMany === 'function') {
+          let regCursor: string | undefined;
+          while (registries.length < MAX_WARM_ROWS) {
+            const batch = await db.domainRegistry.findMany({
+              where: { type: 'TRAFFIC_LINK' },
+              select: { id: true, domain: true },
+              orderBy: { id: 'asc' },
+              take: PAGE_SIZE,
+              ...(regCursor ? { cursor: { id: regCursor }, skip: 1 } : {}),
+            });
+            if (!Array.isArray(batch) || batch.length === 0) break;
+            registries.push(...batch);
+            if (batch.length < PAGE_SIZE) break;
+            regCursor = batch[batch.length - 1].id;
+          }
+        }
+
+        const nextSlugBloom = new BloomFilter(Math.max(10_000, links.length * 2), 0.001);
+        const nextDomainBloom = new BloomFilter(Math.max(10_000, (links.length + registries.length) * 3), 0.001);
+
+        for (const l of links) {
           if (l.slug) {
-            this.slugBloom.add(l.slug);
-            this.slugBloom.add(String(l.slug).replace(/[-_]/g, ''));
+            const clean = String(l.slug).trim().toLowerCase();
+            nextSlugBloom.add(clean);
+            nextSlugBloom.add(clean.replace(/[-_]/g, ''));
           }
           if (l.customDomain) {
-            this.domainBloom.add(l.customDomain);
-            const prefix = String(l.customDomain).split('.')[0];
+            const dom = String(l.customDomain).trim().toLowerCase();
+            nextDomainBloom.add(dom);
+            const prefix = dom.split('.')[0];
             if (prefix) {
-              this.domainBloom.add(prefix);
-              this.domainBloom.add(prefix.replace(/[-_]/g, ''));
+              nextDomainBloom.add(prefix);
+              nextDomainBloom.add(prefix.replace(/[-_]/g, ''));
             }
           }
         }
-        for (const r of registries || []) {
+        for (const r of registries) {
           if (r.domain) {
-            this.domainBloom.add(r.domain);
-            const prefix = String(r.domain).split('.')[0];
+            const dom = String(r.domain).trim().toLowerCase();
+            nextDomainBloom.add(dom);
+            const prefix = dom.split('.')[0];
             if (prefix) {
-              this.domainBloom.add(prefix);
-              this.domainBloom.add(prefix.replace(/[-_]/g, ''));
+              nextDomainBloom.add(prefix);
+              nextDomainBloom.add(prefix.replace(/[-_]/g, ''));
             }
           }
         }
+        this.slugBloom = nextSlugBloom;
+        this.domainBloom = nextDomainBloom;
         this.bloomWarmed = true;
         this.bloomLastWarmedAt = Date.now();
       } catch {

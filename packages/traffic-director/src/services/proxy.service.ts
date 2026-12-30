@@ -53,10 +53,13 @@ export interface ProxyAssetCacheEntry {
 
 export class ReverseProxyService {
   private static cache = new Map<string, ProxyCacheEntry>();
+  private static htmlCacheBytes = 0;
   private static assetCache = new Map<string, ProxyAssetCacheEntry>();
   private static assetCacheBytes = 0;
   private static allowedOrigins = new Map<string, number>();
   private static MAX_CACHE_ENTRIES = 500;
+  private static MAX_HTML_CACHE_BYTES = 32 * 1024 * 1024;
+  private static MAX_SINGLE_HTML_CACHE_BYTES = 2 * 1024 * 1024;
   private static MAX_ASSET_CACHE_ENTRIES = 1000;
   private static MAX_ASSET_CACHE_BYTES = 64 * 1024 * 1024;
   private static MAX_SINGLE_CACHED_ASSET_BYTES = 2 * 1024 * 1024;
@@ -1055,16 +1058,22 @@ export class ReverseProxyService {
     // 1. Check memory cache for static assets (only for GET/HEAD)
     if (!options.bypassCache && isGetOrHead) {
       const cached = this.assetCache.get(cacheKey);
-      if (cached && cached.expiresAt > now) {
-        const latencyMs = Math.round(performance.now() - startTime);
-        return {
-          statusCode: cached.statusCode,
-          headers: cached.headers,
-          body: cached.body,
-          contentType: cached.contentType,
-          isCached: true,
-          latencyMs
-        };
+      if (cached) {
+        if (cached.expiresAt > now) {
+          this.assetCache.delete(cacheKey);
+          this.assetCache.set(cacheKey, cached);
+          const latencyMs = Math.round(performance.now() - startTime);
+          return {
+            statusCode: cached.statusCode,
+            headers: cached.headers,
+            body: cached.body,
+            contentType: cached.contentType,
+            isCached: true,
+            latencyMs
+          };
+        }
+        this.assetCacheBytes = Math.max(0, this.assetCacheBytes - cached.body.length);
+        this.assetCache.delete(cacheKey);
       }
     }
 
@@ -1216,15 +1225,21 @@ export class ReverseProxyService {
     // Check memory cache
     if (!options.bypassCache) {
       const cached = this.cache.get(cacheKey);
-      if (cached && cached.expiresAt > now) {
-        const latencyMs = Math.round(performance.now() - startTime);
-        return {
-          statusCode: cached.statusCode,
-          headers: cached.headers,
-          html: cached.html,
-          isCached: true,
-          latencyMs
-        };
+      if (cached) {
+        if (cached.expiresAt > now) {
+          this.cache.delete(cacheKey);
+          this.cache.set(cacheKey, cached);
+          const latencyMs = Math.round(performance.now() - startTime);
+          return {
+            statusCode: cached.statusCode,
+            headers: cached.headers,
+            html: cached.html,
+            isCached: true,
+            latencyMs
+          };
+        }
+        this.htmlCacheBytes = Math.max(0, this.htmlCacheBytes - Buffer.byteLength(cached.html, 'utf8'));
+        this.cache.delete(cacheKey);
       }
     }
 
@@ -1240,18 +1255,36 @@ export class ReverseProxyService {
       'Access-Control-Allow-Origin': '*'
     };
 
-    // Store in LRU cache
-    if (this.cache.size >= this.MAX_CACHE_ENTRIES) {
-      const firstKey = this.cache.keys().next().value;
-      if (firstKey) this.cache.delete(firstKey);
-    }
+    // Store in byte-bounded LRU cache
+    const htmlByteLen = Buffer.byteLength(html, 'utf8');
+    if (htmlByteLen <= this.MAX_SINGLE_HTML_CACHE_BYTES) {
+      const existing = this.cache.get(cacheKey);
+      if (existing) {
+        this.htmlCacheBytes = Math.max(0, this.htmlCacheBytes - Buffer.byteLength(existing.html, 'utf8'));
+        this.cache.delete(cacheKey);
+      }
+      while (
+        (this.cache.size >= this.MAX_CACHE_ENTRIES ||
+          this.htmlCacheBytes + htmlByteLen > this.MAX_HTML_CACHE_BYTES) &&
+        this.cache.size > 0
+      ) {
+        const firstKey = this.cache.keys().next().value;
+        if (!firstKey) break;
+        const evicted = this.cache.get(firstKey);
+        if (evicted) {
+          this.htmlCacheBytes = Math.max(0, this.htmlCacheBytes - Buffer.byteLength(evicted.html, 'utf8'));
+        }
+        this.cache.delete(firstKey);
+      }
 
-    this.cache.set(cacheKey, {
-      html,
-      statusCode,
-      headers,
-      expiresAt: now + this.CACHE_TTL_MS
-    });
+      this.cache.set(cacheKey, {
+        html,
+        statusCode,
+        headers,
+        expiresAt: now + this.CACHE_TTL_MS
+      });
+      this.htmlCacheBytes += htmlByteLen;
+    }
 
     const latencyMs = Math.round(performance.now() - startTime);
 
@@ -1270,12 +1303,17 @@ export class ReverseProxyService {
   static clearCache(targetUrl?: string) {
     if (targetUrl) {
       const k = targetUrl.trim();
+      const existingHtml = this.cache.get(k);
+      if (existingHtml) {
+        this.htmlCacheBytes = Math.max(0, this.htmlCacheBytes - Buffer.byteLength(existingHtml.html, 'utf8'));
+      }
       this.cache.delete(k);
       const existing = this.assetCache.get(k);
       if (existing) this.assetCacheBytes = Math.max(0, this.assetCacheBytes - existing.body.length);
       this.assetCache.delete(k);
     } else {
       this.cache.clear();
+      this.htmlCacheBytes = 0;
       this.assetCache.clear();
       this.assetCacheBytes = 0;
     }

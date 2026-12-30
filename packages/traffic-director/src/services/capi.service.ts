@@ -165,9 +165,22 @@ export class CapiDispatcherService {
   private static activePixelFlushPromise: Promise<number> | null = null;
   private static pendingCapiTasks: Array<() => Promise<void>> = [];
   private static activeCapiWorkers = 0;
+  private static droppedPixelLogs = 0;
+  private static droppedCapiTasks = 0;
+
+  static getQueueStats() {
+    return {
+      pendingPixelLogs: this.pendingPixelLogs.length,
+      pendingCapiTasks: this.pendingCapiTasks.length,
+      activeCapiWorkers: this.activeCapiWorkers,
+      droppedPixelLogs: this.droppedPixelLogs,
+      droppedCapiTasks: this.droppedCapiTasks,
+    };
+  }
 
   static enqueueLiveDispatch(params: IngestPixelEventParams): boolean {
     if (this.pendingCapiTasks.length >= this.MAX_ASYNC_CAPI_QUEUE) {
+      this.droppedCapiTasks += 1;
       return false;
     }
     this.pendingCapiTasks.push(async () => {
@@ -208,11 +221,29 @@ export class CapiDispatcherService {
       while (this.pendingPixelLogs.length > 0) {
         const batch = this.pendingPixelLogs.splice(0, this.PIXEL_LOG_BATCH_SIZE);
         if (typeof db?.trafficPixelLog?.createMany === 'function') {
-          try {
-            const res = await db.trafficPixelLog.createMany({ data: batch });
-            committed += typeof res?.count === 'number' ? res.count : batch.length;
-            continue;
-          } catch {}
+          let batchOk = false;
+          let fallbackRows = false;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const res = await db.trafficPixelLog.createMany({ data: batch });
+              committed += typeof res?.count === 'number' ? res.count : batch.length;
+              batchOk = true;
+              break;
+            } catch (err: any) {
+              const code = String(err?.code || '');
+              if (code === 'P2002' || code === 'P2003') {
+                fallbackRows = true;
+                break;
+              }
+              if (attempt === 0) await new Promise((r) => setTimeout(r, 40));
+            }
+          }
+          if (batchOk) continue;
+          if (!fallbackRows) {
+            const headroom = Math.max(0, this.MAX_PENDING_PIXEL_LOGS - this.pendingPixelLogs.length);
+            if (headroom > 0) this.pendingPixelLogs.unshift(...batch.slice(0, headroom));
+            break;
+          }
         }
         for (const row of batch) {
           try {
@@ -313,7 +344,10 @@ export class CapiDispatcherService {
     fbc?: string | null;
   }) {
     if (this.pendingPixelLogs.length >= this.MAX_PENDING_PIXEL_LOGS) {
-      StructuredLogger.warn('capi.pixel_log_overflow_drop', { linkId: data.linkId, pendingCount: this.pendingPixelLogs.length });
+      this.droppedPixelLogs += 1;
+      if (this.droppedPixelLogs === 1 || this.droppedPixelLogs % 1000 === 0) {
+        StructuredLogger.warn('capi.pixel_log_overflow_drop', { linkId: data.linkId, pendingCount: this.pendingPixelLogs.length, droppedPixelLogs: this.droppedPixelLogs });
+      }
       return;
     }
     this.pendingPixelLogs.push({

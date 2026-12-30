@@ -103,7 +103,7 @@ const defaultTextParser = express.text({ type: 'text/plain', limit: '1mb' });
 const defaultJsonParser = express.json({
   limit: '25mb',
   verify: (req: any, _res, buf) => {
-    if (typeof req.originalUrl === 'string' && req.originalUrl.includes('webhook')) {
+    if (typeof req.originalUrl === 'string' && (req.originalUrl.includes('webhook') || req.originalUrl.includes('asset-proxy'))) {
       req.rawBody = buf;
     }
   }
@@ -112,7 +112,7 @@ const defaultUrlParser = express.urlencoded({
   extended: true,
   limit: '25mb',
   verify: (req: any, _res, buf) => {
-    if (typeof req.originalUrl === 'string' && req.originalUrl.includes('webhook')) {
+    if (typeof req.originalUrl === 'string' && (req.originalUrl.includes('webhook') || req.originalUrl.includes('asset-proxy'))) {
       req.rawBody = buf;
     }
   }
@@ -132,6 +132,7 @@ app.get(['/health', '/status'], async (_req, res) => {
     timestamp: new Date().toISOString(),
     redis,
     ingestionQueue: TrafficAnalyticsService.getIngestionStats(),
+    capiQueue: CapiDispatcherService.getQueueStats(),
   });
 });
 
@@ -488,6 +489,17 @@ const pixelIngestLimiter = rateLimit({
   message: { success: false, error: 'Conversion ingestion rate limit exceeded.' },
 });
 
+const proxyRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: Number(process.env.PROXY_RATE_LIMIT_MAX || 240),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => TrustedIpResolver.resolve(req, { allowBodyIp: false }).ip || req.ip || 'unknown',
+  skip: (req) => PublicRoutingController.verifyEdgeProxySecret(req),
+  store: new RedisRateLimitStore('td:rl:proxy:'),
+  message: { success: false, error: 'Proxy streaming rate limit exceeded.' },
+});
+
 // ─── Public Edge Routing & Tag Generators ───────────────────────────────────
 // Direct tag, evaluation, pixel event, and reverse proxy handlers
 app.options('/evaluate/:slug', (_req, res) => res.status(200).end());
@@ -525,11 +537,11 @@ app.get('/api/v1/traffic-director/pixel/:slug', PublicRoutingController.handlePi
 app.all('/shield/:slug', PublicRoutingController.handleShieldRoute);
 app.all('/api/v1/traffic-director/shield/:slug', PublicRoutingController.handleShieldRoute);
 
-app.all('/stream-proxy', PublicRoutingController.handleProxyStream);
-app.all('/api/v1/traffic-director/stream-proxy', PublicRoutingController.handleProxyStream);
+app.all('/stream-proxy', proxyRateLimiter, PublicRoutingController.handleProxyStream);
+app.all('/api/v1/traffic-director/stream-proxy', proxyRateLimiter, PublicRoutingController.handleProxyStream);
 
-app.all('/asset-proxy', PublicRoutingController.handleProxyAsset);
-app.all('/api/v1/traffic-director/asset-proxy', PublicRoutingController.handleProxyAsset);
+app.all('/asset-proxy', proxyRateLimiter, PublicRoutingController.handleProxyAsset);
+app.all('/api/v1/traffic-director/asset-proxy', proxyRateLimiter, PublicRoutingController.handleProxyAsset);
 
 // Public redirect route /r/:slug
 app.use('/r', publicRoutingRoutes);
@@ -691,17 +703,29 @@ app.use((req, res) => {
 // Global Error Handler
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   const statusCode = err?.status || 500;
-  if (statusCode >= 500 || StructuredLogger.shouldSampleHotPath()) {
+  if (statusCode >= 500) {
     StructuredLogger.error(
       'http.unhandled_error',
       {
         requestId: (req as any)?.requestId,
         statusCode,
-        errorCategory: statusCode >= 400 && statusCode < 500 ? 'INVALID_REQUEST' : 'INTERNAL_ERROR',
+        errorCategory: 'INTERNAL_ERROR',
         method: req?.method,
         path: req?.path,
       },
       err?.message || 'Internal Server Error'
+    );
+  } else if (StructuredLogger.shouldSampleHotPath()) {
+    StructuredLogger.warn(
+      'http.client_error',
+      {
+        requestId: (req as any)?.requestId,
+        statusCode,
+        errorCategory: 'INVALID_REQUEST',
+        method: req?.method,
+        path: req?.path,
+      },
+      err?.message || 'Client Request Error'
     );
   }
   if (res.headersSent) {
@@ -774,11 +798,18 @@ async function gracefulShutdown(signal: string) {
   isShuttingDown = true;
   console.log(`\n[Shutdown] Received ${signal} — flushing buffered traffic logs...`);
   try {
-    const [flushedLogs, flushedPixels] = await Promise.all([
-      TrafficAnalyticsService.flushBufferedLogs(),
-      CapiDispatcherService.flushBufferedPixelLogs(),
+    const drainResult = await Promise.race([
+      Promise.all([
+        TrafficAnalyticsService.flushBufferedLogs(),
+        CapiDispatcherService.flushBufferedPixelLogs(),
+      ]),
+      new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 3_500)),
     ]);
-    console.log(`[Shutdown] Flushed ${flushedLogs} traffic log(s) and ${flushedPixels} pixel log(s). Closing Redis & HTTP server.`);
+    if (drainResult === 'timeout') {
+      console.warn('[Shutdown] Flush drain budget (3.5s) exceeded; proceeding to close sockets.');
+    } else {
+      console.log(`[Shutdown] Flushed ${drainResult[0]} traffic log(s) and ${drainResult[1]} pixel log(s). Closing Redis & HTTP server.`);
+    }
   } catch (err: any) {
     console.warn('[Shutdown] Error flushing buffered logs:', err?.message || err);
   }

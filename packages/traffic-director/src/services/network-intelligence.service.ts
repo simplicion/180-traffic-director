@@ -225,8 +225,13 @@ export class NetworkIntelligenceService {
 
     if (!options.bypassCache) {
       const cached = this.cache.get(baseline.ip);
-      if (cached && cached.expiresAt > Date.now()) {
-        return cached.value;
+      if (cached) {
+        if (cached.expiresAt > Date.now()) {
+          this.cache.delete(baseline.ip);
+          this.cache.set(baseline.ip, cached);
+          return cached.value;
+        }
+        this.cache.delete(baseline.ip);
       }
     }
 
@@ -293,7 +298,9 @@ export class NetworkIntelligenceService {
       }
     }
 
-    if (this.cache.size >= this.MAX_CACHE_ENTRIES) {
+    if (this.cache.has(baseline.ip)) {
+      this.cache.delete(baseline.ip);
+    } else if (this.cache.size >= this.MAX_CACHE_ENTRIES) {
       const firstKey = this.cache.keys().next().value;
       if (firstKey) this.cache.delete(firstKey);
     }

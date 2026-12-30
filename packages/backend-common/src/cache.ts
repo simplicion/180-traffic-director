@@ -284,14 +284,22 @@ export const closeRedisConnections = async (): Promise<void> => {
     const c = redisClient;
     redisClient = null;
     activeRedisUrl = '';
-    ops.push(c.quit().catch(() => c.disconnect()));
+    if (c.status === 'ready') {
+      ops.push(c.quit().catch(() => c.disconnect(false)));
+    } else {
+      try { c.disconnect(false); } catch {}
+    }
   }
   if (subscriberClient) {
     const s = subscriberClient;
     subscriberClient = null;
     activeSubscriberUrl = '';
     invalidationHandlers.clear();
-    ops.push(s.quit().catch(() => s.disconnect()));
+    if (s.status === 'ready') {
+      ops.push(s.quit().catch(() => s.disconnect(false)));
+    } else {
+      try { s.disconnect(false); } catch {}
+    }
   }
   if (ops.length > 0) {
     await Promise.allSettled(ops);

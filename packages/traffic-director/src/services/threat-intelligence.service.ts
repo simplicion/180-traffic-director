@@ -29,6 +29,25 @@ export { CustomThreatEntry, DEFAULT_LINK_THREAT_FEEDS, isIpInCidr };
 export class ThreatIntelligenceService {
   private static asnBloom: BloomFilter | null = null;
   private static compiledFeedCidrs = new Map<string, CompiledCidr[]>();
+  private static customCidrCache = new Map<string, CompiledCidr>();
+  private static readonly MAX_CUSTOM_CIDR_CACHE = 10_000;
+
+  private static getCompiledCidrCached(rawValue: string): CompiledCidr {
+    const key = String(rawValue || '').trim();
+    const cached = this.customCidrCache.get(key);
+    if (cached) {
+      this.customCidrCache.delete(key);
+      this.customCidrCache.set(key, cached);
+      return cached;
+    }
+    const compiled = compileCidr(key);
+    if (this.customCidrCache.size >= this.MAX_CUSTOM_CIDR_CACHE) {
+      const oldest = this.customCidrCache.keys().next().value;
+      if (oldest !== undefined) this.customCidrCache.delete(oldest);
+    }
+    this.customCidrCache.set(key, compiled);
+    return compiled;
+  }
 
   private static getCompiledFeedCidrs(feedKey: string, cidrs: string[]): CompiledCidr[] {
     let list = this.compiledFeedCidrs.get(feedKey);
@@ -213,6 +232,9 @@ export class ThreatIntelligenceService {
 
   static async hydrateUserThreatState(userId: string): Promise<void> {
     if (!userId || this.hydratedUsers.has(userId) || !process.env.REDIS_URL?.trim()) return;
+    if (this.hydratedUsers.size >= 10_000) {
+      this.hydratedUsers.clear();
+    }
     this.hydratedUsers.add(userId);
     try {
       const saved = await getCache(`td:threats:user:${userId}`);
@@ -407,7 +429,7 @@ export class ThreatIntelligenceService {
       if (fl.isActive === false) return null;
       if (compiledIp.valid && Array.isArray(fl.ips)) {
         for (const ipOrCidr of fl.ips) {
-          if (matchCompiledCidr(compiledIp, compileCidr(ipOrCidr))) {
+          if (matchCompiledCidr(compiledIp, this.getCompiledCidrCached(ipOrCidr))) {
             return `IP/CIDR ${ipOrCidr}`;
           }
         }
@@ -470,7 +492,7 @@ export class ThreatIntelligenceService {
     for (const item of customEntries) {
       const isWhitelist = item.mode === 'whitelist' || item.action === 'allow';
       if (isWhitelist) {
-        if ((item.type === 'ip' || item.type === 'cidr') && compiledIp.valid && matchCompiledCidr(compiledIp, compileCidr(item.value))) {
+        if ((item.type === 'ip' || item.type === 'cidr') && compiledIp.valid && matchCompiledCidr(compiledIp, this.getCompiledCidrCached(item.value))) {
           return {
             isThreat: false,
             isWhitelisted: true,
@@ -507,7 +529,7 @@ export class ThreatIntelligenceService {
     for (const item of customEntries) {
       const isBlacklist = item.mode === 'blacklist' || item.action === 'block' || (!item.mode && !item.action);
       if (isBlacklist) {
-        if ((item.type === 'ip' || item.type === 'cidr') && compiledIp.valid && matchCompiledCidr(compiledIp, compileCidr(item.value))) {
+        if ((item.type === 'ip' || item.type === 'cidr') && compiledIp.valid && matchCompiledCidr(compiledIp, this.getCompiledCidrCached(item.value))) {
           return {
             isThreat: true,
             matchedFeed: 'Custom Blacklist',
