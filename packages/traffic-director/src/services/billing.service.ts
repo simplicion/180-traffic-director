@@ -408,7 +408,8 @@ export class TrafficDirectorBillingService {
       if ((db as any).trafficDirectorSubscription?.create) {
         try {
           return await (db as any).trafficDirectorSubscription.create({ data });
-        } catch (prismaErr) {
+        } catch (prismaErr: any) {
+          if (prismaErr?.code === 'P2003') return null;
           // Fall through to raw query fallback
         }
       }

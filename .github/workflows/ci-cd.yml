@@ -137,6 +137,7 @@ jobs:
           PORT: 4005
           TD_PORT: 4005
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          EDGE_PROXY_SECRET: ${{ secrets.EDGE_PROXY_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           TRAFFIC_DIRECTOR_WEBHOOK_SECRET: ${{ secrets.TRAFFIC_DIRECTOR_WEBHOOK_SECRET || vars.TRAFFIC_DIRECTOR_WEBHOOK_SECRET || 'ci_ephemeral_webhook_secret_only' }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
@@ -205,12 +206,48 @@ jobs:
           NEXT_EXPORT: "true"
         run: pnpm --filter traffic-director-web build
 
-      - name: Deploy to Cloudflare Pages
+      - name: Sync Edge Secret & Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
           CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          EDGE_PROXY_SECRET: ${{ secrets.EDGE_PROXY_SECRET }}
         run: |
+          node << 'EOF'
+          const crypto = require('crypto');
+          const key = (process.env.CLOUDFLARE_API_KEY || '').trim();
+          const email = (process.env.CLOUDFLARE_EMAIL || '').trim();
+          const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+          const project = (process.env.PAGES_PROJECT || '').trim();
+          const jwtSecret = (process.env.JWT_SECRET || '').trim();
+          const edgeSecret = (process.env.EDGE_PROXY_SECRET || '').trim() ||
+            (jwtSecret ? crypto.createHmac('sha256', jwtSecret).update('td-edge-snapshot-v1').digest('hex') : '');
+
+          async function syncPagesSecret() {
+            if (!key || !email || !accountId || !project || !edgeSecret) {
+              console.log('Skipping Cloudflare Pages EDGE_PROXY_SECRET sync (missing credentials or secret).');
+              return;
+            }
+            const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${encodeURIComponent(project)}`, {
+              method: 'PATCH',
+              headers: {
+                'X-Auth-Email': email,
+                'X-Auth-Key': key,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                deployment_configs: {
+                  production: { env_vars: { EDGE_PROXY_SECRET: { type: 'secret_text', value: edgeSecret } } },
+                  preview: { env_vars: { EDGE_PROXY_SECRET: { type: 'secret_text', value: edgeSecret } } },
+                },
+              }),
+            });
+            console.log(`Synced EDGE_PROXY_SECRET to Pages project ${project}: status=${res.status}, ok=${res.ok}`);
+          }
+          syncPagesSecret().catch((e) => console.warn('Pages secret sync warning:', e.message));
+          EOF
           npx -y wrangler pages deploy apps/frontend/out --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main --commit-dirty=true
 
   # ====================================================
@@ -228,6 +265,7 @@ jobs:
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
           RENDER_SERVICE_HOST: ${{ vars.RENDER_SERVICE_HOST }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          EDGE_PROXY_SECRET: ${{ secrets.EDGE_PROXY_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           REDIS_URL: ${{ secrets.REDIS_URL }}
           TRAFFIC_DIRECTOR_CLIENT_ID: ${{ vars.TRAFFIC_DIRECTOR_CLIENT_ID }}
@@ -269,6 +307,11 @@ jobs:
             { key: 'NODE_ENV', value: 'production' },
             { key: 'NODE_VERSION', value: '22' },
             { key: 'JWT_SECRET', value: process.env.JWT_SECRET },
+            {
+              key: 'EDGE_PROXY_SECRET',
+              value: (process.env.EDGE_PROXY_SECRET || '').trim() ||
+                (process.env.JWT_SECRET ? require('crypto').createHmac('sha256', process.env.JWT_SECRET).update('td-edge-snapshot-v1').digest('hex') : ''),
+            },
             { key: 'DATABASE_URL', value: process.env.DATABASE_URL },
             { key: 'REDIS_URL', value: process.env.REDIS_URL },
             { key: 'TRAFFIC_DIRECTOR_CLIENT_ID', value: process.env.TRAFFIC_DIRECTOR_CLIENT_ID },

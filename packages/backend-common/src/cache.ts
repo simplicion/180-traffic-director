@@ -2,6 +2,7 @@ import Redis from 'ioredis';
 
 // Track active Redis client lazily so runtime/test REDIS_URL changes work cleanly
 let activeRedisUrl = '';
+let activeSubscriberUrl = '';
 export let redisClient: Redis | null = null;
 let subscriberClient: Redis | null = null;
 const invalidationHandlers = new Map<string, Set<(payload: any) => void>>();
@@ -37,7 +38,7 @@ export function getRedisClient(): Redis | null {
   activeRedisUrl = url;
   redisClient = new Redis(url, {
     maxRetriesPerRequest: 1,
-    commandTimeout: 500,
+    commandTimeout: 250,
     connectTimeout: 2000,
     enableReadyCheck: true,
     enableOfflineQueue: false,
@@ -132,11 +133,19 @@ export const atomicIncrWithTtl = async (
   }
 };
 
+const ATOMIC_DECR_LUA = `
+local cur = tonumber(redis.call('GET', KEYS[1]) or '0')
+if cur > 0 then
+  return redis.call('DECR', KEYS[1])
+end
+return 0
+`;
+
 export const atomicDecr = async (key: string): Promise<void> => {
   const client = getRedisClient();
   if (!client || client.status !== 'ready') return;
   try {
-    await client.decr(key);
+    await client.eval(ATOMIC_DECR_LUA, 1, key);
   } catch {}
 };
 
@@ -184,10 +193,22 @@ export const pingRedis = async (): Promise<{
 
 function ensureSubscriberClient(): Redis | null {
   const url = (process.env.REDIS_URL || '').trim();
-  if (!url) return null;
-  if (subscriberClient && subscriberClient.status !== 'end') {
+  if (!url) {
+    if (subscriberClient) {
+      subscriberClient.disconnect();
+      subscriberClient = null;
+      activeSubscriberUrl = '';
+    }
+    return null;
+  }
+  if (subscriberClient && activeSubscriberUrl === url && subscriberClient.status !== 'end') {
     return subscriberClient;
   }
+  if (subscriberClient) {
+    subscriberClient.disconnect();
+    subscriberClient = null;
+  }
+  activeSubscriberUrl = url;
   subscriberClient = new Redis(url, {
     maxRetriesPerRequest: 1,
     connectTimeout: 2000,
@@ -268,6 +289,7 @@ export const closeRedisConnections = async (): Promise<void> => {
   if (subscriberClient) {
     const s = subscriberClient;
     subscriberClient = null;
+    activeSubscriberUrl = '';
     invalidationHandlers.clear();
     ops.push(s.quit().catch(() => s.disconnect()));
   }

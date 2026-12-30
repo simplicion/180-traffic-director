@@ -24,6 +24,7 @@ import {
   ClickVelocityService,
   RedisRateLimitStore,
   TrafficAnalyticsService,
+  TrafficDirectorBillingService,
   TrafficLinksService,
 } from '@workspace/traffic-director';
 import { PublicRoutingController } from '../src/controllers/public-routing.controller';
@@ -51,10 +52,14 @@ async function main() {
 
   const origRedisUrl = process.env.REDIS_URL;
   const origGetBySlug = TrafficLinksService.getLinkBySlug;
+  const origIsSubActive = TrafficDirectorBillingService.isUserSubscriptionActive;
   const db = prisma as any;
   const origCreateMany = db.trafficLog.createMany;
   const origLinkUpdate = db.trafficLink.update;
   const origRuleUpdate = db.trafficRule.update;
+  let mockSubActive = true;
+  (TrafficDirectorBillingService as any).isUserSubscriptionActive = async (uid: string) =>
+    uid === 'INACTIVE_TENANT_78' ? false : mockSubActive;
 
   let passed = 0;
   let total = 0;
@@ -216,10 +221,15 @@ async function main() {
 
     let cachedSnap: any = null;
     try {
-      await check('4. edge-snapshot/:slug strips all tenant secrets/PII & flags hosted links ineligible', async () => {
-        const res = await fetch(`${baseUrl}/api/v1/traffic-director/edge-snapshot/edge-fast-78`);
+      await check('4. edge-snapshot/:slug requires X-TD-Edge-Secret, strips all tenant secrets/PII & flags hosted links ineligible', async () => {
+        const unauthSnap = await fetch(`${baseUrl}/api/v1/traffic-director/edge-snapshot/edge-fast-78`);
+        assert.strictEqual(unauthSnap.status, 401, 'Unauthenticated edge-snapshot must return 401');
+
+        const edgeSecret = PublicRoutingController.getEdgeSnapshotSecret();
+        const res = await fetch(`${baseUrl}/api/v1/traffic-director/edge-snapshot/edge-fast-78`, {
+          headers: { 'x-td-edge-secret': edgeSecret },
+        });
         assert.strictEqual(res.status, 200);
-        assert.ok(String(res.headers.get('cache-control') || '').includes('public'));
         const txt = await res.text();
         assert.strictEqual(txt.includes('SECRET_OWNER_USER_999'), false, 'Snapshot must NEVER expose tenant userId');
         assert.strictEqual(txt.includes('EAA_SUPER_SECRET_CAPI_TOKEN'), false, 'Snapshot must NEVER expose CAPI token');
@@ -230,9 +240,23 @@ async function main() {
         assert.strictEqual(cachedSnap.rules.length, 1);
         assert.ok(cachedSnap.telemetrySig && cachedSnap.ipIntelSig);
 
-        const resIneligible = await fetch(`${baseUrl}/api/v1/traffic-director/edge-snapshot/origin-only-78`);
+        const resIneligible = await fetch(`${baseUrl}/api/v1/traffic-director/edge-snapshot/origin-only-78`, {
+          headers: { 'x-td-edge-secret': edgeSecret },
+        });
         const jIneligible: any = await resIneligible.json();
         assert.strictEqual(jIneligible.edgeEligible, false, 'hosted_html links must delegate cleanly to origin');
+
+        mockSubActive = false;
+        try {
+          const resInactiveSub = await fetch(`${baseUrl}/api/v1/traffic-director/edge-snapshot/edge-fast-78`, {
+            headers: { 'x-td-edge-secret': edgeSecret },
+          });
+          const jInactiveSub: any = await resInactiveSub.json();
+          assert.strictEqual(jInactiveSub.edgeEligible, false, 'Inactive subscription links must never be edge-eligible');
+          assert.strictEqual(jInactiveSub.isActive, false);
+        } finally {
+          mockSubActive = true;
+        }
       });
 
       await check('5. edge-ip-intel & edge-telemetry enforce signed capabilities + batch into Postgres', async () => {
@@ -319,6 +343,7 @@ async function main() {
               put: async (req: Request, res: Response) => {
                 memEdgeCache.set(req.url, res.clone());
               },
+              delete: async (req: Request) => memEdgeCache.delete(req.url),
             },
           },
           crypto: undefined,
@@ -330,6 +355,7 @@ async function main() {
         const mockCtx = {
           waitUntil: (p: Promise<unknown>) => waitPromises.push(p),
         };
+        const workerEnv = { EDGE_PROXY_SECRET: PublicRoutingController.getEdgeSnapshotSecret() };
 
         // 6a. Paid human TikTok mobile visitor via POST /api/v1/traffic-director/evaluate/edge-fast-78
         const reqHuman = new Request('https://180trafficdirector.pro/api/v1/traffic-director/evaluate/edge-fast-78', {
@@ -342,7 +368,7 @@ async function main() {
           }),
         });
         (reqHuman as any).cf = { country: 'IN', asn: 55836, asOrganization: 'Reliance Jio' };
-        const resHuman: Response = await worker.fetch(reqHuman, {}, mockCtx);
+        const resHuman: Response = await worker.fetch(reqHuman, workerEnv, mockCtx);
         assert.strictEqual(resHuman.status, 200);
         assert.strictEqual(resHuman.headers.get('X-TD-Edge-Eval'), 'HIT');
         const jsonHuman: any = await resHuman.json();
@@ -355,7 +381,7 @@ async function main() {
           headers: { 'cf-connecting-ip': '157.240.1.35', 'user-agent': 'facebookexternalhit/1.1' },
         });
         (reqBot as any).cf = { country: 'US', asn: 32934, asOrganization: 'Facebook' };
-        const resBot: Response = await worker.fetch(reqBot, {}, mockCtx);
+        const resBot: Response = await worker.fetch(reqBot, workerEnv, mockCtx);
         assert.strictEqual(resBot.status, 302);
         assert.strictEqual(resBot.headers.get('X-TD-Edge-Eval'), 'HIT');
         assert.strictEqual(resBot.headers.get('Location'), 'https://safe.example.com/landing');
@@ -378,6 +404,7 @@ async function main() {
     db.trafficLink.update = origLinkUpdate;
     db.trafficRule.update = origRuleUpdate;
     (TrafficLinksService as any).getLinkBySlug = origGetBySlug;
+    (TrafficDirectorBillingService as any).isUserSubscriptionActive = origIsSubActive;
     if (origRedisUrl === undefined) delete process.env.REDIS_URL;
     else process.env.REDIS_URL = origRedisUrl;
   }

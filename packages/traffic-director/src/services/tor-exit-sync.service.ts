@@ -1,3 +1,4 @@
+import { getCache, setCache, publishInvalidation, subscribeInvalidation } from '@workspace/backend-infra';
 import { parseAndNormalizeIp } from '../utils/ip-address';
 import { DatasetManagerService } from './dataset-manager.service';
 
@@ -24,6 +25,40 @@ export class TorExitSyncService {
   private static status: 'active' | 'syncing' | 'idle' | 'failed' = 'idle';
   private static lastError?: string;
   private static syncInterval: any = null;
+  private static subInitialized = false;
+
+  static ensureCrossWorkerSync(): void {
+    if (this.subInitialized || !process.env.REDIS_URL?.trim()) return;
+    this.subInitialized = true;
+    subscribeInvalidation('td:events:invalidate', (msg: any) => {
+      if (msg?.type === 'tor_synced' && msg.originPid !== process.pid) {
+        void this.hydrateFromRedis();
+      }
+    });
+  }
+
+  static async hydrateFromRedis(): Promise<boolean> {
+    if (!process.env.REDIS_URL?.trim()) return false;
+    try {
+      const saved = await getCache('td:tor:exits');
+      if (saved && Array.isArray(saved.ips) && saved.ips.length >= 51) {
+        const loaded = DatasetManagerService.loadIpSetDataset({
+          datasetKey: 'tor_exit_nodes',
+          version: String(saved.version || 'redis-hydrated'),
+          source: 'redis_cache',
+          ips: saved.ips,
+          minRequiredCount: 51,
+        });
+        if (loaded.success) {
+          this.torExitNodes = loaded.snapshot.data;
+          this.lastSyncTime = saved.syncedAt ? new Date(saved.syncedAt) : new Date();
+          this.status = 'active';
+          return true;
+        }
+      }
+    } catch {}
+    return false;
+  }
 
   // Initial seed of well-known high-volume Tor exit nodes for immediate zero-cold-start protection
   private static readonly INITIAL_SEED_NODES = [
@@ -114,6 +149,11 @@ export class TorExitSyncService {
         this.lastSyncTime = new Date();
         this.status = 'active';
         this.lastError = undefined;
+        if (process.env.REDIS_URL?.trim()) {
+          const ipsArr = Array.from(this.torExitNodes);
+          setCache('td:tor:exits', { version: loaded.snapshot.version, syncedAt: this.lastSyncTime.toISOString(), ips: ipsArr }, 6 * 3600).catch(() => {});
+          publishInvalidation('td:events:invalidate', { type: 'tor_synced', originPid: process.pid }).catch(() => {});
+        }
       } else {
         // Keep last-known-good set if response was truncated
         this.status = 'active';

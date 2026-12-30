@@ -8,6 +8,7 @@ exports.getRedisClient = getRedisClient;
 const ioredis_1 = __importDefault(require("ioredis"));
 // Track active Redis client lazily so runtime/test REDIS_URL changes work cleanly
 let activeRedisUrl = '';
+let activeSubscriberUrl = '';
 exports.redisClient = null;
 let subscriberClient = null;
 const invalidationHandlers = new Map();
@@ -38,7 +39,7 @@ function getRedisClient() {
     activeRedisUrl = url;
     exports.redisClient = new ioredis_1.default(url, {
         maxRetriesPerRequest: 1,
-        commandTimeout: 500,
+        commandTimeout: 250,
         connectTimeout: 2000,
         enableReadyCheck: true,
         enableOfflineQueue: false,
@@ -133,12 +134,19 @@ const atomicIncrWithTtl = async (key, windowMs) => {
     }
 };
 exports.atomicIncrWithTtl = atomicIncrWithTtl;
+const ATOMIC_DECR_LUA = `
+local cur = tonumber(redis.call('GET', KEYS[1]) or '0')
+if cur > 0 then
+  return redis.call('DECR', KEYS[1])
+end
+return 0
+`;
 const atomicDecr = async (key) => {
     const client = getRedisClient();
     if (!client || client.status !== 'ready')
         return;
     try {
-        await client.decr(key);
+        await client.eval(ATOMIC_DECR_LUA, 1, key);
     }
     catch { }
 };
@@ -183,11 +191,22 @@ const pingRedis = async () => {
 exports.pingRedis = pingRedis;
 function ensureSubscriberClient() {
     const url = (process.env.REDIS_URL || '').trim();
-    if (!url)
+    if (!url) {
+        if (subscriberClient) {
+            subscriberClient.disconnect();
+            subscriberClient = null;
+            activeSubscriberUrl = '';
+        }
         return null;
-    if (subscriberClient && subscriberClient.status !== 'end') {
+    }
+    if (subscriberClient && activeSubscriberUrl === url && subscriberClient.status !== 'end') {
         return subscriberClient;
     }
+    if (subscriberClient) {
+        subscriberClient.disconnect();
+        subscriberClient = null;
+    }
+    activeSubscriberUrl = url;
     subscriberClient = new ioredis_1.default(url, {
         maxRetriesPerRequest: 1,
         connectTimeout: 2000,
@@ -267,6 +286,7 @@ const closeRedisConnections = async () => {
     if (subscriberClient) {
         const s = subscriberClient;
         subscriberClient = null;
+        activeSubscriberUrl = '';
         invalidationHandlers.clear();
         ops.push(s.quit().catch(() => s.disconnect()));
     }

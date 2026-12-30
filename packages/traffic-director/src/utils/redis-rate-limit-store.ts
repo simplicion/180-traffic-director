@@ -62,9 +62,9 @@ export class RedisRateLimitStore {
   }
 
   async decrement(key: string): Promise<void> {
+    const existing = this.fallbackHits.get(key);
+    if (existing && existing.count > 0) existing.count -= 1;
     if (!process.env.REDIS_URL?.trim()) {
-      const existing = this.fallbackHits.get(key);
-      if (existing && existing.count > 0) existing.count -= 1;
       return;
     }
     try {

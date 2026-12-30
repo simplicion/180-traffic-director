@@ -23,7 +23,7 @@ import {
   domainsRoutes,
   uploadDir,
 } from './src/advertising';
-import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId, TrafficAnalyticsService, TrafficLinksService } from '@workspace/traffic-director';
+import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId, TrafficAnalyticsService, TrafficLinksService, TrafficDirectorBillingService } from '@workspace/traffic-director';
 import { pingRedis, closeRedisConnections } from '@workspace/backend-infra';
 import { FormCapiService } from '@workspace/advertising';
 import { registerFormLinkedPixelBridge } from './src/advertising/forms/linked-pixel-bridge';
@@ -458,6 +458,25 @@ app.post(['/oauth/exchange', '/oauth/token', '/api/auth/exchange'], async (req, 
   }
 });
 
+const edgeControlPlaneLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => PublicRoutingController.verifyEdgeProxySecret(req),
+  store: new RedisRateLimitStore('td:rl:edge-ctrl:'),
+  message: { success: false, error: 'Too many edge control-plane probes.' },
+});
+
+const pixelIngestLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 1200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisRateLimitStore('td:rl:pixel:'),
+  message: { success: false, error: 'Conversion ingestion rate limit exceeded.' },
+});
+
 // ─── Public Edge Routing & Tag Generators ───────────────────────────────────
 // Direct tag, evaluation, pixel event, and reverse proxy handlers
 app.options('/evaluate/:slug', (_req, res) => res.status(200).end());
@@ -470,9 +489,9 @@ app.all('/evaluate/:slug', (_req, res) => {
 
 app.options('/api/v1/traffic-director/evaluate/:slug', (_req, res) => res.status(200).end());
 app.post('/api/v1/traffic-director/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
-app.get('/api/v1/traffic-director/edge-snapshot/:slug', PublicRoutingController.handleEdgeSnapshot);
-app.get('/api/v1/traffic-director/edge-ip-intel', PublicRoutingController.handleEdgeIpIntel);
-app.post('/api/v1/traffic-director/edge-telemetry/:slug', PublicRoutingController.handleEdgeTelemetry);
+app.get('/api/v1/traffic-director/edge-snapshot/:slug', edgeControlPlaneLimiter, PublicRoutingController.handleEdgeSnapshot);
+app.get('/api/v1/traffic-director/edge-ip-intel', edgeControlPlaneLimiter, PublicRoutingController.handleEdgeIpIntel);
+app.post('/api/v1/traffic-director/edge-telemetry/:slug', pixelIngestLimiter, PublicRoutingController.handleEdgeTelemetry);
 app.all('/api/v1/traffic-director/evaluate/:slug', (_req, res) => {
   res.setHeader('Allow', 'POST, OPTIONS');
   res.setHeader('Cache-Control', 'no-store');
@@ -483,13 +502,13 @@ app.all('/tag/:slug', PublicRoutingController.handleDynamicTag);
 app.all('/api/v1/traffic-director/tag/:slug', PublicRoutingController.handleDynamicTag);
 
 app.options('/pixel/event', (_req, res) => res.status(200).end());
-app.post('/pixel/event', PublicRoutingController.handlePixelEvent);
+app.post('/pixel/event', pixelIngestLimiter, PublicRoutingController.handlePixelEvent);
 app.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
-app.all('/postback/:slug', PublicRoutingController.handleS2SPostback);
-app.all('/api/v1/traffic-director/postback/:slug', PublicRoutingController.handleS2SPostback);
+app.all('/postback/:slug', pixelIngestLimiter, PublicRoutingController.handleS2SPostback);
+app.all('/api/v1/traffic-director/postback/:slug', pixelIngestLimiter, PublicRoutingController.handleS2SPostback);
 
 app.options('/api/v1/traffic-director/pixel/event', (_req, res) => res.status(200).end());
-app.post('/api/v1/traffic-director/pixel/event', PublicRoutingController.handlePixelEvent);
+app.post('/api/v1/traffic-director/pixel/event', pixelIngestLimiter, PublicRoutingController.handlePixelEvent);
 app.get('/api/v1/traffic-director/pixel/:slug', PublicRoutingController.handlePixelScript);
 
 app.all('/shield/:slug', PublicRoutingController.handleShieldRoute);
@@ -661,17 +680,19 @@ app.use((req, res) => {
 // Global Error Handler
 app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
   const statusCode = err?.status || 500;
-  StructuredLogger.error(
-    'http.unhandled_error',
-    {
-      requestId: (req as any)?.requestId,
-      statusCode,
-      errorCategory: statusCode >= 400 && statusCode < 500 ? 'INVALID_REQUEST' : 'INTERNAL_ERROR',
-      method: req?.method,
-      path: req?.path,
-    },
-    err?.message || 'Internal Server Error'
-  );
+  if (statusCode >= 500 || StructuredLogger.shouldSampleHotPath()) {
+    StructuredLogger.error(
+      'http.unhandled_error',
+      {
+        requestId: (req as any)?.requestId,
+        statusCode,
+        errorCategory: statusCode >= 400 && statusCode < 500 ? 'INVALID_REQUEST' : 'INTERNAL_ERROR',
+        method: req?.method,
+        path: req?.path,
+      },
+      err?.message || 'Internal Server Error'
+    );
+  }
   res.status(statusCode).json({
     success: false,
     error: err?.message || 'Internal Server Error',
@@ -685,7 +706,7 @@ const isMaintenanceWorker = !process.env.TD_CLUSTER_WORKER_INDEX || process.env.
 if (isMaintenanceWorker) {
   ImageFrameService.wireRealtimeAuth();
 }
-const httpServer = app.listen(PORT, () => {
+const httpServer = app.listen(Number(PORT), '0.0.0.0', 4096, () => {
   console.log(`\n================================================================`);
   console.log(` 🚀 180 TRAFFIC DIRECTOR DEDICATED BACKEND ONLINE (PID ${process.pid})`);
   console.log(` 🌐 Dedicated Edge Port: ${PORT}`);
@@ -696,8 +717,13 @@ const httpServer = app.listen(PORT, () => {
   console.log(` 🔑 Management API:       /api/v1/traffic-director`);
   console.log(`================================================================\n`);
 
-  // Pre-warm Bloom filters & L1 routing state asynchronously on every worker boot
+  // Wire cross-worker Redis Pub/Sub invalidation & pre-warm Bloom/Tor/subscription state on every worker boot
+  TrafficLinksService.ensureCrossWorkerInvalidation();
+  TrafficDirectorBillingService.ensureCrossWorkerSubSync();
+  PublicRoutingController.ensureCrossWorkerTagSync();
+  TorExitSyncService.ensureCrossWorkerSync();
   TrafficLinksService.ensureBloomWarmed().catch(() => {});
+  TorExitSyncService.hydrateFromRedis().catch(() => {});
 
   if (isMaintenanceWorker) {
     // Ensure Image Manipulation / MirrorFrame tables exist cleanly in Postgres

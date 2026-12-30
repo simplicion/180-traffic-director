@@ -2,6 +2,13 @@ import type { Request, Response } from 'express';
 import crypto from 'crypto';
 import { getJwtSecret } from '../config/secrets';
 import {
+  getCache,
+  setCache,
+  delCache,
+  publishInvalidation,
+  subscribeInvalidation,
+} from '@workspace/backend-infra';
+import {
   SignalExtractor,
   TrustedIpResolver,
   AttributionClassifier,
@@ -603,7 +610,7 @@ export class PublicRoutingController {
       );
 
       // Non-blocking write-behind batched log
-      TrafficAnalyticsService.enqueueTrafficLog(link.id, result, signals);
+      TrafficAnalyticsService.enqueueTrafficLog(link.id, result, signals, link.userId || undefined);
 
       let finalDestination = result.destinationUrl;
       const originalQuery = req.url.includes('?') ? req.url.split('?')[1] : '';
@@ -635,6 +642,33 @@ export class PublicRoutingController {
   private static readonly MAX_TAG_CACHE_ENTRIES = 2000;
   private static readonly TAG_FRESH_TTL_MS = 15 * 60 * 1000;
   private static readonly TAG_STALE_TTL_MS = 60 * 60 * 1000;
+  private static tagPubSubInitialized = false;
+
+  static ensureCrossWorkerTagSync(): void {
+    if (this.tagPubSubInitialized || !process.env.REDIS_URL?.trim()) return;
+    this.tagPubSubInitialized = true;
+    subscribeInvalidation('td:events:invalidate', (msg: any) => {
+      if (!msg || msg.originPid === process.pid) return;
+      if (msg.type === 'link' && msg.slug) {
+        this.clearTagCacheLocal(String(msg.slug));
+      } else if (msg.type === 'all_links') {
+        this.clearTagCacheLocal();
+      }
+    });
+  }
+
+  private static clearTagCacheLocal(slug?: string) {
+    if (slug) {
+      const clean = slug.toLowerCase();
+      for (const key of this.dynamicTagCache.keys()) {
+        if (key.startsWith(`${clean}:`) || key.startsWith(`${slug}:`) || key.startsWith(`tag:${slug}:`) || key.startsWith(`pixel:${slug}:`)) {
+          this.dynamicTagCache.delete(key);
+        }
+      }
+    } else {
+      this.dynamicTagCache.clear();
+    }
+  }
 
   private static setTagCacheEntry(cacheKey: string, scriptJs: string, ttlMs = PublicRoutingController.TAG_FRESH_TTL_MS) {
     if (this.dynamicTagCache.size >= this.MAX_TAG_CACHE_ENTRIES) {
@@ -681,14 +715,13 @@ export class PublicRoutingController {
   }
 
   public static clearTagCache(slug?: string) {
-    if (slug) {
-      for (const key of this.dynamicTagCache.keys()) {
-        if (key.startsWith(`${slug}:`) || key.startsWith(`tag:${slug}:`) || key.startsWith(`pixel:${slug}:`)) {
-          this.dynamicTagCache.delete(key);
-        }
-      }
-    } else {
-      this.dynamicTagCache.clear();
+    this.clearTagCacheLocal(slug);
+    if (process.env.REDIS_URL?.trim()) {
+      publishInvalidation('td:events:invalidate', {
+        type: slug ? 'link' : 'all_links',
+        slug: slug || undefined,
+        originPid: process.pid,
+      }).catch(() => {});
     }
   }
 
@@ -1124,16 +1157,34 @@ export class PublicRoutingController {
         return res.status(404).json({ success: false, error: 'Smart Link Not Found' });
       }
 
-      const mergedSignals = PublicRoutingController.mergeClientSignals(req, req.body || {});
-      const evalVel = ClickVelocityService.recordAndInspect(link.id, mergedSignals.ipAddress);
-      mergedSignals.ipClicks1m = evalVel.ipClicks1m;
-      mergedSignals.ipClicks24h = evalVel.ipClicks24h;
-      mergedSignals.subnetClicks1m = evalVel.subnetClicks1m;
-      mergedSignals.velocityBurst = evalVel.isBurst;
-      mergedSignals.linkGraceCount = ClickVelocityService.recordLinkHit(link.id);
+      let rawEvalBody: any = req.body;
+      if (typeof rawEvalBody === 'string') {
+        try {
+          rawEvalBody = JSON.parse(rawEvalBody);
+        } catch {
+          rawEvalBody = {};
+        }
+      }
+      const mergedSignals = PublicRoutingController.mergeClientSignals(
+        req,
+        rawEvalBody && typeof rawEvalBody === 'object' ? rawEvalBody : {}
+      );
+      const isSubActive = link.userId
+        ? await TrafficDirectorBillingService.isUserSubscriptionActive(link.userId)
+        : true;
+      const effectiveIsActive = Boolean(link.isActive && isSubActive);
+
+      if (effectiveIsActive) {
+        const evalVel = ClickVelocityService.recordAndInspect(link.id, mergedSignals.ipAddress);
+        mergedSignals.ipClicks1m = evalVel.ipClicks1m;
+        mergedSignals.ipClicks24h = evalVel.ipClicks24h;
+        mergedSignals.subnetClicks1m = evalVel.subnetClicks1m;
+        mergedSignals.velocityBurst = evalVel.isBurst;
+        mergedSignals.linkGraceCount = ClickVelocityService.recordLinkHit(link.id);
+      }
 
       const result = DecisionEngine.evaluate(
-        PublicRoutingController.toEvaluatableLink(link),
+        PublicRoutingController.toEvaluatableLink(link, effectiveIsActive),
         mergedSignals
       );
 
@@ -1210,16 +1261,34 @@ export class PublicRoutingController {
     'bot_status',
     'vpn_status',
     'country',
+    'geo_country',
+    'geo_region',
+    'geo_city',
+    'geo_postal_code',
+    'geo_timezone',
     'device',
     'device_type',
     'os',
     'browser',
     'referrer',
+    'referrer_domain',
     'url_param',
+    'query_param',
+    'utm_source',
+    'utm_medium',
+    'utm_campaign',
+    'utm_content',
+    'utm_term',
+    'utm_id',
+    'custom_utm',
     'ip',
     'ip_address',
     'isp',
+    'isp_provider',
     'asn',
+    'asn_provider',
+    'network_type',
+    'language',
   ]);
 
   private static readonly EDGE_ELIGIBLE_OPERATORS = new Set([
@@ -1229,6 +1298,10 @@ export class PublicRoutingController {
     'not_in',
     'contains',
     'not_contains',
+    'starts_with',
+    'exists',
+    'not_exists',
+    'regex',
   ]);
 
   private static readonly EDGE_ELIGIBLE_ACTIONS = new Set([
@@ -1240,6 +1313,22 @@ export class PublicRoutingController {
     'route_target',
     'block_403',
   ]);
+
+  public static getEdgeSnapshotSecret(): string {
+    const explicit = (process.env.EDGE_PROXY_SECRET || '').trim();
+    if (explicit) return explicit;
+    return crypto.createHmac('sha256', getJwtSecret()).update('td-edge-snapshot-v1').digest('hex');
+  }
+
+  public static verifyEdgeProxySecret(req: Request): boolean {
+    const provided = String(req.headers['x-td-edge-secret'] || '').trim();
+    if (!provided) return false;
+    const expected = PublicRoutingController.getEdgeSnapshotSecret();
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  }
 
   private static signEdgeCapability(kind: string, subject: string, expMs: number): string {
     const payload = `${kind}:${subject}:${expMs}`;
@@ -1261,6 +1350,11 @@ export class PublicRoutingController {
    */
   static async handleEdgeSnapshot(req: Request, res: Response) {
     try {
+      PublicRoutingController.applyNoStoreHeaders(res);
+      if (!PublicRoutingController.verifyEdgeProxySecret(req)) {
+        return res.status(401).json({ success: false, error: 'Unauthorized edge snapshot access' });
+      }
+
       const slug = String(req.params.slug || '').replace(/\.js$/, '').trim();
       const domainQuery = (req.query.domain as string) || (req.headers['x-forwarded-host'] as string) || (req.headers.host as string);
       const hasExplicitSlug = Boolean(slug && slug !== '_domain');
@@ -1272,6 +1366,11 @@ export class PublicRoutingController {
       if (!link) {
         return res.status(404).json({ success: false, error: 'Smart Link Not Found' });
       }
+
+      const isSubActive = link.userId
+        ? await TrafficDirectorBillingService.isUserSubscriptionActive(link.userId)
+        : true;
+      const effectiveIsActive = Boolean(link.isActive && isSubActive);
 
       const activeRules = Array.isArray(link.rules) ? link.rules.filter((r: any) => r && r.isActive !== false) : [];
       const sanitizedRules = activeRules.map((r: any) => ({
@@ -1309,10 +1408,17 @@ export class PublicRoutingController {
           Boolean(r.targetLocalPath)
       );
       const hasWarmup = Boolean(link.warmupUntil && new Date(link.warmupUntil).getTime() > Date.now());
+      const rawThreatList = Array.isArray(link.customThreatList) ? link.customThreatList : [];
+      const hasIpv6CidrThreat = rawThreatList.some(
+        (item: any) => item && String(item.type || '').toLowerCase() === 'cidr' && String(item.value || '').includes(':') && String(item.value || '').includes('/')
+      );
       const hasOriginOnlyFlags = Boolean(
         link.shieldMode === 'client_shield' ||
+        (link as any).reviewMode ||
+        (link as any).timezoneMismatchFlag ||
         (link as any).underAttackMode ||
         (link as any).rampUpEnabled ||
+        hasIpv6CidrThreat ||
         Number((link as any).gracePeriodClicks || 0) > 0 ||
         Number((link as any).maxClicksPerIpMinute || 0) > 0 ||
         Number((link as any).maxClicksPerIpDay || 0) > 0 ||
@@ -1322,7 +1428,7 @@ export class PublicRoutingController {
       );
 
       const edgeEligible = Boolean(
-        link.isActive &&
+        effectiveIsActive &&
         !usesSplitOrExpiry &&
         !hasOriginOnlySafe &&
         !hasOriginOnlyRuleTarget &&
@@ -1334,25 +1440,25 @@ export class PublicRoutingController {
       const telemetrySig = PublicRoutingController.signEdgeCapability('edge-telemetry', `${link.slug}:${link.id}`, telemetryExp);
       const ipIntelSig = PublicRoutingController.signEdgeCapability('edge-ip-intel', link.slug, telemetryExp);
 
-      const sanitizedThreatList = Array.isArray(link.customThreatList)
-        ? link.customThreatList
-            .filter((item: any) => item && item.type && item.value && item.action)
-            .map((item: any) => ({
-              type: String(item.type).toLowerCase(),
-              value: String(item.value).trim(),
-              action: String(item.action).toLowerCase(),
-            }))
-        : [];
+      const sanitizedThreatList = rawThreatList
+        .filter((item: any) => item && item.type && item.value && (item.mode || item.action))
+        .map((item: any) => {
+          const rawAct = String(item.mode || item.action || '').toLowerCase();
+          const normalizedAction = rawAct === 'whitelist' || rawAct === 'allow' ? 'allow' : 'block';
+          return {
+            type: String(item.type).toLowerCase(),
+            value: String(item.value).trim(),
+            action: normalizedAction,
+            mode: normalizedAction === 'allow' ? 'whitelist' : 'blacklist',
+          };
+        });
 
-      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
-      res.setHeader('CDN-Cache-Control', 'public, max-age=15');
-      res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=15');
       return res.json({
         success: true,
         edgeEligible,
         slug: link.slug,
         linkId: link.id,
-        isActive: Boolean(link.isActive),
+        isActive: effectiveIsActive,
         defaultAction: (link as any).defaultAction || 'route_safe',
         fallbackUrl: link.fallbackUrl,
         datacenterBlocked: Boolean(link.datacenterBlocked),

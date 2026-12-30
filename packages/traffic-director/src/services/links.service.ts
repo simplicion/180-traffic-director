@@ -21,17 +21,36 @@ export class TrafficLinksService {
   private static readonly LINK_CACHE_TTL_MS = 30_000;
   private static readonly LINK_STALE_TTL_MS = 300_000;
   private static localCacheEpoch = 0;
+  private static redisLinkEpoch = 0;
   private static pubSubInitialized = false;
 
   static ensureCrossWorkerInvalidation(): void {
     if (this.pubSubInitialized || !process.env.REDIS_URL?.trim()) return;
     this.pubSubInitialized = true;
     subscribeInvalidation('td:events:invalidate', (msg: any) => {
-      if (!msg || msg.originPid === process.pid && !msg.forceLocal) return;
+      if (!msg || (msg.originPid === process.pid && !msg.forceLocal)) return;
       if (msg.type === 'link') {
         this.clearLocalLinkEntries(msg.slug, msg.customDomain);
       } else if (msg.type === 'all_links') {
+        if (typeof msg.epoch === 'number' && msg.epoch > this.redisLinkEpoch) {
+          this.redisLinkEpoch = msg.epoch;
+        }
         this.clearLocalLinkEntries();
+      } else if (msg.type === 'bloom_add') {
+        if (msg.slug) {
+          const clean = String(msg.slug).trim().toLowerCase();
+          this.slugBloom.add(clean);
+          this.slugBloom.add(clean.replace(/[-_]/g, ''));
+        }
+        if (msg.customDomain) {
+          const dom = String(msg.customDomain).trim().toLowerCase();
+          this.domainBloom.add(dom);
+          const prefix = dom.split('.')[0];
+          if (prefix) {
+            this.domainBloom.add(prefix);
+            this.domainBloom.add(prefix.replace(/[-_]/g, ''));
+          }
+        }
       }
     });
   }
@@ -192,12 +211,25 @@ export class TrafficLinksService {
 
   static invalidateLinkCache(slug?: string, customDomain?: string) {
     this.clearLocalLinkEntries(slug, customDomain);
+    const isGlobal = !slug && !customDomain;
+    const nextEpoch = isGlobal ? Math.max(Date.now(), this.redisLinkEpoch + 1) : this.redisLinkEpoch;
+    if (isGlobal) {
+      this.redisLinkEpoch = nextEpoch;
+    }
     if (process.env.REDIS_URL?.trim()) {
-      const redisOps = slug ? delCache(`td:link:slug:${slug.toLowerCase()}`) : Promise.resolve();
-      redisOps.catch(() => {});
-      setCache('td:link:epoch', this.localCacheEpoch, 86400).catch(() => {});
+      if (slug) {
+        delCache(`td:link:slug:${slug.toLowerCase()}`).catch(() => {});
+      }
+      if (customDomain) {
+        const cleanDom = customDomain.toLowerCase().split(':')[0].trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+        if (cleanDom) delCache(`td:link:domain:${cleanDom}`).catch(() => {});
+      }
+      if (isGlobal) {
+        setCache('td:link:epoch', nextEpoch, 86400).catch(() => {});
+      }
       publishInvalidation('td:events:invalidate', {
-        type: !slug && !customDomain ? 'all_links' : 'link',
+        type: isGlobal ? 'all_links' : 'link',
+        epoch: isGlobal ? nextEpoch : undefined,
         slug: slug || undefined,
         customDomain: customDomain || undefined,
         originPid: process.pid,
@@ -534,10 +566,24 @@ export class TrafficLinksService {
       const flight = (async () => {
         try {
           if (process.env.REDIS_URL?.trim()) {
-            const redisCached = await getCache(`td:link:slug:${cleanSlug}`).catch(() => null);
-            if (redisCached) {
-              this.setLinkCacheEntry(cacheKey, redisCached);
-              return redisCached;
+            const [remoteEpochRaw, redisPayload] = await Promise.all([
+              getCache('td:link:epoch').catch(() => null),
+              getCache(`td:link:slug:${cleanSlug}`).catch(() => null),
+            ]);
+            const remoteEpoch = typeof remoteEpochRaw === 'number' ? remoteEpochRaw : 0;
+            if (remoteEpoch > this.redisLinkEpoch) {
+              this.redisLinkEpoch = remoteEpoch;
+            }
+            const entryEpoch = redisPayload && typeof redisPayload === 'object' && 'link' in redisPayload
+              ? Number(redisPayload.epoch || 0)
+              : 0;
+            const resolvedRedisLink = redisPayload && typeof redisPayload === 'object' && 'link' in redisPayload
+              ? redisPayload.link
+              : redisPayload;
+            if (resolvedRedisLink && entryEpoch >= Math.max(remoteEpoch, this.redisLinkEpoch)) {
+              this.slugBloom.add(cleanSlug);
+              this.setLinkCacheEntry(cacheKey, resolvedRedisLink);
+              return resolvedRedisLink;
             }
           }
 
@@ -546,10 +592,16 @@ export class TrafficLinksService {
             return null;
           }
 
-          const link = await db.trafficLink.findUnique({
-            where: { slug },
+          let link = await db.trafficLink.findUnique({
+            where: { slug: slug !== cleanSlug ? slug : cleanSlug },
             include: this.ROUTING_LINK_INCLUDE,
           });
+          if (!link && slug !== cleanSlug) {
+            link = await db.trafficLink.findUnique({
+              where: { slug: cleanSlug },
+              include: this.ROUTING_LINK_INCLUDE,
+            });
+          }
 
           if (link) {
             const tags = Array.isArray(link.tags) ? link.tags : [];
@@ -562,7 +614,11 @@ export class TrafficLinksService {
             this.slugBloom.add(cleanSlug.replace(/[-_]/g, ''));
             this.setLinkCacheEntry(cacheKey, link);
             if (process.env.REDIS_URL?.trim()) {
-              setCache(`td:link:slug:${cleanSlug}`, link, Math.ceil(this.LINK_CACHE_TTL_MS / 1000)).catch(() => {});
+              setCache(
+                `td:link:slug:${cleanSlug}`,
+                { epoch: this.redisLinkEpoch, link },
+                Math.ceil(this.LINK_CACHE_TTL_MS / 1000)
+              ).catch(() => {});
             }
           }
 
@@ -652,6 +708,28 @@ export class TrafficLinksService {
 
       const flight = (async () => {
         try {
+          if (process.env.REDIS_URL?.trim()) {
+            const [remoteEpochRaw, redisDomPayload] = await Promise.all([
+              getCache('td:link:epoch').catch(() => null),
+              getCache(`td:link:domain:${cleanDomain}`).catch(() => null),
+            ]);
+            const remoteEpoch = typeof remoteEpochRaw === 'number' ? remoteEpochRaw : 0;
+            if (remoteEpoch > this.redisLinkEpoch) {
+              this.redisLinkEpoch = remoteEpoch;
+            }
+            const entryEpoch = redisDomPayload && typeof redisDomPayload === 'object' && 'link' in redisDomPayload
+              ? Number(redisDomPayload.epoch || 0)
+              : 0;
+            const resolvedDomLink = redisDomPayload && typeof redisDomPayload === 'object' && 'link' in redisDomPayload
+              ? redisDomPayload.link
+              : redisDomPayload;
+            if (resolvedDomLink && entryEpoch >= Math.max(remoteEpoch, this.redisLinkEpoch)) {
+              this.domainBloom.add(cleanDomain);
+              this.setLinkCacheEntry(cacheKey, resolvedDomLink);
+              return resolvedDomLink;
+            }
+          }
+
           const cleanWithoutWww = cleanDomain.replace(/\.www\./i, '.').replace(/^www\./i, '');
           const cleanWithWww = cleanDomain.includes('.www.') ? cleanDomain : cleanDomain.replace(/([^.]+)\.(180trafficdirector\.pro)/i, '$1.www.$2');
           const subdomainPrefix = cleanWithoutWww.includes('.') ? cleanWithoutWww.split('.')[0] : cleanWithoutWww;
@@ -755,6 +833,13 @@ export class TrafficLinksService {
               this.domainBloom.add(subdomainPrefix.replace(/[-_]/g, ''));
             }
             this.setLinkCacheEntry(cacheKey, link);
+            if (process.env.REDIS_URL?.trim()) {
+              setCache(
+                `td:link:domain:${cleanDomain}`,
+                { epoch: this.redisLinkEpoch, link },
+                Math.ceil(this.LINK_CACHE_TTL_MS / 1000)
+              ).catch(() => {});
+            }
           }
 
           return link;
@@ -946,7 +1031,15 @@ export class TrafficLinksService {
         this.domainBloom.add(prefix.replace(/[-_]/g, ''));
       }
     }
-    this.invalidateLinkCache();
+    this.invalidateLinkCache(cleanedSlug, resolvedCustomDomain || undefined);
+    if (process.env.REDIS_URL?.trim()) {
+      publishInvalidation('td:events:invalidate', {
+        type: 'bloom_add',
+        slug: cleanedSlug,
+        customDomain: resolvedCustomDomain || undefined,
+        originPid: process.pid,
+      }).catch(() => {});
+    }
 
     if (data.cloakedUrl || data.safePageUrl) {
       try {
@@ -1136,6 +1229,14 @@ export class TrafficLinksService {
     this.invalidateLinkCache(updated.slug, updated.customDomain || undefined);
     if (existing.slug !== updated.slug || existing.customDomain !== updated.customDomain) {
       this.invalidateLinkCache(existing.slug, existing.customDomain || undefined);
+    }
+    if (process.env.REDIS_URL?.trim()) {
+      publishInvalidation('td:events:invalidate', {
+        type: 'bloom_add',
+        slug: updated.slug,
+        customDomain: updated.customDomain || undefined,
+        originPid: process.pid,
+      }).catch(() => {});
     }
 
     return { link: updated };

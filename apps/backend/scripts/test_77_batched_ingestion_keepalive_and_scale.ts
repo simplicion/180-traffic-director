@@ -227,8 +227,8 @@ async function main() {
       const res = baseResult('rule_scale_1');
       let accepted = 0;
       let rejected = 0;
-      // Attempt maxCap + 200 enqueues while active flush is blocked
-      for (let i = 0; i < maxCap + 200; i++) {
+      // Attempt maxCap + batchSize + 200 enqueues while active flush batch is in-flight/blocked
+      for (let i = 0; i < maxCap + (statsBefore.batchSize || 500) + 200; i++) {
         if (TrafficAnalyticsService.enqueueTrafficLog('link_backpressure', res, sig, 'user_scale_1')) {
           accepted++;
         } else {

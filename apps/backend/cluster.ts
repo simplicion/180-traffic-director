@@ -20,6 +20,9 @@ function resolveWorkerCount(): number {
 }
 
 if (cluster.isPrimary) {
+  if (process.platform !== 'win32') {
+    cluster.schedulingPolicy = cluster.SCHED_RR;
+  }
   const totalWorkers = resolveWorkerCount();
   let shuttingDown = false;
 
