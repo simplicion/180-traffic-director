@@ -367,8 +367,8 @@ jobs:
               throw new Error(`Failed to sync Render env vars: ${envRes.status} ${await envRes.text()}`);
             }
 
-            // Ensure campaign subdomains & wildcards are registered directly on Render Custom Domains
-            // so Cloudflare can proxy/CNAME straight to Render with zero Cloudflare Worker quota usage.
+            // Ensure primary campaign custom domain is registered directly on Render Custom Domains
+            // so Cloudflare can CNAME straight to Render with zero Cloudflare Worker quota usage.
             try {
               const cdListRes = await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains?limit=100`, { headers });
               const cdListJson = cdListRes.ok ? await cdListRes.json() : [];
@@ -377,19 +377,18 @@ jobs:
                 const cd = item?.customDomain || item;
                 if (cd?.name) existingDomains.set(String(cd.name).toLowerCase(), cd);
               }
+              // Clean up unverified wildcard slots so free 2-domain Render allowance can bind exact campaign hosts
+              const unverifiedWildcard = existingDomains.get('*.lokaya.shop');
+              if (unverifiedWildcard && unverifiedWildcard.verificationStatus !== 'verified' && unverifiedWildcard.id) {
+                const delRes = await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains/${unverifiedWildcard.id}`, { method: 'DELETE', headers }).catch(() => null);
+                console.log(`[Render CustomDomain] Removed unverified wildcard *.lokaya.shop: status=${delRes?.status}`);
+                existingDomains.delete('*.lokaya.shop');
+              }
               const targetCustomDomains = [
-                '*.lokaya.shop',
-                '*.180trafficdirector.pro',
                 'goodweb.lokaya.shop',
                 'adhocx.lokaya.shop',
                 'new.lokaya.shop',
                 'smmhub.lokaya.shop',
-                'new-ebook-gold.lokaya.shop',
-                'ebook--personal-develoepent.lokaya.shop',
-                'looksmaxxing-bundle.lokaya.shop',
-                'ebook-2.lokaya.shop',
-                'ecommerce.180trafficdirector.pro',
-                'videobundles.180trafficdirector.pro',
               ];
               for (const dom of targetCustomDomains) {
                 const existing = existingDomains.get(dom.toLowerCase());
