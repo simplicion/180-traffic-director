@@ -394,10 +394,12 @@ jobs:
               for (const dom of targetCustomDomains) {
                 const existing = existingDomains.get(dom.toLowerCase());
                 if (existing) {
-                  console.log(`[Render CustomDomain] Exists: ${dom} (status=${existing.verificationStatus || existing.status || 'unknown'})`);
-                  if (existing.id && existing.verificationStatus && existing.verificationStatus !== 'verified') {
-                    await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains/${existing.id}/verify`, { method: 'POST', headers }).catch(() => {});
+                  let verifyDetail = '';
+                  if (existing.id && existing.verificationStatus !== 'verified') {
+                    const vRes = await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains/${existing.id}/verify`, { method: 'POST', headers }).catch(() => null);
+                    verifyDetail = vRes ? ` verifyStatus=${vRes.status} verifyBody=${(await vRes.text()).slice(0, 240)}` : '';
                   }
+                  console.log(`[Render CustomDomain] Exists: ${dom} data=${JSON.stringify(existing)}${verifyDetail}`);
                   continue;
                 }
                 const addRes = await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains`, {
