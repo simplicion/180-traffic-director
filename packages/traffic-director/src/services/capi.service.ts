@@ -366,7 +366,11 @@ export class CapiDispatcherService {
     const cleanSlug = slug.replace(/\.js$/, '');
 
     // 1. Resolve Link & Pixel Configuration via L1/Redis SWR cache (avoiding per-event DB queries)
-    let link = await TrafficLinksService.getLinkBySlug(cleanSlug).catch(() => null);
+    // Bypass L1 cache when DATABASE_URL is absent (mocked unit tests) or during live test-event verification
+    const bypassLinkCache = !process.env.DATABASE_URL?.trim() || Boolean(params.isTestEvent);
+    let link = bypassLinkCache
+      ? null
+      : await TrafficLinksService.getLinkBySlug(cleanSlug).catch(() => null);
     if (!link) {
       link = await prisma.trafficLink.findUnique({
         where: { slug: cleanSlug },
