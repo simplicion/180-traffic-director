@@ -270,7 +270,7 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
       {
         title: '1. Install Universal Async Conversion Pixel on Offer Pages',
         detail:
-          'Copy the Universal Async Conversion Pixel Script (<script src="https://180trafficdirector.pro/pixel/<slug>.js" async></script>) from the top card in Connect & Deploy and paste it into the <head> of your Target Offer, Checkout, and Thank-You pages.',
+          'Copy the Universal Async Conversion Pixel Script (<script src="https://api.180trafficdirector.pro/pixel/<slug>.js" async></script>) from the top card in Connect & Deploy and paste it into the <head> of your Target Offer, Checkout, and Thank-You pages.',
       },
       {
         title: '2. Configure Event Rules in Link -> Pixel Manager',
@@ -281,7 +281,7 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
         title: '3. Wire S2S Postbacks for Affiliate Trackers (Optional)',
         detail:
           'Send server-to-server GET/POST conversion callbacks from Keitaro, Binom, Voluum, or your backend checkout to the link postback endpoint with an optional scoped postbacks:write API key.',
-        code: 'https://180trafficdirector.pro/postback/<slug>?click_id={subid}&event=Purchase&payout={payout}&currency=USD',
+        code: 'https://api.180trafficdirector.pro/postback/<slug>?click_id={subid}&event=Purchase&payout={payout}&currency=USD',
       },
     ],
     troubleshooting: [

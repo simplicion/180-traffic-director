@@ -12,6 +12,23 @@
  * Returns the default edge domain configured in .env (NEXT_PUBLIC_DEFAULT_EDGE_DOMAIN)
  * Safely defaults to window.location.host in production or 180trafficdirector.pro
  */
+export const getDirectApiHost = (): string => {
+  const apiUrl = (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE || '').trim();
+  const cleaned = apiUrl
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+  if (cleaned && cleaned !== '180trafficdirector.pro' && cleaned !== 'www.180trafficdirector.pro' && cleaned !== 'lokaya.shop') {
+    return cleaned;
+  }
+  return 'api.180trafficdirector.pro';
+};
+
+export const getDirectApiOrigin = (): string => {
+  const host = getDirectApiHost();
+  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  return `${isLocal ? 'http' : 'https'}://${host}`;
+};
+
 export const getDefaultEdgeDomain = (): string => {
   const envDomain = process.env.NEXT_PUBLIC_DEFAULT_EDGE_DOMAIN || '';
   const cleaned = envDomain
@@ -114,25 +131,28 @@ export const buildSmartLinkUrl = (slug: string, domain?: string, customDomain?: 
  * Build dynamic pixel / client-shield script URL (https://<edge-domain>/tag/<slug>.js)
  */
 export const buildTagScriptUrl = (slug: string, domain?: string): string => {
-  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDefaultEdgeDomain();
-  return activeDomain ? `https://${activeDomain}/tag/${slug}.js` : `/tag/${slug}.js`;
+  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDirectApiHost();
+  const proto = activeDomain.startsWith('localhost') || activeDomain.startsWith('127.0.0.1') ? 'http' : 'https';
+  return activeDomain ? `${proto}://${activeDomain}/tag/${slug}.js` : `/tag/${slug}.js`;
 };
 
 /**
- * Build async Universal Conversion Pixel & CAPI script URL (https://<edge-domain>/pixel/<slug>.js)
+ * Build async Universal Conversion Pixel & CAPI script URL (https://<api-domain>/pixel/<slug>.js)
  */
 export const buildPixelScriptUrl = (slug: string, domain?: string): string => {
-  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDefaultEdgeDomain();
-  return activeDomain ? `https://${activeDomain}/pixel/${slug}.js` : `/pixel/${slug}.js`;
+  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDirectApiHost();
+  const proto = activeDomain.startsWith('localhost') || activeDomain.startsWith('127.0.0.1') ? 'http' : 'https';
+  return activeDomain ? `${proto}://${activeDomain}/pixel/${slug}.js` : `/pixel/${slug}.js`;
 };
 
 /**
- * Build dynamic edge evaluation API URL (https://<edge-domain>/api/v1/traffic-director/evaluate/<slug>)
+ * Build dynamic direct API evaluation URL (https://<api-domain>/api/v1/traffic-director/evaluate/<slug>)
  */
 export const buildEvaluateUrl = (slug: string, domain?: string): string => {
-  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDefaultEdgeDomain();
+  const activeDomain = domain?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || getDirectApiHost();
+  const proto = activeDomain.startsWith('localhost') || activeDomain.startsWith('127.0.0.1') ? 'http' : 'https';
   return activeDomain
-    ? `https://${activeDomain}/api/v1/traffic-director/evaluate/${slug}`
+    ? `${proto}://${activeDomain}/api/v1/traffic-director/evaluate/${slug}`
     : `/api/v1/traffic-director/evaluate/${slug}`;
 };
 

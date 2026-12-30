@@ -119,9 +119,10 @@ export default function ProjectPixelConnectorCard({
 
   const combinedWebsiteSnippet = useMemo(() => {
     const origin = (appOrigin || 'https://180trafficdirector.pro').replace(/\/+$/, '');
+    const pixelOrigin = (process.env.NEXT_PUBLIC_API_URL || 'https://api.180trafficdirector.pro').trim().replace(/\/+$/, '');
     const fSlug = formSlugOrCode || 'YOUR_FORM_SLUG';
     const pixelLine = activeProject?.slug
-      ? `<!-- 1. Universal Pixel & Meta CAPI Tag (Place inside <head> of your website) -->\n<script src="${origin}/pixel/${activeProject.slug}.js" async></script>\n\n`
+      ? `<!-- 1. Universal Pixel & Meta CAPI Tag (Place inside <head> of your website) -->\n<script src="${pixelOrigin}/pixel/${activeProject.slug}.js" async></script>\n\n`
       : '';
     const formLine = `<!-- 2. Auto-Attributed 180 Form Widget (Place where your form appears) -->\n<div id="form-container-${fSlug}"></div>\n<script src="${origin}/form-embed.js" data-form-slug="${fSlug}" data-target="#form-container-${fSlug}" async></script>`;
     return pixelLine + formLine;

@@ -11,6 +11,8 @@ import api, { getApiBase, getAuthToken } from '@/lib/api';
 import { 
   getDefaultEdgeDomain, 
   getAvailableEdgeDomains, 
+  getDirectApiHost,
+  getDirectApiOrigin,
   cleanDomainHost,
   buildCustomDomainUrl,
   buildSmartLinkUrl, 
@@ -119,11 +121,14 @@ export default function EmbedTagModal({
     }
   }, [availableDomains, selectedDomain]);
 
-  const activeBase = buildDomainBase(selectedDomain) || getApiBase();
-  const activeEvaluateUrl = buildEvaluateUrl(slug, selectedDomain);
+  // Code snippets, PHP gateways, script tags & pixel beacons route directly through backend API host
+  // (e.g. api.180trafficdirector.pro) so they NEVER consume Cloudflare Workers free-tier daily limits.
+  const directApiHost = getDirectApiHost();
+  const activeBase = getDirectApiOrigin() || buildDomainBase(selectedDomain) || getApiBase();
+  const activeEvaluateUrl = buildEvaluateUrl(slug, directApiHost);
   const activeProxyBase = `${activeBase.replace(/\/+$/, '')}/r/_proxy/stream`;
-  const activeTagScriptUrl = buildTagScriptUrl(slug, selectedDomain);
-  const activePixelScriptUrl = buildPixelScriptUrl(slug, selectedDomain);
+  const activeTagScriptUrl = buildTagScriptUrl(slug, directApiHost);
+  const activePixelScriptUrl = buildPixelScriptUrl(slug, directApiHost);
   const activePixelScriptSnippet = `<script src="${activePixelScriptUrl}" async></script>`;
   const activeSmartLinkUrl = buildSmartLinkUrl(slug, selectedDomain, customDomain);
 

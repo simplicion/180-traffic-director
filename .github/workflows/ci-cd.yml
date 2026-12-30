@@ -367,6 +367,51 @@ jobs:
               throw new Error(`Failed to sync Render env vars: ${envRes.status} ${await envRes.text()}`);
             }
 
+            // Ensure campaign subdomains & wildcards are registered directly on Render Custom Domains
+            // so Cloudflare can proxy/CNAME straight to Render with zero Cloudflare Worker quota usage.
+            try {
+              const cdListRes = await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains?limit=100`, { headers });
+              const cdListJson = cdListRes.ok ? await cdListRes.json() : [];
+              const existingDomains = new Map();
+              for (const item of (Array.isArray(cdListJson) ? cdListJson : [])) {
+                const cd = item?.customDomain || item;
+                if (cd?.name) existingDomains.set(String(cd.name).toLowerCase(), cd);
+              }
+              const targetCustomDomains = [
+                '*.lokaya.shop',
+                '*.180trafficdirector.pro',
+                'goodweb.lokaya.shop',
+                'adhocx.lokaya.shop',
+                'new.lokaya.shop',
+                'smmhub.lokaya.shop',
+                'new-ebook-gold.lokaya.shop',
+                'ebook--personal-develoepent.lokaya.shop',
+                'looksmaxxing-bundle.lokaya.shop',
+                'ebook-2.lokaya.shop',
+                'ecommerce.180trafficdirector.pro',
+                'videobundles.180trafficdirector.pro',
+              ];
+              for (const dom of targetCustomDomains) {
+                const existing = existingDomains.get(dom.toLowerCase());
+                if (existing) {
+                  console.log(`[Render CustomDomain] Exists: ${dom} (status=${existing.verificationStatus || existing.status || 'unknown'})`);
+                  if (existing.id && existing.verificationStatus && existing.verificationStatus !== 'verified') {
+                    await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains/${existing.id}/verify`, { method: 'POST', headers }).catch(() => {});
+                  }
+                  continue;
+                }
+                const addRes = await fetch(`https://api.render.com/v1/services/${serviceId}/custom-domains`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ name: dom }),
+                });
+                const addTxt = await addRes.text();
+                console.log(`[Render CustomDomain] Add ${dom}: status=${addRes.status} body=${addTxt.slice(0, 240)}`);
+              }
+            } catch (cdErr) {
+              console.warn('Render CustomDomain sync non-blocking warning:', cdErr?.message || cdErr);
+            }
+
             console.log('==> Triggering Render deployment...');
             const depRes = await fetch(`https://api.render.com/v1/services/${serviceId}/deploys`, {
               method: 'POST',
