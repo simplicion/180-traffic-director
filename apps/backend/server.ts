@@ -23,7 +23,7 @@ import {
   domainsRoutes,
   uploadDir,
 } from './src/advertising';
-import { TorExitSyncService, CapiTokenHealthService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId, TrafficAnalyticsService, TrafficLinksService, TrafficDirectorBillingService } from '@workspace/traffic-director';
+import { TorExitSyncService, CapiTokenHealthService, CapiDispatcherService, DestinationHealthMonitorService, RedisRateLimitStore, StructuredLogger, generateRequestId, TrafficAnalyticsService, TrafficLinksService, TrafficDirectorBillingService, TrustedIpResolver } from '@workspace/traffic-director';
 import { pingRedis, closeRedisConnections } from '@workspace/backend-infra';
 import { FormCapiService } from '@workspace/advertising';
 import { registerFormLinkedPixelBridge } from './src/advertising/forms/linked-pixel-bridge';
@@ -37,7 +37,7 @@ dotenv.config();
 
 // Dedicated Traffic Director Backend Server (User Scoped)
 const app = express();
-app.set('trust proxy', 1);
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 2));
 app.use((req, res, next) => {
   const requestId = generateRequestId(req.headers['x-request-id']);
   (req as any).requestId = requestId;
@@ -93,17 +93,22 @@ app.use(cors({
   ]
 }));
 
-// Request body parsers (retain rawBody only for signed webhooks to minimize hot-path GC)
-app.use(express.text({ type: 'text/plain', limit: '1mb' }));
-app.use(express.json({
+// Request body parsers (bounded public hot-route 256kb limit; retain rawBody only for signed webhooks)
+const PUBLIC_HOT_PATHS = ['/evaluate/', '/api/v1/traffic-director/evaluate/', '/pixel/', '/api/v1/traffic-director/pixel/', '/postback/', '/api/v1/traffic-director/postback/', '/api/v1/traffic-director/edge-telemetry/', '/tag/', '/api/v1/traffic-director/tag/'];
+const isPublicHotPath = (url: string) => PUBLIC_HOT_PATHS.some((prefix) => url.startsWith(prefix));
+const hotTextParser = express.text({ type: 'text/plain', limit: '256kb' });
+const hotJsonParser = express.json({ limit: '256kb' });
+const hotUrlParser = express.urlencoded({ extended: true, limit: '256kb' });
+const defaultTextParser = express.text({ type: 'text/plain', limit: '1mb' });
+const defaultJsonParser = express.json({
   limit: '25mb',
   verify: (req: any, _res, buf) => {
     if (typeof req.originalUrl === 'string' && req.originalUrl.includes('webhook')) {
       req.rawBody = buf;
     }
   }
-}));
-app.use(express.urlencoded({
+});
+const defaultUrlParser = express.urlencoded({
   extended: true,
   limit: '25mb',
   verify: (req: any, _res, buf) => {
@@ -111,7 +116,10 @@ app.use(express.urlencoded({
       req.rawBody = buf;
     }
   }
-}));
+});
+app.use((req, res, next) => (isPublicHotPath(req.originalUrl || '') ? hotTextParser(req, res, next) : defaultTextParser(req, res, next)));
+app.use((req, res, next) => (isPublicHotPath(req.originalUrl || '') ? hotJsonParser(req, res, next) : defaultJsonParser(req, res, next)));
+app.use((req, res, next) => (isPublicHotPath(req.originalUrl || '') ? hotUrlParser(req, res, next) : defaultUrlParser(req, res, next)));
 
 // Health & Telemetry Status Check
 app.get(['/health', '/status'], async (_req, res) => {
@@ -460,9 +468,10 @@ app.post(['/oauth/exchange', '/oauth/token', '/api/auth/exchange'], async (req, 
 
 const edgeControlPlaneLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 180,
+  max: 600,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => TrustedIpResolver.resolve(req, { allowBodyIp: false }).ip || req.ip || 'unknown',
   skip: (req) => PublicRoutingController.verifyEdgeProxySecret(req),
   store: new RedisRateLimitStore('td:rl:edge-ctrl:'),
   message: { success: false, error: 'Too many edge control-plane probes.' },
@@ -470,9 +479,11 @@ const edgeControlPlaneLimiter = rateLimit({
 
 const pixelIngestLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 1200,
+  max: Number(process.env.PIXEL_RATE_LIMIT_MAX || 6000),
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => TrustedIpResolver.resolve(req, { allowBodyIp: false }).ip || req.ip || 'unknown',
+  skip: (req) => PublicRoutingController.verifyEdgeProxySecret(req),
   store: new RedisRateLimitStore('td:rl:pixel:'),
   message: { success: false, error: 'Conversion ingestion rate limit exceeded.' },
 });
@@ -678,7 +689,7 @@ app.use((req, res) => {
 });
 
 // Global Error Handler
-app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   const statusCode = err?.status || 500;
   if (statusCode >= 500 || StructuredLogger.shouldSampleHotPath()) {
     StructuredLogger.error(
@@ -692,6 +703,9 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
       },
       err?.message || 'Internal Server Error'
     );
+  }
+  if (res.headersSent) {
+    return next(err);
   }
   res.status(statusCode).json({
     success: false,
@@ -760,8 +774,11 @@ async function gracefulShutdown(signal: string) {
   isShuttingDown = true;
   console.log(`\n[Shutdown] Received ${signal} — flushing buffered traffic logs...`);
   try {
-    const flushed = await TrafficAnalyticsService.flushBufferedLogs();
-    console.log(`[Shutdown] Flushed ${flushed} pending traffic log(s). Closing Redis & HTTP server.`);
+    const [flushedLogs, flushedPixels] = await Promise.all([
+      TrafficAnalyticsService.flushBufferedLogs(),
+      CapiDispatcherService.flushBufferedPixelLogs(),
+    ]);
+    console.log(`[Shutdown] Flushed ${flushedLogs} traffic log(s) and ${flushedPixels} pixel log(s). Closing Redis & HTTP server.`);
   } catch (err: any) {
     console.warn('[Shutdown] Error flushing buffered logs:', err?.message || err);
   }

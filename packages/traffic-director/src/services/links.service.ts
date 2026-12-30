@@ -19,6 +19,7 @@ export class TrafficLinksService {
   private static inFlightLinkLookups = new Map<string, Promise<any>>();
   private static readonly MAX_LINK_CACHE_ENTRIES = 5000;
   private static readonly LINK_CACHE_TTL_MS = 30_000;
+  private static readonly LINK_NEGATIVE_CACHE_TTL_MS = 10_000;
   private static readonly LINK_STALE_TTL_MS = 300_000;
   private static localCacheEpoch = 0;
   private static redisLinkEpoch = 0;
@@ -41,10 +42,12 @@ export class TrafficLinksService {
           const clean = String(msg.slug).trim().toLowerCase();
           this.slugBloom.add(clean);
           this.slugBloom.add(clean.replace(/[-_]/g, ''));
+          this.linkLookupCache.delete(`slug:${clean}`);
         }
         if (msg.customDomain) {
           const dom = String(msg.customDomain).trim().toLowerCase();
           this.domainBloom.add(dom);
+          this.linkLookupCache.delete(`domain:${dom}`);
           const prefix = dom.split('.')[0];
           if (prefix) {
             this.domainBloom.add(prefix);
@@ -82,17 +85,24 @@ export class TrafficLinksService {
     }
   }
 
-  private static setLinkCacheEntry(key: string, link: any): void {
-    if (this.linkLookupCache.size >= this.MAX_LINK_CACHE_ENTRIES) {
+  private static setLinkCacheEntry(key: string, link: any, ttlMs = this.LINK_CACHE_TTL_MS): void {
+    if (this.linkLookupCache.has(key)) {
+      this.linkLookupCache.delete(key);
+    } else if (this.linkLookupCache.size >= this.MAX_LINK_CACHE_ENTRIES) {
       const firstKey = this.linkLookupCache.keys().next().value;
       if (firstKey !== undefined) this.linkLookupCache.delete(firstKey);
     }
     const now = Date.now();
     this.linkLookupCache.set(key, {
       link,
-      expiresAt: now + this.LINK_CACHE_TTL_MS,
-      staleExpiresAt: now + this.LINK_STALE_TTL_MS,
+      expiresAt: now + ttlMs,
+      staleExpiresAt: link === null ? now + ttlMs : now + Math.max(ttlMs, this.LINK_STALE_TTL_MS),
     });
+  }
+
+  private static touchLinkCacheEntry(key: string, entry: { link: any; expiresAt: number; staleExpiresAt: number }): void {
+    this.linkLookupCache.delete(key);
+    this.linkLookupCache.set(key, entry);
   }
 
   private static normalizeSafePageFields(link: any): void {
@@ -556,6 +566,7 @@ export class TrafficLinksService {
     const now = Date.now();
     const cached = this.linkLookupCache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
+      this.touchLinkCacheEntry(cacheKey, cached);
       return cached.link;
     }
 
@@ -565,6 +576,12 @@ export class TrafficLinksService {
 
       const flight = (async () => {
         try {
+          await this.ensureBloomWarmed();
+          if (this.bloomWarmed && !this.slugBloom.mightContain(cleanSlug)) {
+            this.setLinkCacheEntry(cacheKey, null, this.LINK_NEGATIVE_CACHE_TTL_MS);
+            return null;
+          }
+
           if (process.env.REDIS_URL?.trim()) {
             const [remoteEpochRaw, redisPayload] = await Promise.all([
               getCache('td:link:epoch').catch(() => null),
@@ -585,11 +602,6 @@ export class TrafficLinksService {
               this.setLinkCacheEntry(cacheKey, resolvedRedisLink);
               return resolvedRedisLink;
             }
-          }
-
-          await this.ensureBloomWarmed();
-          if (this.bloomWarmed && !this.slugBloom.mightContain(cleanSlug)) {
-            return null;
           }
 
           let link = await db.trafficLink.findUnique({
@@ -620,6 +632,8 @@ export class TrafficLinksService {
                 Math.ceil(this.LINK_CACHE_TTL_MS / 1000)
               ).catch(() => {});
             }
+          } else {
+            this.setLinkCacheEntry(cacheKey, null, this.LINK_NEGATIVE_CACHE_TTL_MS);
           }
 
           return link;
@@ -699,6 +713,7 @@ export class TrafficLinksService {
     const now = Date.now();
     const cached = this.linkLookupCache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
+      this.touchLinkCacheEntry(cacheKey, cached);
       return cached.link;
     }
 
@@ -708,28 +723,6 @@ export class TrafficLinksService {
 
       const flight = (async () => {
         try {
-          if (process.env.REDIS_URL?.trim()) {
-            const [remoteEpochRaw, redisDomPayload] = await Promise.all([
-              getCache('td:link:epoch').catch(() => null),
-              getCache(`td:link:domain:${cleanDomain}`).catch(() => null),
-            ]);
-            const remoteEpoch = typeof remoteEpochRaw === 'number' ? remoteEpochRaw : 0;
-            if (remoteEpoch > this.redisLinkEpoch) {
-              this.redisLinkEpoch = remoteEpoch;
-            }
-            const entryEpoch = redisDomPayload && typeof redisDomPayload === 'object' && 'link' in redisDomPayload
-              ? Number(redisDomPayload.epoch || 0)
-              : 0;
-            const resolvedDomLink = redisDomPayload && typeof redisDomPayload === 'object' && 'link' in redisDomPayload
-              ? redisDomPayload.link
-              : redisDomPayload;
-            if (resolvedDomLink && entryEpoch >= Math.max(remoteEpoch, this.redisLinkEpoch)) {
-              this.domainBloom.add(cleanDomain);
-              this.setLinkCacheEntry(cacheKey, resolvedDomLink);
-              return resolvedDomLink;
-            }
-          }
-
           const cleanWithoutWww = cleanDomain.replace(/\.www\./i, '.').replace(/^www\./i, '');
           const cleanWithWww = cleanDomain.includes('.www.') ? cleanDomain : cleanDomain.replace(/([^.]+)\.(180trafficdirector\.pro)/i, '$1.www.$2');
           const subdomainPrefix = cleanWithoutWww.includes('.') ? cleanWithoutWww.split('.')[0] : cleanWithoutWww;
@@ -755,7 +748,30 @@ export class TrafficLinksService {
             (this.slugBloom.mightContain(platformSubLabel) || (compactPrefix ? this.slugBloom.mightContain(compactPrefix) : false))
           );
           if (this.bloomWarmed && !inDomainBloom && !inSlugBloom) {
+            this.setLinkCacheEntry(cacheKey, null, this.LINK_NEGATIVE_CACHE_TTL_MS);
             return null;
+          }
+
+          if (process.env.REDIS_URL?.trim()) {
+            const [remoteEpochRaw, redisDomPayload] = await Promise.all([
+              getCache('td:link:epoch').catch(() => null),
+              getCache(`td:link:domain:${cleanDomain}`).catch(() => null),
+            ]);
+            const remoteEpoch = typeof remoteEpochRaw === 'number' ? remoteEpochRaw : 0;
+            if (remoteEpoch > this.redisLinkEpoch) {
+              this.redisLinkEpoch = remoteEpoch;
+            }
+            const entryEpoch = redisDomPayload && typeof redisDomPayload === 'object' && 'link' in redisDomPayload
+              ? Number(redisDomPayload.epoch || 0)
+              : 0;
+            const resolvedDomLink = redisDomPayload && typeof redisDomPayload === 'object' && 'link' in redisDomPayload
+              ? redisDomPayload.link
+              : redisDomPayload;
+            if (resolvedDomLink && entryEpoch >= Math.max(remoteEpoch, this.redisLinkEpoch)) {
+              this.domainBloom.add(cleanDomain);
+              this.setLinkCacheEntry(cacheKey, resolvedDomLink);
+              return resolvedDomLink;
+            }
           }
 
           // 1. Try finding in DomainRegistry
@@ -840,6 +856,8 @@ export class TrafficLinksService {
                 Math.ceil(this.LINK_CACHE_TTL_MS / 1000)
               ).catch(() => {});
             }
+          } else {
+            this.setLinkCacheEntry(cacheKey, null, this.LINK_NEGATIVE_CACHE_TTL_MS);
           }
 
           return link;

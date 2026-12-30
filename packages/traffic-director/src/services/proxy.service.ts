@@ -3,8 +3,14 @@ import dns from 'dns';
 import http from 'http';
 import https from 'https';
 import zlib from 'zlib';
+import { promisify } from 'util';
 import { isInternalOrNonRoutableIp, parseAndNormalizeIp } from '../utils/ip-address';
 import { escapeHtml } from '../utils/url-validator';
+
+const gunzipAsync = promisify(zlib.gunzip);
+const inflateAsync = promisify(zlib.inflate);
+const brotliDecompressAsync = promisify(zlib.brotliDecompress);
+const MAX_UPSTREAM_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 export type DnsLookupFn = (
   hostname: string
@@ -48,9 +54,12 @@ export interface ProxyAssetCacheEntry {
 export class ReverseProxyService {
   private static cache = new Map<string, ProxyCacheEntry>();
   private static assetCache = new Map<string, ProxyAssetCacheEntry>();
+  private static assetCacheBytes = 0;
   private static allowedOrigins = new Map<string, number>();
   private static MAX_CACHE_ENTRIES = 500;
   private static MAX_ASSET_CACHE_ENTRIES = 1000;
+  private static MAX_ASSET_CACHE_BYTES = 64 * 1024 * 1024;
+  private static MAX_SINGLE_CACHED_ASSET_BYTES = 2 * 1024 * 1024;
   private static MAX_ALLOWED_ORIGINS = 5000;
   private static ALLOWED_ORIGIN_TTL_MS = 60 * 60 * 1000; // 1 hour
   private static CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -236,38 +245,52 @@ export class ReverseProxyService {
         },
         (res) => {
           const chunks: Buffer[] = [];
-          res.on('data', (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+          let totalBytes = 0;
+          let abortedForSize = false;
+          res.on('data', (chunk: Buffer) => {
+            if (abortedForSize) return;
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            totalBytes += buf.length;
+            if (totalBytes > MAX_UPSTREAM_RESPONSE_BYTES) {
+              abortedForSize = true;
+              req.destroy(new Error('Upstream response exceeded 8MB safety limit'));
+              return;
+            }
+            chunks.push(buf);
+          });
           res.on('end', () => {
-            const rawBuf = Buffer.concat(chunks);
-            const enc = String(res.headers['content-encoding'] || '').toLowerCase();
-            let decoded = rawBuf;
-            try {
-              if (enc.includes('gzip')) decoded = zlib.gunzipSync(rawBuf);
-              else if (enc.includes('deflate')) decoded = zlib.inflateSync(rawBuf);
-              else if (enc.includes('br')) decoded = zlib.brotliDecompressSync(rawBuf);
-            } catch {
-              decoded = rawBuf;
-            }
-
-            const hdrs = new Headers();
-            for (const [k, v] of Object.entries(res.headers)) {
-              if (Array.isArray(v)) {
-                for (const item of v) hdrs.append(k, item);
-              } else if (typeof v === 'string') {
-                hdrs.set(k, v);
+            void (async () => {
+              const rawBuf = Buffer.concat(chunks);
+              const enc = String(res.headers['content-encoding'] || '').toLowerCase();
+              let decoded = rawBuf;
+              try {
+                if (enc.includes('gzip')) decoded = await gunzipAsync(rawBuf);
+                else if (enc.includes('deflate')) decoded = await inflateAsync(rawBuf);
+                else if (enc.includes('br')) decoded = await brotliDecompressAsync(rawBuf);
+              } catch {
+                decoded = rawBuf;
               }
-            }
 
-            resolve({
-              status: res.statusCode || 200,
-              headers: hdrs,
-              text: async () => decoded.toString('utf8'),
-              arrayBuffer: async () => {
-                const ab = new ArrayBuffer(decoded.length);
-                new Uint8Array(ab).set(decoded);
-                return ab;
-              },
-            });
+              const hdrs = new Headers();
+              for (const [k, v] of Object.entries(res.headers)) {
+                if (Array.isArray(v)) {
+                  for (const item of v) hdrs.append(k, item);
+                } else if (typeof v === 'string') {
+                  hdrs.set(k, v);
+                }
+              }
+
+              resolve({
+                status: res.statusCode || 200,
+                headers: hdrs,
+                text: async () => decoded.toString('utf8'),
+                arrayBuffer: async () => {
+                  const ab = new ArrayBuffer(decoded.length);
+                  new Uint8Array(ab).set(decoded);
+                  return ab;
+                },
+              });
+            })();
           });
           res.on('error', reject);
         }
@@ -1123,11 +1146,23 @@ export class ReverseProxyService {
         headers['Content-Range'] = response.headers.get('content-range')!;
       }
 
-      // Cache if under 10MB and is GET/HEAD
-      if (isGetOrHead && body.length < 10 * 1024 * 1024) {
-        if (this.assetCache.size >= this.MAX_ASSET_CACHE_ENTRIES) {
+      // Cache if within per-asset (2MB) & total byte budget (64MB) and is GET/HEAD
+      if (isGetOrHead && body.length <= this.MAX_SINGLE_CACHED_ASSET_BYTES) {
+        const existing = this.assetCache.get(cacheKey);
+        if (existing) {
+          this.assetCacheBytes = Math.max(0, this.assetCacheBytes - existing.body.length);
+          this.assetCache.delete(cacheKey);
+        }
+        while (
+          (this.assetCache.size >= this.MAX_ASSET_CACHE_ENTRIES ||
+            this.assetCacheBytes + body.length > this.MAX_ASSET_CACHE_BYTES) &&
+          this.assetCache.size > 0
+        ) {
           const firstKey = this.assetCache.keys().next().value;
-          if (firstKey) this.assetCache.delete(firstKey);
+          if (!firstKey) break;
+          const evicted = this.assetCache.get(firstKey);
+          if (evicted) this.assetCacheBytes = Math.max(0, this.assetCacheBytes - evicted.body.length);
+          this.assetCache.delete(firstKey);
         }
 
         this.assetCache.set(cacheKey, {
@@ -1137,6 +1172,7 @@ export class ReverseProxyService {
           headers,
           expiresAt: now + this.ASSET_CACHE_TTL_MS
         });
+        this.assetCacheBytes += body.length;
       }
 
       const latencyMs = Math.round(performance.now() - startTime);
@@ -1233,11 +1269,15 @@ export class ReverseProxyService {
    */
   static clearCache(targetUrl?: string) {
     if (targetUrl) {
-      this.cache.delete(targetUrl.trim());
-      this.assetCache.delete(targetUrl.trim());
+      const k = targetUrl.trim();
+      this.cache.delete(k);
+      const existing = this.assetCache.get(k);
+      if (existing) this.assetCacheBytes = Math.max(0, this.assetCacheBytes - existing.body.length);
+      this.assetCache.delete(k);
     } else {
       this.cache.clear();
       this.assetCache.clear();
+      this.assetCacheBytes = 0;
     }
   }
 }

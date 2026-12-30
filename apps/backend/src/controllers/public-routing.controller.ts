@@ -195,7 +195,7 @@ export class PublicRoutingController {
         signals.subnetClicks1m = vel.subnetClicks1m;
         signals.velocityBurst = vel.isBurst;
         signals.linkGraceCount = ClickVelocityService.recordLinkHit(link.id);
-        if (vel.ipClicks1m >= 50 && link.userId) {
+        if (vel.ipClicks1m >= 50 && link.userId && DestinationHealthMonitorService.shouldDispatchCooldownAlert(`bot_surge:${link.id}`, 300_000)) {
           DestinationHealthMonitorService.dispatchAlert(link.userId, {
             eventType: 'BOT_SURGE',
             linkId: link.id,
@@ -597,6 +597,20 @@ export class PublicRoutingController {
       }
 
       const signals = SignalExtractor.extractFromRequest(req);
+      const vel = ClickVelocityService.recordAndInspect(link.id, signals.ipAddress);
+      signals.ipClicks1m = vel.ipClicks1m;
+      signals.ipClicks24h = vel.ipClicks24h;
+      signals.subnetClicks1m = vel.subnetClicks1m;
+      signals.velocityBurst = vel.isBurst;
+      signals.linkGraceCount = ClickVelocityService.recordLinkHit(link.id);
+      if (vel.ipClicks1m >= 50 && link.userId && DestinationHealthMonitorService.shouldDispatchCooldownAlert(`bot_surge:${link.id}`, 300_000)) {
+        DestinationHealthMonitorService.dispatchAlert(link.userId, {
+          eventType: 'BOT_SURGE',
+          linkId: link.id,
+          targetUrl: link.fallbackUrl,
+          details: vel,
+        }).catch(() => {});
+      }
 
       // Verify active subscription / 7-day free trial status
       const isSubActive = link.userId
@@ -671,7 +685,9 @@ export class PublicRoutingController {
   }
 
   private static setTagCacheEntry(cacheKey: string, scriptJs: string, ttlMs = PublicRoutingController.TAG_FRESH_TTL_MS) {
-    if (this.dynamicTagCache.size >= this.MAX_TAG_CACHE_ENTRIES) {
+    if (this.dynamicTagCache.has(cacheKey)) {
+      this.dynamicTagCache.delete(cacheKey);
+    } else if (this.dynamicTagCache.size >= this.MAX_TAG_CACHE_ENTRIES) {
       const firstKey = this.dynamicTagCache.keys().next().value;
       if (firstKey !== undefined) this.dynamicTagCache.delete(firstKey);
     }
@@ -687,6 +703,8 @@ export class PublicRoutingController {
     const now = Date.now();
     const cached = PublicRoutingController.dynamicTagCache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
+      PublicRoutingController.dynamicTagCache.delete(cacheKey);
+      PublicRoutingController.dynamicTagCache.set(cacheKey, cached);
       return cached.scriptJs;
     }
 
@@ -725,14 +743,34 @@ export class PublicRoutingController {
     }
   }
 
-  private static resolvePublicApiBaseUrl(req: Request): string {
+  private static resolvePublicApiBaseUrl(req: Request, link?: any): string {
+    const defaultEdgeUrl = (process.env.PUBLIC_EDGE_URL || 'https://api.180trafficdirector.pro').replace(/\/+$/, '');
     const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim();
-    const host = forwardedHost || req.get('host');
-    const isLocal = host?.includes('localhost') || host?.includes('127.0.0.1');
+    const rawHost = forwardedHost || req.get('host') || '';
+    const hostname = rawHost.toLowerCase().split(':')[0].trim();
+    if (!hostname) return defaultEdgeUrl;
+
+    const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost');
+    let defaultEdgeHostname = '';
+    try {
+      defaultEdgeHostname = new URL(defaultEdgeUrl).hostname.toLowerCase();
+    } catch {}
+    const customDomain = typeof link?.customDomain === 'string' ? link.customDomain.toLowerCase().split(':')[0].trim() : '';
+    const isTrustedHost =
+      isLocal ||
+      hostname === defaultEdgeHostname ||
+      hostname === 'api.180trafficdirector.pro' ||
+      hostname === '180trafficdirector.pro' ||
+      hostname === 'traffic-director-backend.onrender.com' ||
+      hostname.endsWith('.180trafficdirector.pro') ||
+      hostname.endsWith('.lokaya.shop') ||
+      (Boolean(customDomain) && (hostname === customDomain || hostname.endsWith(`.${customDomain}`)));
+
+    if (!isTrustedHost) {
+      return defaultEdgeUrl;
+    }
     const protocol = isLocal ? (req.protocol || 'http') : 'https';
-    return host
-      ? `${protocol}://${host}`
-      : (process.env.PUBLIC_EDGE_URL || 'https://api.180trafficdirector.pro').replace(/\/+$/, '');
+    return `${protocol}://${rawHost}`;
   }
 
   private static sendJsResponse(res: Response, scriptJs: string) {
@@ -768,7 +806,7 @@ export class PublicRoutingController {
         return res.status(404).type('application/javascript').send('// Smart Link Not Found');
       }
 
-      const apiBaseUrl = PublicRoutingController.resolvePublicApiBaseUrl(req);
+      const apiBaseUrl = PublicRoutingController.resolvePublicApiBaseUrl(req, link);
       if (!apiBaseUrl) {
         return res.status(500).type('application/javascript').send('// Edge host is not configured');
       }
@@ -816,7 +854,7 @@ export class PublicRoutingController {
         return res.status(404).type('application/javascript').send('// Smart Link Not Found');
       }
 
-      const apiBaseUrl = PublicRoutingController.resolvePublicApiBaseUrl(req);
+      const apiBaseUrl = PublicRoutingController.resolvePublicApiBaseUrl(req, link);
       if (!apiBaseUrl) {
         return res.status(500).type('application/javascript').send('// Edge host is not configured');
       }
@@ -952,6 +990,31 @@ export class PublicRoutingController {
           capiFired: false,
           analyticsRecorded: true,
           isBotFiltered: Boolean(body.isBot)
+        });
+      }
+
+      // Queue high-volume browser PageView beacons non-blocking so DB pool saturation never drops 200 OKs
+      if (eventName === 'PageView' && body.isTestEvent !== true && req.query.sync !== 'true') {
+        CapiDispatcherService.enqueueLiveDispatch({
+          slug,
+          eventName,
+          eventId,
+          eventSourceUrl,
+          customData: body.customData || {},
+          userData: rawUserData,
+          clientIp,
+          userAgent,
+          isBot: Boolean(body.isBot),
+          optOut: typeof body.optOut === 'boolean' ? body.optOut : undefined,
+          originalEventData: body.originalEventData && typeof body.originalEventData === 'object'
+            ? body.originalEventData
+            : undefined
+        });
+        return res.json({
+          success: true,
+          eventId,
+          capiFired: false,
+          queued: true
         });
       }
 
@@ -1126,7 +1189,7 @@ export class PublicRoutingController {
       ? body.externalId.trim().slice(0, 120)
       : (typeof body?.userData?.externalId === 'string' ? body.userData.externalId.trim().slice(0, 120) : undefined);
 
-    await TrafficAnalyticsService.recordTrafficLog(
+    TrafficAnalyticsService.enqueueTrafficLog(
       link.id,
       result as any,
       mergedSignals,

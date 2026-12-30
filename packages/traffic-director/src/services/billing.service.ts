@@ -180,9 +180,26 @@ export const TRAFFIC_DIRECTOR_PLANS = DEFAULT_TRAFFIC_DIRECTOR_PLANS;
 export class TrafficDirectorBillingService {
   private static activeSubCache = new Map<string, { isActive: boolean; expiresAt: number; staleExpiresAt: number }>();
   private static inFlightSubChecks = new Map<string, Promise<boolean>>();
+  private static fullHealAttemptAt = new Map<string, number>();
+  private static readonly MAX_SUB_CACHE = 10_000;
   private static readonly SUB_FRESH_TTL_MS = 60_000;
   private static readonly SUB_STALE_TTL_MS = 300_000;
+  private static readonly FULL_HEAL_COOLDOWN_MS = 15 * 60_000;
   private static subPubSubInitialized = false;
+
+  private static setSubCacheEntry(userId: string, isActive: boolean): void {
+    this.activeSubCache.delete(userId);
+    if (this.activeSubCache.size >= this.MAX_SUB_CACHE) {
+      const oldest = this.activeSubCache.keys().next().value;
+      if (oldest !== undefined) this.activeSubCache.delete(oldest);
+    }
+    const ts = Date.now();
+    this.activeSubCache.set(userId, {
+      isActive,
+      expiresAt: ts + this.SUB_FRESH_TTL_MS,
+      staleExpiresAt: ts + this.SUB_STALE_TTL_MS,
+    });
+  }
 
   static ensureCrossWorkerSubSync(): void {
     if (this.subPubSubInitialized || !process.env.REDIS_URL?.trim()) return;
@@ -283,6 +300,7 @@ export class TrafficDirectorBillingService {
     if (userId) {
       this.activeSubCache.delete(userId);
       this.inFlightSubChecks.delete(userId);
+      this.fullHealAttemptAt.delete(userId);
       if (process.env.REDIS_URL?.trim()) {
         delCache(`td:sub:${userId}`).catch(() => {});
         publishInvalidation('td:events:invalidate', {
@@ -305,6 +323,9 @@ export class TrafficDirectorBillingService {
     const now = Date.now();
     const cached = this.activeSubCache.get(userId);
     if (cached && cached.expiresAt > now) {
+      // Promote LRU hit
+      this.activeSubCache.delete(userId);
+      this.activeSubCache.set(userId, cached);
       return cached.isActive;
     }
 
@@ -317,31 +338,29 @@ export class TrafficDirectorBillingService {
           if (process.env.REDIS_URL?.trim()) {
             const redisSub = await getCache(`td:sub:${userId}`).catch(() => null);
             if (redisSub && typeof redisSub.isActive === 'boolean') {
-              const ts = Date.now();
-              this.activeSubCache.set(userId, {
-                isActive: redisSub.isActive,
-                expiresAt: ts + this.SUB_FRESH_TTL_MS,
-                staleExpiresAt: ts + this.SUB_STALE_TTL_MS,
-              });
+              this.setSubCacheEntry(userId, redisSub.isActive);
               return redisSub.isActive;
             }
           }
 
           let sub = await this.getSubscriptionRecord(userId);
-          if (!sub || sub.status !== 'ACTIVE' || (sub.planTier?.toUpperCase() || 'FREE') === 'FREE') {
-            // Only invoke heavy full status self-healing if no active local record exists
-            const statusRes = await this.getSubscriptionStatus(userId);
-            sub = statusRes?.subscription
-              ? { status: statusRes.subscription.isSubscriptionActive ? 'ACTIVE' : 'INACTIVE', planTier: statusRes.subscription.planTier || 'STARTER' }
-              : sub;
+          const needsHeal = !sub || sub.status !== 'ACTIVE' || (sub.planTier?.toUpperCase() || 'FREE') === 'FREE';
+          if (needsHeal) {
+            const lastHeal = this.fullHealAttemptAt.get(userId) || 0;
+            if (!sub || Date.now() - lastHeal > this.FULL_HEAL_COOLDOWN_MS) {
+              if (this.fullHealAttemptAt.size >= this.MAX_SUB_CACHE) {
+                const oldestHeal = this.fullHealAttemptAt.keys().next().value;
+                if (oldestHeal !== undefined) this.fullHealAttemptAt.delete(oldestHeal);
+              }
+              this.fullHealAttemptAt.set(userId, Date.now());
+              const statusRes = await this.getSubscriptionStatus(userId);
+              sub = statusRes?.subscription
+                ? { status: statusRes.subscription.isSubscriptionActive ? 'ACTIVE' : 'INACTIVE', planTier: statusRes.subscription.planTier || 'STARTER' }
+                : sub;
+            }
           }
           const isActive = Boolean(sub && sub.status === 'ACTIVE' && (String(sub.planTier || 'FREE').toUpperCase() !== 'FREE'));
-          const ts = Date.now();
-          this.activeSubCache.set(userId, {
-            isActive,
-            expiresAt: ts + this.SUB_FRESH_TTL_MS,
-            staleExpiresAt: ts + this.SUB_STALE_TTL_MS,
-          });
+          this.setSubCacheEntry(userId, isActive);
           if (process.env.REDIS_URL?.trim()) {
             setCache(`td:sub:${userId}`, { isActive }, Math.ceil(this.SUB_FRESH_TTL_MS / 1000)).catch(() => {});
           }

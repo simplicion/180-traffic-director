@@ -44,11 +44,35 @@ const db = prisma as any;
  * and dispatches signed alert webhooks when destinations degrade or expire.
  */
 export class DestinationHealthMonitorService {
-  private static webhooksCache = new Map<string, WebhookAlertConfig[]>();
+  private static webhooksCache = new Map<string, { configs: WebhookAlertConfig[]; expiresAt: number }>();
   private static healthCache = new Map<string, DestinationHealthCheckResult>();
+  private static alertCooldowns = new Map<string, number>();
+  private static readonly MAX_CACHE_ENTRIES = 5_000;
+  private static readonly WEBHOOK_CACHE_TTL_MS = 120_000;
+
+  static shouldDispatchCooldownAlert(key: string, cooldownMs = 5 * 60_000): boolean {
+    const now = Date.now();
+    const last = this.alertCooldowns.get(key) || 0;
+    if (now - last < cooldownMs) return false;
+    if (this.alertCooldowns.size >= this.MAX_CACHE_ENTRIES) {
+      const oldest = this.alertCooldowns.keys().next().value;
+      if (oldest !== undefined) this.alertCooldowns.delete(oldest);
+    }
+    this.alertCooldowns.set(key, now);
+    return true;
+  }
+
+  private static setWebhooksCacheEntry(userId: string, configs: WebhookAlertConfig[]): void {
+    this.webhooksCache.delete(userId);
+    if (this.webhooksCache.size >= this.MAX_CACHE_ENTRIES) {
+      const oldest = this.webhooksCache.keys().next().value;
+      if (oldest !== undefined) this.webhooksCache.delete(oldest);
+    }
+    this.webhooksCache.set(userId, { configs, expiresAt: Date.now() + this.WEBHOOK_CACHE_TTL_MS });
+  }
 
   private static async persistWebhooks(userId: string, configs: WebhookAlertConfig[]): Promise<void> {
-    this.webhooksCache.set(userId, configs);
+    this.setWebhooksCacheEntry(userId, configs);
     if (process.env.REDIS_URL?.trim()) {
       await setCache(`td:webhooks:user:${userId}`, configs, 86400 * 90).catch(() => {});
     }
@@ -67,13 +91,14 @@ export class DestinationHealthMonitorService {
   static async listWebhooks(userId: string): Promise<WebhookAlertConfig[]> {
     if (!userId || !userId.trim()) throw new Error('Unauthorized: userId is required');
     const clean = userId.trim();
-    if (this.webhooksCache.has(clean)) {
-      return this.webhooksCache.get(clean) || [];
+    const cached = this.webhooksCache.get(clean);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.configs;
     }
     if (process.env.REDIS_URL?.trim()) {
       const fromRedis = await getCache(`td:webhooks:user:${clean}`).catch(() => null);
       if (Array.isArray(fromRedis)) {
-        this.webhooksCache.set(clean, fromRedis);
+        this.setWebhooksCacheEntry(clean, fromRedis);
         return fromRedis;
       }
     }
@@ -81,9 +106,10 @@ export class DestinationHealthMonitorService {
       const user = await db.user.findUnique({ where: { id: clean }, select: { socialLinks: true } });
       const persisted = user?.socialLinks?._tdWebhooks;
       if (Array.isArray(persisted)) {
-        this.webhooksCache.set(clean, persisted);
+        this.setWebhooksCacheEntry(clean, persisted);
         return persisted;
       }
+      this.setWebhooksCacheEntry(clean, []);
     } catch {}
     return [];
   }
@@ -252,6 +278,11 @@ export class DestinationHealthMonitorService {
       consecutiveFailures,
     };
 
+    this.healthCache.delete(linkId);
+    if (this.healthCache.size >= this.MAX_CACHE_ENTRIES) {
+      const oldest = this.healthCache.keys().next().value;
+      if (oldest !== undefined) this.healthCache.delete(oldest);
+    }
     this.healthCache.set(linkId, result);
 
     if (options.userId && (status === 'down' || (sslDaysRemaining !== null && sslDaysRemaining <= 7))) {

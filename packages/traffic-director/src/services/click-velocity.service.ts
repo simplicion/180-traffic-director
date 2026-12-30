@@ -35,6 +35,9 @@ export class ClickVelocityService {
   private static ipBuckets = new Map<string, VelocityBucket>();
   private static subnetBuckets = new Map<string, VelocityBucket>();
   private static linkWarmupCounters = new Map<string, number>();
+  private static lastRedisVelSyncAt = new Map<string, number>();
+  private static pendingWarmupRedisDeltas = new Map<string, number>();
+  private static warmupFlushTimer: NodeJS.Timeout | null = null;
 
   static extractSubnetKey(normalizedIp: string, version: 4 | 6 | null): string {
     if (!normalizedIp) return 'unknown';
@@ -126,8 +129,16 @@ export class ClickVelocityService {
       ipBucket.minuteCount > this.DEFAULT_BURST_1M ||
       subBucket.minuteCount > this.DEFAULT_SUBNET_BURST_1M;
 
-    if (process.env.REDIS_URL?.trim() && (isBurst || ipBucket.minuteCount % 5 === 0)) {
-      setCache(`td:vel:${ipKey}`, { m: ipBucket.minuteCount, d: ipBucket.dayCount, t: nowMs }, 86400).catch(() => {});
+    if (process.env.REDIS_URL?.trim() && (isBurst || ipBucket.minuteCount % 10 === 0)) {
+      const lastSync = this.lastRedisVelSyncAt.get(ipKey) || 0;
+      if (nowMs - lastSync >= 2000) {
+        if (this.lastRedisVelSyncAt.size >= this.MAX_ENTRIES) {
+          const oldest = this.lastRedisVelSyncAt.keys().next().value;
+          if (oldest !== undefined) this.lastRedisVelSyncAt.delete(oldest);
+        }
+        this.lastRedisVelSyncAt.set(ipKey, nowMs);
+        setCache(`td:vel:${ipKey}`, { m: ipBucket.minuteCount, d: ipBucket.dayCount, t: nowMs }, 86400).catch(() => {});
+      }
     }
 
     return {
@@ -188,14 +199,27 @@ export class ClickVelocityService {
   }
 
   static recordLinkHit(linkId: string): number {
-    const next = (this.linkWarmupCounters.get(linkId) || 0) + 1;
-    if (!this.linkWarmupCounters.has(linkId) && this.linkWarmupCounters.size >= this.MAX_ENTRIES) {
+    const prev = this.linkWarmupCounters.get(linkId);
+    const next = (prev || 0) + 1;
+    if (prev !== undefined) this.linkWarmupCounters.delete(linkId);
+    else if (this.linkWarmupCounters.size >= this.MAX_ENTRIES) {
       const firstKey = this.linkWarmupCounters.keys().next().value;
       if (firstKey !== undefined) this.linkWarmupCounters.delete(firstKey);
     }
     this.linkWarmupCounters.set(linkId, next);
     if (process.env.REDIS_URL?.trim()) {
-      atomicIncrWithTtl(`td:warmup:${linkId}`, 7 * 86400 * 1000).catch(() => {});
+      this.pendingWarmupRedisDeltas.set(linkId, (this.pendingWarmupRedisDeltas.get(linkId) || 0) + 1);
+      if (!this.warmupFlushTimer) {
+        this.warmupFlushTimer = setTimeout(() => {
+          this.warmupFlushTimer = null;
+          const batch = Array.from(this.pendingWarmupRedisDeltas.entries());
+          this.pendingWarmupRedisDeltas.clear();
+          for (const [id] of batch) {
+            atomicIncrWithTtl(`td:warmup:${id}`, 7 * 86400 * 1000).catch(() => {});
+          }
+        }, 1000);
+        this.warmupFlushTimer.unref?.();
+      }
     }
     return next;
   }
@@ -208,5 +232,11 @@ export class ClickVelocityService {
     this.ipBuckets.clear();
     this.subnetBuckets.clear();
     this.linkWarmupCounters.clear();
+    this.lastRedisVelSyncAt.clear();
+    this.pendingWarmupRedisDeltas.clear();
+    if (this.warmupFlushTimer) {
+      clearTimeout(this.warmupFlushTimer);
+      this.warmupFlushTimer = null;
+    }
   }
 }

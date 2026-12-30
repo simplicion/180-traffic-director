@@ -1,8 +1,10 @@
 import crypto from 'crypto';
 import { prisma } from '@workspace/db';
+import { StructuredLogger } from '../utils/structured-logger';
 import { PixelManagerService } from './pixel.service';
 import { IpIntelligenceService } from './ip-intelligence.service';
 import { PixelEventReceiptService } from './pixel-event-receipt.service';
+import { TrafficLinksService } from './links.service';
 import { CapiUserData, CapiCustomData } from '../types';
 
 export interface IngestPixelEventParams {
@@ -152,6 +154,82 @@ export function buildPixelOrderEventId(slug: string, eventName: string, orderId:
 export class CapiDispatcherService {
   private static readonly GRAPH_API_VERSION = process.env.META_API_VERSION || 'v22.0';
   private static readonly GRAPH_API_HOST = 'https://graph.facebook.com';
+  private static readonly MAX_PENDING_PIXEL_LOGS = 10_000;
+  private static readonly PIXEL_LOG_BATCH_SIZE = 250;
+  private static readonly PIXEL_FLUSH_INTERVAL_MS = 400;
+  private static readonly MAX_ASYNC_CAPI_QUEUE = 10_000;
+  private static readonly CAPI_CONCURRENCY = 25;
+
+  private static pendingPixelLogs: Array<Record<string, any>> = [];
+  private static pixelFlushTimer: NodeJS.Timeout | null = null;
+  private static activePixelFlushPromise: Promise<number> | null = null;
+  private static pendingCapiTasks: Array<() => Promise<void>> = [];
+  private static activeCapiWorkers = 0;
+
+  static enqueueLiveDispatch(params: IngestPixelEventParams): boolean {
+    if (this.pendingCapiTasks.length >= this.MAX_ASYNC_CAPI_QUEUE) {
+      return false;
+    }
+    this.pendingCapiTasks.push(async () => {
+      await this.ingestAndDispatch(params);
+    });
+    this.drainAsyncCapiQueue();
+    return true;
+  }
+
+  private static drainAsyncCapiQueue(): void {
+    while (this.activeCapiWorkers < this.CAPI_CONCURRENCY && this.pendingCapiTasks.length > 0) {
+      const task = this.pendingCapiTasks.shift();
+      if (!task) break;
+      this.activeCapiWorkers += 1;
+      void task()
+        .catch(() => {})
+        .finally(() => {
+          this.activeCapiWorkers = Math.max(0, this.activeCapiWorkers - 1);
+          if (this.pendingCapiTasks.length > 0) {
+            this.drainAsyncCapiQueue();
+          }
+        });
+    }
+  }
+
+  static async flushBufferedPixelLogs(): Promise<number> {
+    if (this.activePixelFlushPromise) {
+      await this.activePixelFlushPromise;
+      if (this.pendingPixelLogs.length === 0) return 0;
+    }
+    const run = async (): Promise<number> => {
+      if (this.pixelFlushTimer) {
+        clearTimeout(this.pixelFlushTimer);
+        this.pixelFlushTimer = null;
+      }
+      let committed = 0;
+      const db = prisma as any;
+      while (this.pendingPixelLogs.length > 0) {
+        const batch = this.pendingPixelLogs.splice(0, this.PIXEL_LOG_BATCH_SIZE);
+        if (typeof db?.trafficPixelLog?.createMany === 'function') {
+          try {
+            const res = await db.trafficPixelLog.createMany({ data: batch });
+            committed += typeof res?.count === 'number' ? res.count : batch.length;
+            continue;
+          } catch {}
+        }
+        for (const row of batch) {
+          try {
+            await prisma.trafficPixelLog.create({ data: row as any });
+            committed += 1;
+          } catch {}
+        }
+      }
+      return committed;
+    };
+    this.activePixelFlushPromise = run();
+    try {
+      return await this.activePixelFlushPromise;
+    } finally {
+      this.activePixelFlushPromise = null;
+    }
+  }
 
   /**
    * Ingests a client event and dispatches to Meta CAPI if eligible.
@@ -234,32 +312,37 @@ export class CapiDispatcherService {
     fbp?: string | null;
     fbc?: string | null;
   }) {
-    setImmediate(async () => {
-      try {
-        await prisma.trafficPixelLog.create({
-          data: {
-            linkId: data.linkId,
-            userId: data.userId,
-            platform: data.platform,
-            pixelId: data.pixelId,
-            eventId: data.eventId,
-            eventName: data.eventName,
-            deliverySource: data.deliverySource,
-            browserFired: data.browserFired,
-            capiFired: data.capiFired,
-            capiStatus: data.capiStatus,
-            capiLatencyMs: data.capiLatencyMs,
-            isBotFiltered: data.isBotFiltered,
-            ipAddress: data.ipAddress || null,
-            userAgent: data.userAgent || null,
-            fbp: data.fbp || null,
-            fbc: data.fbc || null
-          }
-        });
-      } catch (err) {
-        console.error('[CapiDispatcherService.logWriteError]', err);
-      }
+    if (this.pendingPixelLogs.length >= this.MAX_PENDING_PIXEL_LOGS) {
+      StructuredLogger.warn('capi.pixel_log_overflow_drop', { linkId: data.linkId, pendingCount: this.pendingPixelLogs.length });
+      return;
+    }
+    this.pendingPixelLogs.push({
+      linkId: data.linkId,
+      userId: data.userId,
+      platform: data.platform,
+      pixelId: data.pixelId,
+      eventId: data.eventId,
+      eventName: data.eventName,
+      deliverySource: data.deliverySource,
+      browserFired: data.browserFired,
+      capiFired: data.capiFired,
+      capiStatus: data.capiStatus,
+      capiLatencyMs: data.capiLatencyMs,
+      isBotFiltered: data.isBotFiltered,
+      ipAddress: data.ipAddress || null,
+      userAgent: data.userAgent || null,
+      fbp: data.fbp || null,
+      fbc: data.fbc || null,
     });
+    if (this.pendingPixelLogs.length >= this.PIXEL_LOG_BATCH_SIZE) {
+      void this.flushBufferedPixelLogs();
+    } else if (!this.pixelFlushTimer) {
+      this.pixelFlushTimer = setTimeout(() => {
+        this.pixelFlushTimer = null;
+        void this.flushBufferedPixelLogs();
+      }, this.PIXEL_FLUSH_INTERVAL_MS);
+      this.pixelFlushTimer.unref?.();
+    }
   }
 
   static async ingestAndDispatch(params: IngestPixelEventParams): Promise<CapiDispatchResult> {
@@ -282,11 +365,14 @@ export class CapiDispatcherService {
 
     const cleanSlug = slug.replace(/\.js$/, '');
 
-    // 1. Resolve Link & Pixel Configuration
-    const link = await prisma.trafficLink.findUnique({
-      where: { slug: cleanSlug },
-      include: { pixelConfig: true }
-    });
+    // 1. Resolve Link & Pixel Configuration via L1/Redis SWR cache (avoiding per-event DB queries)
+    let link = await TrafficLinksService.getLinkBySlug(cleanSlug).catch(() => null);
+    if (!link) {
+      link = await prisma.trafficLink.findUnique({
+        where: { slug: cleanSlug },
+        include: { pixelConfig: true }
+      });
+    }
 
     if (!link || !link.pixelConfig) {
       return {
@@ -554,31 +640,23 @@ export class CapiDispatcherService {
           latencyMs: Date.now() - latencyStart,
           ...(duplicateSucceeded ? {} : { error: 'A dispatch for this destination is already in progress.' })
         });
-        setImmediate(async () => {
-          try {
-            await prisma.trafficPixelLog.create({
-              data: {
-                linkId: link.id,
-                userId: link.userId,
-                platform: 'meta',
-                pixelId: destination.pixelId,
-                eventId,
-                eventName,
-                deliverySource: 'hybrid_dedup',
-                browserFired,
-                capiFired: false,
-                capiStatus: duplicateSucceeded ? 'deduplicated' : 'dedup_in_progress',
-                capiLatencyMs: Date.now() - latencyStart,
-                isBotFiltered: false,
-                ipAddress: clientIp || null,
-                userAgent: userAgent || null,
-                fbp: userData.fbp || null,
-                fbc: userData.fbc || null
-              }
-            });
-          } catch (logErr) {
-            console.error('[CapiDispatcherService.dedupLogError]', logErr);
-          }
+        CapiDispatcherService.queuePixelLog({
+          linkId: link.id,
+          userId: link.userId,
+          platform: 'meta',
+          pixelId: destination.pixelId,
+          eventId,
+          eventName,
+          deliverySource: 'hybrid_dedup',
+          browserFired,
+          capiFired: false,
+          capiStatus: duplicateSucceeded ? 'deduplicated' : 'dedup_in_progress',
+          capiLatencyMs: Date.now() - latencyStart,
+          isBotFiltered: false,
+          ipAddress: clientIp || null,
+          userAgent: userAgent || null,
+          fbp: userData.fbp || null,
+          fbc: userData.fbc || null
         });
         continue;
       }
@@ -610,31 +688,23 @@ export class CapiDispatcherService {
         latencyMs
       });
 
-      setImmediate(async () => {
-        try {
-          await prisma.trafficPixelLog.create({
-            data: {
-              linkId: link.id,
-              userId: link.userId,
-              platform: 'meta',
-              pixelId: destination.pixelId,
-              eventId,
-              eventName,
-              deliverySource: deliverySource || (destination.pixelId === cfg.masterPixelId ? 'hybrid_dedup' : 'capi_fanout'),
-              browserFired,
-              capiFired: dispatch.ok,
-              capiStatus,
-              capiLatencyMs: latencyMs,
-              isBotFiltered: false,
-              ipAddress: clientIp || null,
-              userAgent: userAgent || null,
-              fbp: userData.fbp || null,
-              fbc: userData.fbc || null
-            }
-          });
-        } catch (logErr) {
-          console.error('[CapiDispatcherService.logError]', logErr);
-        }
+      CapiDispatcherService.queuePixelLog({
+        linkId: link.id,
+        userId: link.userId,
+        platform: 'meta',
+        pixelId: destination.pixelId,
+        eventId,
+        eventName,
+        deliverySource: deliverySource || (destination.pixelId === cfg.masterPixelId ? 'hybrid_dedup' : 'capi_fanout'),
+        browserFired,
+        capiFired: dispatch.ok,
+        capiStatus,
+        capiLatencyMs: latencyMs,
+        isBotFiltered: false,
+        ipAddress: clientIp || null,
+        userAgent: userAgent || null,
+        fbp: userData.fbp || null,
+        fbc: userData.fbc || null
       });
     }
 
