@@ -2,7 +2,7 @@
 
 import { LogoLoader, FeatureLock } from "@workspace/ui";
 import { useState, useEffect, useRef } from 'react';
-import { Plus, Globe, Search, Filter, Lock, ArrowRight } from 'lucide-react';
+import { Plus, Globe, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
@@ -11,7 +11,6 @@ import toast from 'react-hot-toast';
 import WebsiteCard from "@/app/(platform)/(advertising-app)/_components/WebsiteCard";
 import CreateWebsiteModal from "@/app/(platform)/(advertising-app)/_components/CreateWebsiteModal";
 import { useSubscription } from '@/lib/useSubscription';
-import { AliveProgressBar } from '@/components/ui/MotionPrimitives';
 import { WEBSITE_BUILDER_COMING_SOON } from '@/lib/feature-flags';
 import WebsiteBuilderComingSoon from '@/components/shared/WebsiteBuilderComingSoon';
 
@@ -38,7 +37,7 @@ function AdvertisingPageContent() {
     const [websites, setWebsites] = useState<any[]>([]);
     const [companyData, setCompanyData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
     useEffect(() => {
@@ -93,18 +92,17 @@ function AdvertisingPageContent() {
         );
     }
 
-    const filteredWebsites = websites.filter(w =>
-        w.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        w.slug.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredWebsites = websites.filter((w) => {
+        if (statusFilter === 'published') return Boolean(w.isPublished);
+        if (statusFilter === 'draft') return !w.isPublished;
+        return true;
+    });
 
     const quotaLimit = isUnlimited ? 999999 : (maxWebsites ?? 1);
     const isLimitReached = !isUnlimited && websites.length >= quotaLimit;
     const canCreateWebsite = !isTrialExpired && !isLimitReached && canCreateMoreWebsites;
-    const capacityUsedPercent = isUnlimited
-        ? 0
-        : Math.min(100, Math.round((websites.length / (quotaLimit || 1)) * 100));
     const publishedCount = websites.filter(w => w.isPublished).length;
+    const draftCount = Math.max(0, websites.length - publishedCount);
 
     const handleOpenCreateModal = () => {
         if (isTrialExpired) {
@@ -133,102 +131,71 @@ function AdvertisingPageContent() {
                 companyData={companyData}
             />
 
-            {/* Header & Integrated Capacity Controller */}
-            <div className="p-6 rounded-2xl bg-white/90 dark:bg-zinc-900/80 backdrop-blur-md border border-zinc-200/80 dark:border-white/10 shadow-sm space-y-5">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2.5">
-                            Website Builder
-                            <span className="text-xs font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 px-2.5 py-0.5 rounded-full font-mono">
-                                {websites.length}
-                            </span>
-                        </h1>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                            Manage your marketing websites, landing pages, custom domains, and track conversions.
-                        </p>
+            {/* Compact Single-Row Header & Quota Toolbar */}
+            <div className="px-4 py-3 rounded-2xl bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md border border-zinc-200/80 dark:border-white/10 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white">
+                        Website Builder
+                    </h1>
+
+                    <div className="inline-flex items-center p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/80 border border-zinc-200/70 dark:border-white/10 text-xs font-semibold">
+                        {(
+                            [
+                                { id: 'all', label: `All (${websites.length})` },
+                                { id: 'published', label: `Published (${publishedCount})` },
+                                { id: 'draft', label: `Drafts (${draftCount})` },
+                            ] as const
+                        ).map((tab) => (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setStatusFilter(tab.id)}
+                                className={clsx(
+                                    'px-2.5 py-1 rounded-lg transition cursor-pointer',
+                                    statusFilter === tab.id
+                                        ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-2xs'
+                                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                                )}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <button
-                            onClick={handleOpenCreateModal}
-                            className={clsx(
-                                "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer",
-                                canCreateWebsite
-                                    ? "bg-violet-600 hover:bg-violet-700 text-white shadow-violet-500/20 active:scale-95"
-                                    : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 hover:border-amber-400"
-                            )}
-                            title={canCreateWebsite ? 'Create a new Website' : 'Upgrade subscription to create more websites'}
-                        >
-                            {canCreateWebsite ? <Plus className="w-4 h-4" /> : <Lock className="w-3.5 h-3.5 text-amber-500" />}
-                            <span>Create Website</span>
-                            {!canCreateWebsite && (
-                                <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded font-mono font-bold">
-                                    Upgrade
-                                </span>
-                            )}
-                        </button>
-                    </div>
+                    <Link
+                        href="/traffic-director/subscription"
+                        title="Manage Plan & Quotas"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100/90 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-white/10 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:border-violet-400 transition"
+                    >
+                        {isUnlimited ? (
+                            <span>Used: <strong className="font-mono text-zinc-900 dark:text-white">{websites.length}</strong> / ∞</span>
+                        ) : (
+                            <>
+                                <span><strong className="font-mono text-zinc-900 dark:text-white">{websites.length}/{quotaLimit}</strong> Used</span>
+                                <span className="text-zinc-300 dark:text-zinc-600">·</span>
+                                <span className="font-semibold text-violet-600 dark:text-violet-400 font-mono">{Math.max(0, quotaLimit - websites.length)} Left</span>
+                            </>
+                        )}
+                    </Link>
                 </div>
 
-                {/* Websites Capacity Readout */}
-                <div className="p-4 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-white/5 space-y-2.5">
-                    <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-                        <div className="flex items-baseline gap-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                                Websites Capacity:
-                            </span>
-                            <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">
-                                {websites.length}
-                            </span>
-                            <span className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">
-                                / {isUnlimited ? '∞ Unlimited' : `${quotaLimit} Allocated Space`}
-                            </span>
-                        </div>
-
-                        <div className="flex items-center gap-4 text-xs font-medium text-zinc-500 dark:text-zinc-400 flex-wrap">
-                            <span>Published: <strong className="text-emerald-500 font-mono">{publishedCount}</strong></span>
-                            <span>Drafts: <strong className="text-zinc-500 dark:text-zinc-300 font-mono">{Math.max(0, websites.length - publishedCount)}</strong></span>
-                            {!isUnlimited && (
-                                <span>
-                                    Available Space: <strong className="text-violet-500 font-mono">{Math.max(0, quotaLimit - websites.length)}</strong>
-                                </span>
-                            )}
-                        </div>
-                    </div>
-
-                    {!isUnlimited && (
-                        <>
-                            <AliveProgressBar percent={capacityUsedPercent} />
-                            <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 pt-0.5">
-                                <span>{Math.max(0, quotaLimit - websites.length)} website {quotaLimit - websites.length === 1 ? 'slot' : 'slots'} available</span>
-                                <Link
-                                    href="/traffic-director/subscription"
-                                    className="text-violet-600 dark:text-violet-400 hover:underline font-semibold inline-flex items-center gap-1"
-                                >
-                                    <span>Manage Plan & Quotas</span>
-                                    <ArrowRight className="w-3 h-3" />
-                                </Link>
-                            </div>
-                        </>
+                <button
+                    onClick={handleOpenCreateModal}
+                    className={clsx(
+                        "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer shrink-0",
+                        canCreateWebsite
+                            ? "bg-violet-600 hover:bg-violet-700 text-white shadow-violet-500/20 active:scale-95"
+                            : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 hover:border-amber-400"
                     )}
-                </div>
-            </div>
-
-            {/* Filters & Search */}
-            <div className="flex flex-col md:flex-row items-center gap-4">
-                <div className="relative flex-1 w-full">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-                    <input
-                        type="text"
-                        placeholder="Search websites..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white rounded-xl text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition-all"
-                    />
-                </div>
-                <button className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all">
-                    <Filter className="w-4 h-4" />
-                    Filters
+                    title={canCreateWebsite ? 'Create a new Website' : 'Upgrade subscription to create more websites'}
+                >
+                    {canCreateWebsite ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5 text-amber-500" />}
+                    <span>Create Website</span>
+                    {!canCreateWebsite && (
+                        <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded font-mono font-bold">
+                            Upgrade
+                        </span>
+                    )}
                 </button>
             </div>
 

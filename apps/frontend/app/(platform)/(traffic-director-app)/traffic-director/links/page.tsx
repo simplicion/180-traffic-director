@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { 
-  GitFork, Link as LinkIcon, Plus, Search, ExternalLink,
-  Trash2, Power, ArrowRight, Lock,
-  Users, ShieldCheck, RefreshCw, Info
+  GitFork, Plus, ExternalLink,
+  Trash2, Power, Lock,
+  ShieldCheck, RefreshCw, Info
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -19,7 +19,7 @@ import CreateLinkModal from '../../_components/CreateLinkModal';
 import EditLinkModal from '../../_components/EditLinkModal';
 import { getDefaultEdgeDomain, buildCustomDomainUrl, buildSmartLinkUrl } from '@/lib/domains';
 import { INTEGRATION_MODE_SPECS, resolveLinkIntegrationMode } from '@/lib/integration-modes';
-import { AliveProgressBar, AlivePillTabs, AliveListCard } from '@/components/ui/MotionPrimitives';
+import { AlivePillTabs, AliveListCard } from '@/components/ui/MotionPrimitives';
 import { ActivationChecklist } from '@/components/platform/ActivationChecklist';
 import { UpgradePaywallModal } from '@/components/platform/UpgradePaywallModal';
 
@@ -28,14 +28,9 @@ export default function SmartLinksDirectoryPage() {
   const { 
     canCreateMoreLinks, 
     cloakingEnabled, 
-    isSubscriptionActive, 
-    isPaidPlan,
-    isTrialing,
-    trialDaysLeft,
     isTrialExpired,
     maxLinks, 
     isUnlimited, 
-    planName,
     planTier,
     refresh: refreshSub 
   } = useSubscription();
@@ -43,7 +38,6 @@ export default function SmartLinksDirectoryPage() {
   const [links, setLinks] = useState<any[]>([]);
   const [overviewStats, setOverviewStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -63,7 +57,7 @@ export default function SmartLinksDirectoryPage() {
   const swrCacheRef = useRef<Map<string, { data: any; timestamp: number }>>(new Map());
 
   const fetchLinksAndStats = async (isBackground = false) => {
-    const cacheKey = `traffic:links:${search || 'all'}`;
+    const cacheKey = 'traffic:links:all';
     const cached = swrCacheRef.current.get(cacheKey);
 
     if (cached && !isBackground) {
@@ -75,9 +69,7 @@ export default function SmartLinksDirectoryPage() {
 
     try {
       const [linksRes, statsRes] = await Promise.allSettled([
-        api.get('/api/v1/traffic-director/links', {
-          params: { search: search || undefined }
-        }),
+        api.get('/api/v1/traffic-director/links'),
         api.get('/api/v1/traffic-director/overview')
       ]);
 
@@ -105,7 +97,7 @@ export default function SmartLinksDirectoryPage() {
 
   useEffect(() => {
     fetchLinksAndStats();
-  }, [search]);
+  }, []);
 
   // Derived link stats
   const totalLinksCount = links.length;
@@ -306,154 +298,99 @@ export default function SmartLinksDirectoryPage() {
         recommendedPrice={planTier === 'PRO' ? '$119/mo (~₹10,000/mo)' : '$35/mo (~₹3,000/mo)'}
       />
 
-      {/* ──────────────────────────────────────────────────────────────────────────
-          SMART LINKS DIRECTORY & INTEGRATED CAPACITY CONTROLLER
-          ────────────────────────────────────────────────────────────────────────── */}
-      <div className="p-6 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Smart Links Directory</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Dynamic redirect links with multi-dimensional conditional routing rules, device filtering, and bot cloaking
-            </p>
-          </div>
+      {/* Compact Single-Row Header & Quota Toolbar */}
+      <div className="px-4 py-3 rounded-2xl bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-lg font-bold tracking-tight text-gray-900 dark:text-white">Smart Links</h1>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Link
-              href="/traffic-director/plugin-guide"
-              title="How to use plugins & connectors across all supported platforms"
-              aria-label="Plugin Setup Guide"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-100 hover:bg-violet-50 dark:bg-zinc-800 dark:hover:bg-violet-950/40 text-gray-600 hover:text-violet-600 dark:text-zinc-300 dark:hover:text-violet-400 border border-gray-200 dark:border-zinc-700 transition"
-            >
-              <Info className="w-4 h-4" />
-            </Link>
-            <button
-              onClick={() => {
-                if (isTrialExpired || isLimitReached) {
-                  setIsPaywallOpen(true);
-                  return;
-                }
-                setIsCreateModalOpen(true);
-              }}
-              className={clsx(
-                "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer",
-                canCreateLink
-                  ? "bg-violet-600 hover:bg-violet-700 text-white shadow-violet-500/20 active:scale-95"
-                  : "bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 border border-gray-200 dark:border-zinc-700 hover:border-amber-400"
-              )}
-              title={canCreateLink ? 'Create a new Smart Link' : 'Upgrade subscription to create more links'}
-            >
-              {canCreateLink ? <Plus className="w-4 h-4" /> : <Lock className="w-3.5 h-3.5 text-amber-500" />}
-              <span>Create Smart Link</span>
-              {!canCreateLink && (
-                <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded font-mono font-bold">
-                  Upgrade
-                </span>
-              )}
-            </button>
-          </div>
+          <AlivePillTabs
+            layoutId="links-status-pill"
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(val as any)}
+            options={[
+              {
+                id: 'all',
+                label: <>All ({links.length})</>,
+              },
+              {
+                id: 'active',
+                activeTextClass: 'text-emerald-600 dark:text-emerald-400',
+                label: (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Active ({activeLinksCount})
+                  </>
+                ),
+              },
+              {
+                id: 'paused',
+                label: (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                    Paused ({pausedLinksCount})
+                  </>
+                ),
+              },
+            ]}
+          />
+
+          <Link
+            href="/traffic-director/subscription"
+            title="Manage Plan & Quotas"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-100/90 dark:bg-zinc-800/90 border border-gray-200/80 dark:border-white/10 text-[11px] font-medium text-gray-600 dark:text-gray-300 hover:border-violet-400 transition"
+          >
+            {isUnlimited ? (
+              <span>Used: <strong className="font-mono text-gray-900 dark:text-white">{totalLinksCount}</strong> / ∞</span>
+            ) : (
+              <>
+                <span><strong className="font-mono text-gray-900 dark:text-white">{totalLinksCount}/{quotaLimit}</strong> Used</span>
+                <span className="text-gray-300 dark:text-zinc-600">·</span>
+                <span className="font-semibold text-violet-600 dark:text-violet-400 font-mono">{Math.max(0, quotaLimit - totalLinksCount)} Left</span>
+              </>
+            )}
+          </Link>
         </div>
 
-        {/* Active Links Capacity Readout */}
-        <div className="p-4 rounded-xl bg-gray-50/70 dark:bg-zinc-950/60 border border-gray-200/60 dark:border-white/5 space-y-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Active Links Capacity:
-              </span>
-              <span className="text-2xl font-black text-gray-900 dark:text-white font-mono">
-                {activeLinksCount}
-              </span>
-              <span className="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                / {isUnlimited ? '∞ Unlimited' : `${quotaLimit} Allocated Space`}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-4 text-xs font-medium text-gray-500 dark:text-gray-400 flex-wrap">
-              <span>Total Created: <strong className="text-gray-900 dark:text-white font-mono">{totalLinksCount}</strong></span>
-              <span>Active: <strong className="text-emerald-500 font-mono">{activeLinksCount}</strong></span>
-              <span>Paused: <strong className="text-gray-400 font-mono">{pausedLinksCount}</strong></span>
-              {!isUnlimited && (
-                <span>
-                  Available Space: <strong className="text-violet-500 font-mono">{Math.max(0, quotaLimit - activeLinksCount)}</strong>
-                </span>
-              )}
-            </div>
-          </div>
-
-          {!isUnlimited && (
-            <>
-              <AliveProgressBar percent={capacityUsedPercent} />
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 pt-0.5">
-                <span>{Math.max(0, quotaLimit - activeLinksCount)} active link slots available</span>
-                <Link
-                  href="/traffic-director/subscription"
-                  className="text-primary-600 dark:text-primary-400 hover:underline font-semibold inline-flex items-center gap-1 group whitespace-nowrap self-start sm:self-auto"
-                >
-                  <span>Manage Plan &amp; Quotas</span>
-                  <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          SECTION 4: STATUS TABS, SEARCH, AND BULK SELECT CONTROLS
-          ────────────────────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Status Filter Chips with Organic Gliding Pill */}
-        <AlivePillTabs
-          layoutId="links-status-pill"
-          value={statusFilter}
-          onChange={(val) => setStatusFilter(val as any)}
-          options={[
-            {
-              id: 'all',
-              label: <>All Links ({links.length})</>,
-            },
-            {
-              id: 'active',
-              activeTextClass: 'text-emerald-600 dark:text-emerald-400',
-              label: (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Active ({activeLinksCount})
-                </>
-              ),
-            },
-            {
-              id: 'paused',
-              label: (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
-                  Paused ({pausedLinksCount})
-                </>
-              ),
-            },
-          ]}
-        />
-
-        {/* Search & Bulk Select Actions */}
-        <div className="flex items-center gap-3 flex-1 max-w-md">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search by link name or slug..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/90 text-xs text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:ring-2 focus:ring-violet-500 focus:outline-none transition shadow-sm"
-            />
-          </div>
-
+        <div className="flex items-center gap-2 shrink-0">
           <button
+            type="button"
             onClick={() => fetchLinksAndStats(false)}
-            className="p-2.5 bg-white/80 dark:bg-zinc-900/90 border border-gray-200 dark:border-zinc-800 rounded-xl text-gray-500 hover:text-gray-900 dark:hover:text-white transition cursor-pointer shadow-sm"
+            className="p-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 transition cursor-pointer"
             title="Refresh links"
           >
             <RefreshCw className={clsx("w-3.5 h-3.5", loading && "animate-spin")} />
+          </button>
+          <Link
+            href="/traffic-director/plugin-guide"
+            title="Plugin & Platform Setup Guide"
+            aria-label="Plugin Setup Guide"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-gray-100 hover:bg-violet-50 dark:bg-zinc-800 dark:hover:bg-violet-950/40 text-gray-600 hover:text-violet-600 dark:text-zinc-300 dark:hover:text-violet-400 border border-gray-200 dark:border-zinc-700 transition"
+          >
+            <Info className="w-4 h-4" />
+          </Link>
+          <button
+            onClick={() => {
+              if (isTrialExpired || isLimitReached) {
+                setIsPaywallOpen(true);
+                return;
+              }
+              setIsCreateModalOpen(true);
+            }}
+            className={clsx(
+              "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer",
+              canCreateLink
+                ? "bg-violet-600 hover:bg-violet-700 text-white shadow-violet-500/20 active:scale-95"
+                : "bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 border border-gray-200 dark:border-zinc-700 hover:border-amber-400"
+            )}
+            title={canCreateLink ? 'Create a new Smart Link' : 'Upgrade subscription to create more links'}
+          >
+            {canCreateLink ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5 text-amber-500" />}
+            <span>Create Smart Link</span>
+            {!canCreateLink && (
+              <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded font-mono font-bold">
+                Upgrade
+              </span>
+            )}
           </button>
         </div>
       </div>

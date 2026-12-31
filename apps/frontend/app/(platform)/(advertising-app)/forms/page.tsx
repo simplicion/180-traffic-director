@@ -5,14 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { 
-  Plus, Search, FileText, BarChart, Trash2, Edit, ExternalLink, X, 
-  Copy, Download, TrendingUp, Eye, Check, Sparkles, Layers, Zap, Tag, Clock, Lock, ArrowRight, ShieldCheck
+  Plus, FileText, BarChart, Trash2, Edit, ExternalLink, X, 
+  Copy, Download, TrendingUp, Eye, Check, Sparkles, Layers, Zap, Tag, Clock, Lock, ShieldCheck
 } from 'lucide-react';
 import api, { getApiBase, getAuthToken } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { ConfirmModal, LogoLoader } from "@workspace/ui";
 import { useSubscription } from '@/lib/useSubscription';
-import { AliveProgressBar, AliveListCard, AliveModal } from '@/components/ui/MotionPrimitives';
+import { AliveListCard, AliveModal } from '@/components/ui/MotionPrimitives';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { FORM_PIXEL_EVENT_OPTIONS, type ProjectLinkOption } from './_components/ProjectPixelConnectorCard';
 
@@ -27,7 +27,7 @@ export default function FormsListPage() {
   } = useSubscription();
   const [forms, setForms] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'live' | 'draft'>('all');
   
   // Create Form / Capture Data Modal
   const [createModalMode, setCreateModalMode] = useState<'FORM' | 'CAPTURE' | null>(null);
@@ -176,19 +176,17 @@ export default function FormsListPage() {
     toast.success('Downloading submissions CSV...');
   };
 
-  const filteredForms = forms.filter(form => 
-    form.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    (form.description && form.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (form.formCode && form.formCode.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  const filteredForms = forms.filter((form) => {
+    if (statusFilter === 'live') return Boolean(form.isActive);
+    if (statusFilter === 'draft') return !form.isActive;
+    return true;
+  });
 
   const quotaLimit = isUnlimited ? 999999 : (maxForms ?? 1);
   const isLimitReached = !isUnlimited && forms.length >= quotaLimit;
   const canCreateForm = !isTrialExpired && !isLimitReached && canCreateMoreForms;
-  const capacityUsedPercent = isUnlimited
-    ? 0
-    : Math.min(100, Math.round((forms.length / (quotaLimit || 1)) * 100));
   const activeFormsCount = forms.filter(f => f.isActive).length;
+  const draftFormsCount = Math.max(0, forms.length - activeFormsCount);
 
   const openCreateFormWithGuard = (mode: 'FORM' | 'CAPTURE') => {
     if (isTrialExpired) {
@@ -220,108 +218,78 @@ export default function FormsListPage() {
 
   return (
     <div className="flex-1 space-y-6 pb-16">
-      {/* Top Banner & Integrated Capacity Controller */}
-      <div className="p-6 rounded-2xl bg-white/90 dark:bg-zinc-900/80 backdrop-blur-md border border-zinc-200/80 dark:border-white/10 shadow-sm space-y-5">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">180 Forms</h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-500/20">
-                Pixel &amp; CAPI Connected Forms
-              </span>
-            </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              Build hosted or website capture forms connected straight to your Traffic Director Project Pixel &amp; Meta Conversions API.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <button 
-              onClick={() => openCreateFormWithGuard('CAPTURE')} 
-              className="flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 hover:border-violet-400 hover:text-violet-600 dark:hover:text-violet-400 border border-zinc-200 dark:border-zinc-800 rounded-xl transition-all shadow-xs cursor-pointer"
-            >
-              {canCreateForm ? <Sparkles className="h-4 w-4 text-violet-500" /> : <Lock className="h-3.5 w-3.5 text-amber-500" />}
-              <span>Capture Website Form Data</span>
-            </button>
+      {/* Compact Single-Row Header & Quota Toolbar */}
+      <div className="px-4 py-3 rounded-2xl bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md border border-zinc-200/80 dark:border-white/10 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white">180 Forms</h2>
 
-            <button 
-              onClick={() => openCreateFormWithGuard('FORM')} 
-              className={clsx(
-                "flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl transition-all shadow-sm cursor-pointer",
-                canCreateForm
-                  ? "text-white bg-violet-600 hover:bg-violet-700 shadow-violet-500/20 active:scale-95"
-                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 hover:border-amber-400"
-              )}
-            >
-              {canCreateForm ? <Plus className="h-4 w-4" /> : <Lock className="h-3.5 w-3.5 text-amber-500" />}
-              <span>Create New Form</span>
-              {!canCreateForm && (
-                <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded font-mono font-bold">
-                  Upgrade
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Forms Capacity Readout */}
-        <div className="p-4 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-white/5 space-y-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Forms Capacity:
-              </span>
-              <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">
-                {forms.length}
-              </span>
-              <span className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">
-                / {isUnlimited ? '∞ Unlimited' : `${quotaLimit} Allocated Space`}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-4 text-xs font-medium text-zinc-500 dark:text-zinc-400 flex-wrap">
-              <span>Live: <strong className="text-emerald-500 font-mono">{activeFormsCount}</strong></span>
-              <span>Drafts: <strong className="text-zinc-500 dark:text-zinc-300 font-mono">{Math.max(0, forms.length - activeFormsCount)}</strong></span>
-              {!isUnlimited && (
-                <span>
-                  Available Space: <strong className="text-violet-500 font-mono">{Math.max(0, quotaLimit - forms.length)}</strong>
-                </span>
-              )}
-            </div>
+          <div className="inline-flex items-center p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/80 border border-zinc-200/70 dark:border-white/10 text-xs font-semibold">
+            {(
+              [
+                { id: 'all', label: `All (${forms.length})` },
+                { id: 'live', label: `Live (${activeFormsCount})` },
+                { id: 'draft', label: `Drafts (${draftFormsCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={clsx(
+                  'px-2.5 py-1 rounded-lg transition cursor-pointer',
+                  statusFilter === tab.id
+                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-2xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
-          {!isUnlimited && (
-            <>
-              <AliveProgressBar percent={capacityUsedPercent} />
-              <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 pt-0.5">
-                <span>{Math.max(0, quotaLimit - forms.length)} form {quotaLimit - forms.length === 1 ? 'slot' : 'slots'} available</span>
-                <Link
-                  href="/traffic-director/subscription"
-                  className="text-violet-600 dark:text-violet-400 hover:underline font-semibold inline-flex items-center gap-1"
-                >
-                  <span>Manage Plan & Quotas</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Search & Filter Toolbar */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search forms by title, description, or FORM-ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500 shadow-xs"
-          />
+          <Link
+            href="/traffic-director/subscription"
+            title="Manage Plan & Quotas"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100/90 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-white/10 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:border-violet-400 transition"
+          >
+            {isUnlimited ? (
+              <span>Used: <strong className="font-mono text-zinc-900 dark:text-white">{forms.length}</strong> / ∞</span>
+            ) : (
+              <>
+                <span><strong className="font-mono text-zinc-900 dark:text-white">{forms.length}/{quotaLimit}</strong> Used</span>
+                <span className="text-zinc-300 dark:text-zinc-600">·</span>
+                <span className="font-semibold text-violet-600 dark:text-violet-400 font-mono">{Math.max(0, quotaLimit - forms.length)} Left</span>
+              </>
+            )}
+          </Link>
         </div>
 
-        <div className="text-xs text-zinc-500">
-          Showing <strong>{filteredForms.length}</strong> of {forms.length} forms
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            onClick={() => openCreateFormWithGuard('CAPTURE')}
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 hover:border-violet-400 hover:text-violet-600 dark:hover:text-violet-400 border border-zinc-200 dark:border-zinc-800 rounded-xl transition-all shadow-xs cursor-pointer"
+          >
+            {canCreateForm ? <Sparkles className="h-3.5 w-3.5 text-violet-500" /> : <Lock className="h-3.5 w-3.5 text-amber-500" />}
+            <span>Capture Form</span>
+          </button>
+
+          <button
+            onClick={() => openCreateFormWithGuard('FORM')}
+            className={clsx(
+              "flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all shadow-sm cursor-pointer",
+              canCreateForm
+                ? "text-white bg-violet-600 hover:bg-violet-700 shadow-violet-500/20 active:scale-95"
+                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 hover:border-amber-400"
+            )}
+          >
+            {canCreateForm ? <Plus className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5 text-amber-500" />}
+            <span>Create Form</span>
+            {!canCreateForm && (
+              <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded font-mono font-bold">
+                Upgrade
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
