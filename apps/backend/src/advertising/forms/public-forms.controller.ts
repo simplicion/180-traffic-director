@@ -13,12 +13,19 @@ export const getFormBySlug = async (req: Request, res: Response, next: NextFunct
     }
     const isViewEvent = req.query.view !== 'false';
     const form = await FormsService.getFormBySlug(slug, isViewEvent);
+    const {
+      apiKey: _omittedApiKey,
+      paymentWebhookSecretEnc: _omittedSecret,
+      userId: _omittedUserId,
+      companyId: _omittedCompanyId,
+      ...publicForm
+    } = (form || {}) as any;
     res.status(200).json({
       success: true,
       data: {
         form: {
-          ...form,
-          settings: form?.settings || {}
+          ...publicForm,
+          settings: publicForm?.settings || {}
         }
       }
     });
@@ -393,8 +400,6 @@ export const getCourseEmailStatus = async (_req: Request, res: Response) => {
     data: {
       smtpConfigured: Boolean(status.hasCredentials),
       smtpVerified: Boolean(status.ok),
-      port: status.port,
-      error: status.ok ? undefined : status.error,
     },
   });
 };

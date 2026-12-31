@@ -701,12 +701,13 @@ export class ReverseProxyService {
 
       // 9. Inject SPA path normalizer, media & network interceptor, and audio unlocker into <head> (WITHOUT <base href>)
       const targetPath = parsedUrl.pathname || '/';
+      const escapeInlineJsStr = (val: string) => JSON.stringify(String(val || '')).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
       const compatScript = `<script id="__td_compat__">
 (function() {
   try {
-    var targetOrigin = "${origin}";
-    var targetPath = "${targetPath}";
-    var assetProxyBase = "${assetProxyBase}";
+    var targetOrigin = ${escapeInlineJsStr(origin)};
+    var targetPath = ${escapeInlineJsStr(targetPath)};
+    var assetProxyBase = ${escapeInlineJsStr(assetProxyBase)};
 
     // Helper to resolve full asset URL
     function resolveAssetUrl(u) {

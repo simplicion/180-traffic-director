@@ -13,6 +13,14 @@ interface AnalyticsForensicPanelsProps {
   hourlyHeatmap: any[];
   geoCityBreakdown: any[];
   postalBreakdown?: any[];
+  utmBreakdown?: any[];
+  adHierarchyBreakdown?: any[];
+  techTelemetry?: {
+    resolutions?: Array<{ name: string; count: number; percentage: number }>;
+    connectionSpeeds?: Array<{ name: string; count: number; percentage: number }>;
+    landingPages?: Array<{ path: string; title: string; total: number; target: number }>;
+    adNetworks?: Array<{ name: string; count: number; percentage: number }>;
+  };
   selectedChannel: string;
   onSelectChannel: (channel: string) => void;
   selectedAsn: string;
@@ -41,7 +49,12 @@ function formatGatewayLabel(gw: string): string {
   const map: Record<string, string> = {
     subdomain: 'Subdomain Edge',
     php_gateway: 'index.php Gateway',
+    wordpress_plugin: 'Plugin (.zip)',
+    wordpress_hook: 'WordPress PHP Hook',
     edge_middleware: 'Edge Middleware',
+    cloudflare_edge_evaluate: 'Cloudflare Edge Eval',
+    cloudflare_edge_redirect: 'Cloudflare Edge Redirect',
+    universal_pixel: 'Universal Pixel Tag',
     js_tag: 'JS Tag',
     direct_route: 'Direct /r/ Link',
   };
@@ -82,6 +95,9 @@ export default function AnalyticsForensicPanels({
   hourlyHeatmap,
   geoCityBreakdown,
   postalBreakdown = [],
+  utmBreakdown = [],
+  adHierarchyBreakdown = [],
+  techTelemetry,
   selectedChannel,
   onSelectChannel,
   selectedAsn,
@@ -526,6 +542,169 @@ export default function AnalyticsForensicPanels({
           )}
         </div>
       </div>
+
+      {/* ─── 4. Full UTM Matrix & Paid Ad Hierarchy (Campaign -> Adset -> Ad) ─ */}
+      {(utmBreakdown.length > 0 || adHierarchyBreakdown.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-6 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-violet-500" />
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                  Full UTM Matrix (Source / Medium / Content / Term)
+                </h3>
+                <p className="text-xs text-gray-400">Granular campaign tag breakdown across paid and organic links</p>
+              </div>
+            </div>
+            {utmBreakdown.length > 0 ? (
+              <div className="overflow-x-auto max-h-64">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-gray-200/80 dark:border-white/10 text-gray-400 uppercase text-[10px]">
+                    <tr>
+                      <th className="py-2 pr-2">Source / Medium</th>
+                      <th className="py-2 px-2">Campaign</th>
+                      <th className="py-2 px-2">Content / Term</th>
+                      <th className="py-2 px-2 text-right">Clicks</th>
+                      <th className="py-2 pl-2 text-right">Offer %</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+                    {utmBreakdown.map((u, i) => (
+                      <tr key={i} className="hover:bg-gray-50/60 dark:hover:bg-white/5">
+                        <td className="py-2 pr-2 font-mono text-[11px] font-semibold text-gray-900 dark:text-white">
+                          {u.utmSource} / <span className="text-gray-500">{u.utmMedium}</span>
+                        </td>
+                        <td className="py-2 px-2 text-gray-700 dark:text-gray-300 truncate max-w-[130px]">{u.utmCampaign}</td>
+                        <td className="py-2 px-2 font-mono text-[10px] text-gray-500 truncate max-w-[130px]">
+                          {u.utmContent} · {u.utmTerm}
+                        </td>
+                        <td className="py-2 px-2 text-right font-mono font-bold text-gray-900 dark:text-white">{u.total}</td>
+                        <td className="py-2 pl-2 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold">{u.targetRatePct}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="py-8 text-center text-xs text-gray-400">No UTM tag traffic recorded yet.</div>
+            )}
+          </div>
+
+          <div className="p-6 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-500" />
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                  Ad Account Hierarchy (Campaign / Adset / Ad IDs)
+                </h3>
+                <p className="text-xs text-gray-400">Auto-captured Meta, TikTok, and Google Ads dynamic macro IDs</p>
+              </div>
+            </div>
+            {adHierarchyBreakdown.length > 0 ? (
+              <div className="overflow-x-auto max-h-64">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-gray-200/80 dark:border-white/10 text-gray-400 uppercase text-[10px]">
+                    <tr>
+                      <th className="py-2 pr-2">Campaign ID</th>
+                      <th className="py-2 px-2">Adset ID</th>
+                      <th className="py-2 px-2">Ad ID</th>
+                      <th className="py-2 px-2 text-right">Clicks</th>
+                      <th className="py-2 pl-2 text-right">Target</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-white/5 font-mono text-[11px]">
+                    {adHierarchyBreakdown.map((h, i) => (
+                      <tr key={i} className="hover:bg-gray-50/60 dark:hover:bg-white/5">
+                        <td className="py-2 pr-2 text-gray-900 dark:text-white truncate max-w-[110px]">{h.campaignId}</td>
+                        <td className="py-2 px-2 text-gray-600 dark:text-gray-300 truncate max-w-[110px]">{h.adsetId}</td>
+                        <td className="py-2 px-2 text-gray-600 dark:text-gray-300 truncate max-w-[110px]">{h.adId}</td>
+                        <td className="py-2 px-2 text-right font-bold text-gray-900 dark:text-white">{h.total}</td>
+                        <td className="py-2 pl-2 text-right font-bold text-emerald-600 dark:text-emerald-400">{h.target}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="py-8 text-center text-xs text-gray-400">No ad macro IDs recorded yet.</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ─── 5. Hardware Resolutions, Network Speeds & Top Landing Paths ────── */}
+      {techTelemetry && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-3">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-violet-500" />
+              <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">Screen Resolutions</h4>
+            </div>
+            {(techTelemetry.resolutions || []).length > 0 ? (
+              <div className="space-y-2">
+                {techTelemetry.resolutions!.slice(0, 6).map((r) => (
+                  <div key={r.name} className="flex items-center justify-between text-xs">
+                    <span className="font-mono text-gray-700 dark:text-gray-300">{r.name}</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white">{r.count} ({r.percentage}%)</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-4 text-xs text-gray-400">Captured on JS Tag &amp; Pixel loads</div>
+            )}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-3">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-sky-500" />
+              <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">Client Network Speed &amp; Ad Networks</h4>
+            </div>
+            {(techTelemetry.connectionSpeeds || []).length > 0 ? (
+              <div className="space-y-2">
+                {techTelemetry.connectionSpeeds!.map((c) => (
+                  <div key={c.name} className="flex items-center justify-between text-xs">
+                    <span className="font-mono font-semibold text-gray-700 dark:text-gray-300">{c.name}</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white">{c.count} ({c.percentage}%)</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {(techTelemetry.adNetworks || []).slice(0, 5).map((n) => (
+                  <div key={n.name} className="flex items-center justify-between text-xs">
+                    <span className="text-gray-700 dark:text-gray-300 truncate max-w-[160px]">{n.name}</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white">{n.count} ({n.percentage}%)</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-sm space-y-3">
+            <div className="flex items-center gap-2">
+              <ArrowUpRight className="w-4 h-4 text-emerald-500" />
+              <h4 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">Top Landing Paths</h4>
+            </div>
+            {(techTelemetry.landingPages || []).length > 0 ? (
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {techTelemetry.landingPages!.slice(0, 6).map((lp, idx) => (
+                  <div key={`${lp.path}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-mono text-gray-800 dark:text-gray-200 truncate">{lp.path}</div>
+                      {lp.title && lp.title !== 'Untitled / Redirect' && (
+                        <div className="text-[10px] text-gray-400 truncate">{lp.title}</div>
+                      )}
+                    </div>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white shrink-0">{lp.total}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-4 text-xs text-gray-400">No path telemetry recorded yet</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

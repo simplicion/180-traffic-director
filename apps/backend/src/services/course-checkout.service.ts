@@ -388,12 +388,15 @@ export class CourseCheckoutService {
       Number.isFinite(originalAmountNum) ? originalAmountNum : 0
     );
     const paidCurrency = String(session.currency || course.currency).toUpperCase();
+    const expectedCurrency = String(course.currency || 'INR').toUpperCase();
     if (
-      paidCurrency === 'INR' &&
-      (!Number.isFinite(paidAmountNum) || paidAmountNum < 0 || effectiveCoveredInr < course.priceInr)
+      paidCurrency !== expectedCurrency ||
+      !Number.isFinite(paidAmountNum) ||
+      paidAmountNum < 0 ||
+      effectiveCoveredInr < course.priceInr
     ) {
       throw new CourseCheckoutError(
-        `Paid amount (${paidAmountNum} ${paidCurrency}) is below required ₹${course.priceInr}.`,
+        `Paid amount (${paidAmountNum} ${paidCurrency}) does not meet required ₹${course.priceInr} ${expectedCurrency}.`,
         422
       );
     }

@@ -28,6 +28,9 @@ export interface IngestPixelEventParams {
     subscriptionId?: string;
     fbp?: string;
     fbc?: string;
+    gclid?: string;
+    wbraid?: string;
+    gbraid?: string;
   };
   optOut?: boolean;
   originalEventData?: Record<string, unknown>;
@@ -38,6 +41,8 @@ export interface IngestPixelEventParams {
   browserFired?: boolean;
   isBot?: boolean;
   deliverySource?: string;
+  trafficLogId?: string;
+  adBlockerDetected?: boolean;
 }
 
 export interface CapiDispatchResult {
@@ -342,6 +347,13 @@ export class CapiDispatcherService {
     userAgent?: string | null;
     fbp?: string | null;
     fbc?: string | null;
+    gclid?: string | null;
+    wbraid?: string | null;
+    gbraid?: string | null;
+    trafficLogId?: string | null;
+    capiErrorReason?: string | null;
+    emqFieldCount?: number | null;
+    adBlockerDetected?: boolean | null;
   }) {
     if (this.pendingPixelLogs.length >= this.MAX_PENDING_PIXEL_LOGS) {
       this.droppedPixelLogs += 1;
@@ -367,6 +379,13 @@ export class CapiDispatcherService {
       userAgent: data.userAgent || null,
       fbp: data.fbp || null,
       fbc: data.fbc || null,
+      gclid: data.gclid || null,
+      wbraid: data.wbraid || null,
+      gbraid: data.gbraid || null,
+      trafficLogId: data.trafficLogId || null,
+      capiErrorReason: data.capiErrorReason || null,
+      emqFieldCount: typeof data.emqFieldCount === 'number' ? data.emqFieldCount : null,
+      adBlockerDetected: typeof data.adBlockerDetected === 'boolean' ? data.adBlockerDetected : null,
     });
     if (this.pendingPixelLogs.length >= this.PIXEL_LOG_BATCH_SIZE) {
       void this.flushBufferedPixelLogs();
@@ -394,7 +413,9 @@ export class CapiDispatcherService {
       isBot = false,
       deliverySource,
       optOut,
-      originalEventData
+      originalEventData,
+      trafficLogId,
+      adBlockerDetected
     } = params;
 
     const cleanSlug = slug.replace(/\.js$/, '');
@@ -453,7 +474,12 @@ export class CapiDispatcherService {
         ipAddress: clientIp,
         userAgent,
         fbp: userData.fbp,
-        fbc: userData.fbc
+        fbc: userData.fbc,
+        gclid: userData.gclid || null,
+        wbraid: userData.wbraid || null,
+        gbraid: userData.gbraid || null,
+        trafficLogId: trafficLogId || null,
+        adBlockerDetected: typeof adBlockerDetected === 'boolean' ? adBlockerDetected : null
       });
 
       return {
@@ -483,7 +509,12 @@ export class CapiDispatcherService {
         ipAddress: clientIp,
         userAgent,
         fbp: userData.fbp,
-        fbc: userData.fbc
+        fbc: userData.fbc,
+        gclid: userData.gclid || null,
+        wbraid: userData.wbraid || null,
+        gbraid: userData.gbraid || null,
+        trafficLogId: trafficLogId || null,
+        adBlockerDetected: typeof adBlockerDetected === 'boolean' ? adBlockerDetected : null
       });
     }
 
@@ -529,7 +560,12 @@ export class CapiDispatcherService {
         ipAddress: clientIp,
         userAgent,
         fbp: userData.fbp,
-        fbc: userData.fbc
+        fbc: userData.fbc,
+        gclid: userData.gclid || null,
+        wbraid: userData.wbraid || null,
+        gbraid: userData.gbraid || null,
+        trafficLogId: trafficLogId || null,
+        adBlockerDetected: typeof adBlockerDetected === 'boolean' ? adBlockerDetected : null
       });
 
       return {
@@ -737,12 +773,19 @@ export class CapiDispatcherService {
         browserFired,
         capiFired: dispatch.ok,
         capiStatus,
+        capiErrorReason: dispatch.ok ? null : (dispatch.error ? String(dispatch.error).slice(0, 240) : 'Meta API dispatch failed'),
+        emqFieldCount: userDataKeysSent.length,
         capiLatencyMs: latencyMs,
         isBotFiltered: false,
         ipAddress: clientIp || null,
         userAgent: userAgent || null,
         fbp: userData.fbp || null,
-        fbc: userData.fbc || null
+        fbc: userData.fbc || null,
+        gclid: userData.gclid || null,
+        wbraid: userData.wbraid || null,
+        gbraid: userData.gbraid || null,
+        trafficLogId: trafficLogId || null,
+        adBlockerDetected: typeof adBlockerDetected === 'boolean' ? adBlockerDetected : null
       });
     }
 

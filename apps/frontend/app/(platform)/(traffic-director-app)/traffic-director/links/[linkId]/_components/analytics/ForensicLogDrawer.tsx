@@ -230,10 +230,10 @@ export default function ForensicLogDrawer({
               <span className="text-[10px] font-bold text-gray-400 uppercase flex items-center gap-1">
                 <Globe className="w-3 h-3" /> IP &amp; Geo
               </span>
-              <p className="font-mono font-bold text-gray-900 dark:text-white break-all">{activeLog.ipAddress || '127.0.0.1'}</p>
+              <p className="font-mono font-bold text-gray-900 dark:text-white break-all">{activeLog.ipAddress || '—'}</p>
               <p className="text-[11px] text-gray-600 dark:text-gray-300">
                 {getCountryFlag(activeLog.country)} {activeLog.city && activeLog.city !== 'Unknown' ? `${activeLog.city}, ` : ''}
-                {activeLog.region ? `${activeLog.region}, ` : ''}{activeLog.country || 'US'}
+                {activeLog.region ? `${activeLog.region}, ` : ''}{activeLog.country || 'XX'}
                 {activeLog.postalCode ? ` (${activeLog.postalCode})` : ''}
               </p>
             </div>
@@ -243,10 +243,11 @@ export default function ForensicLogDrawer({
                 <Cpu className="w-3 h-3" /> ISP / ASN / Connection
               </span>
               <p className="font-bold text-gray-900 dark:text-white">
-                {activeLog.isp || activeLog.asnOrg || 'Residential'}
+                {activeLog.isp || activeLog.asnOrg || 'Unknown ISP'}
               </p>
               <p className="font-mono text-[11px] text-gray-500">
-                {activeLog.asn ? `AS${activeLog.asn} · ` : ''}{activeLog.connectionType || activeLog.networkType || 'residential'}
+                {activeLog.asn ? `AS${activeLog.asn} · ` : ''}{activeLog.connectionType || activeLog.networkType || 'unknown'}
+                {activeLog.connectionEffectiveType ? ` (${activeLog.connectionEffectiveType.toUpperCase()})` : ''}
                 {activeLog.isVpn ? ' · VPN' : ''}{activeLog.isTor ? ' · TOR' : ''}{activeLog.isSpyService ? ` · Spy(${activeLog.spyServiceName || 'yes'})` : ''}
               </p>
             </div>
@@ -254,10 +255,13 @@ export default function ForensicLogDrawer({
             <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200/80 dark:border-white/10 space-y-1">
               <span className="text-[10px] font-bold text-gray-400 uppercase">Device, Brand, OS &amp; Browser</span>
               <p className="font-bold text-gray-900 dark:text-white">
-                {activeLog.deviceBrand ? `${activeLog.deviceBrand} · ` : ''}{activeLog.deviceType || 'Desktop'} · {activeLog.os || 'OS'}
+                {activeLog.deviceBrand ? `${activeLog.deviceBrand}` : ''}
+                {activeLog.deviceModel ? ` (${activeLog.deviceModel})` : ''}
+                {(activeLog.deviceBrand || activeLog.deviceModel) ? ' · ' : ''}
+                {activeLog.deviceType || 'Unknown'} · {activeLog.os || 'Unknown OS'}{activeLog.osVersion ? ` ${activeLog.osVersion}` : ''}
               </p>
               <p className="text-[11px] text-gray-500">
-                {activeLog.browser || 'Browser'}
+                {activeLog.browser || 'Unknown Browser'}{activeLog.browserVersion ? ` ${activeLog.browserVersion}` : ''}
                 {activeLog.language ? ` · ${activeLog.language}` : ''}
                 {activeLog.requestType ? ` · ${activeLog.requestType}` : ''}
               </p>

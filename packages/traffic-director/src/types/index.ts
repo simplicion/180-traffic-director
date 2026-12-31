@@ -76,8 +76,11 @@ export interface ExtractedSignals {
   hasTimezoneDelta?: boolean;
   deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown';
   deviceBrand?: string;
+  deviceModel?: string;
   os: string;
+  osVersion?: string;
   browser: string;
+  browserVersion?: string;
   userAgent: string;
   referrer: string;
   isBot: boolean;
@@ -91,6 +94,9 @@ export interface ExtractedSignals {
   language: string;
   networkType: 'residential' | 'datacenter' | 'cellular' | 'vpn' | 'unknown';
   connectionType?: string;
+  connectionEffectiveType?: string;
+  connectionDownlink?: number;
+  connectionRtt?: number;
   asn?: string;
   asnOrg?: string;
   touchPoints?: number;
@@ -98,13 +104,22 @@ export interface ExtractedSignals {
   batteryLevel?: number;
   isEmulated?: boolean;
   isWebdriver?: boolean;
+  isPrefetch?: boolean;
+  ipTrustSource?: string;
   screenWidth?: number;
   screenHeight?: number;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  devicePixelRatio?: number;
+  deviceMemory?: number;
+  hardwareConcurrency?: number;
   secFetchSite?: string;
   secFetchMode?: string;
   secFetchDest?: string;
   entryDomain?: string;
   requestPath?: string;
+  landingUrl?: string;
+  pageTitle?: string;
   integrationMethod?: string;
   requestType?: string;
   visitSessionId?: string;
@@ -407,6 +422,10 @@ export interface TrafficAnalyticsKPIs {
   attributedClickIdRate: number; // percentage 0-100
   totalConversions: number;
   capiConversions: number;
+  avgActiveDwellMs?: number;
+  avgScrollDepthPct?: number;
+  adBlockerRate?: number;
+  returningVisitorRate?: number;
   // Period-over-period comparison deltas
   viewsDeltaPct?: number | null;
   targetViewsDeltaPct?: number | null;
@@ -542,6 +561,31 @@ export interface LinkAnalyticsResponse {
     target: number;
     targetRatePct: number;
   }>;
+  utmBreakdown?: Array<{
+    utmSource: string;
+    utmMedium: string;
+    utmCampaign: string;
+    utmContent: string;
+    utmTerm: string;
+    total: number;
+    target: number;
+    bots: number;
+    targetRatePct: number;
+  }>;
+  adHierarchyBreakdown?: Array<{
+    campaignId: string;
+    adsetId: string;
+    adId: string;
+    total: number;
+    target: number;
+    bots: number;
+  }>;
+  techTelemetry?: {
+    resolutions: TrafficBreakdownItem[];
+    connectionSpeeds: TrafficBreakdownItem[];
+    landingPages: Array<{ path: string; title: string; total: number; target: number }>;
+    adNetworks: TrafficBreakdownItem[];
+  };
 }
 
 // ==========================================

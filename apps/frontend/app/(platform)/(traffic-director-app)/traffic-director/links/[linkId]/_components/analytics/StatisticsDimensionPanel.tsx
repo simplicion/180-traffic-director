@@ -18,9 +18,19 @@ const DIMENSION_TABS: Array<{ id: string; label: string }> = [
   { id: 'languages', label: 'Languages' },
   { id: 'timezones', label: 'Time Zone' },
   { id: 'connection_type', label: 'Connection Type' },
+  { id: 'connection_speed', label: 'Network Speed' },
   { id: 'request_type', label: 'Request Type' },
   { id: 'filters', label: 'Filters' },
   { id: 'domains', label: 'Domains' },
+  { id: 'utm_source', label: 'UTM Source' },
+  { id: 'utm_medium', label: 'UTM Medium' },
+  { id: 'utm_campaign', label: 'UTM Campaign' },
+  { id: 'ad_network', label: 'Ad Network' },
+  { id: 'resolutions', label: 'Resolutions' },
+  { id: 'landing_pages', label: 'Landing Paths' },
+  { id: 'browser_version', label: 'Browser Versions' },
+  { id: 'os_version', label: 'OS Versions' },
+  { id: 'device_model', label: 'Device Models' },
 ];
 
 interface StatisticsDimensionPanelProps {

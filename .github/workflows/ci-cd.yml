@@ -161,6 +161,7 @@ jobs:
           ./node_modules/.bin/tsx scripts/test_73_forms_security_audit.ts
           ./node_modules/.bin/tsx scripts/test_74_form_project_pixel_integration.ts
           ./node_modules/.bin/tsx scripts/test_75_vanity_inquiries_and_course_payment.ts
+          ./node_modules/.bin/tsx scripts/test_81_analytics_security_and_k6_e2e.ts
 
   # ====================================================
   # Phase 3: Deploy Frontend to Cloudflare Pages

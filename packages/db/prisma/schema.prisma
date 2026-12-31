@@ -233,34 +233,60 @@ model TrafficLog {
   trafficChannel    String?
   clickId           String?
   clickIdType       String?
-  utmSource         String?
-  utmMedium         String?
-  utmCampaign       String?
-  utmContent        String?
-  utmTerm           String?
-  adId              String?
-  adsetId           String?
-  campaignId        String?
-  queryParamsJson   Json?
-  isBot             Boolean     @default(false)
-  botName           String?
-  isSpyService      Boolean     @default(false)
-  spyServiceName    String?
-  isVpn             Boolean     @default(false)
-  vpnReason         String?
-  isTor             Boolean     @default(false)
-  isWebdriver       Boolean     @default(false)
-  networkType       String?     // residential, datacenter, cellular, vpn
-  asn               String?
-  asnOrg            String?
-  isp               String?
-  gpuRenderer       String?
-  touchPoints       Int?
-  screenWidth       Int?
-  screenHeight      Int?
-  secFetchSite      String?
-  batteryLevel      Float?
-  isEmulated        Boolean     @default(false)
+  utmSource                 String?
+  utmMedium                 String?
+  utmCampaign               String?
+  utmContent                String?
+  utmTerm                   String?
+  utmId                     String?
+  adId                      String?
+  adsetId                   String?
+  campaignId                String?
+  adNetwork                 String?
+  queryParamsJson           Json?
+  isBot                     Boolean     @default(false)
+  botName                   String?
+  isSpyService              Boolean     @default(false)
+  spyServiceName            String?
+  isVpn                     Boolean     @default(false)
+  vpnReason                 String?
+  isTor                     Boolean     @default(false)
+  isWebdriver               Boolean     @default(false)
+  networkType               String?     // residential, datacenter, cellular, vpn
+  asn                       String?
+  asnOrg                    String?
+  isp                       String?
+  gpuRenderer               String?
+  touchPoints               Int?
+  screenWidth               Int?
+  screenHeight              Int?
+  viewportWidth             Int?
+  viewportHeight            Int?
+  devicePixelRatio          Float?
+  browserVersion            String?
+  osVersion                 String?
+  deviceModel               String?
+  connectionEffectiveType   String?
+  connectionDownlink        Float?
+  connectionRtt             Int?
+  deviceMemory              Float?
+  hardwareConcurrency       Int?
+  landingUrl                String?
+  pageTitle                 String?
+  secFetchSite              String?
+  secFetchMode              String?
+  secFetchDest              String?
+  batteryLevel              Float?
+  isEmulated                Boolean     @default(false)
+  isPrefetch                Boolean     @default(false)
+  ipTrustSource             String?
+  riskClassification        String?
+  riskConfidence            Int?
+  activeDwellMs             Int?
+  maxScrollDepthPct         Int?
+  ctaClickCount             Int?
+  adBlockerDetected         Boolean?
+  visitNumber               Int?
   isFallback        Boolean     @default(true)
   decision          String      @default("safe") // target | safe
   actionType        String?
@@ -376,11 +402,18 @@ model TrafficPixelLog {
   capiStatus     String?
   capiLatencyMs  Int?
   isBotFiltered  Boolean     @default(false)
-  ipAddress      String?
-  userAgent      String?
-  fbp            String?
-  fbc            String?
-  timestamp      DateTime    @default(now())
+  ipAddress         String?
+  userAgent         String?
+  fbp               String?
+  fbc               String?
+  gclid             String?
+  wbraid            String?
+  gbraid            String?
+  trafficLogId      String?
+  capiErrorReason   String?
+  emqFieldCount     Int?
+  adBlockerDetected Boolean?
+  timestamp         DateTime    @default(now())
 
   link           TrafficLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
 

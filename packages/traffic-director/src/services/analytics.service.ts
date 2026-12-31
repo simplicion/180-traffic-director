@@ -218,9 +218,21 @@ export class TrafficAnalyticsService {
     isUnique: boolean,
     fraudScore: number,
     userId?: string,
-    extra?: { visitSessionId?: string; externalId?: string; sessionJourneyJson?: unknown }
+    extra?: { visitSessionId?: string; externalId?: string; sessionJourneyJson?: unknown; visitNumber?: number; adBlockerDetected?: boolean }
   ) {
     const decision = !result.isFallback ? 'target' : 'safe';
+    const fallbackStatus =
+      result.actionType === 'redirect_301'
+        ? 301
+        : result.actionType === 'redirect_307'
+          ? 307
+          : (result.actionType === 'proxy_safe_page' ||
+              result.actionType === 'proxy_target_offer' ||
+              result.actionType === 'rewrite' ||
+              result.actionType === 'js_replace' ||
+              (result.actionType as string) === 'direct_pixel')
+            ? 200
+            : 302;
     return {
       linkId,
       userId: userId || null,
@@ -235,13 +247,17 @@ export class TrafficAnalyticsService {
       clientTimezone: signals.clientTimezone || null,
       hasTimezoneDelta: Boolean(signals.hasTimezoneDelta),
       deviceType: signals.deviceType,
+      deviceModel: signals.deviceModel || null,
       os: signals.os,
+      osVersion: signals.osVersion || null,
       browser: signals.browser,
+      browserVersion: signals.browserVersion || null,
       userAgent: signals.userAgent,
       language: signals.language || null,
       referrer: signals.referrer,
       referrerDomain: attr.referrerDomain,
       trafficChannel: attr.trafficChannel,
+      adNetwork: attr.adNetwork || null,
       clickId: attr.clickId,
       clickIdType: attr.clickIdType,
       utmSource: attr.utmSource,
@@ -249,6 +265,7 @@ export class TrafficAnalyticsService {
       utmCampaign: attr.utmCampaign,
       utmContent: attr.utmContent,
       utmTerm: attr.utmTerm,
+      utmId: attr.utmId,
       adId: attr.adId,
       adsetId: attr.adsetId,
       campaignId: attr.campaignId,
@@ -269,9 +286,25 @@ export class TrafficAnalyticsService {
       touchPoints: signals.touchPoints !== undefined ? signals.touchPoints : null,
       screenWidth: signals.screenWidth !== undefined ? signals.screenWidth : null,
       screenHeight: signals.screenHeight !== undefined ? signals.screenHeight : null,
+      viewportWidth: signals.viewportWidth !== undefined ? signals.viewportWidth : null,
+      viewportHeight: signals.viewportHeight !== undefined ? signals.viewportHeight : null,
+      devicePixelRatio: signals.devicePixelRatio !== undefined ? signals.devicePixelRatio : null,
+      connectionEffectiveType: signals.connectionEffectiveType || null,
+      connectionDownlink: signals.connectionDownlink !== undefined ? signals.connectionDownlink : null,
+      connectionRtt: signals.connectionRtt !== undefined ? signals.connectionRtt : null,
+      deviceMemory: signals.deviceMemory !== undefined ? signals.deviceMemory : null,
+      hardwareConcurrency: signals.hardwareConcurrency !== undefined ? signals.hardwareConcurrency : null,
+      landingUrl: signals.landingUrl || null,
+      pageTitle: signals.pageTitle || null,
       secFetchSite: signals.secFetchSite || null,
+      secFetchMode: signals.secFetchMode || null,
+      secFetchDest: signals.secFetchDest || null,
       batteryLevel: signals.batteryLevel !== undefined ? signals.batteryLevel : null,
       isEmulated: signals.isEmulated || false,
+      isPrefetch: Boolean(signals.isPrefetch),
+      ipTrustSource: signals.ipTrustSource || null,
+      riskClassification: result.assessment?.classification || null,
+      riskConfidence: result.assessment?.confidence ?? null,
       isFallback: result.isFallback,
       decision,
       actionType: result.actionType || null,
@@ -283,6 +316,8 @@ export class TrafficAnalyticsService {
       requestPath: signals.requestPath || null,
       visitorHash,
       isUnique,
+      visitNumber: extra?.visitNumber ?? (isUnique ? 1 : 2),
+      adBlockerDetected: typeof extra?.adBlockerDetected === 'boolean' ? extra.adBlockerDetected : null,
       fraudScore,
       deviceBrand: signals.deviceBrand || null,
       connectionType: signals.connectionType || signals.networkType || null,
@@ -297,12 +332,12 @@ export class TrafficAnalyticsService {
         ? sanitizeJourneyPayload(extra.sessionJourneyJson, extra.visitSessionId || signals.visitSessionId || 'default') ?? undefined
         : undefined,
       destinationUrl: result.destinationUrl,
-      responseStatus: result.responseStatus || (result.actionType === 'redirect_301' ? 301 : (result.actionType === 'redirect_307' ? 307 : 302)),
+      responseStatus: result.responseStatus || fallbackStatus,
       latencyMs: result.evaluationLatencyMs
     };
   }
 
-  private static trackVisitorInMemory(linkId: string, visitorHash: string): { isUnique: boolean; isHighBurstRepeat: boolean } {
+  private static trackVisitorInMemory(linkId: string, visitorHash: string): { isUnique: boolean; isHighBurstRepeat: boolean; visitNumber: number } {
     const cacheKey = `${linkId}:${visitorHash}`;
     const now = Date.now();
     const existing = this.visitorTrackingCache.get(cacheKey);
@@ -314,7 +349,7 @@ export class TrafficAnalyticsService {
         }
       }
       this.visitorTrackingCache.set(cacheKey, { windowStartMs: now, countInWindow: 1 });
-      return { isUnique: true, isHighBurstRepeat: false };
+      return { isUnique: true, isHighBurstRepeat: false, visitNumber: 1 };
     }
 
     // Refresh LRU order in O(1)
@@ -323,12 +358,13 @@ export class TrafficAnalyticsService {
       existing.countInWindow += 1;
     } else {
       existing.windowStartMs = now;
-      existing.countInWindow = 1;
+      existing.countInWindow = 2;
     }
     this.visitorTrackingCache.set(cacheKey, existing);
     return {
       isUnique: false,
       isHighBurstRepeat: existing.countInWindow >= 5,
+      visitNumber: existing.countInWindow,
     };
   }
 
@@ -341,7 +377,7 @@ export class TrafficAnalyticsService {
     result: EvaluationResult,
     signals: ExtractedSignals,
     userId?: string,
-    extra?: { visitSessionId?: string; externalId?: string; sessionJourneyJson?: unknown }
+    extra?: { visitSessionId?: string; externalId?: string; sessionJourneyJson?: unknown; adBlockerDetected?: boolean }
   ): boolean {
     try {
       this.totalEnqueued += 1;
@@ -360,9 +396,12 @@ export class TrafficAnalyticsService {
 
       const attr = AttributionClassifier.classifySource(signals);
       const visitorHash = AttributionClassifier.computeVisitorHash(linkId, signals.ipAddress, signals.userAgent);
-      const { isUnique, isHighBurstRepeat } = this.trackVisitorInMemory(linkId, visitorHash);
+      const { isUnique, isHighBurstRepeat, visitNumber } = this.trackVisitorInMemory(linkId, visitorHash);
       const fraudScore = AttributionClassifier.computeFraudScore(signals, isHighBurstRepeat);
-      const data = this.buildTrafficLogPayload(linkId, result, signals, attr, visitorHash, isUnique, fraudScore, userId, extra);
+      const data = this.buildTrafficLogPayload(linkId, result, signals, attr, visitorHash, isUnique, fraudScore, userId, {
+        ...extra,
+        visitNumber,
+      });
 
       this.pendingLogs.push({
         data,
@@ -671,29 +710,49 @@ export class TrafficAnalyticsService {
       const sanitized = sanitizeJourneyPayload(params.journey, params.visitSessionId || 'default');
       if (!sanitized && !params.externalId) return null;
 
-      let targetRow: any = null;
-      if (params.visitSessionId) {
-        targetRow = await db.trafficLog.findFirst({
-          where: { linkId: params.linkId, visitSessionId: params.visitSessionId },
-          orderBy: { timestamp: 'desc' },
-          select: { id: true, sessionJourneyJson: true, externalId: true }
-        });
-      }
+      const findTargetRow = async () => {
+        let row: any = null;
+        if (params.visitSessionId) {
+          row = await db.trafficLog.findFirst({
+            where: { linkId: params.linkId, visitSessionId: params.visitSessionId },
+            orderBy: { timestamp: 'desc' },
+            select: { id: true, sessionJourneyJson: true, externalId: true }
+          });
+        }
+        if (!row && params.visitorHash) {
+          const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
+          row = await db.trafficLog.findFirst({
+            where: { linkId: params.linkId, visitorHash: params.visitorHash, timestamp: { gte: thirtyMinAgo } },
+            orderBy: { timestamp: 'desc' },
+            select: { id: true, sessionJourneyJson: true, externalId: true }
+          });
+        }
+        return row;
+      };
 
-      if (!targetRow && params.visitorHash) {
-        const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
-        targetRow = await db.trafficLog.findFirst({
-          where: { linkId: params.linkId, visitorHash: params.visitorHash, timestamp: { gte: thirtyMinAgo } },
-          orderBy: { timestamp: 'desc' },
-          select: { id: true, sessionJourneyJson: true, externalId: true }
-        });
+      let targetRow = await findTargetRow();
+      if (!targetRow) {
+        await new Promise((r) => setTimeout(r, 450));
+        targetRow = await findTargetRow();
       }
-
       if (!targetRow) return null;
 
       const merged = sanitized
         ? mergeSessionJourneys(targetRow.sessionJourneyJson, sanitized, sanitized.visitSessionId)
         : targetRow.sessionJourneyJson;
+
+      const activeDwellMs =
+        typeof (merged as any)?.activeDwellMs === 'number' && Number.isFinite((merged as any).activeDwellMs)
+          ? Math.max(0, Math.round((merged as any).activeDwellMs))
+          : undefined;
+      const maxScrollDepthPct =
+        typeof (merged as any)?.maxScrollDepthPct === 'number' && Number.isFinite((merged as any).maxScrollDepthPct)
+          ? Math.min(100, Math.max(0, Math.round((merged as any).maxScrollDepthPct)))
+          : undefined;
+      const ctaClickCount =
+        typeof (merged as any)?.ctaClickCount === 'number' && Number.isFinite((merged as any).ctaClickCount)
+          ? Math.max(0, Math.round((merged as any).ctaClickCount))
+          : (Array.isArray((merged as any)?.ctaClicks) ? (merged as any).ctaClicks.length : undefined);
 
       const updated = await db.trafficLog.update({
         where: { id: targetRow.id },
@@ -701,6 +760,9 @@ export class TrafficAnalyticsService {
           ...(params.visitSessionId ? { visitSessionId: params.visitSessionId } : {}),
           ...(params.externalId || targetRow.externalId ? { externalId: params.externalId || targetRow.externalId } : {}),
           ...(merged ? { sessionJourneyJson: merged } : {}),
+          ...(activeDwellMs !== undefined ? { activeDwellMs } : {}),
+          ...(maxScrollDepthPct !== undefined ? { maxScrollDepthPct } : {}),
+          ...(ctaClickCount !== undefined ? { ctaClickCount } : {}),
         },
         select: { id: true }
       });
@@ -871,7 +933,13 @@ export class TrafficAnalyticsService {
       heatmapRows,
       geoCityRows,
       channelConversionRows,
-      postalRows
+      postalRows,
+      utmRows,
+      adHierarchyRows,
+      resolutionRows,
+      connSpeedRows,
+      landingPageRows,
+      adNetworkRows
     ] = await Promise.all([
       // 1. Current Period KPIs v2
       db.$queryRawUnsafe(`
@@ -882,6 +950,7 @@ export class TrafficAnalyticsService {
           COUNT(*) FILTER (WHERE NOT ${targetCond})::int as safe_views,
           COUNT(*) FILTER (WHERE "isBot" = true)::int as bot_views,
           COUNT(*) FILTER (WHERE "networkType" = 'datacenter')::int as datacenter_views,
+          COUNT(*) FILTER (WHERE "isBot" = false AND "networkType" != 'datacenter' AND "isVpn" = false AND "isTor" = false)::int as clean_residential_views,
           COUNT(*) FILTER (WHERE "isVpn" = true OR "isTor" = true)::int as vpn_tor_views,
           COUNT(*) FILTER (WHERE "isSpyService" = true)::int as spy_views,
           COUNT(*) FILTER (WHERE "hasTimezoneDelta" = true)::int as spoofed_tz_views,
@@ -889,20 +958,31 @@ export class TrafficAnalyticsService {
           COALESCE(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY "latencyMs"), 0)::int as p95_latency,
           COALESCE(PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY "latencyMs"), 0)::int as p99_latency,
           COALESCE(AVG("fraudScore"), 0)::int as avg_fraud_score,
-          COUNT(*) FILTER (WHERE "clickIdType" IS NOT NULL)::int as click_id_count
+          COUNT(*) FILTER (WHERE "clickIdType" IS NOT NULL)::int as click_id_count,
+          COALESCE(AVG("activeDwellMs") FILTER (WHERE "activeDwellMs" IS NOT NULL), 0)::int as avg_dwell_ms,
+          COALESCE(AVG("maxScrollDepthPct") FILTER (WHERE "maxScrollDepthPct" IS NOT NULL), 0)::int as avg_scroll_pct,
+          COUNT(*) FILTER (WHERE "adBlockerDetected" = true)::int as adblock_count
         FROM "TrafficLog"
         ${whereSql}
       `, ...sqlParams) as Promise<any[]>,
 
-      // 2. Previous Period KPIs (for comparison deltas)
-      (timeRange === 'all' || !prevStart || !prevEnd) ? Promise.resolve([]) : db.$queryRawUnsafe(`
-        SELECT 
-          COUNT(*)::int as total,
-          COUNT(*) FILTER (WHERE ("decision" = 'target' OR ("actionType" IS NULL AND "destinationUrl" != $2 AND "isBot" = false)))::int as target_views,
-          COUNT(*) FILTER (WHERE "isBot" = true)::int as bot_views
-        FROM "TrafficLog"
-        WHERE "linkId" = $1 AND "timestamp" >= $3 AND "timestamp" <= $4
-      `, linkId, fallbackUrl, prevStart, prevEnd) as Promise<any[]>,
+      // 2. Previous Period KPIs (same dimensions, shifted time window)
+      (timeRange === 'all' || !prevStart || !prevEnd)
+        ? Promise.resolve([])
+        : (() => {
+            const prevWhere = whereSql.replace(
+              /AND "timestamp" >= \$\d+ AND "timestamp" <= \$\d+/,
+              `AND "timestamp" >= $${sqlParams.length + 1} AND "timestamp" <= $${sqlParams.length + 2}`
+            );
+            return db.$queryRawUnsafe(`
+              SELECT 
+                COUNT(*)::int as total,
+                COUNT(*) FILTER (WHERE ${targetCond})::int as target_views,
+                COUNT(*) FILTER (WHERE "isBot" = true)::int as bot_views
+              FROM "TrafficLog"
+              ${prevWhere}
+            `, ...sqlParams, prevStart, prevEnd) as Promise<any[]>;
+          })(),
 
       // 3. Timeseries
       db.$queryRawUnsafe(`
@@ -992,21 +1072,23 @@ export class TrafficAnalyticsService {
         ${whereSql}
       `, ...sqlParams) as Promise<any[]>,
 
-      // 10. Pixel & CAPI Conversion Correlation
+      // 10. Pixel & CAPI Conversion Correlation (deduplicated by eventId, excluding failed/duplicate rows)
       (timeRange === 'all'
         ? db.$queryRawUnsafe(`
             SELECT
-              COUNT(*)::int as total_conversions,
-              COUNT(*) FILTER (WHERE "capiFired" = true)::int as capi_conversions
+              COUNT(DISTINCT COALESCE(NULLIF("eventId", ''), "id"))::int as total_conversions,
+              COUNT(DISTINCT CASE WHEN "capiFired" = true THEN COALESCE(NULLIF("eventId", ''), "id") END)::int as capi_conversions
             FROM "TrafficPixelLog"
             WHERE "linkId" = $1 AND "isBotFiltered" = false AND "eventName" != 'PageView'
+              AND COALESCE("capiStatus", '') NOT IN ('deduplicated', 'dedup_in_progress', 'failed', 'network_error', 'bot_suppressed')
           `, linkId)
         : db.$queryRawUnsafe(`
             SELECT
-              COUNT(*)::int as total_conversions,
-              COUNT(*) FILTER (WHERE "capiFired" = true)::int as capi_conversions
+              COUNT(DISTINCT COALESCE(NULLIF("eventId", ''), "id"))::int as total_conversions,
+              COUNT(DISTINCT CASE WHEN "capiFired" = true THEN COALESCE(NULLIF("eventId", ''), "id") END)::int as capi_conversions
             FROM "TrafficPixelLog"
             WHERE "linkId" = $1 AND "isBotFiltered" = false AND "eventName" != 'PageView'
+              AND COALESCE("capiStatus", '') NOT IN ('deduplicated', 'dedup_in_progress', 'failed', 'network_error', 'bot_suppressed')
               AND "timestamp" >= $2 AND "timestamp" <= $3
           `, linkId, start, end)) as Promise<any[]>,
 
@@ -1093,28 +1175,30 @@ export class TrafficAnalyticsService {
         LIMIT 20
       `, ...sqlParams) as Promise<any[]>,
 
-      // 16. Per-Channel Pixel & CAPI Conversion Correlation
+      // 16. Per-Channel Pixel & CAPI Conversion Correlation (prefers exact link log match + bounded timestamp)
       (timeRange === 'all'
         ? db.$queryRawUnsafe(`
             SELECT
               COALESCE(
-                (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND tl."ipAddress" = tpl."ipAddress" ORDER BY tl."timestamp" DESC LIMIT 1),
-                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Unknown' END
+                (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND (tl."id" = tpl."trafficLogId" OR (tl."ipAddress" = tpl."ipAddress" AND tl."timestamp" <= tpl."timestamp")) ORDER BY (tl."id" = tpl."trafficLogId") DESC, tl."timestamp" DESC LIMIT 1),
+                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' WHEN tpl."gclid" IS NOT NULL OR tpl."wbraid" IS NOT NULL OR tpl."gbraid" IS NOT NULL THEN 'Google Ads' ELSE 'Unknown' END
               ) as channel,
-              COUNT(*)::int as conversions
+              COUNT(DISTINCT COALESCE(NULLIF(tpl."eventId", ''), tpl."id"))::int as conversions
             FROM "TrafficPixelLog" tpl
             WHERE tpl."linkId" = $1 AND tpl."isBotFiltered" = false AND tpl."eventName" != 'PageView'
+              AND COALESCE(tpl."capiStatus", '') NOT IN ('deduplicated', 'dedup_in_progress', 'failed', 'network_error', 'bot_suppressed')
             GROUP BY 1
           `, linkId)
         : db.$queryRawUnsafe(`
             SELECT
               COALESCE(
-                (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND tl."ipAddress" = tpl."ipAddress" ORDER BY tl."timestamp" DESC LIMIT 1),
-                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' ELSE 'Unknown' END
+                (SELECT tl."trafficChannel" FROM "TrafficLog" tl WHERE tl."linkId" = tpl."linkId" AND (tl."id" = tpl."trafficLogId" OR (tl."ipAddress" = tpl."ipAddress" AND tl."timestamp" <= tpl."timestamp")) ORDER BY (tl."id" = tpl."trafficLogId") DESC, tl."timestamp" DESC LIMIT 1),
+                CASE WHEN tpl."fbc" IS NOT NULL THEN 'Meta Ads' WHEN tpl."gclid" IS NOT NULL OR tpl."wbraid" IS NOT NULL OR tpl."gbraid" IS NOT NULL THEN 'Google Ads' ELSE 'Unknown' END
               ) as channel,
-              COUNT(*)::int as conversions
+              COUNT(DISTINCT COALESCE(NULLIF(tpl."eventId", ''), tpl."id"))::int as conversions
             FROM "TrafficPixelLog" tpl
             WHERE tpl."linkId" = $1 AND tpl."isBotFiltered" = false AND tpl."eventName" != 'PageView'
+              AND COALESCE(tpl."capiStatus", '') NOT IN ('deduplicated', 'dedup_in_progress', 'failed', 'network_error', 'bot_suppressed')
               AND tpl."timestamp" >= $2 AND tpl."timestamp" <= $3
             GROUP BY 1
           `, linkId, start, end)) as Promise<any[]>,
@@ -1132,6 +1216,90 @@ export class TrafficAnalyticsService {
         GROUP BY 1, 2, 3
         ORDER BY total DESC
         LIMIT 15
+      `, ...sqlParams) as Promise<any[]>,
+
+      // 18. Full UTM Matrix (Source / Medium / Campaign / Content / Term)
+      db.$queryRawUnsafe(`
+        SELECT
+          COALESCE(NULLIF("utmSource", ''), '—') as utm_source,
+          COALESCE(NULLIF("utmMedium", ''), '—') as utm_medium,
+          COALESCE(NULLIF("utmCampaign", ''), '—') as utm_campaign,
+          COALESCE(NULLIF("utmContent", ''), '—') as utm_content,
+          COALESCE(NULLIF("utmTerm", ''), '—') as utm_term,
+          COUNT(*)::int as total,
+          COUNT(*) FILTER (WHERE ${targetCond})::int as target,
+          COUNT(*) FILTER (WHERE "isBot" = true)::int as bots
+        FROM "TrafficLog"
+        ${whereSql} AND ("utmSource" IS NOT NULL OR "utmCampaign" IS NOT NULL OR "utmMedium" IS NOT NULL OR "utmContent" IS NOT NULL OR "utmTerm" IS NOT NULL)
+        GROUP BY 1, 2, 3, 4, 5
+        ORDER BY total DESC
+        LIMIT 20
+      `, ...sqlParams) as Promise<any[]>,
+
+      // 19. Paid Ad Hierarchy (Campaign ID -> Adset ID -> Ad ID)
+      db.$queryRawUnsafe(`
+        SELECT
+          COALESCE(NULLIF("campaignId", ''), '—') as campaign_id,
+          COALESCE(NULLIF("adsetId", ''), '—') as adset_id,
+          COALESCE(NULLIF("adId", ''), '—') as ad_id,
+          COUNT(*)::int as total,
+          COUNT(*) FILTER (WHERE ${targetCond})::int as target,
+          COUNT(*) FILTER (WHERE "isBot" = true)::int as bots
+        FROM "TrafficLog"
+        ${whereSql} AND ("campaignId" IS NOT NULL OR "adsetId" IS NOT NULL OR "adId" IS NOT NULL)
+        GROUP BY 1, 2, 3
+        ORDER BY total DESC
+        LIMIT 20
+      `, ...sqlParams) as Promise<any[]>,
+
+      // 20. Top Screen Resolutions
+      db.$queryRawUnsafe(`
+        SELECT
+          (CAST("screenWidth" AS text) || 'x' || CAST("screenHeight" AS text)) as name,
+          COUNT(*)::int as count
+        FROM "TrafficLog"
+        ${whereSql} AND "screenWidth" IS NOT NULL AND "screenHeight" IS NOT NULL AND "screenWidth" > 0 AND "screenHeight" > 0
+        GROUP BY 1
+        ORDER BY count DESC
+        LIMIT 10
+      `, ...sqlParams) as Promise<any[]>,
+
+      // 21. Browser Network Speeds (effectiveType)
+      db.$queryRawUnsafe(`
+        SELECT
+          UPPER(COALESCE(NULLIF("connectionEffectiveType", ''), 'Unknown')) as name,
+          COUNT(*)::int as count
+        FROM "TrafficLog"
+        ${whereSql} AND "connectionEffectiveType" IS NOT NULL AND "connectionEffectiveType" != ''
+        GROUP BY 1
+        ORDER BY count DESC
+        LIMIT 10
+      `, ...sqlParams) as Promise<any[]>,
+
+      // 22. Top Landing Paths & Page Titles
+      db.$queryRawUnsafe(`
+        SELECT
+          COALESCE(NULLIF("requestPath", ''), '/') as path,
+          COALESCE(NULLIF("pageTitle", ''), 'Untitled / Redirect') as title,
+          COUNT(*)::int as total,
+          COUNT(*) FILTER (WHERE ${targetCond})::int as target
+        FROM "TrafficLog"
+        ${whereSql}
+        GROUP BY 1, 2
+        ORDER BY total DESC
+        LIMIT 12
+      `, ...sqlParams) as Promise<any[]>,
+
+      // 23. Ad Networks Breakdown
+      db.$queryRawUnsafe(`
+        SELECT
+          COALESCE(NULLIF("adNetwork", ''), COALESCE(NULLIF("trafficChannel", ''), 'Direct')) as name,
+          COUNT(*)::int as count
+        FROM "TrafficLog"
+        ${whereSql}
+        GROUP BY 1
+        ORDER BY count DESC
+        LIMIT 10
       `, ...sqlParams) as Promise<any[]>
     ]);
 
@@ -1155,6 +1323,11 @@ export class TrafficAnalyticsService {
     const clickIdCount = kpi.click_id_count || 0;
     const totalConversions = conv.total_conversions || 0;
     const capiConversions = conv.capi_conversions || 0;
+    const cleanResidentialViews = Math.max(0, kpi.clean_residential_views ?? (totalViews - datacenterViews));
+    const avgActiveDwellMs = kpi.avg_dwell_ms || 0;
+    const avgScrollDepthPct = kpi.avg_scroll_pct || 0;
+    const adBlockerRate = totalViews > 0 ? Math.round(((kpi.adblock_count || 0) / totalViews) * 1000) / 10 : 0;
+    const returningVisitorRate = totalViews > 0 ? Math.round((repeatViews / totalViews) * 1000) / 10 : 0;
 
     const targetRate = totalViews > 0 ? Math.round((targetViews / totalViews) * 1000) / 10 : 0;
     const botRate = totalViews > 0 ? Math.round((botViews / totalViews) * 1000) / 10 : 0;
@@ -1201,6 +1374,10 @@ export class TrafficAnalyticsService {
       attributedClickIdRate,
       totalConversions,
       capiConversions,
+      avgActiveDwellMs,
+      avgScrollDepthPct,
+      adBlockerRate,
+      returningVisitorRate,
       viewsDeltaPct,
       targetViewsDeltaPct,
       safeViewsDeltaPct: null,
@@ -1387,7 +1564,7 @@ export class TrafficAnalyticsService {
     }));
 
     const asnBreakdown: TrafficBreakdownItem[] = [
-      { name: 'Residential', count: totalViews - datacenterViews - botViews, percentage: totalViews > 0 ? Math.round(((totalViews - datacenterViews - botViews) / totalViews) * 1000) / 10 : 0 },
+      { name: 'Residential', count: cleanResidentialViews, percentage: totalViews > 0 ? Math.round((cleanResidentialViews / totalViews) * 1000) / 10 : 0 },
       { name: 'Datacenter / Cloud', count: datacenterViews, percentage: datacenterRate },
       { name: 'Botnet / Proxies', count: botViews, percentage: botRate }
     ].filter(a => a.count > 0);
@@ -1464,6 +1641,51 @@ export class TrafficAnalyticsService {
       targetRatePct: r.total > 0 ? Math.round((r.target / r.total) * 1000) / 10 : 0
     }));
 
+    const utmBreakdown = (utmRows || []).map((r: any) => ({
+      utmSource: r.utm_source || '—',
+      utmMedium: r.utm_medium || '—',
+      utmCampaign: r.utm_campaign || '—',
+      utmContent: r.utm_content || '—',
+      utmTerm: r.utm_term || '—',
+      total: r.total || 0,
+      target: r.target || 0,
+      bots: r.bots || 0,
+      targetRatePct: r.total > 0 ? Math.round((r.target / r.total) * 1000) / 10 : 0,
+    }));
+
+    const adHierarchyBreakdown = (adHierarchyRows || []).map((r: any) => ({
+      campaignId: r.campaign_id || '—',
+      adsetId: r.adset_id || '—',
+      adId: r.ad_id || '—',
+      total: r.total || 0,
+      target: r.target || 0,
+      bots: r.bots || 0,
+    }));
+
+    const techTelemetry = {
+      resolutions: (resolutionRows || []).map((r: any) => ({
+        name: r.name,
+        count: r.count || 0,
+        percentage: totalViews > 0 ? Math.round(((r.count || 0) / totalViews) * 1000) / 10 : 0,
+      })),
+      connectionSpeeds: (connSpeedRows || []).map((r: any) => ({
+        name: r.name,
+        count: r.count || 0,
+        percentage: totalViews > 0 ? Math.round(((r.count || 0) / totalViews) * 1000) / 10 : 0,
+      })),
+      landingPages: (landingPageRows || []).map((r: any) => ({
+        path: r.path || '/',
+        title: r.title || 'Untitled',
+        total: r.total || 0,
+        target: r.target || 0,
+      })),
+      adNetworks: (adNetworkRows || []).map((r: any) => ({
+        name: r.name || 'Direct',
+        count: r.count || 0,
+        percentage: totalViews > 0 ? Math.round(((r.count || 0) / totalViews) * 1000) / 10 : 0,
+      })),
+    };
+
     return {
       linkId: link.id,
       linkName: link.name,
@@ -1486,7 +1708,10 @@ export class TrafficAnalyticsService {
       ruleDeliveryBreakdown,
       hourlyHeatmap,
       geoCityBreakdown,
-      postalBreakdown
+      postalBreakdown,
+      utmBreakdown,
+      adHierarchyBreakdown,
+      techTelemetry
     };
   }
 
@@ -1668,7 +1893,7 @@ export class TrafficAnalyticsService {
       let effectiveStart = start;
       if (timeRange === 'all' || start.getFullYear() < 2020) {
         if (logs.length > 0) {
-          effectiveStart = new Date(logs[0].timestamp);
+          effectiveStart = new Date(logs[logs.length - 1].timestamp);
         } else {
           effectiveStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         }
@@ -1934,6 +2159,22 @@ export class TrafficAnalyticsService {
     request_type: { sqlExpr: `COALESCE(NULLIF("requestType", ''), COALESCE("integrationMethod", 'Direct Edge'))`, orderBy: `hits DESC` },
     filters: { sqlExpr: `COALESCE(NULLIF("filterSummary", ''), 'Evaluated')`, orderBy: `hits DESC` },
     domains: { sqlExpr: `COALESCE(NULLIF("entryDomain", ''), 'Direct Host')`, orderBy: `hits DESC` },
+    utm_source: { sqlExpr: `COALESCE(NULLIF("utmSource", ''), 'None')`, orderBy: `hits DESC` },
+    utm_medium: { sqlExpr: `COALESCE(NULLIF("utmMedium", ''), 'None')`, orderBy: `hits DESC` },
+    utm_campaign: { sqlExpr: `COALESCE(NULLIF("utmCampaign", ''), 'None')`, orderBy: `hits DESC` },
+    utm_content: { sqlExpr: `COALESCE(NULLIF("utmContent", ''), 'None')`, orderBy: `hits DESC` },
+    utm_term: { sqlExpr: `COALESCE(NULLIF("utmTerm", ''), 'None')`, orderBy: `hits DESC` },
+    utm_id: { sqlExpr: `COALESCE(NULLIF("utmId", ''), 'None')`, orderBy: `hits DESC` },
+    ad_network: { sqlExpr: `COALESCE(NULLIF("adNetwork", ''), COALESCE(NULLIF("trafficChannel", ''), 'Direct'))`, orderBy: `hits DESC` },
+    campaign_id: { sqlExpr: `COALESCE(NULLIF("campaignId", ''), 'None')`, orderBy: `hits DESC` },
+    adset_id: { sqlExpr: `COALESCE(NULLIF("adsetId", ''), 'None')`, orderBy: `hits DESC` },
+    ad_id: { sqlExpr: `COALESCE(NULLIF("adId", ''), 'None')`, orderBy: `hits DESC` },
+    resolutions: { sqlExpr: `COALESCE(CAST("screenWidth" AS text) || 'x' || CAST("screenHeight" AS text), 'Unknown')`, orderBy: `hits DESC` },
+    landing_pages: { sqlExpr: `COALESCE(NULLIF("requestPath", ''), '/')`, orderBy: `hits DESC` },
+    connection_speed: { sqlExpr: `UPPER(COALESCE(NULLIF("connectionEffectiveType", ''), 'Unknown'))`, orderBy: `hits DESC` },
+    browser_version: { sqlExpr: `TRIM(COALESCE(NULLIF("browser", ''), 'Unknown') || ' ' || COALESCE("browserVersion", ''))`, orderBy: `hits DESC` },
+    os_version: { sqlExpr: `TRIM(COALESCE(NULLIF("os", ''), 'Unknown') || ' ' || COALESCE("osVersion", ''))`, orderBy: `hits DESC` },
+    device_model: { sqlExpr: `COALESCE(NULLIF("deviceModel", ''), COALESCE(NULLIF("deviceBrand", ''), 'Unknown'))`, orderBy: `hits DESC` },
   };
 
   /**

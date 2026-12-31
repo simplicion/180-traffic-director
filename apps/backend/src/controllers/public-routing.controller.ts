@@ -983,19 +983,44 @@ export class PublicRoutingController {
         ? { ...body.userData }
         : {};
       if (ipResolution.trustedProxyHeaders) {
-        if (!rawUserData.country && (req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country'])) {
-          rawUserData.country = String(req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country']);
+        if (!rawUserData.country && (req.headers['x-td-visitor-country'] || req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country'])) {
+          rawUserData.country = String(req.headers['x-td-visitor-country'] || req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country']);
         }
-        if (!rawUserData.city && (req.headers['cf-ipcity'] || req.headers['x-vercel-ip-city'])) {
-          rawUserData.city = String(req.headers['cf-ipcity'] || req.headers['x-vercel-ip-city']);
+        if (!rawUserData.city && (req.headers['x-td-visitor-city'] || req.headers['cf-ipcity'] || req.headers['x-vercel-ip-city'])) {
+          rawUserData.city = String(req.headers['x-td-visitor-city'] || req.headers['cf-ipcity'] || req.headers['x-vercel-ip-city']);
         }
-        if (!rawUserData.state && (req.headers['cf-region'] || req.headers['x-vercel-ip-country-region'])) {
-          rawUserData.state = String(req.headers['cf-region'] || req.headers['x-vercel-ip-country-region']);
+        if (!rawUserData.state && (req.headers['x-td-visitor-region'] || req.headers['cf-region'] || req.headers['x-vercel-ip-country-region'])) {
+          rawUserData.state = String(req.headers['x-td-visitor-region'] || req.headers['cf-region'] || req.headers['x-vercel-ip-country-region']);
         }
-        if (!rawUserData.postalCode && (req.headers['cf-postal-code'] || req.headers['x-vercel-ip-postal-code'])) {
-          rawUserData.postalCode = String(req.headers['cf-postal-code'] || req.headers['x-vercel-ip-postal-code']);
+        if (!rawUserData.postalCode && (req.headers['x-td-visitor-postal'] || req.headers['cf-postal-code'] || req.headers['x-vercel-ip-postal-code'])) {
+          rawUserData.postalCode = String(req.headers['x-td-visitor-postal'] || req.headers['cf-postal-code'] || req.headers['x-vercel-ip-postal-code']);
         }
       }
+
+      const telemetryObj = body.telemetry && typeof body.telemetry === 'object' ? body.telemetry : {};
+      const serverPixelSignals = SignalExtractor.extractFromRequest(
+        {
+          ...req,
+          body: {
+            url: telemetryObj.url || body.eventSourceUrl || '',
+            referrer: telemetryObj.referrer || req.headers.referer || '',
+            userAgent: telemetryObj.userAgent || userAgent,
+            gpuRenderer: telemetryObj.gpuRenderer,
+            touchPoints: telemetryObj.touchPoints,
+            isWebdriver: telemetryObj.isWebdriver,
+          },
+        },
+        { allowBodyIp: false }
+      );
+      const effectiveIsBot = Boolean(
+        body.isBot ||
+        serverPixelSignals.isBot ||
+        serverPixelSignals.isSpyService ||
+        serverPixelSignals.isEmulated ||
+        serverPixelSignals.isTor ||
+        serverPixelSignals.networkType === 'datacenter'
+      );
+      const adBlockerDetected = typeof telemetryObj.adBlockerDetected === 'boolean' ? telemetryObj.adBlockerDetected : undefined;
 
       const slug = String(body.slug || (req.params as any).slug || '').replace(/\.js$/, '').trim();
       const eventName = body.eventName || 'PageView';
@@ -1045,7 +1070,7 @@ export class PublicRoutingController {
         });
       }
 
-      if (slug && (body.recordAnalytics === true || eventName === 'PageView')) {
+      if (slug && (body.recordAnalytics === true || eventName === 'PageView') && body.isSpaNavigation !== true) {
         setImmediate(() => {
           PublicRoutingController.recordPixelWebsiteVisit(req, slug, body, clientIp, userAgent).catch((err) => {
             console.error('[PublicRoutingController.recordPixelWebsiteVisit]', err);
@@ -1062,7 +1087,7 @@ export class PublicRoutingController {
           eventId,
           capiFired: false,
           analyticsRecorded: true,
-          isBotFiltered: Boolean(body.isBot)
+          isBotFiltered: effectiveIsBot
         });
       }
 
@@ -1077,7 +1102,8 @@ export class PublicRoutingController {
           userData: rawUserData,
           clientIp,
           userAgent,
-          isBot: Boolean(body.isBot),
+          isBot: effectiveIsBot,
+          adBlockerDetected,
           optOut: typeof body.optOut === 'boolean' ? body.optOut : undefined,
           originalEventData: body.originalEventData && typeof body.originalEventData === 'object'
             ? body.originalEventData
@@ -1100,7 +1126,8 @@ export class PublicRoutingController {
         userData: rawUserData,
         clientIp,
         userAgent,
-        isBot: Boolean(body.isBot),
+        isBot: effectiveIsBot,
+        adBlockerDetected,
         optOut: typeof body.optOut === 'boolean' ? body.optOut : undefined,
         originalEventData: body.originalEventData && typeof body.originalEventData === 'object'
           ? body.originalEventData
@@ -1140,7 +1167,7 @@ export class PublicRoutingController {
       const normalizeTz = (t: string) => t.toLowerCase().replace(/_/g, '/').split('/')[0];
       const sRegion = normalizeTz(serverSignals.timezone);
       const cRegion = normalizeTz(clientTz);
-      if (sRegion !== cRegion) {
+      if (sRegion && cRegion && cRegion !== 'etc' && sRegion !== cRegion) {
         hasTimezoneDelta = true;
         isVpn = true;
         vpnReason = `Timezone mismatch (IP: ${serverSignals.timezone} vs Client: ${clientTz})`;
@@ -1158,11 +1185,30 @@ export class PublicRoutingController {
       ipAddress: effectiveIp,
       userAgent: effectiveUserAgent,
       referrer: clientBody.referrer || serverSignals.referrer,
+      language: typeof clientBody.language === 'string' && clientBody.language.trim()
+        ? (clientBody.language.split(',')[0]?.split(';')[0]?.trim() || serverSignals.language)
+        : serverSignals.language,
       touchPoints: effectiveTouchPoints,
       gpuRenderer: effectiveGpuRenderer,
       isWebdriver: Boolean(serverSignals.isWebdriver || clientBody.isWebdriver),
       screenWidth: typeof clientBody.screenWidth === 'number' ? clientBody.screenWidth : serverSignals.screenWidth,
       screenHeight: typeof clientBody.screenHeight === 'number' ? clientBody.screenHeight : serverSignals.screenHeight,
+      viewportWidth: typeof clientBody.viewportWidth === 'number' ? Math.round(clientBody.viewportWidth) : serverSignals.viewportWidth,
+      viewportHeight: typeof clientBody.viewportHeight === 'number' ? Math.round(clientBody.viewportHeight) : serverSignals.viewportHeight,
+      devicePixelRatio: typeof clientBody.dpr === 'number' && clientBody.dpr > 0 ? Number(clientBody.dpr.toFixed(2)) : serverSignals.devicePixelRatio,
+      connectionEffectiveType: typeof clientBody.connectionEffectiveType === 'string' && clientBody.connectionEffectiveType.trim()
+        ? clientBody.connectionEffectiveType.trim().slice(0, 16)
+        : serverSignals.connectionEffectiveType,
+      connectionDownlink: typeof clientBody.downlink === 'number' ? Number(clientBody.downlink.toFixed(2)) : serverSignals.connectionDownlink,
+      connectionRtt: typeof clientBody.rtt === 'number' ? Math.round(clientBody.rtt) : serverSignals.connectionRtt,
+      deviceMemory: typeof clientBody.deviceMemory === 'number' ? clientBody.deviceMemory : serverSignals.deviceMemory,
+      hardwareConcurrency: typeof clientBody.hardwareConcurrency === 'number' ? Math.round(clientBody.hardwareConcurrency) : serverSignals.hardwareConcurrency,
+      pageTitle: typeof clientBody.pageTitle === 'string' && clientBody.pageTitle.trim()
+        ? clientBody.pageTitle.trim().slice(0, 200)
+        : serverSignals.pageTitle,
+      landingUrl: typeof clientBody.url === 'string' && clientBody.url.trim()
+        ? clientBody.url.trim().slice(0, 512)
+        : serverSignals.landingUrl,
       integrationMethod: (typeof clientBody.integrationMethod === 'string' && clientBody.integrationMethod.trim()) || serverSignals.integrationMethod,
       clientTimezone: clientTz || serverSignals.clientTimezone,
       hasTimezoneDelta,
@@ -1174,10 +1220,14 @@ export class PublicRoutingController {
     };
 
     if (clientBody.userAgent) {
-      const { deviceType, os, browser } = SignalExtractor.parseClientCharacteristics(effectiveUserAgent);
+      const { deviceType, deviceBrand, deviceModel, os, osVersion, browser, browserVersion } = SignalExtractor.parseClientCharacteristics(effectiveUserAgent);
       mergedSignals.deviceType = deviceType;
+      mergedSignals.deviceBrand = deviceBrand;
+      if (!mergedSignals.deviceModel && deviceModel) mergedSignals.deviceModel = deviceModel;
       mergedSignals.os = os;
+      if (!mergedSignals.osVersion && osVersion) mergedSignals.osVersion = osVersion;
       mergedSignals.browser = browser;
+      if (!mergedSignals.browserVersion && browserVersion) mergedSignals.browserVersion = browserVersion;
 
       for (const bot of [
         { name: 'Googlebot', regex: /googlebot/i },
@@ -1210,10 +1260,10 @@ export class PublicRoutingController {
     const link = await TrafficLinksService.getLinkBySlug(cleanSlug);
     if (!link) return;
 
-    // Cloaked modes (smart_link, wordpress_plugin, php_gateway, script_tag) already log visits in /r/ or /evaluate/.
-    // Avoid inflating click counts when /pixel/:slug.js fires PageView on Target or Thank-You pages.
+    // Cloaked modes (smart_link, wordpress_plugin, php_gateway, script_tag, or legacy null)
+    // already log visits in /r/ or /evaluate/. Only record website visits directly here for pixel_only mode.
     const linkMode = String((link as any).integrationMode || '').trim().toLowerCase();
-    if (linkMode && linkMode !== 'pixel_only') {
+    if (linkMode !== 'pixel_only') {
       return;
     }
 
@@ -1574,6 +1624,8 @@ export class PublicRoutingController {
       );
       const hasOriginOnlyFlags = Boolean(
         link.shieldMode === 'client_shield' ||
+        String((link as any).integrationMode || '').toLowerCase() === 'pixel_only' ||
+        Boolean((link as any).pixelConfig?.autoInjectPixel && ((link as any).pixelConfig?.masterPixelId || (link as any).pixelConfig?.googleConversionId)) ||
         (link as any).reviewMode ||
         (link as any).timezoneMismatchFlag ||
         (link as any).underAttackMode ||

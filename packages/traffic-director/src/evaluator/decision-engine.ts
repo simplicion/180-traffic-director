@@ -196,8 +196,8 @@ export class DecisionEngine {
       }
     }
 
-    // 1. Temporal Warmup Check (Serve 100% clean fallback during ad QA review window)
-    if (!firewallBypassed && link.warmupUntil) {
+    // 1. Temporal Warmup Check (Serve 100% clean fallback during ad QA review window — never bypassed by grace clicks)
+    if (link.warmupUntil) {
       const warmupTime = new Date(link.warmupUntil).getTime();
       if (Number.isFinite(warmupTime) && now < warmupTime) {
         filterChecks.push({ name: 'Temporal Warmup', status: 'fail', detail: 'Active' });
@@ -205,8 +205,8 @@ export class DecisionEngine {
       }
     }
 
-    // 1b. 1-Click Ad Review Lock: force all non-whitelisted traffic to the Safe Page
-    if (!firewallBypassed && link.reviewMode) {
+    // 1b. 1-Click Ad Review Lock: force all non-whitelisted traffic to the Safe Page (never bypassed by grace clicks)
+    if (link.reviewMode) {
       filterChecks.push({ name: 'Review Lock', status: 'fail', detail: 'Safe mode locked' });
       return makeFallbackResult('Ad Review Lock (Safe Mode)', {
         threatBlocked: false,

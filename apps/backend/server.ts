@@ -546,8 +546,12 @@ app.all('/api/v1/traffic-director/asset-proxy', proxyRateLimiter, PublicRoutingC
 // Public redirect route /r/:slug
 app.use('/r', publicRoutingRoutes);
 
-// Static uploads for Website Builder & 180 Forms media
-app.use('/uploads', express.static(uploadDir));
+// Static uploads for Website Builder & 180 Forms media (hardened against MIME sniffing / inline script execution)
+app.use('/uploads', (_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'none'; script-src 'none'");
+  next();
+}, express.static(uploadDir));
 
 // Serve external website form embed script from backend origin as well as Cloudflare Pages root
 app.get('/form-embed.js', (_req, res) => {

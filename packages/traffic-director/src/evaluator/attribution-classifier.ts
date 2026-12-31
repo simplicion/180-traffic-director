@@ -5,6 +5,7 @@ import { AD_NETWORK_CATALOG } from '../catalogs/ad-networks';
 export interface AttributionSummary {
   referrerDomain: string;
   trafficChannel: string;
+  adNetwork: string;
   clickId: string | null;
   clickIdType: string | null;
   utmSource: string | null;
@@ -40,6 +41,19 @@ function getParamCaseInsensitive(params: Record<string, any>, keys: string[]): s
   return null;
 }
 
+function matchedNetworkName(trafficChannel: string, clickIdType: string | null): string {
+  if (clickIdType) {
+    const byParam = AD_NETWORK_CATALOG.find((net) =>
+      net.clickIdParams.some((p) => p.toLowerCase() === clickIdType.toLowerCase())
+    );
+    if (byParam) return byParam.label;
+  }
+  const byChannel = AD_NETWORK_CATALOG.find(
+    (net) => net.channelName.toLowerCase() === (trafficChannel || '').toLowerCase()
+  );
+  return byChannel?.label || trafficChannel || 'Direct';
+}
+
 export class AttributionClassifier {
   static extractReferrerDomain(referrer?: string): string {
     if (!referrer || !referrer.trim()) return 'Direct';
@@ -72,7 +86,24 @@ export class AttributionClassifier {
     const obClickId = getParamCaseInsensitive(q, ['ob_click_id', 'oborigurl', 'dicbo']);
     const mgclid = getParamCaseInsensitive(q, ['mgclid', 'cluid']);
     const yclid = getParamCaseInsensitive(q, ['yclid']);
-    const s2sClickId = getParamCaseInsensitive(q, ['click_id', 'clickid', 'subid', 'aff_click_id']);
+    const qclid = getParamCaseInsensitive(q, ['qclid']);
+    const tgWebAppStartParam = getParamCaseInsensitive(q, ['tgWebAppStartParam']);
+    const asaClickId = getParamCaseInsensitive(q, ['asa_click_id']);
+    const vmcid = getParamCaseInsensitive(q, ['vmcid']);
+    const bdVid = getParamCaseInsensitive(q, ['bd_vid']);
+    const naverClick = getParamCaseInsensitive(q, ['n_click', 'NaPm']);
+    const rcUuid = getParamCaseInsensitive(q, ['rc_uuid']);
+    const ntvA = getParamCaseInsensitive(q, ['ntv_a']);
+    const aaxCid = getParamCaseInsensitive(q, ['aax_cid']);
+    const ttdTdid = getParamCaseInsensitive(q, ['ttd_tdid']);
+    const ctoBundle = getParamCaseInsensitive(q, ['cto_bundle']);
+    const alClickId = getParamCaseInsensitive(q, ['al_click_id']);
+    const unityClickId = getParamCaseInsensitive(q, ['unity_click_id']);
+    const isClickId = getParamCaseInsensitive(q, ['is_click_id']);
+    const propellerClickId = getParamCaseInsensitive(q, ['propeller_click_id']);
+    const exoClickId = getParamCaseInsensitive(q, ['exo_click_id']);
+    const emailClickId = getParamCaseInsensitive(q, ['mc_cid', 'klaviyo_id']);
+    const s2sClickId = getParamCaseInsensitive(q, ['click_id', 'clickid', 'subid', 'aff_click_id', 'cid']);
 
     const CLICK_ID_CHECKS: Array<[string | null, string]> = [
       [fbclid, 'fbclid'],
@@ -87,10 +118,27 @@ export class AttributionClassifier {
       [scid, 'scid'],
       [epik, 'epik'],
       [rdtCid, 'rdt_cid'],
+      [qclid, 'qclid'],
+      [tgWebAppStartParam, 'tgWebAppStartParam'],
+      [asaClickId, 'asa_click_id'],
       [tblci, 'tblci'],
       [obClickId, 'ob_click_id'],
       [mgclid, 'mgclid'],
+      [vmcid, 'vmcid'],
+      [rcUuid, 'rc_uuid'],
+      [ntvA, 'ntv_a'],
       [yclid, 'yclid'],
+      [bdVid, 'bd_vid'],
+      [naverClick, 'n_click'],
+      [aaxCid, 'aax_cid'],
+      [ttdTdid, 'ttd_tdid'],
+      [ctoBundle, 'cto_bundle'],
+      [alClickId, 'al_click_id'],
+      [unityClickId, 'unity_click_id'],
+      [isClickId, 'is_click_id'],
+      [propellerClickId, 'propeller_click_id'],
+      [exoClickId, 'exo_click_id'],
+      [emailClickId, 'mc_cid'],
       [s2sClickId, 'click_id'],
     ];
 
@@ -109,7 +157,7 @@ export class AttributionClassifier {
     const utmCampaign = getParamCaseInsensitive(q, ['utm_campaign', 'campaign']);
     const utmContent = getParamCaseInsensitive(q, ['utm_content', 'content']);
     const utmTerm = getParamCaseInsensitive(q, ['utm_term', 'term']);
-    const utmId = getParamCaseInsensitive(q, ['utm_id', 'campaign_id']);
+    const utmId = getParamCaseInsensitive(q, ['utm_id']);
 
     const adId = getParamCaseInsensitive(q, ['ad_id', 'fb_ad_id', 'hsa_ad', 'adid', 'sub1']);
     const adsetId = getParamCaseInsensitive(q, ['adset_id', 'adgroup_id', 'hsa_grp', 'adsetid', 'sub2']);
@@ -218,6 +266,7 @@ export class AttributionClassifier {
     return {
       referrerDomain,
       trafficChannel,
+      adNetwork: matchedNetworkName(trafficChannel, clickIdType),
       clickId,
       clickIdType,
       utmSource,

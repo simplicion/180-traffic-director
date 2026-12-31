@@ -263,10 +263,12 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
     }
 
     const headers = [
-      'Timestamp', 'Channel', 'Referrer Domain', 'Click ID Type', 'Click ID',
-      'UTM Source', 'UTM Campaign', 'Unique', 'Fraud Score', 'IP Address',
+      'Timestamp', 'Channel', 'Ad Network', 'Referrer Domain', 'Click ID Type', 'Click ID',
+      'UTM Source', 'UTM Medium', 'UTM Campaign', 'UTM Content', 'UTM Term',
+      'Unique', 'Fraud Score', 'IP Address',
       'Country', 'Region', 'City', 'Postal Code', 'ISP', 'ASN', 'Network Type',
-      'Device', 'OS', 'Browser', 'Gateway Method', 'Decision Status',
+      'Device', 'Device Model', 'OS', 'Browser', 'Screen', 'Network Speed', 'Landing Path',
+      'Gateway Method', 'Decision Status',
       'Matched Rule / Trigger', 'Destination URL', 'Latency (ms)'
     ];
     const rows = logs.map(l => {
@@ -274,25 +276,33 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
       const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       return [
         esc(new Date(l.timestamp).toISOString()),
-        esc(l.trafficChannel || 'Direct / Dark Social'),
+        esc(l.trafficChannel || 'Direct'),
+        esc(l.adNetwork || ''),
         esc(l.referrerDomain || 'Direct'),
         esc(l.clickIdType || ''),
         esc(l.clickId || ''),
         esc(l.utmSource || ''),
+        esc(l.utmMedium || ''),
         esc(l.utmCampaign || ''),
+        esc(l.utmContent || ''),
+        esc(l.utmTerm || ''),
         esc(l.isUnique !== false ? 'YES' : 'REPEAT'),
         l.fraudScore ?? 0,
-        esc(l.ipAddress || '127.0.0.1'),
-        esc(l.country || 'US'),
+        esc(l.ipAddress || ''),
+        esc(l.country || 'XX'),
         esc(l.region || ''),
         esc(l.city || 'Unknown'),
         esc(l.postalCode || ''),
         esc(l.isp || l.asnOrg || ''),
         esc(l.asn || ''),
-        esc(l.networkType || 'residential'),
-        esc(l.deviceType || 'Desktop'),
-        esc(l.os || 'Unknown OS'),
-        esc(l.browser || 'Unknown Browser'),
+        esc(l.networkType || 'unknown'),
+        esc(l.deviceType || 'Unknown'),
+        esc(l.deviceModel || ''),
+        esc(l.os ? `${l.os}${l.osVersion ? ' ' + l.osVersion : ''}` : 'Unknown OS'),
+        esc(l.browser ? `${l.browser}${l.browserVersion ? ' ' + l.browserVersion : ''}` : 'Unknown Browser'),
+        esc(l.screenWidth && l.screenHeight ? `${l.screenWidth}x${l.screenHeight}` : ''),
+        esc(l.connectionEffectiveType || ''),
+        esc(l.requestPath || '/'),
         esc(l.integrationMethod || 'direct_route'),
         esc(isTarget ? 'TARGET_OFFER' : 'SAFE_PAGE'),
         esc(l.matchedRuleName || l.botName || (isTarget ? 'Rule Matched' : 'Fallback')),
@@ -301,14 +311,15 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
       ].join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `traffic_analytics_${linkData?.slug || 'link'}_${timeRange}_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     toast.success('Analytics CSV report downloaded!');
   };
 
@@ -357,6 +368,9 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
   const hourlyHeatmap = analyticsData?.hourlyHeatmap || [];
   const geoCityBreakdown = analyticsData?.geoCityBreakdown || [];
   const postalBreakdown = analyticsData?.postalBreakdown || [];
+  const utmBreakdown = analyticsData?.utmBreakdown || [];
+  const adHierarchyBreakdown = analyticsData?.adHierarchyBreakdown || [];
+  const techTelemetry = analyticsData?.techTelemetry;
 
   const existingBlockedAsns: string[] = [
     ...((Array.isArray(linkData?.customThreatList) ? linkData.customThreatList : [])
@@ -528,7 +542,13 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               { value: 'Instagram', label: 'Instagram' },
               { value: 'Google Ads', label: 'Google Ads' },
               { value: 'TikTok Ads', label: 'TikTok Ads' },
+              { value: 'LinkedIn Ads', label: 'LinkedIn Ads' },
+              { value: 'Snapchat Ads', label: 'Snapchat Ads' },
+              { value: 'Pinterest Ads', label: 'Pinterest Ads' },
+              { value: 'Reddit Ads', label: 'Reddit Ads' },
+              { value: 'Microsoft Ads', label: 'Microsoft Ads' },
               { value: 'Organic Search', label: 'Organic Search' },
+              { value: 'Direct', label: 'Direct' },
               { value: 'Direct / Dark Social', label: 'Direct / Dark Social' },
               { value: 'Referral', label: 'Referral' },
               { value: 'Bot / Automated Probe', label: 'Bot / Automated Probe' },
@@ -545,9 +565,14 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             options={[
               { value: '', label: 'All Gateways' },
               { value: 'subdomain', label: 'Subdomain Edge' },
+              { value: 'wordpress_plugin', label: 'Plugin (.zip)' },
+              { value: 'wordpress_hook', label: 'WP PHP Hook' },
               { value: 'php_gateway', label: 'index.php' },
               { value: 'edge_middleware', label: 'Edge Middleware' },
+              { value: 'cloudflare_edge_evaluate', label: 'Cloudflare Edge Eval' },
+              { value: 'cloudflare_edge_redirect', label: 'Cloudflare Edge Redirect' },
               { value: 'js_tag', label: 'JS Tag' },
+              { value: 'universal_pixel', label: 'Universal Pixel Tag' },
               { value: 'direct_route', label: 'Direct /r/ Link' },
             ]}
           />
@@ -753,11 +778,11 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
             </span>
           </div>
           <p className="text-[10px] text-gray-400 truncate">
-            Avg Fraud Risk: {kpis.avgFraudScore ?? 0}/100
+            Risk {kpis.avgFraudScore ?? 0}/100{typeof kpis.adBlockerRate === 'number' && kpis.adBlockerRate > 0 ? ` · ${kpis.adBlockerRate}% AdBlock` : ''}
           </p>
         </div>
 
-        {/* 6. Attributed Conversions */}
+        {/* 6. Attributed Conversions & Engagement */}
         <div className="p-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200/80 dark:border-white/10 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-gray-500">
             <span className="text-[10px] font-bold uppercase tracking-wider">Conversions</span>
@@ -773,7 +798,11 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
               {kpis.capiConversions || 0} CAPI
             </span>
           </div>
-          <p className="text-[10px] text-gray-400 truncate">Pixel + Server-Side Events</p>
+          <p className="text-[10px] text-gray-400 truncate">
+            {(kpis.avgActiveDwellMs || 0) > 0 || (kpis.avgScrollDepthPct || 0) > 0
+              ? `${Math.round((kpis.avgActiveDwellMs || 0) / 1000)}s dwell · ${kpis.avgScrollDepthPct || 0}% scroll`
+              : 'Pixel + Server-Side Events'}
+          </p>
         </div>
       </div>
 
@@ -1114,6 +1143,9 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
           hourlyHeatmap={hourlyHeatmap}
           geoCityBreakdown={geoCityBreakdown}
           postalBreakdown={postalBreakdown}
+          utmBreakdown={utmBreakdown}
+          adHierarchyBreakdown={adHierarchyBreakdown}
+          techTelemetry={techTelemetry}
           selectedChannel={selectedChannel}
           onSelectChannel={setSelectedChannel}
           selectedAsn={selectedAsn}
@@ -1223,21 +1255,21 @@ export default function LinkAnalyticsTab({ linkId, linkData }: LinkAnalyticsTabP
                         <td className="py-3 px-3.5 text-gray-800 dark:text-gray-200">
                           <div className="flex items-center gap-1.5 font-medium whitespace-nowrap">
                             <span>{getCountryFlag(log.country)}</span>
-                            <span className="font-semibold">{log.city && log.city !== 'Unknown' ? `${log.city}, ` : ''}{log.country || 'US'}</span>
+                            <span className="font-semibold">{log.city && log.city !== 'Unknown' ? `${log.city}, ` : ''}{log.country || 'XX'}</span>
                             <span className={`text-[9.5px] font-bold px-1.5 py-0.2 rounded ${log.isUnique !== false ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-500'}`}>
                               {log.isUnique !== false ? 'NEW' : 'RPT'}
                             </span>
                           </div>
                           <div className="text-gray-400 font-mono text-[10.5px] whitespace-nowrap">
-                            {log.ipAddress || '127.0.0.1'} · {log.language || 'en'} · {log.timezone || 'UTC'}
+                            {log.ipAddress || '—'}{log.language ? ` · ${log.language}` : ''}{log.timezone ? ` · ${log.timezone}` : ''}
                           </div>
                         </td>
                         <td className="py-3 px-3.5 text-gray-600 dark:text-gray-300">
                           <div className="font-medium truncate max-w-[140px]">
-                            {log.isp || log.asnOrg || 'Residential'}
+                            {log.isp || log.asnOrg || 'Unknown ISP'}
                           </div>
                           <div className="text-[10.5px] font-mono text-gray-400">
-                            {log.connectionType || log.networkType || 'residential'}{log.asn ? ` · AS${log.asn}` : ''}
+                            {log.connectionType || log.networkType || 'unknown'}{log.asn ? ` · AS${log.asn}` : ''}
                           </div>
                         </td>
                         <td className="py-3 px-3.5">

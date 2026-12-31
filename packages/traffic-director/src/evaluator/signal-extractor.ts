@@ -185,6 +185,10 @@ export class SignalExtractor {
     const ipResolution = TrustedIpResolver.resolve(req, { allowBodyIp });
     const rawIp = ipResolution.ip;
     const trustNetworkHeaders = ipResolution.trustedProxyHeaders;
+    // When S2S /evaluate sends visitor's IP via body.ip, Cloudflare cf-ip* headers on the HTTP POST
+    // belong to the merchant's WordPress/PHP server IP rather than body.ip!
+    const isS2sBodyIp = ipResolution.trustSource === 'body_eval';
+    const trustProxyGeoAsnHeaders = trustNetworkHeaders && !isS2sBodyIp;
     const ipIntel = IpIntelligenceService.lookup(rawIp);
 
     const rawUserAgent =
@@ -196,54 +200,63 @@ export class SignalExtractor {
       (typeof headers['referer'] === 'string' ? headers['referer'] : (typeof headers['referrer'] === 'string' ? headers['referrer'] : ''));
     const referrer = rawReferrer.slice(0, 1024);
 
-    // Country detection (Trusted Edge headers -> Offline MMDB lookup -> Fallback)
-    const headerCountry = trustNetworkHeaders
-      ? ((typeof headers['x-td-visitor-country'] === 'string' ? headers['x-td-visitor-country'] : '') ||
-        (typeof headers['cf-ipcountry'] === 'string' ? headers['cf-ipcountry'] : '') ||
+    // Country / Geo / TZ resolution: signed x-td-visitor-* (Edge) -> trusted proxy headers (never merchant server CF headers on S2S) -> Offline MMDB lookup
+    const explicitVisitorCountry = trustNetworkHeaders
+      ? (typeof headers['x-td-visitor-country'] === 'string' ? headers['x-td-visitor-country'] : '')
+      : '';
+    const proxyCountry = trustProxyGeoAsnHeaders
+      ? ((typeof headers['cf-ipcountry'] === 'string' ? headers['cf-ipcountry'] : '') ||
         (typeof headers['x-country-code'] === 'string' ? headers['x-country-code'] : '') ||
-        (typeof headers['x-geo-country'] === 'string' ? headers['x-geo-country'] : '') ||
-        (typeof query.country === 'string' ? query.country : ''))
-      : (typeof query.country === 'string' ? query.country : '');
+        (typeof headers['x-geo-country'] === 'string' ? headers['x-geo-country'] : ''))
+      : '';
+    const headerCountry = explicitVisitorCountry || (isS2sBodyIp ? '' : proxyCountry);
     const country = headerCountry && headerCountry.toUpperCase() !== 'XX'
       ? headerCountry
       : (ipIntel.country || 'XX');
 
-    const city = trustNetworkHeaders
-      ? ((typeof headers['x-td-visitor-city'] === 'string' ? headers['x-td-visitor-city'] : '') ||
-        (typeof headers['cf-ipcity'] === 'string' ? headers['cf-ipcity'] : '') ||
-        (typeof headers['x-geo-city'] === 'string' ? headers['x-geo-city'] : '') ||
-        'Unknown')
-      : 'Unknown';
-    const postalCode =
-      (trustNetworkHeaders
-        ? ((typeof headers['x-td-visitor-postal'] === 'string' ? headers['x-td-visitor-postal'] : '') ||
-          (typeof headers['cf-postal-code'] === 'string' ? headers['cf-postal-code'] : '') ||
+    const explicitVisitorCity = trustNetworkHeaders
+      ? (typeof headers['x-td-visitor-city'] === 'string' ? headers['x-td-visitor-city'] : '')
+      : '';
+    const city = explicitVisitorCity ||
+      (trustProxyGeoAsnHeaders
+        ? ((typeof headers['cf-ipcity'] === 'string' ? headers['cf-ipcity'] : '') ||
+          (typeof headers['x-geo-city'] === 'string' ? headers['x-geo-city'] : ''))
+        : '') ||
+      'Unknown';
+    const explicitVisitorPostal = trustNetworkHeaders
+      ? (typeof headers['x-td-visitor-postal'] === 'string' ? headers['x-td-visitor-postal'] : '')
+      : '';
+    const postalCode = explicitVisitorPostal ||
+      (trustProxyGeoAsnHeaders
+        ? ((typeof headers['cf-postal-code'] === 'string' ? headers['cf-postal-code'] : '') ||
           (typeof headers['x-geo-postal-code'] === 'string' ? headers['x-geo-postal-code'] : '') ||
           (typeof headers['x-postal-code'] === 'string' ? headers['x-postal-code'] : '') ||
           (typeof headers['x-zip-code'] === 'string' ? headers['x-zip-code'] : ''))
         : '') ||
-      (typeof query.zip === 'string' ? query.zip : undefined) ||
-      (typeof query.postal_code === 'string' ? query.postal_code : undefined);
-    const region =
-      (trustNetworkHeaders
-        ? ((typeof headers['x-td-visitor-region'] === 'string' ? headers['x-td-visitor-region'] : '') ||
-          (typeof headers['cf-region'] === 'string' ? headers['cf-region'] : '') ||
+      undefined;
+    const explicitVisitorRegion = trustNetworkHeaders
+      ? (typeof headers['x-td-visitor-region'] === 'string' ? headers['x-td-visitor-region'] : '')
+      : '';
+    const region = explicitVisitorRegion ||
+      (trustProxyGeoAsnHeaders
+        ? ((typeof headers['cf-region'] === 'string' ? headers['cf-region'] : '') ||
           (typeof headers['cf-region-code'] === 'string' ? headers['cf-region-code'] : '') ||
           (typeof headers['x-geo-region'] === 'string' ? headers['x-geo-region'] : ''))
         : '') ||
-      (typeof query.region === 'string' ? query.region : undefined) ||
-      (typeof query.state === 'string' ? query.state : undefined) ||
       undefined;
-    const timezone =
-      (trustNetworkHeaders
-        ? ((typeof headers['x-td-visitor-timezone'] === 'string' ? headers['x-td-visitor-timezone'] : '') ||
-          (typeof headers['cf-timezone'] === 'string' ? headers['cf-timezone'] : '') ||
+    const explicitVisitorTimezone = trustNetworkHeaders
+      ? (typeof headers['x-td-visitor-timezone'] === 'string' ? headers['x-td-visitor-timezone'] : '')
+      : '';
+    const timezone = explicitVisitorTimezone ||
+      (trustProxyGeoAsnHeaders
+        ? ((typeof headers['cf-timezone'] === 'string' ? headers['cf-timezone'] : '') ||
           (typeof headers['x-timezone'] === 'string' ? headers['x-timezone'] : ''))
         : '') ||
-      (typeof query.tz === 'string' ? query.tz : undefined);
-    const language = typeof headers['accept-language'] === 'string'
-      ? (headers['accept-language'].split(',')[0]?.split(';')[0]?.trim() || '')
-      : '';
+      undefined;
+    const rawLang =
+      (typeof headers['accept-language'] === 'string' && headers['accept-language'].trim() ? headers['accept-language'] : '') ||
+      (typeof body.language === 'string' ? body.language : '');
+    const language = rawLang ? (rawLang.split(',')[0]?.split(';')[0]?.trim() || '') : '';
 
     // Fetch Metadata headers (Detect direct scrapers mimicking ad clicks)
     const secFetchSite = (headers['sec-fetch-site'] as string) || undefined;
@@ -276,19 +289,22 @@ export class SignalExtractor {
       }
     }
 
-    // Datacenter & ASN classification (Trusted Edge headers -> Offline MMDB ASN fallback)
-    const rawAsn =
-      (trustNetworkHeaders
-        ? ((headers['x-td-visitor-asn'] as string) ||
-          (headers['cf-ipasn'] as string) ||
+    // Datacenter & ASN classification (signed x-td-visitor-asn -> trusted proxy headers -> Offline MMDB ASN lookup)
+    const explicitVisitorAsn = trustNetworkHeaders ? (headers['x-td-visitor-asn'] as string) : '';
+    const explicitVisitorOrg = trustNetworkHeaders ? (headers['x-td-visitor-as-org'] as string) : '';
+    const rawAsnRaw =
+      explicitVisitorAsn ||
+      (trustProxyGeoAsnHeaders
+        ? ((headers['cf-ipasn'] as string) ||
           (headers['x-asn'] as string))
         : '') ||
       ipIntel.asn ||
       '';
+    const rawAsn = String(rawAsnRaw).replace(/^AS/i, '').trim();
     const rawAsnOrg =
-      (trustNetworkHeaders
-        ? ((headers['x-td-visitor-as-org'] as string) ||
-          (headers['cf-as-organization'] as string) ||
+      explicitVisitorOrg ||
+      (trustProxyGeoAsnHeaders
+        ? ((headers['cf-as-organization'] as string) ||
           (headers['cf-iporganization'] as string) ||
           (headers['x-asn-org'] as string) ||
           (headers['x-ip-org'] as string) ||
@@ -341,13 +357,18 @@ export class SignalExtractor {
       isBot = true;
     }
 
-    // Device, OS, Browser & Brand detection
-    const { deviceType, deviceBrand, os, browser } = this.parseClientCharacteristics(userAgent);
+    // Device, OS, Browser, Versions & Model detection
+    const { deviceType, deviceBrand, deviceModel: parsedModel, os, osVersion: parsedOsVer, browser, browserVersion: parsedBrowserVer } =
+      this.parseClientCharacteristics(userAgent);
+    const chModelRaw = typeof headers['sec-ch-ua-model'] === 'string' ? headers['sec-ch-ua-model'].replace(/^"|"$/g, '').trim() : '';
+    const deviceModel = (typeof body.deviceModel === 'string' && body.deviceModel.trim() ? body.deviceModel.trim().slice(0, 64) : '') || chModelRaw || parsedModel;
+    const osVersion = (typeof body.osVersion === 'string' && body.osVersion.trim() ? body.osVersion.trim().slice(0, 32) : '') || parsedOsVer;
+    const browserVersion = (typeof body.browserVersion === 'string' && body.browserVersion.trim() ? body.browserVersion.trim().slice(0, 32) : '') || parsedBrowserVer;
 
-    // Optional telemetry parameters passed from client probe (query or JSON body)
-    const finalPostal = postalCode || (body.postalCode as string) || (body.zip as string) || undefined;
-    const finalRegion = region || (body.region as string) || undefined;
-    const finalTimezone = timezone || (body.timezone as string) || undefined;
+    // Optional telemetry parameters passed from client probe (trusted geo only when not S2S query spoofed)
+    const finalPostal = postalCode || undefined;
+    const finalRegion = region || undefined;
+    const finalTimezone = timezone || undefined;
 
     const touchPoints = typeof query.tp !== 'undefined' 
       ? parseInt(query.tp as string, 10) 
@@ -409,6 +430,20 @@ export class SignalExtractor {
     const screenHeight = typeof body.screenHeight === 'number'
       ? body.screenHeight
       : (typeof query.sh === 'string' && /^\d+$/.test(query.sh) ? parseInt(query.sh, 10) : undefined);
+    const viewportWidth = typeof body.viewportWidth === 'number' && Number.isFinite(body.viewportWidth) ? Math.round(body.viewportWidth) : undefined;
+    const viewportHeight = typeof body.viewportHeight === 'number' && Number.isFinite(body.viewportHeight) ? Math.round(body.viewportHeight) : undefined;
+    const devicePixelRatio = typeof body.dpr === 'number' && Number.isFinite(body.dpr) && body.dpr > 0 && body.dpr <= 10 ? Number(body.dpr.toFixed(2)) : undefined;
+    const connectionEffectiveType = typeof body.connectionEffectiveType === 'string' && body.connectionEffectiveType.trim()
+      ? body.connectionEffectiveType.trim().slice(0, 16)
+      : undefined;
+    const connectionDownlink = typeof body.downlink === 'number' && Number.isFinite(body.downlink) ? Number(body.downlink.toFixed(2)) : undefined;
+    const connectionRtt = typeof body.rtt === 'number' && Number.isFinite(body.rtt) ? Math.round(body.rtt) : undefined;
+    const deviceMemory = typeof body.deviceMemory === 'number' && Number.isFinite(body.deviceMemory) ? body.deviceMemory : undefined;
+    const hardwareConcurrency = typeof body.hardwareConcurrency === 'number' && Number.isFinite(body.hardwareConcurrency) ? Math.round(body.hardwareConcurrency) : undefined;
+    const pageTitle = typeof body.pageTitle === 'string' && body.pageTitle.trim() ? body.pageTitle.trim().slice(0, 200) : undefined;
+    const landingUrl = typeof body.url === 'string' && body.url.trim() ? body.url.trim().slice(0, 512) : undefined;
+    const purposeHeader = `${String(headers['sec-purpose'] || '')} ${String(headers['purpose'] || '')}`.toLowerCase();
+    const isPrefetch = purposeHeader.includes('prefetch') || purposeHeader.includes('prerender');
 
     let entryDomain: string | undefined;
     let requestPath: string | undefined;
@@ -459,8 +494,11 @@ export class SignalExtractor {
       hasTimezoneDelta,
       deviceType,
       deviceBrand,
+      deviceModel,
       os,
+      osVersion,
       browser,
+      browserVersion,
       userAgent,
       referrer,
       isBot,
@@ -474,6 +512,9 @@ export class SignalExtractor {
       language,
       networkType,
       connectionType,
+      connectionEffectiveType,
+      connectionDownlink,
+      connectionRtt,
       asn: rawAsn,
       asnOrg,
       touchPoints,
@@ -481,13 +522,22 @@ export class SignalExtractor {
       batteryLevel,
       isEmulated,
       isWebdriver,
+      isPrefetch,
+      ipTrustSource: ipResolution.trustSource,
       screenWidth,
       screenHeight,
+      viewportWidth,
+      viewportHeight,
+      devicePixelRatio,
+      deviceMemory,
+      hardwareConcurrency,
       secFetchSite,
       secFetchMode,
       secFetchDest,
       entryDomain,
       requestPath,
+      landingUrl,
+      pageTitle,
       integrationMethod,
       requestType,
       networkIntelligence,
@@ -541,13 +591,16 @@ export class SignalExtractor {
   static parseClientCharacteristics(ua: string): {
     deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown';
     deviceBrand: string;
+    deviceModel?: string;
     os: string;
+    osVersion?: string;
     browser: string;
+    browserVersion?: string;
   } {
     const lower = ua.toLowerCase();
 
     let deviceType: 'mobile' | 'tablet' | 'desktop' | 'unknown' = 'unknown';
-    if (/tablet|ipad|playbook|silk/i.test(lower)) {
+    if (/tablet|ipad|playbook|silk/i.test(lower) || (/android/i.test(lower) && !/mobile/i.test(lower))) {
       deviceType = 'tablet';
     } else if (/mobile|iphone|ipod|android.*mobile|blackberry|iemobile|opera mini/i.test(lower)) {
       deviceType = 'mobile';
@@ -638,6 +691,37 @@ export class SignalExtractor {
     else if (/wget\//i.test(lower)) browser = 'Wget';
     else if (/python-requests|python-httpx/i.test(lower)) browser = 'Python HTTP';
 
-    return { deviceType, deviceBrand, os, browser };
+    let osVersion: string | undefined;
+    const iosVer = ua.match(/OS (\d+[_\.]\d+(?:[_\.]\d+)?)/i);
+    const andVer = ua.match(/Android\s+(\d+(?:\.\d+)?(?:\.\d+)?)/i);
+    const macVer = ua.match(/Mac OS X\s+(\d+[_\.]\d+(?:[_\.]\d+)?)/i);
+    const winVer = ua.match(/Windows NT\s+(\d+\.\d+)/i);
+    if (iosVer) osVersion = iosVer[1].replace(/_/g, '.');
+    else if (andVer) osVersion = andVer[1];
+    else if (macVer) osVersion = macVer[1].replace(/_/g, '.');
+    else if (winVer) osVersion = winVer[1] === '10.0' ? '10/11' : winVer[1];
+
+    let browserVersion: string | undefined;
+    const brMatch =
+      ua.match(/Edg(?:A|iOS)?\/(\d+(?:\.\d+)?)/i) ||
+      ua.match(/OPR\/(\d+(?:\.\d+)?)/i) ||
+      ua.match(/SamsungBrowser\/(\d+(?:\.\d+)?)/i) ||
+      ua.match(/CriOS\/(\d+(?:\.\d+)?)/i) ||
+      ua.match(/Chrome\/(\d+(?:\.\d+)?)/i) ||
+      ua.match(/Firefox\/(\d+(?:\.\d+)?)/i) ||
+      ua.match(/Version\/(\d+(?:\.\d+)?).*Safari/i);
+    if (brMatch) browserVersion = brMatch[1];
+
+    let deviceModel: string | undefined;
+    if (/iphone/i.test(lower)) deviceModel = 'iPhone';
+    else if (/ipad/i.test(lower)) deviceModel = 'iPad';
+    else {
+      const andModel = ua.match(/Android[^;]*;\s*([^;)\/]{2,40})\s*(?:Build\/|\))/i);
+      if (andModel && !/wv|linux|u;/i.test(andModel[1])) {
+        deviceModel = andModel[1].trim();
+      }
+    }
+
+    return { deviceType, deviceBrand, deviceModel, os, osVersion, browser, browserVersion };
   }
 }

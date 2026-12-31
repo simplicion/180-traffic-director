@@ -358,10 +358,11 @@ async function run() {
       /exceeds 100%/
     );
 
-    // 7. Phase 14: Verify all 16 Analytics Dimensions SQL aggregator & ratio calculation
+    // 7. Phase 14+: Verify all Analytics Dimensions SQL aggregator & ratio calculation (16 core + 16 enriched = 32)
     const allDims = [
       'date', 'time', 'days', 'flows', 'countries', 'cities', 'devices', 'os',
-      'browsers', 'brands', 'languages', 'timezones', 'connection_type', 'request_type', 'filters', 'domains'
+      'browsers', 'brands', 'languages', 'timezones', 'connection_type', 'request_type', 'filters', 'domains',
+      'utm_source', 'utm_medium', 'utm_campaign', 'ad_network', 'resolutions', 'landing_pages', 'connection_speed', 'device_model'
     ];
     let capturedQueries: string[] = [];
     dbAny.$queryRawUnsafe = async (sql: string) => {
@@ -371,12 +372,12 @@ async function run() {
     for (const dim of allDims) {
       const res = await TrafficAnalyticsService.getLinkDimensionAnalytics('link_budget', 'user_budget', dim);
       assert.strictEqual(res.dimension, dim);
-      assert.strictEqual(res.availableDimensions.length, 16);
+      assert.strictEqual(res.availableDimensions.length, 32);
       assert.strictEqual(res.rows[0].ratio, 20);
       assert.strictEqual(res.rows[0].hosts, 8);
       assert.strictEqual(res.rows[0].hits, 10);
     }
-    assert.strictEqual(capturedQueries.length, 16);
+    assert.strictEqual(capturedQueries.length, allDims.length);
   } finally {
     dbAny.trafficLink.findFirst = origFindLink;
     dbAny.trafficRule.findMany = origFindRules;

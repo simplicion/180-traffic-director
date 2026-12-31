@@ -246,8 +246,10 @@ function classifyTrafficSourceEdge(qp, referrer, ua) {
     trafficChannel = (refLower.includes('instagram') || utmSourceLower === 'instagram' || uaLower.includes('instagram')) ? 'Instagram' : 'Meta Ads';
   } else if (utmSourceLower === 'facebook' || utmSourceLower === 'fb' || utmSourceLower === 'meta' || refLower.includes('facebook.com') || uaLower.includes('fban') || uaLower.includes('fbav')) {
     trafficChannel = 'Meta Ads';
-  } else if (clickIdType === 'gclid' || clickIdType === 'wbraid' || clickIdType === 'gbraid' || clickIdType === 'dclid' || utmSourceLower === 'google' || refLower.includes('google.')) {
+  } else if (clickIdType === 'gclid' || clickIdType === 'wbraid' || clickIdType === 'gbraid' || clickIdType === 'dclid' || utmSourceLower === 'google') {
     trafficChannel = 'Google Ads';
+  } else if (refLower.includes('google.') && !clickId) {
+    trafficChannel = 'Organic Search';
   } else if (clickIdType === 'msclkid' || utmSourceLower === 'bing') {
     trafficChannel = 'Bing Ads';
   } else if (clickIdType === 'li_fat_id' || utmSourceLower === 'linkedin' || refLower.includes('linkedin.com')) {
@@ -419,7 +421,7 @@ function evaluateSnapshotAtEdge(snap, ctxSignals) {
     if (snap.blockBlankReferrer && !String(ctxSignals.referrer || '').trim()) {
       return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Blank Referrer Firewall Drop', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: defaultAction === 'block_403' ? 403 : 200, threatBlocked: true, threatReason: 'Blank referrer blocked at edge', latencyMs: 1 };
     }
-    if ((ctxSignals.isBot || ctxSignals.isEmulated || ctxSignals.networkType === 'unknown') && snap.blockUnknownBot !== false) {
+    if ((ctxSignals.isBot || ctxSignals.isEmulated || ctxSignals.networkType === 'unknown') && snap.blockUnknownBot === true) {
       return { isFallback: true, matchedRuleId: null, matchedRuleName: 'Bot Shield', destinationUrl: snap.fallbackUrl, actionType: 'redirect_302', responseStatus: defaultAction === 'block_403' ? 403 : 200, threatBlocked: true, threatReason: 'Automated crawler blocked at edge', latencyMs: 1 };
     }
     if (ctxSignals.isDatacenter && snap.datacenterBlocked) {

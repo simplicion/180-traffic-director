@@ -19,11 +19,10 @@ export interface AuthenticatedRequest extends Request {
 
 export async function protect(req: any, res: Response, next: NextFunction) {
   try {
-    // Payment webhooks use machine-to-machine cryptographic HMAC signatures, not user bearer tokens
+    // Payment webhooks use machine-to-machine cryptographic HMAC signatures, not user bearer tokens.
+    // Match exact route path (never req.originalUrl.includes, which could be spoofed via query strings).
     if (
-      req.path === '/billing/webhook' ||
-      (req.method === 'POST' && req.path === '/pixel/180pay/webhook') ||
-      req.originalUrl?.includes('/billing/webhook')
+      (req.method === 'POST' && (req.path === '/billing/webhook' || req.path === '/pixel/180pay/webhook'))
     ) {
       return next();
     }

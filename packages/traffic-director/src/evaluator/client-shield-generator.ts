@@ -338,12 +338,23 @@ export class ClientShieldGenerator {
       }
     } catch(e) {}
 
+    var navConn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     var payload = {
       touchPoints: tp,
       gpuRenderer: gpu,
       isWebdriver: isWd,
+      language: navigator.language || '',
       screenWidth: window.screen ? window.screen.width : 0,
       screenHeight: window.screen ? window.screen.height : 0,
+      viewportWidth: window.innerWidth || 0,
+      viewportHeight: window.innerHeight || 0,
+      dpr: typeof window.devicePixelRatio === 'number' ? window.devicePixelRatio : 1,
+      deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : undefined,
+      hardwareConcurrency: typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : undefined,
+      connectionEffectiveType: navConn && navConn.effectiveType ? String(navConn.effectiveType) : '',
+      downlink: navConn && typeof navConn.downlink === 'number' ? navConn.downlink : undefined,
+      rtt: navConn && typeof navConn.rtt === 'number' ? navConn.rtt : undefined,
+      pageTitle: document.title || '',
       referrer: document.referrer || '',
       url: window.location.href,
       integrationMethod: 'js_tag',
@@ -1578,7 +1589,24 @@ export default async function middleware(request) {
     try {
       if (w.localStorage) w.localStorage.setItem('_td_eid', _extId);
     } catch(lsSetErr) {}
-    var _visitSessionId = 'td_vs_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 8);
+    var _visitSessionId = '';
+    try {
+      if (w.sessionStorage) {
+        var _vsRaw = w.sessionStorage.getItem('_td_vs');
+        if (_vsRaw) {
+          var _vsObj = JSON.parse(_vsRaw);
+          if (_vsObj && _vsObj.id && (Date.now() - Number(_vsObj.ts || 0)) < 1800000) {
+            _visitSessionId = _vsObj.id;
+          }
+        }
+      }
+    } catch(vsErr) {}
+    if (!_visitSessionId) {
+      _visitSessionId = 'td_vs_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 8);
+    }
+    try {
+      if (w.sessionStorage) w.sessionStorage.setItem('_td_vs', JSON.stringify({ id: _visitSessionId, ts: Date.now() }));
+    } catch(vsSetErr) {}
 
     var _fbc = getCookie('_fbc');
     var _fbp = getCookie('_fbp');
@@ -1676,18 +1704,29 @@ export default async function middleware(request) {
           },
           telemetry: {
             url: w.location.href,
+            pageTitle: d.title || '',
             referrer: d.referrer || '',
             userAgent: nav.userAgent || '',
             language: nav.language || '',
             clientTimezone: _clientTz,
             screenWidth: _scrW,
             screenHeight: _scrH,
+            viewportWidth: w.innerWidth || 0,
+            viewportHeight: w.innerHeight || 0,
+            dpr: typeof w.devicePixelRatio === 'number' ? w.devicePixelRatio : 1,
+            deviceMemory: typeof nav.deviceMemory === 'number' ? nav.deviceMemory : undefined,
+            hardwareConcurrency: typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : undefined,
+            connectionEffectiveType: (nav.connection && nav.connection.effectiveType) ? String(nav.connection.effectiveType) : '',
+            downlink: (nav.connection && typeof nav.connection.downlink === 'number') ? nav.connection.downlink : undefined,
+            rtt: (nav.connection && typeof nav.connection.rtt === 'number') ? nav.connection.rtt : undefined,
             touchPoints: tp,
             gpuRenderer: _gpuRenderer,
             isWebdriver: isWd,
+            adBlockerDetected: Boolean((${hasMeta ? 'true' : 'false'} && !w.fbq) || (${hasGoogle ? 'true' : 'false'} && !w.gtag)),
             integrationMethod: 'universal_pixel'
           },
-          recordAnalytics: Boolean(dispatchOpts && dispatchOpts.recordAnalytics),
+          recordAnalytics: Boolean(dispatchOpts && dispatchOpts.recordAnalytics && !dispatchOpts.isSpaNavigation),
+          isSpaNavigation: Boolean(dispatchOpts && dispatchOpts.isSpaNavigation),
           analyticsOnly: Boolean(dispatchOpts && dispatchOpts.analyticsOnly),
           isBot: isBot,
           optOut: extractedUser.optOut,
@@ -2281,12 +2320,16 @@ export default async function middleware(request) {
       var origPush = w.history.pushState;
       w.history.pushState = function() {
         origPush.apply(this, arguments);
-        firePageViewEvent();
+        if (typeof firePageViewEvent === 'function') {
+          try { sendBeaconPayload('PageView', genEventId(), {}, mergeStoredUser({}), { recordAnalytics: false, isSpaNavigation: true }); } catch(e) {}
+        }
         evaluateUrlTriggers();
         armViewContentForCurrentPath();
       };
       w.addEventListener('popstate', function() {
-        firePageViewEvent();
+        if (typeof firePageViewEvent === 'function') {
+          try { sendBeaconPayload('PageView', genEventId(), {}, mergeStoredUser({}), { recordAnalytics: false, isSpaNavigation: true }); } catch(e) {}
+        }
         evaluateUrlTriggers();
         armViewContentForCurrentPath();
       });
@@ -2374,7 +2417,7 @@ export default async function middleware(request) {
           }
         }
 
-        var SECRET_FIELD_RX = /(password|passcode|passwd|pwd|pin|otp|one_time|cvv|cvc|csc|card_?number|cc_?num|ccnum|credit_?card|debit_?card|expir|ssn|social_?security|aadhaar|aadhar|pan_?no|tax_?id|routing|iban|swift|secret|token)/i;
+        var SECRET_FIELD_RX = /(password|passcode|passwd|pwd|pin|mpin|otp|one_time|cvv|cvc|csc|card_?number|cc_?num|ccnum|credit_?card|debit_?card|expir|ssn|social_?security|aadhaar|aadhar|pan_?no|tax_?id|routing|iban|swift|ifsc|upi|bank|account|sort_?code|passport|license|jwt|bearer|secret|token)/i;
         function isRedactedInput(inp) {
           var t = (inp.type || '').toLowerCase();
           if (t === 'password' || t === 'hidden') return true;

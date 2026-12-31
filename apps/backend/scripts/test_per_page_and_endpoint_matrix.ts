@@ -1058,7 +1058,7 @@ async function main() {
       assert.strictEqual(rDim.status, 200);
       const dimData = JSON.parse(rDim.text).data;
       assert.strictEqual(dimData.dimension, 'brands');
-      assert.strictEqual(dimData.availableDimensions.length, 16);
+      assert.strictEqual(dimData.availableDimensions.length, 32);
 
       const rDomList = await httpRequest(baseUrl, 'GET', '/api/v1/domains', {
         headers: { Authorization: `Bearer ${tokenA}` },
