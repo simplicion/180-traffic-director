@@ -222,42 +222,46 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5 p-1">
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-            Project Integration Mode
-          </label>
-          <CustomSelect
-            size="sm"
-            searchable={false}
-            value={integrationMode}
-            onChange={(val: any) => {
-              const nextMode = String(val?.target?.value ?? val ?? 'smart_link') as TrafficIntegrationMode;
-              setIntegrationMode(nextMode);
-              if (!INTEGRATION_MODE_SPECS[nextMode].supportsLocalFiles && safePageSourceMode === 'local_file') {
-                setSafePageSourceMode('url');
-              }
-            }}
-            options={INTEGRATION_MODE_LIST.map((m) => ({
-              value: m.id,
-              label: `${m.label} · ${m.tagline}`,
-              displayLabel: m.label,
-            }))}
-          />
-          <p className="text-[11px] text-gray-400 mt-1">{activeModeSpec.description}</p>
-        </div>
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+                How Will You Deploy?
+              </label>
+              <CustomSelect
+                size="md"
+                searchable={false}
+                value={integrationMode}
+                onChange={(val: any) => {
+                  const nextMode = String(val?.target?.value ?? val ?? 'smart_link') as TrafficIntegrationMode;
+                  setIntegrationMode(nextMode);
+                  if (!INTEGRATION_MODE_SPECS[nextMode].supportsLocalFiles && safePageSourceMode === 'local_file') {
+                    setSafePageSourceMode('url');
+                  }
+                }}
+                options={INTEGRATION_MODE_LIST.map((m) => ({
+                  value: m.id,
+                  label: `${m.label} (${m.badge}) — ${m.tagline}`,
+                  displayLabel: m.label,
+                }))}
+              />
+            </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-            Link Name <span className="text-rose-500">*</span>
-          </label>
-          <input
-            type="text"
-            required
-            placeholder="e.g. Summer Campaign 2026"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
-          />
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+                Link Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Summer Campaign 2026"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3.5 py-2 min-h-[40px] rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-gray-400">{activeModeSpec.description}</p>
         </div>
 
         <div>

@@ -340,75 +340,83 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
           </div>
         )}
 
-        {/* Step 1: Guided Method Selection */}
+        {/* Step 1: Guided Deployment Mode Dropdown & Link Name (Side by Side) */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              How Will You Deploy This Campaign?
-            </label>
-            <span className="text-[10.5px] text-violet-600 dark:text-violet-400 font-medium">
-              Tailors dashboard options
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider truncate">
+                  How Will You Deploy?
+                </label>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-700 dark:text-violet-300 shrink-0">
+                  {activeModeSpec.badge}
+                </span>
+              </div>
+              <CustomSelect
+                size="md"
+                searchable={false}
+                value={integrationMode}
+                icon={
+                  integrationMode === 'smart_link' ? (
+                    <LinkIcon className="w-4 h-4 text-violet-500" />
+                  ) : integrationMode === 'wordpress_plugin' ? (
+                    <Globe className="w-4 h-4 text-violet-500" />
+                  ) : integrationMode === 'php_gateway' ? (
+                    <FileTerminal className="w-4 h-4 text-violet-500" />
+                  ) : integrationMode === 'script_tag' ? (
+                    <Code2 className="w-4 h-4 text-violet-500" />
+                  ) : (
+                    <Activity className="w-4 h-4 text-violet-500" />
+                  )
+                }
+                onChange={(val: any) =>
+                  handleSelectIntegrationMode(String(val?.target?.value ?? val ?? 'smart_link') as TrafficIntegrationMode)
+                }
+                options={INTEGRATION_MODE_LIST.map((spec) => {
+                  const ModeIcon =
+                    spec.id === 'smart_link'
+                      ? LinkIcon
+                      : spec.id === 'wordpress_plugin'
+                      ? Globe
+                      : spec.id === 'php_gateway'
+                      ? FileTerminal
+                      : spec.id === 'script_tag'
+                      ? Code2
+                      : Activity;
+                  return {
+                    value: spec.id,
+                    label: `${spec.label} (${spec.badge}) — ${spec.tagline}`,
+                    displayLabel: spec.label,
+                    icon: <ModeIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />,
+                  };
+                })}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+                Link Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Summer Campaign 2026"
+                value={name}
+                onChange={(e) => handleNameChange(e.target.value)}
+                className="w-full px-3.5 py-2 min-h-[40px] rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+              />
+            </div>
+          </div>
+
+          <div className="px-3 py-2 rounded-xl bg-gray-50/90 dark:bg-zinc-900/60 border border-gray-200/70 dark:border-zinc-800 flex items-start justify-between gap-2">
+            <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">
+              <strong className="text-gray-900 dark:text-white">{activeModeSpec.label}:</strong>{' '}
+              {activeModeSpec.description}
+            </p>
+            <span className="text-[10px] text-violet-600 dark:text-violet-400 font-semibold whitespace-nowrap shrink-0 mt-0.5">
+              Tailors dashboard
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {INTEGRATION_MODE_LIST.map((spec) => {
-              const selected = integrationMode === spec.id;
-              const ModeIcon =
-                spec.id === 'smart_link'
-                  ? LinkIcon
-                  : spec.id === 'wordpress_plugin'
-                  ? Globe
-                  : spec.id === 'php_gateway'
-                  ? FileTerminal
-                  : spec.id === 'script_tag'
-                  ? Code2
-                  : Activity;
-              return (
-                <button
-                  key={spec.id}
-                  type="button"
-                  onClick={() => handleSelectIntegrationMode(spec.id)}
-                  className={`p-3 rounded-xl border text-left transition flex flex-col gap-1 cursor-pointer ${
-                    spec.id === 'pixel_only' ? 'sm:col-span-2' : ''
-                  } ${
-                    selected
-                      ? 'border-violet-600 bg-violet-50/70 dark:bg-violet-950/40 text-violet-950 dark:text-violet-100 ring-2 ring-violet-500/20'
-                      : 'border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-zinc-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 w-full">
-                    <div className="flex items-center gap-1.5 font-bold text-xs">
-                      <ModeIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
-                      <span>{spec.label}</span>
-                    </div>
-                    <span className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-700 dark:text-violet-300 shrink-0">
-                      {spec.badge}
-                    </span>
-                  </div>
-                  <p className="text-[10.5px] text-gray-500 dark:text-gray-400 leading-snug">
-                    {spec.tagline}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-zinc-900/60 px-3 py-2 rounded-lg border border-gray-200/70 dark:border-zinc-800">
-            {activeModeSpec.description}
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-            Link Name <span className="text-rose-500">*</span>
-          </label>
-          <input
-            type="text"
-            required
-            placeholder="e.g. Summer Campaign 2026"
-            value={name}
-            onChange={(e) => handleNameChange(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
-          />
         </div>
 
         <div>
