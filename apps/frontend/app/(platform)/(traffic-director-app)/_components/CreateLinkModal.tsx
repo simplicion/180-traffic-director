@@ -341,81 +341,69 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
         )}
 
         {/* Step 1: Guided Deployment Mode Dropdown & Link Name (Side by Side) */}
-        <div className="space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider truncate">
-                  How Will You Deploy?
-                </label>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-700 dark:text-violet-300 shrink-0">
-                  {activeModeSpec.badge}
-                </span>
-              </div>
-              <CustomSelect
-                size="md"
-                searchable={false}
-                value={integrationMode}
-                icon={
-                  integrationMode === 'smart_link' ? (
-                    <LinkIcon className="w-4 h-4 text-violet-500" />
-                  ) : integrationMode === 'wordpress_plugin' ? (
-                    <Globe className="w-4 h-4 text-violet-500" />
-                  ) : integrationMode === 'php_gateway' ? (
-                    <FileTerminal className="w-4 h-4 text-violet-500" />
-                  ) : integrationMode === 'script_tag' ? (
-                    <Code2 className="w-4 h-4 text-violet-500" />
-                  ) : (
-                    <Activity className="w-4 h-4 text-violet-500" />
-                  )
-                }
-                onChange={(val: any) =>
-                  handleSelectIntegrationMode(String(val?.target?.value ?? val ?? 'smart_link') as TrafficIntegrationMode)
-                }
-                options={INTEGRATION_MODE_LIST.map((spec) => {
-                  const ModeIcon =
-                    spec.id === 'smart_link'
-                      ? LinkIcon
-                      : spec.id === 'wordpress_plugin'
-                      ? Globe
-                      : spec.id === 'php_gateway'
-                      ? FileTerminal
-                      : spec.id === 'script_tag'
-                      ? Code2
-                      : Activity;
-                  return {
-                    value: spec.id,
-                    label: `${spec.label} (${spec.badge}) — ${spec.tagline}`,
-                    displayLabel: spec.label,
-                    icon: <ModeIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />,
-                  };
-                })}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-                Link Name <span className="text-rose-500">*</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider truncate">
+                How Will You Deploy?
               </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Summer Campaign 2026"
-                value={name}
-                onChange={(e) => handleNameChange(e.target.value)}
-                className="w-full px-3.5 py-2 min-h-[40px] rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
-              />
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-700 dark:text-violet-300 shrink-0">
+                {activeModeSpec.badge}
+              </span>
             </div>
+            <CustomSelect
+              size="md"
+              searchable={false}
+              value={integrationMode}
+              icon={
+                integrationMode === 'smart_link' ? (
+                  <LinkIcon className="w-4 h-4 text-violet-500" />
+                ) : integrationMode === 'wordpress_plugin' ? (
+                  <Globe className="w-4 h-4 text-violet-500" />
+                ) : integrationMode === 'php_gateway' ? (
+                  <FileTerminal className="w-4 h-4 text-violet-500" />
+                ) : integrationMode === 'script_tag' ? (
+                  <Code2 className="w-4 h-4 text-violet-500" />
+                ) : (
+                  <Activity className="w-4 h-4 text-violet-500" />
+                )
+              }
+              onChange={(val: any) =>
+                handleSelectIntegrationMode(String(val?.target?.value ?? val ?? 'smart_link') as TrafficIntegrationMode)
+              }
+              options={INTEGRATION_MODE_LIST.map((spec) => {
+                const ModeIcon =
+                  spec.id === 'smart_link'
+                    ? LinkIcon
+                    : spec.id === 'wordpress_plugin'
+                    ? Globe
+                    : spec.id === 'php_gateway'
+                    ? FileTerminal
+                    : spec.id === 'script_tag'
+                    ? Code2
+                    : Activity;
+                return {
+                  value: spec.id,
+                  label: `${spec.label} (${spec.badge}) — ${spec.tagline}`,
+                  displayLabel: spec.label,
+                  icon: <ModeIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />,
+                };
+              })}
+            />
           </div>
 
-          <div className="px-3 py-2 rounded-xl bg-gray-50/90 dark:bg-zinc-900/60 border border-gray-200/70 dark:border-zinc-800 flex items-start justify-between gap-2">
-            <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">
-              <strong className="text-gray-900 dark:text-white">{activeModeSpec.label}:</strong>{' '}
-              {activeModeSpec.description}
-            </p>
-            <span className="text-[10px] text-violet-600 dark:text-violet-400 font-semibold whitespace-nowrap shrink-0 mt-0.5">
-              Tailors dashboard
-            </span>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+              Link Name <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Summer Campaign 2026"
+              value={name}
+              onChange={(e) => handleNameChange(e.target.value)}
+              className="w-full px-3.5 py-2 min-h-[40px] rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+            />
           </div>
         </div>
 

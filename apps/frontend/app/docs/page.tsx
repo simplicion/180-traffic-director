@@ -12,6 +12,14 @@ export default function DocsIndexPage() {
 
   const guides = [
     {
+      badge: '5-Mode Playbook · Auto-Pixel',
+      title: 'Plugins, Connectors & 5-Mode Deployment Guide',
+      desc: 'Step-by-step setup for WordPress (.zip), PHP Gateway (index.php), HTML/Script Tags, Cloaked Redirect Links, and Target-only Auto-Pixel Injection.',
+      href: '/traffic-director/plugin-guide',
+      icon: Layers,
+      cta: 'Open Deployment Playbook',
+    },
+    {
       badge: 'Primary Guide · Graph v22.0',
       title: 'Meta Ads & Conversions API (CAPI) Integration',
       desc: 'Step-by-step setup to push SHA-256 hashed customer data, synthesize _fbc click IDs, deduplicate browser Pixel events via event_id, and raise EMQ above 9.0.',

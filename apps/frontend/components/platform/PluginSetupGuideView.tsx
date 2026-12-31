@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 
 export type PlatformGuideId =
+  | 'smart_link'
   | 'wordpress_php'
   | 'standalone_php'
   | 'vercel_edge'
@@ -47,7 +48,7 @@ interface PlatformGuideSpec {
 const PLATFORM_GUIDES: PlatformGuideSpec[] = [
   {
     id: 'wordpress_php',
-    name: 'WordPress & WooCommerce',
+    name: 'WordPress & WooCommerce (.zip + Auto-Pixel)',
     shortName: 'WordPress',
     badge: 'Stealth 100% · Plugin .zip v1.4',
     badgeTone: 'emerald',
@@ -55,32 +56,32 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
     bestFor: 'WordPress blogs, WooCommerce stores, Elementor/Divi/Brizy sites',
     fileTarget: 'WP Admin -> Plugins -> Upload Plugin (.zip) OR active theme functions.php',
     summary:
-      'Use the 1-Click Installable WordPress Plugin (.zip) for automatic template_redirect priority (-9999), DONOTCACHEPAGE constants, wp_headers anti-CDN cache headers, and full Safe/Target routing without touching index.php.',
+      'Choose WordPress Plugin when creating your project. The 1-Click .zip plugin hooks template_redirect (-9999), sends DONOTCACHEPAGE + anti-CDN headers, serves your live WordPress site as Safe Page to bots, and auto-injects your Pixel on verified Target visitors only.',
     steps: [
       {
-        title: '1. Download your link-specific WordPress Plugin (.zip)',
+        title: '1. Create Project in "WordPress Plugin" Mode',
         detail:
-          'Open any Smart Link -> Connect & Deploy -> Integration Method -> select "WordPress / PHP Theme Hook" -> click "Download Plugin .zip". You will receive 180-td-<slug>-wp-plugin.zip pre-bound to your Smart Link.',
+          'In Create Smart Link, pick "WordPress Plugin" from the deployment dropdown. No separate Safe URL is required (your WordPress page is used automatically), and you can attach a 1-Click Starter Ad Rule (TikTok, Meta/IG, Google Ads, or All Humans) immediately.',
       },
       {
-        title: '2. Upload & Activate in WordPress Admin',
+        title: '2. Download & Activate Plugin (.zip)',
         detail:
-          'Log into your WordPress Admin (/wp-admin) -> Plugins -> Add New Plugin -> Upload Plugin -> choose the .zip file -> click Install Now -> click Activate Plugin. Do NOT rename WordPress core index.php.',
+          'Open Connect & Deploy -> click "Download Plugin .zip". Inside WP Admin -> Plugins -> Add New -> Upload Plugin -> Install & Activate. Never rename WordPress core index.php.',
       },
       {
-        title: '3. Configure Safe Page & Target Rules in Dashboard',
+        title: '3. Automatic Target-Only Pixel Injection (No Double Pasting)',
         detail:
-          'Leave Safe Page Source on "Live Safe URL" or "Hosted Safe HTML" (or let WordPress render its own Safe Page natively). Add at least 1 Target Rule (e.g., Geo + Click ID + Human + Clean VPN) pointing to your Offer URL.',
+          'Configure your Meta Pixel / CAPI Token or Google Tag in Pixel Manager with "Auto-Inject on Target: ON". When bots inspect your Safe Page, zero Pixel scripts appear; when qualified human buyers match Target rules, the plugin automatically injects your Pixel in wp_head or Target HTML.',
       },
       {
         title: '4. Clear WordPress Cache & Cloudflare Once (If Proxied)',
         detail:
-          'If your WordPress domain sits behind WP Rocket, LiteSpeed Cache, W3 Total Cache, or Cloudflare, purge cache once and add a Cloudflare Cache Rule to bypass HTML caching (see the Cloudflare Checklist below).',
+          'If your WordPress domain sits behind WP Rocket, LiteSpeed Cache, W3 Total Cache, or Cloudflare, purge cache once and add a Cloudflare Cache Rule to bypass HTML caching (see the Cloudflare Checklist on the right).',
       },
       {
         title: 'Alternative: Theme Hook (functions.php)',
         detail:
-          'If plugin uploads are disabled by your host, copy the WordPress PHP Theme Hook snippet from Connect & Deploy and paste it at the bottom of your child theme functions.php (above closing ?> if present).',
+          'If plugin uploads are disabled by your host, copy the WordPress PHP Theme Hook snippet from Connect & Deploy -> "Show All Methods" and paste it at the bottom of your child theme functions.php.',
       },
     ],
     troubleshooting: [
@@ -88,7 +89,7 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
         symptom: 'Verify Tag scanner says "Tag Not Found" on WordPress',
         cause:
           'Server-side PHP hooks intentionally emit zero <script> tags so ad review bots see completely clean HTML.',
-        fix: 'Verify using the Traffic Simulator, Postman/curl POST to /evaluate/:slug, or test directly with an allowed IP or paid click ID.',
+        fix: 'Verify with a mobile browser, whitelisted IP, or paid click ID parameter (?ttclid=test / ?fbclid=test) in live logs.',
       },
       {
         symptom: 'Real users still see the Safe Page HTML after activating',
@@ -100,7 +101,7 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
   },
   {
     id: 'standalone_php',
-    name: 'Standalone PHP (cPanel / Apache / Nginx / LiteSpeed)',
+    name: 'PHP / cPanel Gateway (index.php + Auto-Pixel)',
     shortName: 'Standalone PHP',
     badge: 'Stealth 100% · index.php v2.2',
     badgeTone: 'emerald',
@@ -108,27 +109,27 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
     bestFor: 'cPanel, Plesk, Hostinger, Namecheap, PHP VPS, static HTML + PHP landers',
     fileTarget: 'public_html/index.php (document root)',
     summary:
-      'Drop our standalone index.php gateway into public_html/ for Apache, Nginx, LiteSpeed, or cPanel hosting. Synchronizes Safe Page modes (Live URL, Hosted HTML, or Local File) and Target modes (Redirect, Reverse Proxy, Local File) automatically on every request.',
+      'Choose PHP / cPanel Gateway when creating your project. Drop our standalone index.php into public_html/ for Apache, Nginx, LiteSpeed, or cPanel hosting. Synchronizes Safe Page modes (Live URL, Hosted HTML, or local safe.html) and Target modes (Redirect, 200 OK Proxy, or local offer.html / inde.php) with Target-only Auto-Pixel Injection.',
     steps: [
       {
-        title: '1. Download index.php from Connect & Deploy',
+        title: '1. Download index.php Directly from Connect & Deploy',
         detail:
-          'In Connect & Deploy -> Integration Method -> choose "Standalone index.php (Apache / Nginx / cPanel)" and click "Download index.php".',
+          'Create your project in "PHP / cPanel Gateway" mode, open Connect & Deploy, and click "Download index.php". It connects directly to api.180trafficdirector.pro so it never hits Cloudflare Worker rate limits.',
       },
       {
         title: '2A. Hosting Safe Page + External Offer URL',
         detail:
-          'Upload your Safe Page as safe.html (or choose "Hosted Safe HTML" / "Live Safe Link" in dashboard), and upload our gateway file as index.php in public_html/. Qualifying human clicks are routed to your Target URL.',
+          'Upload your Safe Page as safe.html (or choose "Hosted Safe HTML" / "Live Safe URL"), and upload our gateway file as index.php in public_html/. Qualifying human clicks are routed to your Target URL.',
       },
       {
         title: '2B. Hosting Offer Directly on the Same Domain (inde.php / offer.html)',
         detail:
-          'If your Target Offer already lives in public_html/: rename your existing offer index.php -> inde.php (or index.html -> offer.html), upload our cloaking index.php to public_html/, set Rule Target Source = "Local Folder File" (inde.php or offer.html), and set Safe Page Source = "Hosted Safe HTML" or safe.html.',
+          'If your Target Offer already lives in public_html/: rename your existing offer index.php -> inde.php (or index.html -> offer.html), upload our cloaking index.php to public_html/, set Target Source = "Local Folder File" (inde.php or offer.html), and configure Auto-Pixel in Pixel Manager.',
       },
       {
         title: '3. Verify DirectoryIndex Priority (Apache / LiteSpeed)',
         detail:
-          'If public_html/ contains both index.html and index.php, Apache may serve index.html first unless renamed. Rename or remove unused index.html or ensure .htaccess has DirectoryIndex index.php index.html.',
+          'If public_html/ contains both index.html and index.php, Apache may serve index.html first unless renamed. Ensure .htaccess includes DirectoryIndex index.php index.html.',
         code: 'DirectoryIndex index.php index.html',
       },
     ],
@@ -142,6 +143,43 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
         symptom: 'Client IP always shows server IP or ::ffff: prefix',
         cause: 'Reverse proxy placed a local address ahead of the real client IP.',
         fix: 'index.php automatically skips private/reserved IPs in X-Forwarded-For, prefers CF-Connecting-IP, and strips ::ffff:.',
+      },
+    ],
+  },
+  {
+    id: 'smart_link',
+    name: 'Cloaked Redirect Link & Custom Domains',
+    shortName: 'Redirect Link',
+    badge: 'Zero Code · Custom CNAME',
+    badgeTone: 'emerald',
+    stealthLevel: 'Sub-5ms Edge Routing + HTTP 200 Proxy',
+    bestFor: 'Affiliate offers, third-party checkouts, quick ad campaigns on custom domains',
+    fileTarget: 'Custom Domain (go.yourdomain.com) or Edge URL (/r/<slug>)',
+    summary:
+      'Choose Cloaked Redirect Link when you do not need to upload files or install plugins on the destination site. Send ad traffic directly through your bound Custom Domain or edge Smart Link URL.',
+    steps: [
+      {
+        title: '1. Create Project in "Cloaked Redirect Link" Mode',
+        detail:
+          'Enter your Safe Page (live URL or Hosted Safe HTML) and optionally select a Starter Target Rule (TikTok, Meta/IG, Google Ads, or All Humans) pointing to your Offer URL.',
+      },
+      {
+        title: '2. Bind a Custom Domain (Recommended for Paid Ads)',
+        detail:
+          'Open Connect & Deploy -> Configure Custom Domain -> point your domain CNAME in Cloudflare (Proxied / Orange Cloud) directly to the backend target shown so 100% of ad traffic routes cleanly with SSL and zero Worker quota limits.',
+      },
+      {
+        title: '3. Track Conversions via S2S Postback or Hosted Target Pixel',
+        detail:
+          'Because 302 redirects go to external URLs you may not control, copy your S2S Conversion Postback URL (/r/postback/<slug>) from Connect & Deploy or Pixel Manager for Meta CAPI purchases/leads. If you use Hosted Target HTML or 200 OK Proxy, Auto-Pixel injects automatically.',
+        code: 'https://api.180trafficdirector.pro/r/postback/<slug>?click_id={click_id}&event=Purchase&value=49.99&currency=USD',
+      },
+    ],
+    troubleshooting: [
+      {
+        symptom: 'Browser Pixel does not fire on an external affiliate offer',
+        cause: 'Third-party checkout pages outside your domain cannot run your domain script.',
+        fix: 'Fire conversions from your affiliate network or checkout webhook to /r/postback/<slug> so Meta CAPI still receives verified Purchase/Lead signals.',
       },
     ],
   },
@@ -257,44 +295,53 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
   },
   {
     id: 'pixel_s2s',
-    name: 'Universal Conversion Pixel & S2S Affiliate Postbacks',
-    shortName: 'Pixel & S2S Postbacks',
-    badge: 'Meta CAPI + Google Ads + Trackers',
+    name: 'Analytics & Pixel / CAPI Only + S2S Postbacks',
+    shortName: 'Pixel-Only & CAPI',
+    badge: 'No Cloaking · Meta CAPI + Google',
     badgeTone: 'violet',
-    stealthLevel: 'Dual Browser + Server CAPI Deduplication',
-    bestFor: 'Offer, Checkout & Thank-You pages, Keitaro, Binom, Voluum, RedTrack, Stripe/180Pay webhooks',
-    fileTarget: '<head> of Target/Checkout pages OR S2S webhook URL in affiliate tracker',
+    stealthLevel: 'Target-Only Auto-Pixel + Bot-Filtered CAPI',
+    bestFor: 'E-commerce stores, direct landing pages, Checkout/Thank-You pages, Stripe/180Pay webhooks',
+    fileTarget: 'Analytics & Pixel/CAPI Only project mode OR <head> of own pages',
     summary:
-      'Fire deduplicated Meta Conversions API (CAPI) + Google Ads conversions alongside browser pixels using shared event_id, while suppressing ad pixels automatically if a bot lands on the Safe Page.',
+      'Use "Analytics & Pixel / CAPI Only" mode when you want full visitor attribution, bot-suppressed analytics, and Meta CAPI / Google Ads deduplication with ZERO cloaking blocks or safe-page redirects. Or rely on Auto-Pixel Injection inside WordPress/PHP/Script modes.',
     steps: [
       {
-        title: '1. Install Universal Async Conversion Pixel on Offer Pages',
+        title: 'Option A: Create an "Analytics & Pixel / CAPI Only" Project',
         detail:
-          'Copy the Universal Async Conversion Pixel Script (<script src="https://api.180trafficdirector.pro/pixel/<slug>.js" async></script>) from the top card in Connect & Deploy and paste it into the <head> of your Target Offer, Checkout, and Thank-You pages.',
+          'Select "Analytics & Pixel / CAPI Only" in Create Link. It opens directly to Pixel Manager, skips cloaking rule blocking, and gives you a single Async Pixel Script to paste once in <head> of your site.',
+        code: '<script src="https://api.180trafficdirector.pro/pixel/<slug>.js" async></script>',
       },
       {
-        title: '2. Configure Event Rules in Link -> Pixel Manager',
+        title: 'Option B: Automatic Target-Only Pixel Injection (Cloaked Campaigns)',
         detail:
-          'Add your Meta Pixel ID, encrypted CAPI Access Token, or Google Conversion ID/Labels under the Pixel Manager tab so purchase/lead events fire cleanly with SHA-256 PII.',
+          'When using WordPress Plugin, PHP Gateway, or Script Tag cloaking, leave "Auto-Inject on Target: ON" inside Pixel Manager. Verified humans automatically receive the Pixel script on Target pages; Safe Page crawlers never see it.',
       },
       {
-        title: '3. Wire S2S Postbacks for Affiliate Trackers (Optional)',
+        title: 'Option C: Wire S2S Postbacks for Checkouts & Affiliate Trackers',
         detail:
-          'Send server-to-server GET/POST conversion callbacks from Keitaro, Binom, Voluum, or your backend checkout to the link postback endpoint with an optional scoped postbacks:write API key.',
-        code: 'https://api.180trafficdirector.pro/postback/<slug>?click_id={subid}&event=Purchase&payout={payout}&currency=USD',
+          'Send server-to-server GET/POST conversion callbacks from Shopify/CRM webhooks, Keitaro, Binom, or Voluum to the link postback endpoint:',
+        code: 'https://api.180trafficdirector.pro/r/postback/<slug>?click_id={subid}&event=Purchase&value=49.99&currency=USD',
       },
     ],
     troubleshooting: [
       {
-        symptom: 'S2S postback returns 401 or 400',
-        cause: 'Missing click_id/subid query parameter, or an API key without postbacks:write scope was attached.',
-        fix: 'Ensure click_id (or subid) is passed and generate a scoped key with postbacks:write under Integrations & Dev Hub.',
+        symptom: 'Do I still paste /pixel/:slug.js if I already installed the WordPress Plugin or index.php?',
+        cause: 'With Auto-Inject on Target enabled (default ON), WordPress, index.php, and /tag/:slug.js already load your Pixel on Target traffic.',
+        fix: 'Only paste /pixel/:slug.js manually on external thank-you pages or inside "Analytics & Pixel / CAPI Only" projects.',
       },
     ],
   },
 ];
 
 const QUICK_COMPARISON = [
+  {
+    platform: 'Cloaked Redirect Link',
+    mode: 'Edge 302 / 200 Proxy',
+    stealth: 'Zero Code on Offer',
+    cacheControl: 'Edge dynamic (no-store)',
+    renameRequired: 'No (bind domain / S2S postback)',
+    id: 'smart_link' as PlatformGuideId,
+  },
   {
     platform: 'WordPress (.zip v1.4)',
     mode: 'Server-Side WP Hook',
@@ -330,10 +377,18 @@ const QUICK_COMPARISON = [
   {
     platform: 'Shopify / Webflow / Static HTML',
     mode: 'Client <head> Quick Tag',
-    stealth: 'Zero-Flash Preload Curtain',
+    stealth: 'Zero-Flash Curtain + Auto-Pixel',
     cacheControl: 'Dynamic client eval',
     renameRequired: 'No (paste in <head>)',
     id: 'html_script' as PlatformGuideId,
+  },
+  {
+    platform: 'Analytics & Pixel / CAPI Only',
+    mode: 'Non-Cloaking Tracking Mode',
+    stealth: 'Bot-Filtered CAPI',
+    cacheControl: 'Async non-blocking tag',
+    renameRequired: 'No (1 <script> in <head>)',
+    id: 'pixel_s2s' as PlatformGuideId,
   },
 ];
 
@@ -344,12 +399,13 @@ export function PluginSetupGuideView({
 }) {
   const normalizePlatform = (raw?: string | null): PlatformGuideId => {
     const val = (raw || '').toLowerCase().trim();
-    if (val === 'wordpress' || val === 'wordpress_php' || val === 'wp') return 'wordpress_php';
-    if (val === 'standalone_php' || val === 'php' || val === 'cpanel') return 'standalone_php';
+    if (val === 'smart_link' || val === 'redirect') return 'smart_link';
+    if (val === 'wordpress' || val === 'wordpress_php' || val === 'wordpress_plugin' || val === 'wp') return 'wordpress_php';
+    if (val === 'standalone_php' || val === 'php_gateway' || val === 'php' || val === 'cpanel') return 'standalone_php';
     if (val === 'vercel_edge' || val === 'vercel' || val === 'nextjs') return 'vercel_edge';
     if (val === 'node_express' || val === 'node' || val === 'express') return 'node_express';
-    if (val === 'html_script' || val === 'inline_shield' || val === 'shopify' || val === 'html') return 'html_script';
-    if (val === 'pixel_s2s' || val === 'pixel' || val === 's2s') return 'pixel_s2s';
+    if (val === 'html_script' || val === 'script_tag' || val === 'inline_shield' || val === 'shopify' || val === 'html') return 'html_script';
+    if (val === 'pixel_s2s' || val === 'pixel_only' || val === 'pixel' || val === 's2s') return 'pixel_s2s';
     return 'wordpress_php';
   };
 
@@ -384,6 +440,7 @@ export function PluginSetupGuideView({
 
   const getPlatformIcon = (id: PlatformGuideId) => {
     switch (id) {
+      case 'smart_link':
       case 'wordpress_php':
         return <Globe className="w-4 h-4 shrink-0" />;
       case 'standalone_php':
@@ -422,7 +479,7 @@ export function PluginSetupGuideView({
               How to Use Plugins &amp; Connectors Across All Supported Platforms
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-3xl leading-relaxed">
-              Step-by-step installation, anti-cache Cloudflare setup, local file configuration, and diagnostics for WordPress, cPanel/PHP, Next.js/Vercel, Node.js/Express, Shopify/Webflow, and CAPI/S2S tracking.
+              Up-to-date setup playbook for all 5 Project Modes (Cloaked Redirect Links, WordPress Plugin, PHP/cPanel Gateway, Script Tag, and Analytics &amp; Pixel/CAPI Only), Target-only Auto-Pixel Injection, Cloudflare cache bypass, and diagnostics.
             </p>
           </div>
 
