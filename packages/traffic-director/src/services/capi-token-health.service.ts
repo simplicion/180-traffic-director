@@ -245,8 +245,8 @@ export class CapiTokenHealthService {
       unverified: false
     };
 
-    // Meta explicitly rejected the token.
-    if (data.is_valid === false) {
+    // Meta explicitly rejected or failed to confirm token validity.
+    if (data.is_valid !== true) {
       const metaMsg = data.error?.message;
       const alreadyExpired = effectiveExpiry !== null && effectiveExpiry <= nowSec;
       return {
@@ -421,16 +421,23 @@ export class CapiTokenHealthService {
       const count = problems.length;
       const subject = `Action required: ${count} Meta CAPI token${count > 1 ? 's' : ''} need attention`;
 
+      const escHtml = (s: unknown) =>
+        String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
       const rows = problems
         .map(p => {
-          const label = p.masterPixelId ? `Pixel ${p.masterPixelId}` : `Link ${p.linkId}`;
-          const statusLabel = p.status.replace('_', ' ').toUpperCase();
-          return `<li style="margin-bottom:8px;"><strong>${label}</strong> — ${statusLabel}: ${p.message}</li>`;
+          const label = p.masterPixelId ? `Pixel ${escHtml(p.masterPixelId)}` : `Link ${escHtml(p.linkId)}`;
+          const statusLabel = escHtml(p.status.replace('_', ' ').toUpperCase());
+          return `<li style="margin-bottom:8px;"><strong>${label}</strong> — ${statusLabel}: ${escHtml(p.message)}</li>`;
         })
         .join('');
 
+      const safeName = escHtml(user.name || 'there');
       const message =
-        `Hi ${user.name || 'there'}, our automated monitor found ${count} Meta Conversions API ` +
+        `Hi ${safeName}, our automated monitor found ${count} Meta Conversions API ` +
         `access token${count > 1 ? 's' : ''} on your account that ${count > 1 ? 'are' : 'is'} ` +
         `expiring, expired, or no longer valid. Server-side conversion tracking will stop working ` +
         `for the affected links until the token is refreshed in your pixel settings.` +

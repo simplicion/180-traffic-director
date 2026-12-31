@@ -194,3 +194,17 @@ export function requireScope(requiredScope: DeveloperApiScope) {
     return next();
   };
 }
+
+/**
+ * Restricts sensitive account/billing/API-key/team administration routes to
+ * interactive JWT sessions so compromised or scoped `td_live_` API keys cannot escalate.
+ */
+export function requireInteractiveSession(req: any, res: Response, next: NextFunction) {
+  if (req.authType === 'api_key') {
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden: Account administration endpoints require an interactive user session.',
+    });
+  }
+  return next();
+}

@@ -25,13 +25,16 @@ import {
   CapiDispatcherService,
   ClientShieldGenerator,
   DecisionEngine,
+  DeveloperApiKeyService,
   PixelManagerService,
   SignalExtractor,
+  ThreatIntelligenceService,
   TrafficAnalyticsService,
   TrafficDirectorBillingService,
   TrafficLinksService,
 } from '@workspace/traffic-director';
 import { protect } from '../src/middleware/auth';
+import trafficDirectorRoutes from '../src/routes/traffic-director.routes';
 import mediaUploadRoutes, { uploadDir } from '../src/advertising/storage/media-upload.routes';
 import publicFormsRoutes from '../src/advertising/forms/public-forms.routes';
 import publicRoutingRoutes from '../src/routes/public-routing.routes';
@@ -246,9 +249,38 @@ async function main() {
       { expiresIn: '1h' }
     );
 
+    // Check custom campaign tags don't disable Spy/VPN shields
+    const taggedSpyCheck = await TrafficLinksService.createLink(testUserId, {
+      name: 'Custom Tag Spy Shield',
+      slug: `t81-tag-spy-${suffix}`,
+      fallbackUrl: 'https://safe81.example.com/',
+      tags: ['q4-promo'],
+    });
+    createdLinkIds.push(taggedSpyCheck.link.id);
+    const taggedFetched = await TrafficLinksService.getLinkById(testUserId, taggedSpyCheck.link.id);
+    check(
+      (taggedFetched.link as any).blockSpyServices === true && (taggedFetched.link as any).blockVpn === true,
+      'Adding custom campaign tags preserves blockSpyServices & blockVpn shields'
+    );
+
+    // ThreatIntelligenceService: do NOT parse digits out of org name like "Level 3", honor uppercase GOOGLE_CLOUD exemption
+    const level3Res = ThreatIntelligenceService.checkThreat(
+      { ...s2sSignals, asn: undefined, asnOrg: 'Level 3 Parent, LLC', isp: 'Level 3', networkType: 'residential' } as any,
+      { cloud_datacenters: true }
+    );
+    const gcpExemptRes = ThreatIntelligenceService.checkThreat(
+      { ...s2sSignals, ipAddress: '34.100.1.1', asn: '15169', asnOrg: 'GOOGLE_CLOUD', networkType: 'datacenter' } as any,
+      { cloud_datacenters: true, google_compliance: false }
+    );
+    check(
+      level3Res.isThreat === false && gcpExemptRes.isThreat === false,
+      'ThreatIntelligence ignores org digits ("Level 3") and honors case-insensitive GOOGLE_CLOUD exemption'
+    );
+
     const app = express();
     app.set('trust proxy', 1);
     app.use(express.json());
+    app.use('/api/v1/traffic-director', protect, trafficDirectorRoutes);
     app.use('/api/files', protect, mediaUploadRoutes);
     app.use('/uploads', (_req, res, next) => {
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -436,6 +468,59 @@ async function main() {
       check(
         jsTag.includes('connectionEffectiveType') && jsTag.includes('viewportWidth') && jsTag.includes('deviceMemory'),
         'Generated JS Tag includes viewport, deviceMemory, hardwareConcurrency, and navigator.connection speed telemetry'
+      );
+
+      // Verify scoped td_live_ API key cannot escalate to /developer/keys or mutate rules without links:write
+      const issuedKeyRes = await httpReq(baseUrl, '/api/v1/traffic-director/developer/keys', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${jwtToken}` },
+        body: { name: 'Read Only Audit Key', scopes: ['links:read'] },
+      });
+      const issuedKeyJson = JSON.parse(issuedKeyRes.text);
+      const readOnlyApiSecret = issuedKeyJson?.data?.secret;
+      const issuedKeyId = issuedKeyJson?.data?.key?.id;
+      check(
+        issuedKeyRes.status === 201 && typeof readOnlyApiSecret === 'string' && readOnlyApiSecret.startsWith('td_live_'),
+        'JWT session can issue scoped read-only td_live_ API key'
+      );
+      try {
+        const escalateAttempt = await httpReq(baseUrl, '/api/v1/traffic-director/developer/keys', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${readOnlyApiSecret}` },
+          body: { name: 'Escalated Admin Key', scopes: ['links:write'] },
+        });
+        const mutateRuleDenied = await httpReq(baseUrl, `/api/v1/traffic-director/links/${link.id}/rules`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${readOnlyApiSecret}` },
+          body: { name: 'Unauthorized Rule', destinationUrl: 'https://evil.example.com/', conditions: [] },
+        });
+        check(
+          escalateAttempt.status === 403 && mutateRuleDenied.status === 403,
+          'Read-only td_live_ API key blocked from /developer/keys escalation (403) and /rules mutation (403)'
+        );
+      } finally {
+        if (issuedKeyId) {
+          await DeveloperApiKeyService.revokeKey(testUserId, issuedKeyId).catch(() => {});
+        }
+      }
+
+      // Cross-tenant verify-tag isolation
+      const otherTenantToken = require('jsonwebtoken').sign(
+        { id: 'other_tenant_81', userId: 'other_tenant_81', email: 'other81@example.internal', role: 'USER' },
+        process.env.JWT_SECRET!,
+        { expiresIn: '1h' }
+      );
+      const crossVerify = await httpReq(baseUrl, '/api/v1/traffic-director/verify-tag', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${otherTenantToken}` },
+        body: { slug: link.slug, url: 'https://offer81.example.com/checkout' },
+      });
+      const crossVerifyJson = JSON.parse(crossVerify.text);
+      check(
+        crossVerify.status === 200 &&
+          crossVerifyJson.checks?.[0]?.status === 'failed' &&
+          /not found/i.test(crossVerifyJson.checks?.[0]?.message || ''),
+        'POST /verify-tag isolates link lookup strictly to authenticated userId'
       );
     } finally {
       server.close();

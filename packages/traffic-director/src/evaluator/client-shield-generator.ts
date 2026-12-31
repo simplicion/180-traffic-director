@@ -841,8 +841,9 @@ function sanitize_local_file($rel_path) {
     $clean = str_replace([chr(0), "\\\\"], [''], trim((string)$rel_path));
     $clean = ltrim(preg_replace('/\\.\\.+/', '', $clean), '/');
     if (empty($clean)) return null;
-    $full = __DIR__ . '/' . $clean;
-    if (is_file($full) && basename($full) !== basename(__FILE__)) {
+    $base_dir = realpath(__DIR__);
+    $full = realpath(__DIR__ . '/' . $clean);
+    if ($base_dir && $full && strpos($full, $base_dir . DIRECTORY_SEPARATOR) === 0 && is_file($full) && basename($full) !== basename(__FILE__)) {
         return $full;
     }
     return null;
@@ -895,7 +896,7 @@ function serve_remote_url_200($url, $config, $pixel_url = '') {
         $ch = curl_init($stream_url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 8);
         curl_setopt($ch, CURLOPT_USERAGENT, $_SERVER['HTTP_USER_AGENT'] ?? 'Mozilla/5.0');
         $html = curl_exec($ch);
@@ -938,7 +939,7 @@ function serve_safe_page($config, $data = []) {
     if ($mode === 'hosted_html' && !empty($hosted_url) && function_exists('curl_init')) {
         $ch = curl_init($hosted_url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 5);
         $html = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -1016,7 +1017,7 @@ if (defined('CURLOPT_TIMEOUT_MS')) {
     curl_setopt($ch, CURLOPT_TIMEOUT, max(3, (int)ceil($config['timeout_sec'])));
 }
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
 curl_setopt($ch, CURLOPT_USERAGENT, '180workspace-PHP-Gateway/2.2');
 
 $response = curl_exec($ch);
@@ -1042,7 +1043,7 @@ function serve_target_page($config, $data = []) {
     if ($t_mode === 'hosted_html' && !empty($data['targetHostedUrl']) && function_exists('curl_init')) {
         $ch = curl_init($data['targetHostedUrl']);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 5);
         $html = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);

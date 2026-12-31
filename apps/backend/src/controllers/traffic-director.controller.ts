@@ -96,11 +96,13 @@ export class TrafficDirectorController {
         targetUrl = `https://${targetUrl}`;
       }
 
+      const userId = await TrafficDirectorController.getUserId(req);
       const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
       const startTime = Date.now();
 
-      // Check 1: Verify Smart Link exists in our platform
-      const link = await TrafficLinksService.getLinkBySlug(cleanSlug);
+      // Check 1: Verify Smart Link exists AND belongs to the authenticated userId
+      const candidateLink = await TrafficLinksService.getLinkBySlug(cleanSlug);
+      const link = candidateLink && candidateLink.userId === userId ? candidateLink : null;
       const linkExists = Boolean(link);
 
       const checks: Array<{
@@ -120,7 +122,22 @@ export class TrafficDirectorController {
         checks.push({
           name: 'Link Configuration',
           status: 'failed',
-          message: `Smart Link with slug "${cleanSlug}" was not found in the database. Please create the link first.`
+          message: `Smart Link with slug "${cleanSlug}" was not found in your account. Please create the link first.`
+        });
+        const earlyFailPayload = {
+          verified: false,
+          overallStatus: 'unverified',
+          score: 0,
+          summary: `Smart Link with slug "${cleanSlug}" was not found in your account.`,
+          checks,
+          url: targetUrl,
+          slug: cleanSlug,
+          verifiedAt: new Date().toISOString()
+        };
+        return res.json({
+          success: true,
+          ...earlyFailPayload,
+          data: earlyFailPayload
         });
       }
 

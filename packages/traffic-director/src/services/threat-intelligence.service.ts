@@ -416,10 +416,7 @@ export class ThreatIntelligenceService {
     const ip = compiledIp.valid ? compiledIp.ip : '';
     const ua = signals.userAgent || '';
     const parsedNumericAsn = signals.asn ? parseInt(String(signals.asn).replace(/\D/g, ''), 10) : NaN;
-    const parsedOrgDigits = signals.asnOrg ? parseInt(String(signals.asnOrg).replace(/\D/g, ''), 10) : NaN;
-    const asn = !Number.isNaN(parsedNumericAsn)
-      ? parsedNumericAsn
-      : (!Number.isNaN(parsedOrgDigits) ? parsedOrgDigits : undefined);
+    const asn = !Number.isNaN(parsedNumericAsn) ? parsedNumericAsn : undefined;
     const normSigAsn = String(signals.asn || '').toLowerCase().replace(/^as/i, '').trim();
     const normIsp = String(signals.isp || signals.asnOrg || '').toLowerCase();
     const normCountry = String(signals.country || '').toUpperCase().trim();
@@ -634,12 +631,13 @@ export class ThreatIntelligenceService {
     // 8. Cloud Datacenters Feed
     if (isFeedEnabled('cloud_datacenters')) {
       const feed = this.SYSTEM_FEEDS.cloud_datacenters;
+      const orgUpper = String(signals.asnOrg || '').toUpperCase();
       if (signals.networkType === 'datacenter') {
-        if ((signals.asnOrg?.includes('Google') || asn === 15169 || asn === 396982) && !isFeedEnabled('google_compliance')) {
+        if ((orgUpper.includes('GOOGLE') || asn === 15169 || asn === 396982) && !isFeedEnabled('google_compliance')) {
           // Permitted because Google compliance was explicitly disabled
-        } else if ((signals.asnOrg?.includes('Meta') || asn === 32934 || asn === 63293) && !isFeedEnabled('meta_reviewers')) {
+        } else if ((orgUpper.includes('META') || orgUpper.includes('FACEBOOK') || asn === 32934 || asn === 63293) && !isFeedEnabled('meta_reviewers')) {
           // Permitted because Meta compliance was explicitly disabled
-        } else if ((signals.asnOrg?.includes('ByteDance') || asn === 138699 || asn === 396986) && !isFeedEnabled('tiktok_qa')) {
+        } else if ((orgUpper.includes('BYTEDANCE') || orgUpper.includes('TIKTOK') || asn === 138699 || asn === 396986) && !isFeedEnabled('tiktok_qa')) {
           // Permitted because TikTok compliance was explicitly disabled
         } else {
           return { isThreat: true, matchedFeed: feed.name, reason: `Request originated from cloud hosting datacenter (${signals.asnOrg || 'Cloud Datacenter'})` };

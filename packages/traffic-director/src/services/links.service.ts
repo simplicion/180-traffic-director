@@ -635,15 +635,35 @@ export class TrafficLinksService {
 
     this.normalizeSafePageFields(link);
 
-    const tags = Array.isArray(link.tags) ? link.tags : [];
-    (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
-    (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
+    const applyShieldFlags = (targetLink: any) => TrafficLinksService.applyDerivedShieldFlags(targetLink);
+    applyShieldFlags(link);
 
     if (link) {
       if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
       if (!link.customThreatList) link.customThreatList = [];
     }
     return { link };
+  }
+
+  private static applyDerivedShieldFlags(link: any) {
+    if (!link) return;
+    const tags = Array.isArray(link.tags) ? link.tags : [];
+    const hasExplicitShieldTag =
+      tags.includes('block_spy') ||
+      tags.includes('block_vpn') ||
+      tags.includes('allow_spy') ||
+      tags.includes('allow_vpn');
+    const isPixelOnly = String(link.integrationMode || '').toLowerCase() === 'pixel_only' || tags.includes('pixel_only');
+    link.blockSpyServices = isPixelOnly
+      ? false
+      : hasExplicitShieldTag
+        ? tags.includes('block_spy')
+        : true;
+    link.blockVpn = isPixelOnly
+      ? false
+      : hasExplicitShieldTag
+        ? tags.includes('block_vpn')
+        : true;
   }
 
   static async getLinkBySlug(slug: string) {
@@ -705,9 +725,7 @@ export class TrafficLinksService {
           }
 
           if (link) {
-            const tags = Array.isArray(link.tags) ? link.tags : [];
-            (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
-            (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
+            this.applyDerivedShieldFlags(link);
             this.normalizeSafePageFields(link);
             if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
             if (!link.customThreatList) link.customThreatList = [];
@@ -926,9 +944,7 @@ export class TrafficLinksService {
           }
 
           if (link) {
-            const tags = Array.isArray(link.tags) ? link.tags : [];
-            (link as any).blockSpyServices = tags.length === 0 ? true : tags.includes('block_spy');
-            (link as any).blockVpn = tags.length === 0 ? true : tags.includes('block_vpn');
+            this.applyDerivedShieldFlags(link);
             this.normalizeSafePageFields(link);
             if (!link.threatFeeds) link.threatFeeds = DEFAULT_LINK_THREAT_FEEDS;
             if (!link.customThreatList) link.customThreatList = [];
