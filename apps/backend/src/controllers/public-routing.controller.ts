@@ -240,7 +240,7 @@ export class PublicRoutingController {
         }
       }
 
-      const result = sticky
+      const rawResult = sticky
         ? {
             destinationUrl: sticky.destinationUrl,
             actionType: sticky.actionType,
@@ -254,6 +254,16 @@ export class PublicRoutingController {
             PublicRoutingController.toEvaluatableLink(link, effectiveIsActive),
             signals
           );
+      const isPixelOnlyLink = (link as any)?.integrationMode === 'pixel_only' && effectiveIsActive;
+      const result = isPixelOnlyLink && rawResult.isFallback
+        ? {
+            ...rawResult,
+            isFallback: false,
+            matchedRuleName: 'Pixel & Analytics Only',
+            actionType: link.safePageProxyMode ? ('proxy_target_offer' as any) : ('redirect_302' as any),
+            destinationUrl: link.fallbackUrl,
+          }
+        : rawResult;
 
       // 4. Non-Blocking Write-Behind Log Ingestion (only on primary page loads, not static sub-assets)
       if (!sticky) {
@@ -392,6 +402,7 @@ export class PublicRoutingController {
         return res.status(200).send((link as any).safePageHtml);
       }
 
+      const targetPixelUrl = PublicRoutingController.resolveTargetPixelScriptUrl(req, link, result);
       if (!result.isFallback && !subpath && (result as any).targetSourceMode === 'hosted_html' && (result as any).targetHtml) {
         res.removeHeader('Cross-Origin-Opener-Policy');
         res.removeHeader('Cross-Origin-Resource-Policy');
@@ -400,7 +411,7 @@ export class PublicRoutingController {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         PublicRoutingController.applyNoStoreHeaders(res);
         res.setHeader('Access-Control-Allow-Origin', '*');
-        return res.status(200).send((result as any).targetHtml);
+        return res.status(200).send(PublicRoutingController.injectPixelScriptIntoHtml((result as any).targetHtml, targetPixelUrl));
       }
 
       // Validate destination URL scheme & syntax before proxy or redirect execution
@@ -502,7 +513,10 @@ export class PublicRoutingController {
           PublicRoutingController.applyNoStoreHeaders(res);
           res.setHeader('Access-Control-Allow-Origin', '*');
           res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-          return res.status(streamResult.statusCode || 200).send(streamResult.html);
+          const outHtml = targetPixelUrl
+            ? PublicRoutingController.injectPixelScriptIntoHtml(streamResult.html, targetPixelUrl)
+            : streamResult.html;
+          return res.status(streamResult.statusCode || 200).send(outHtml);
         } catch (proxyErr: any) {
           console.warn('[PublicRoutingController] Reverse proxy direct stream failed, serving seamless container fallback:', proxyErr.message);
           try {
@@ -741,6 +755,30 @@ export class PublicRoutingController {
         originPid: process.pid,
       }).catch(() => {});
     }
+  }
+
+  private static resolveTargetPixelScriptUrl(req: Request, link: any, result: { isFallback?: boolean }): string | null {
+    const pxCfg = (link as any)?.pixelConfig;
+    if (!pxCfg || (pxCfg as any).autoInjectPixel === false) return null;
+    const isPixelOnlyLink = (link as any)?.integrationMode === 'pixel_only';
+    if (result?.isFallback && !isPixelOnlyLink) return null;
+    const hasMeta = pxCfg.activePlatform !== 'google' && Boolean(pxCfg.masterPixelId);
+    const hasGoogle = pxCfg.activePlatform !== 'meta' && Boolean(pxCfg.googleConversionId);
+    if (!hasMeta && !hasGoogle) return null;
+    const baseUrl = PublicRoutingController.resolvePublicApiBaseUrl(req, link);
+    return `${baseUrl.replace(/\/+$/, '')}/pixel/${encodeURIComponent(link.slug)}.js`;
+  }
+
+  private static injectPixelScriptIntoHtml(html: string, pixelScriptUrl: string | null): string {
+    if (!pixelScriptUrl || !html || html.includes(pixelScriptUrl)) return html;
+    const tag = `<script src="${escapeHtml(pixelScriptUrl)}" async></script>`;
+    if (/<\/head>/i.test(html)) {
+      return html.replace(/<\/head>/i, `${tag}\n</head>`);
+    }
+    if (/<\/body>/i.test(html)) {
+      return html.replace(/<\/body>/i, `${tag}\n</body>`);
+    }
+    return `${tag}\n${html}`;
   }
 
   private static resolvePublicApiBaseUrl(req: Request, link?: any): string {
@@ -1250,6 +1288,12 @@ export class PublicRoutingController {
         PublicRoutingController.toEvaluatableLink(link, effectiveIsActive),
         mergedSignals
       );
+      const isPixelOnlyLink = (link as any)?.integrationMode === 'pixel_only' && effectiveIsActive;
+      const isBotTraffic = Boolean(mergedSignals.isBot || result.datacenterBlocked || mergedSignals.isEmulated);
+      const pixelScriptUrl =
+        isPixelOnlyLink && (!isBotTraffic || Boolean((link as any)?.pixelConfig?.fireOnBots))
+          ? PublicRoutingController.resolveTargetPixelScriptUrl(req, link, { isFallback: false })
+          : PublicRoutingController.resolveTargetPixelScriptUrl(req, link, result);
 
       // Non-blocking write-behind batched traffic logging
       TrafficAnalyticsService.enqueueTrafficLog(link.id, result, mergedSignals, link.userId || undefined);
@@ -1258,7 +1302,7 @@ export class PublicRoutingController {
       const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'api.180trafficdirector.pro';
       const safePageSourceMode = ((link as any).safePageSourceMode as 'url' | 'local_file' | 'hosted_html') || ((link as any).safePageHtml ? 'hosted_html' : 'url');
       const safePageLocalPath = (link as any).safePageLocalPath || null;
-      const safePageHostedUrl = (result.isFallback && (link as any).safePageHtml && safePageSourceMode === 'hosted_html')
+      const safePageHostedUrl = (result.isFallback && !isPixelOnlyLink && (link as any).safePageHtml && safePageSourceMode === 'hosted_html')
         ? `${proto}://${host}/r/_proxy/safe/${encodeURIComponent(link.slug)}`
         : null;
 
@@ -1291,20 +1335,21 @@ export class PublicRoutingController {
       }
       return res.json({
         success: true,
-        route: result.isFallback ? 'fallback' : 'target',
+        route: isPixelOnlyLink ? 'target' : (result.isFallback ? 'fallback' : 'target'),
         defaultAction: (result as any).defaultAction || (link as any).defaultAction || 'route_safe',
-        responseStatus: (result as any).responseStatus || 200,
-        destinationUrl: result.destinationUrl,
+        responseStatus: isPixelOnlyLink ? 200 : ((result as any).responseStatus || 200),
+        destinationUrl: isPixelOnlyLink ? link.fallbackUrl : result.destinationUrl,
         safePageSourceMode,
         safePageLocalPath,
         safePageHostedUrl,
         targetSourceMode,
         targetLocalPath,
         targetHostedUrl,
+        ...(pixelScriptUrl ? { pixelScriptUrl } : {}),
         actionType: safePageHostedUrl ? 'proxy_safe_page' : result.actionType,
-        matchedRule: result.matchedRuleName || null,
+        matchedRule: isPixelOnlyLink ? 'Pixel & Analytics Only' : (result.matchedRuleName || null),
         filterSummary: (result as any).filterSummary || null,
-        isBot: Boolean(mergedSignals.isBot || result.datacenterBlocked || mergedSignals.isEmulated),
+        isBot: isBotTraffic,
         latencyMs: result.evaluationLatencyMs
       });
     } catch (error: any) {
@@ -1876,7 +1921,8 @@ export class PublicRoutingController {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       PublicRoutingController.applyNoStoreHeaders(res);
       res.setHeader('Access-Control-Allow-Origin', '*');
-      return res.status(200).send(matchedRule.targetHtml);
+      const hostedPixelUrl = PublicRoutingController.resolveTargetPixelScriptUrl(req, link, { isFallback: false });
+      return res.status(200).send(PublicRoutingController.injectPixelScriptIntoHtml(matchedRule.targetHtml, hostedPixelUrl));
     } catch (err: any) {
       console.error('[PublicRoutingController.handleHostedRulePage]', err);
       return res.status(500).send('Hosted Rule Target Error');

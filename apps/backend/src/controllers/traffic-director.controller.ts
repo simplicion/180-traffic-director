@@ -317,7 +317,9 @@ export class TrafficDirectorController {
       const userId = await TrafficDirectorController.getUserId(req);
       const {
         name, slug, description, fallbackUrl, customDomain, tags,
-        warmupUntil, rampUpEnabled, rampUpDurationHours, shieldMode, datacenterBlocked,
+        warmupUntil, rampUpEnabled, rampUpDurationHours, shieldMode, integrationMode,
+        starterRulePreset, targetUrl, targetActionType, targetSourceMode, targetLocalPath,
+        datacenterBlocked,
         safePageProxyMode, safePageSourceMode, safePageLocalPath, reviewMode, safePageHtml, threatFeeds, customThreatList,
         blockSpyServices, blockVpn, maxClicksPerIpMinute, maxClicksPerIpDay,
         flowLabel, purposeDescription, trafficSourcePreset, defaultAction,
@@ -326,7 +328,11 @@ export class TrafficDirectorController {
         referrerFilterMode, referrerDomains, requiredUtmKeys, filterListIds
       } = req.body;
 
-      const resolvedFallbackUrl = fallbackUrl || (safePageHtml || safePageSourceMode === 'local_file' ? 'https://safe-page.internal' : '');
+      const resolvedFallbackUrl =
+        fallbackUrl ||
+        ((safePageHtml || safePageSourceMode === 'local_file' || integrationMode === 'wordpress_plugin' || integrationMode === 'pixel_only')
+          ? 'https://safe-page.internal'
+          : '');
       if (!name || !slug || !resolvedFallbackUrl) {
         return res.status(400).json({ success: false, error: 'Name, slug, and Safe Page configuration are required' });
       }
@@ -343,6 +349,12 @@ export class TrafficDirectorController {
         rampUpEnabled,
         rampUpDurationHours,
         shieldMode,
+        integrationMode,
+        starterRulePreset,
+        targetUrl,
+        targetActionType,
+        targetSourceMode,
+        targetLocalPath,
         datacenterBlocked,
         safePageProxyMode,
         safePageSourceMode,

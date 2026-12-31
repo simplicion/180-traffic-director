@@ -17,6 +17,7 @@ export interface RuleTargetDeliveryFieldsProps {
   setSplitGroup: (val: string) => void;
   weight: number;
   setWeight: (val: number) => void;
+  supportsLocalFiles?: boolean;
 }
 
 export default function RuleTargetDeliveryFields({
@@ -32,22 +33,26 @@ export default function RuleTargetDeliveryFields({
   setSplitGroup,
   weight,
   setWeight,
+  supportsLocalFiles = true,
 }: RuleTargetDeliveryFieldsProps) {
+  const showLocalFileOption = supportsLocalFiles || targetSourceMode === 'local_file';
+  const sourceOptions = [
+    { id: 'url', label: 'Live URL', icon: Globe },
+    ...(showLocalFileOption ? [{ id: 'local_file', label: 'Local Folder File', icon: FolderCode }] : []),
+    { id: 'hosted_html', label: 'Hosted HTML (200 OK)', icon: FileCode2 },
+  ];
+
   return (
     <div className="space-y-4">
       {/* Multi-Mode Offer Target Selector */}
       <div className="space-y-2.5">
         <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
           <span>Target Delivery Source</span>
-          <InfoTooltip content="Choose Live URL, Local Folder File (e.g. offer.html inside your Hostinger/PHP folder), or Uploaded HTML served directly at 200 OK from your domain." />
+          <InfoTooltip content={showLocalFileOption ? "Choose Live URL, Local Folder File (e.g. offer.html inside your Hostinger/PHP folder), or Uploaded HTML served directly at 200 OK from your domain." : "Choose Live URL redirect/proxy or Uploaded HTML served directly at 200 OK."} />
         </label>
 
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { id: 'url', label: 'Live URL', icon: Globe },
-            { id: 'local_file', label: 'Local Folder File', icon: FolderCode },
-            { id: 'hosted_html', label: 'Hosted HTML (200 OK)', icon: FileCode2 },
-          ].map((opt) => {
+        <div className={`grid ${sourceOptions.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
+          {sourceOptions.map((opt) => {
             const Icon = opt.icon;
             const active = targetSourceMode === opt.id;
             return (

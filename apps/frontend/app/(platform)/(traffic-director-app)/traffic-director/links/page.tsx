@@ -18,6 +18,7 @@ import { useSubscription } from '@/lib/useSubscription';
 import CreateLinkModal from '../../_components/CreateLinkModal';
 import EditLinkModal from '../../_components/EditLinkModal';
 import { getDefaultEdgeDomain, buildCustomDomainUrl, buildSmartLinkUrl } from '@/lib/domains';
+import { INTEGRATION_MODE_SPECS, resolveLinkIntegrationMode } from '@/lib/integration-modes';
 import { AliveProgressBar, AlivePillTabs, AliveListCard } from '@/components/ui/MotionPrimitives';
 import { ActivationChecklist } from '@/components/platform/ActivationChecklist';
 import { UpgradePaywallModal } from '@/components/platform/UpgradePaywallModal';
@@ -539,13 +540,18 @@ export default function SmartLinksDirectoryPage() {
                   </a>
                 </div>
 
-                {/* All-Time Total Views */}
-                <div className="flex items-center justify-between text-xs border-t border-gray-100 dark:border-zinc-800/80 pt-2.5">
-                  <span className="text-gray-500 dark:text-gray-400 font-medium">Total Views</span>
-                  <span className="font-bold font-mono text-gray-900 dark:text-white">
-                    {totalViews.toLocaleString()}
-                  </span>
-                </div>
+                  {/* All-Time Total Views + Project Mode Pill */}
+                  <div className="flex items-center justify-between text-xs border-t border-gray-100 dark:border-zinc-800/80 pt-2.5 gap-2">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-600 dark:text-violet-300 border border-violet-500/20 truncate">
+                      {INTEGRATION_MODE_SPECS[resolveLinkIntegrationMode(link).mode].shortLabel}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-gray-500 dark:text-gray-400 font-medium">Views</span>
+                      <span className="font-bold font-mono text-gray-900 dark:text-white">
+                        {totalViews.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
 
                 {/* Bottom Actions: Active/Inactive & Delete */}
                 <div

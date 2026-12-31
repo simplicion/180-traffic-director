@@ -10,6 +10,12 @@ import { ensureExternalUrl } from '@/lib/url';
 import { getDefaultEdgeDomain } from '@/lib/domains';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { AD_NETWORK_SELECT_OPTIONS } from './AdNetworkCatalog';
+import {
+  INTEGRATION_MODE_LIST,
+  INTEGRATION_MODE_SPECS,
+  TrafficIntegrationMode,
+  resolveLinkIntegrationMode,
+} from '@/lib/integration-modes';
 
 interface EditLinkModalProps {
   isOpen: boolean;
@@ -29,6 +35,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
   const [safePageHtml, setSafePageHtml] = useState('');
   const [safePageProxyMode, setSafePageProxyMode] = useState(false);
   const [trafficSourcePreset, setTrafficSourcePreset] = useState('other');
+  const [integrationMode, setIntegrationMode] = useState<TrafficIntegrationMode>('smart_link');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -42,10 +49,13 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
       setSafePageHtml(link.safePageHtml || '');
       setSafePageProxyMode(Boolean(link.safePageProxyMode));
       setTrafficSourcePreset(link.trafficSourcePreset || 'other');
+      setIntegrationMode(resolveLinkIntegrationMode(link).mode);
       setSlugStatus('available');
       setSlugMessage('');
     }
   }, [link]);
+
+  const activeModeSpec = INTEGRATION_MODE_SPECS[integrationMode];
 
   // Real-time debounced slug check on edit
   useEffect(() => {
@@ -95,7 +105,9 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
   }, [slug, link]);
 
   const hasSafePageTarget =
-    safePageSourceMode === 'url'
+    integrationMode === 'wordpress_plugin'
+      ? true
+      : safePageSourceMode === 'url'
       ? Boolean(fallbackUrl.trim())
       : safePageSourceMode === 'local_file'
       ? Boolean(safePageLocalPath.trim())
@@ -147,6 +159,8 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
         safePageHtml: safePageSourceMode === 'hosted_html' && safePageHtml.trim() ? safePageHtml : null,
         safePageProxyMode,
         trafficSourcePreset,
+        integrationMode,
+        shieldMode: integrationMode === 'script_tag' ? 'client_shield' : 'server',
       });
 
       toast.success('Smart Link details updated!');
@@ -208,6 +222,30 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5 p-1">
+        <div>
+          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+            Project Integration Mode
+          </label>
+          <CustomSelect
+            size="sm"
+            searchable={false}
+            value={integrationMode}
+            onChange={(val: any) => {
+              const nextMode = String(val?.target?.value ?? val ?? 'smart_link') as TrafficIntegrationMode;
+              setIntegrationMode(nextMode);
+              if (!INTEGRATION_MODE_SPECS[nextMode].supportsLocalFiles && safePageSourceMode === 'local_file') {
+                setSafePageSourceMode('url');
+              }
+            }}
+            options={INTEGRATION_MODE_LIST.map((m) => ({
+              value: m.id,
+              label: `${m.label} · ${m.tagline}`,
+              displayLabel: m.label,
+            }))}
+          />
+          <p className="text-[11px] text-gray-400 mt-1">{activeModeSpec.description}</p>
+        </div>
+
         <div>
           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
             Link Name <span className="text-rose-500">*</span>
@@ -293,6 +331,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
             Safe Page Source <span className="text-rose-500">*</span>
           </label>
+        {activeModeSpec.supportsLocalFiles ? (
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -342,6 +381,41 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
               <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Upload or paste HTML</p>
             </button>
           </div>
+          ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setSafePageSourceMode('url')}
+              className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                safePageSourceMode === 'url'
+                  ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
+                  : 'border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <Globe className="w-3.5 h-3.5 text-violet-500" />
+                <span>Live Safe URL</span>
+              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Reverse proxy external link</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSafePageSourceMode('hosted_html')}
+              className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                safePageSourceMode === 'hosted_html'
+                  ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
+                  : 'border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <FileCode2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Hosted HTML</span>
+              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Upload or paste HTML</p>
+            </button>
+          </div>
+          )}
 
           {safePageSourceMode === 'url' && (
             <div>

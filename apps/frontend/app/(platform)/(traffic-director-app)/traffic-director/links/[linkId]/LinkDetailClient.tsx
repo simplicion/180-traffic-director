@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { 
   ArrowLeft, Plus, Play, Power, Check, Copy, 
-  Lock, ShieldCheck, Globe, Info 
+  Lock, ShieldCheck, Globe, Info, Sparkles, Layers, BarChart3
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -16,6 +16,7 @@ import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 import { useSubscription } from '@/lib/useSubscription';
 import { ensureExternalUrl } from '@/lib/url';
 import { getDefaultEdgeDomain, buildCustomDomainUrl } from '@/lib/domains';
+import { INTEGRATION_MODE_SPECS, resolveLinkIntegrationMode } from '@/lib/integration-modes';
 import { useLinkDetailNav } from '@/context/LinkDetailNavContext';
 import { EASE_FLUID } from '@/components/ui/MotionPrimitives';
 import CreateRuleModal from '../../../_components/CreateRuleModal';
@@ -131,6 +132,7 @@ export default function SmartLinkRuleCanvasPage() {
         totalClicks: lk.totalClicks || 0,
         isActive: lk.isActive,
         shieldMode: lk.shieldMode || 'server',
+        integrationMode: lk.integrationMode || null,
         customDomain: lk.customDomain,
       });
     } catch (error: any) {
@@ -278,12 +280,21 @@ export default function SmartLinkRuleCanvasPage() {
     return <AdaptiveSkeleton variant="analytics" />;
   }
 
+  const resolvedIntegrationMode = resolveLinkIntegrationMode(linkData).mode;
+  const integrationSpec = INTEGRATION_MODE_SPECS[resolvedIntegrationMode];
+  const hasPixelConfigured = Boolean(
+    linkData?.pixelConfig?.masterPixelId ||
+      linkData?.pixelConfig?.googleConversionId ||
+      linkData?.pixelConfig?.hasCapiToken
+  );
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300 w-full">
       <CreateRuleModal
         isOpen={isRuleModalOpen}
         onClose={() => setIsRuleModalOpen(false)}
         linkId={linkId}
+        integrationMode={resolvedIntegrationMode}
         onSuccess={() => fetchLinkDetails()}
       />
 
@@ -292,6 +303,7 @@ export default function SmartLinkRuleCanvasPage() {
         onClose={() => setEditingRule(null)}
         linkId={linkId}
         rule={editingRule}
+        integrationMode={resolvedIntegrationMode}
         onSuccess={() => fetchLinkDetails()}
       />
 
@@ -311,6 +323,9 @@ export default function SmartLinkRuleCanvasPage() {
           setIsRuleModalOpen(true);
         }}
         shieldMode={shieldMode}
+        integrationMode={resolvedIntegrationMode}
+        autoInjectPixel={linkData?.pixelConfig?.autoInjectPixel !== false}
+        hasPixelConfigured={hasPixelConfigured}
         initialTab={embedModalTab}
         onDomainUpdated={() => fetchLinkDetails()}
       />
@@ -353,9 +368,12 @@ export default function SmartLinkRuleCanvasPage() {
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">{linkData.name}</h1>
               <span className={`w-2.5 h-2.5 rounded-full ${linkData.isActive && cloakingEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}`} />
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/10 text-violet-600 dark:text-violet-300 border border-violet-500/20">
+                {integrationSpec.shortLabel}
+              </span>
               {!cloakingEnabled && (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                   Cloaking Paused
@@ -467,6 +485,64 @@ export default function SmartLinkRuleCanvasPage() {
             <span>Add Rule</span>
           </button>
         </div>
+      </div>
+
+      {/* Guided Setup Status Strip (Clarity across Rules, Pixel & Deployment) */}
+      <div className="p-3 px-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-1">
+            Project Setup:
+          </span>
+          {!integrationSpec.isPixelOnly && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('rules')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+                (linkData.rules?.length || 0) > 0
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              <Layers className="w-3 h-3" />
+              <span>1. Rules ({linkData.rules?.length || 0})</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('pixel')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+              hasPixelConfigured
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                : 'bg-gray-100 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-300'
+            }`}
+          >
+            <Sparkles className="w-3 h-3" />
+            <span>
+              {integrationSpec.isPixelOnly ? '1.' : '2.'} Pixel &amp; CAPI ({hasPixelConfigured ? 'Configured' : 'Optional'})
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEmbedModalTab(integrationSpec.supportsServerCloaking && integrationSpec.id === 'smart_link' ? 'smart_link' : 'script_injection');
+              setIsEmbedModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-violet-500/10 border-violet-500/30 text-violet-700 dark:text-violet-300 text-[11px] font-semibold hover:bg-violet-500/20 transition cursor-pointer"
+          >
+            <Globe className="w-3 h-3" />
+            <span>
+              {integrationSpec.isPixelOnly ? '2.' : '3.'} Connect ({integrationSpec.shortLabel})
+            </span>
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('analytics')}
+          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 hover:text-violet-600 dark:text-gray-400 dark:hover:text-violet-400 transition cursor-pointer"
+        >
+          <BarChart3 className="w-3.5 h-3.5" />
+          <span>View Real-Time Logs ({linkData.totalClicks ?? 0})</span>
+        </button>
       </div>
 
       {/* Main Full-Space Workspace Canvas with Organic Tab Reveal */}

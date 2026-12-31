@@ -372,6 +372,18 @@ export class ClientShieldGenerator {
     .then(function(res) { return res.json(); })
     .then(function(data) {
       if (evalTimeout) clearTimeout(evalTimeout);
+      if (data && data.success && data.route === 'target' && data.pixelScriptUrl) {
+        try {
+          var existingPx = document.querySelector('script[data-td-pixel="1"]');
+          if (!existingPx) {
+            var pxEl = document.createElement('script');
+            pxEl.src = data.pixelScriptUrl;
+            pxEl.async = true;
+            pxEl.setAttribute('data-td-pixel', '1');
+            (document.head || document.documentElement).appendChild(pxEl);
+          }
+        } catch(pxErr) {}
+      }
       if (data && data.success && (data.route === 'target' || data.route === 'fallback') && data.destinationUrl) {
         var hasHostedSafe = data.route === 'fallback' && Boolean(data.safePageHostedUrl);
         if (!hasHostedSafe && normEndpoint(window.location.href) === normEndpoint(data.destinationUrl)) {
@@ -789,7 +801,20 @@ function sanitize_local_file($rel_path) {
     return null;
 }
 
-function output_local_file($file_path) {
+function td_inject_pixel_html($html, $pixel_url) {
+    if (empty($pixel_url) || empty($html)) return $html;
+    if (strpos($html, $pixel_url) !== false) return $html;
+    $tag = '<script src="' . htmlspecialchars($pixel_url, ENT_QUOTES, 'UTF-8') . '" async></script>';
+    if (stripos($html, '</head>') !== false) {
+        return preg_replace('/<\\/head>/i', $tag . "\\n</head>", $html, 1);
+    }
+    if (stripos($html, '</body>') !== false) {
+        return preg_replace('/<\\/body>/i', $tag . "\\n</body>", $html, 1);
+    }
+    return $tag . "\\n" . $html;
+}
+
+function output_local_file($file_path, $pixel_url = '') {
     http_response_code(200);
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
@@ -800,11 +825,18 @@ function output_local_file($file_path) {
         return true;
     }
     header('Content-Type: text/html; charset=utf-8');
+    if (!empty($pixel_url)) {
+        $raw = @file_get_contents($file_path);
+        if ($raw !== false) {
+            echo td_inject_pixel_html($raw, $pixel_url);
+            exit;
+        }
+    }
     readfile($file_path);
     exit;
 }
 
-function serve_remote_url_200($url, $config) {
+function serve_remote_url_200($url, $config, $pixel_url = '') {
     if (empty($url)) return false;
     $host = strtolower((string)parse_url($url, PHP_URL_HOST));
     if ($host === 'safe-page.internal' || $host === 'target-page.internal') {
@@ -828,7 +860,7 @@ function serve_remote_url_200($url, $config) {
             header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
             header('Cloudflare-CDN-Cache-Control: no-store');
             header('CDN-Cache-Control: no-store');
-            echo $html;
+            echo !empty($pixel_url) ? td_inject_pixel_html($html, $pixel_url) : $html;
             exit;
         }
     }
@@ -950,11 +982,12 @@ function serve_target_page($config, $data = []) {
     $t_local = $data['targetLocalPath'] ?? 'offer.html';
     $dest = $data['destinationUrl'] ?? '';
     $action = strtolower(trim($data['actionType'] ?? 'redirect_302'));
+    $pixel_url = !empty($data['pixelScriptUrl']) ? (string)$data['pixelScriptUrl'] : '';
 
     if ($t_mode === 'local_file') {
         $chosen = sanitize_local_file($t_local);
         if ($chosen) {
-            output_local_file($chosen);
+            output_local_file($chosen, $pixel_url);
             if (!empty($GLOBALS['__td_local_include'])) return;
         }
     }
@@ -971,14 +1004,14 @@ function serve_target_page($config, $data = []) {
             http_response_code(200);
             header('Content-Type: text/html; charset=utf-8');
             header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-            echo $html;
+            echo !empty($pixel_url) ? td_inject_pixel_html($html, $pixel_url) : $html;
             exit;
         }
     }
 
     if (!empty($dest) && $dest !== 'https://target-page.internal') {
         if ($action === 'proxy_target_offer' || $action === 'rewrite' || strpos($action, 'proxy') !== false) {
-            serve_remote_url_200($dest, $config);
+            serve_remote_url_200($dest, $config, $pixel_url);
         }
         if ($action === 'js_replace') {
             http_response_code(200);

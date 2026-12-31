@@ -119,6 +119,7 @@ model TrafficLink {
   rampUpEnabled       Boolean            @default(false)
   rampUpDurationHours Int                @default(24)
   shieldMode          String             @default("server") // server, client_shield, hybrid
+  integrationMode     String?            // smart_link | wordpress_plugin | php_gateway | script_tag | pixel_only
   datacenterBlocked   Boolean            @default(true)
   safePageProxyMode   Boolean            @default(false)
   safePageSourceMode  String             @default("url") // url, local_file, hosted_html
@@ -332,6 +333,7 @@ model TrafficPixelConfig {
   fireOnBots                      Boolean             @default(false)
   trackPageViews                  Boolean             @default(true)
   trackOutbound                   Boolean             @default(true)
+  autoInjectPixel                 Boolean             @default(true)
   events                          TrafficPixelEvent[]
   createdAt                       DateTime            @default(now())
   updatedAt                       DateTime            @updatedAt

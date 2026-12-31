@@ -105,8 +105,54 @@ export class TrafficLinksService {
     this.linkLookupCache.set(key, entry);
   }
 
+  private static readonly ALLOWED_INTEGRATION_MODES = new Set([
+    'smart_link',
+    'wordpress_plugin',
+    'php_gateway',
+    'script_tag',
+    'pixel_only',
+  ]);
+
+  private static normalizeIntegrationMode(raw?: string | null): string | null {
+    if (!raw) return null;
+    const clean = String(raw).trim().toLowerCase();
+    return this.ALLOWED_INTEGRATION_MODES.has(clean) ? clean : null;
+  }
+
+  private static buildStarterRuleConditions(preset?: string | null): any[] {
+    switch (String(preset || '').trim().toLowerCase()) {
+      case 'tiktok_mobile':
+        return [
+          { type: 'traffic_channel', operator: 'in', value: 'TikTok Ads' },
+          { type: 'click_id', operator: 'equals', value: 'any' },
+          { type: 'bot_status', operator: 'equals', value: 'human' },
+        ];
+      case 'meta_buyers':
+        return [
+          { type: 'traffic_channel', operator: 'in', value: 'Meta Ads,Instagram' },
+          { type: 'click_id', operator: 'equals', value: 'any' },
+          { type: 'bot_status', operator: 'equals', value: 'human' },
+          { type: 'vpn_status', operator: 'equals', value: 'clean' },
+        ];
+      case 'google_buyers':
+        return [
+          { type: 'traffic_channel', operator: 'equals', value: 'Google Ads' },
+          { type: 'click_id', operator: 'equals', value: 'any' },
+          { type: 'bot_status', operator: 'equals', value: 'human' },
+        ];
+      case 'all_humans':
+        return [
+          { type: 'bot_status', operator: 'equals', value: 'human' },
+          { type: 'vpn_status', operator: 'equals', value: 'clean' },
+        ];
+      default:
+        return [];
+    }
+  }
+
   private static normalizeSafePageFields(link: any): void {
     if (!link) return;
+    link.integrationMode = this.normalizeIntegrationMode(link.integrationMode);
     link.safePageProxyMode = Boolean(link.safePageProxyMode);
     link.reviewMode = Boolean(link.reviewMode);
     link.safePageHtml = link.safePageHtml ?? null;
@@ -939,6 +985,9 @@ export class TrafficLinksService {
         ? data.safePageSourceMode
         : 'url';
     }
+    if (data.integrationMode !== undefined) {
+      out.integrationMode = data.integrationMode === null ? null : this.normalizeIntegrationMode(data.integrationMode);
+    }
     if (data.safePageLocalPath !== undefined) {
       out.safePageLocalPath = this.sanitizeLocalSafePath(data.safePageLocalPath);
     }
@@ -1002,7 +1051,14 @@ export class TrafficLinksService {
     const linkName = data.name || data.title || 'Untitled Link';
     const rawSlug = data.slug || linkName.toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Math.random().toString(36).substring(2, 7);
     const cleanedSlug = rawSlug.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-    const rawFallbackUrl = data.fallbackUrl || data.destinationUrl || data.targetUrl || ((data.safePageHtml || data.safePageSourceMode === 'local_file') ? 'https://safe-page.internal' : '');
+    const integrationMode = this.normalizeIntegrationMode(data.integrationMode);
+    const isPixelOnly = integrationMode === 'pixel_only';
+    const rawFallbackUrl =
+      data.fallbackUrl ||
+      data.destinationUrl ||
+      ((data.safePageHtml || data.safePageSourceMode === 'local_file' || integrationMode === 'wordpress_plugin' || isPixelOnly)
+        ? 'https://safe-page.internal'
+        : data.targetUrl || '');
     if (!rawFallbackUrl) {
       throw new Error('A destination or fallback URL is required to create a traffic link');
     }
@@ -1039,6 +1095,13 @@ export class TrafficLinksService {
       baseCreateFeeds._maxClicksPerIpDay = Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
     }
 
+    const defaultShieldMode =
+      data.shieldMode ||
+      (integrationMode === 'script_tag' ? 'client_shield' : 'server');
+    const resolvedTags = Array.isArray(data.tags) && data.tags.length > 0
+      ? data.tags
+      : (isPixelOnly ? ['pixel_only'] : []);
+
     const link = await db.trafficLink.create({
       data: {
         userId: effectiveUserId,
@@ -1047,15 +1110,17 @@ export class TrafficLinksService {
         description: data.description,
         fallbackUrl: finalFallbackUrl,
         customDomain: resolvedCustomDomain,
-        tags: data.tags || [],
+        tags: resolvedTags,
         warmupUntil: data.warmupUntil ? new Date(data.warmupUntil) : undefined,
         rampUpEnabled: data.rampUpEnabled !== undefined ? Boolean(data.rampUpEnabled) : false,
         rampUpDurationHours: data.rampUpDurationHours !== undefined ? Number(data.rampUpDurationHours) : 12,
-        shieldMode: data.shieldMode || 'server',
-        datacenterBlocked: data.datacenterBlocked ?? true,
+        shieldMode: defaultShieldMode,
+        integrationMode,
+        datacenterBlocked: isPixelOnly ? false : (data.datacenterBlocked ?? true),
         threatFeeds: baseCreateFeeds,
         customThreatList: data.customThreatList !== undefined ? data.customThreatList : [],
-        ...this.extractSafePageWriteFields(data)
+        ...this.extractSafePageWriteFields(data),
+        ...(isPixelOnly && data.defaultAction === undefined ? { defaultAction: 'route_target' } : {}),
       },
       include: {
         rules: true
@@ -1102,25 +1167,58 @@ export class TrafficLinksService {
       }).catch(() => {});
     }
 
-    if (data.cloakedUrl || data.safePageUrl) {
-      try {
-        const rule = await db.trafficRule.create({
-          data: {
-            linkId: link.id,
-            userId: effectiveUserId,
-            name: 'Default Cloak Rule',
-            priority: 0,
-            isActive: true,
-            destinationUrl: data.cloakedUrl || data.safePageUrl,
-            actionType: 'redirect_302',
-            conditions: [],
-            weight: 100,
+    const starterTargetUrl = (data.targetUrl || data.cloakedUrl || '').trim();
+    const starterTargetMode = data.targetSourceMode === 'local_file' || data.targetSourceMode === 'hosted_html'
+      ? data.targetSourceMode
+      : 'url';
+    const starterLocalPath = starterTargetMode === 'local_file'
+      ? (this.sanitizeLocalSafePath(data.targetLocalPath) || 'offer.html')
+      : null;
+    const starterDestUrl = starterTargetMode === 'local_file'
+      ? (starterTargetUrl || 'https://target-page.internal')
+      : (starterTargetUrl || data.safePageUrl || '');
+    const presetKey = String(data.starterRulePreset || '').trim().toLowerCase();
+    const shouldCreateStarterRule = Boolean(
+      !isPixelOnly &&
+      presetKey !== 'none' &&
+      (starterDestUrl || (starterTargetMode === 'local_file' && starterLocalPath))
+    );
+
+    if (shouldCreateStarterRule) {
+      const validatedTarget = validateHttpDestinationUrl(starterDestUrl);
+      if (validatedTarget.valid && validatedTarget.normalized) {
+        try {
+          const allowedActions = ['redirect_302', 'redirect_301', 'redirect_307', 'proxy_target_offer', 'js_replace', 'rewrite'];
+          const actionType = allowedActions.includes(String(data.targetActionType || ''))
+            ? String(data.targetActionType)
+            : 'redirect_302';
+          const starterConditions = this.buildStarterRuleConditions(presetKey);
+          const ruleLabelMap: Record<string, string> = {
+            tiktok_mobile: 'TikTok Buyers Rule',
+            meta_buyers: 'Meta & IG Buyers Rule',
+            google_buyers: 'Google Ads Buyers Rule',
+            all_humans: 'Verified Humans Rule',
+          };
+          const rule = await db.trafficRule.create({
+            data: {
+              linkId: link.id,
+              userId: effectiveUserId,
+              name: ruleLabelMap[presetKey] || 'Default Cloak Rule',
+              priority: 0,
+              isActive: true,
+              destinationUrl: validatedTarget.normalized,
+              actionType,
+              targetSourceMode: starterTargetMode,
+              targetLocalPath: starterLocalPath,
+              conditions: starterConditions,
+              weight: 100,
+            }
+          });
+          if (rule) {
+            link.rules = [rule];
           }
-        });
-        if (rule) {
-          link.rules = [rule];
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
     }
 
     this.normalizeSafePageFields(link);

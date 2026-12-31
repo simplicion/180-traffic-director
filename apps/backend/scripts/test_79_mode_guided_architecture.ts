@@ -1,0 +1,505 @@
+/**
+ * Test Suite 79: Mode-Guided Project Architecture, Starter Rules, Pixel-Only Mode,
+ * and Target-Only Auto-Pixel Injection Verification.
+ */
+import assert from 'assert';
+import crypto from 'crypto';
+import express from 'express';
+import http from 'http';
+import path from 'path';
+import zlib from 'zlib';
+import dotenv from 'dotenv';
+
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+if (!process.env.JWT_SECRET && !process.env.TRAFFIC_DIRECTOR_SECRET_KEY) {
+  process.env.JWT_SECRET = 'test_79_ephemeral_jwt_secret';
+}
+if (!process.env.TRAFFIC_DIRECTOR_SECRET_KEY) {
+  process.env.TRAFFIC_DIRECTOR_SECRET_KEY = process.env.JWT_SECRET;
+}
+
+import { prisma } from '@workspace/db';
+import {
+  ClientShieldGenerator,
+  PixelManagerService,
+  TrafficAnalyticsService,
+  TrafficDirectorBillingService,
+  TrafficLinksService,
+  WordPressPluginBuilderService,
+} from '@workspace/traffic-director';
+import publicRoutingRoutes from '../src/routes/public-routing.routes';
+import { PublicRoutingController } from '../src/controllers/public-routing.controller';
+
+const db = prisma as any;
+let passed = 0;
+
+function check(cond: unknown, label: string, detail?: string) {
+  if (!cond) {
+    throw new Error(`FAIL: ${label}${detail ? ` — ${detail}` : ''}`);
+  }
+  passed++;
+  console.log(`✅ PASS [${passed}]: ${label}${detail ? ` (${detail})` : ''}`);
+}
+
+function extractZipTextEntry(zipBuf: Buffer, endsWithName: string): string {
+  // Scan local file headers (PK\x03\x04) in standard PKZIP archive
+  let offset = 0;
+  while (offset + 30 <= zipBuf.length) {
+    if (zipBuf.readUInt32LE(offset) !== 0x04034b50) break;
+    const compressionMethod = zipBuf.readUInt16LE(offset + 8);
+    const compressedSize = zipBuf.readUInt32LE(offset + 18);
+    const fileNameLen = zipBuf.readUInt16LE(offset + 26);
+    const extraLen = zipBuf.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + fileNameLen + extraLen;
+    const entryName = zipBuf.toString('utf8', nameStart, nameStart + fileNameLen);
+    const compressedData = zipBuf.subarray(dataStart, dataStart + compressedSize);
+    if (entryName.endsWith(endsWithName)) {
+      if (compressionMethod === 0) return compressedData.toString('utf8');
+      if (compressionMethod === 8) return zlib.inflateRawSync(compressedData).toString('utf8');
+    }
+    offset = dataStart + compressedSize;
+  }
+  throw new Error(`Entry ending with "${endsWithName}" not found in ZIP archive`);
+}
+
+async function httpRequest(
+  baseUrl: string,
+  reqPath: string,
+  options: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: any;
+  } = {}
+): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }> {
+  const urlObj = new URL(reqPath, baseUrl);
+  const payload = options.body !== undefined ? JSON.stringify(options.body) : undefined;
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      urlObj,
+      {
+        method: options.method || 'GET',
+        headers: {
+          ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}),
+          ...(options.headers || {}),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode || 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+      }
+    );
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+async function main() {
+  console.log('\n========================================================================');
+  console.log('  SUITE 79: MODE-GUIDED ARCHITECTURE, STARTER RULES & AUTO-PIXEL E2E     ');
+  console.log('========================================================================\n');
+
+  const suffix = crypto.randomBytes(4).toString('hex');
+  const testEmail = `test79-${suffix}@example.internal`;
+  let testUserId = '';
+  const createdLinkIds: string[] = [];
+
+  try {
+    // Clean up any stale failed test79 rows before starting
+    await db.user.deleteMany({ where: { email: { startsWith: 'test79-' } } }).catch(() => {});
+
+    // ─── PART 1: Database CRUD for integrationMode, starterRulePreset, pixel_only, autoInjectPixel ───
+    const user = await db.user.create({
+      data: {
+        email: testEmail,
+        name: 'Suite 79 QA User',
+        password: 'hashed-not-used-for-login',
+        role: 'USER',
+      },
+    });
+    testUserId = user.id;
+
+    // Seed active TD subscription so service-level gates are clear
+    await db.trafficDirectorSubscription.create({
+      data: {
+        user: { connect: { id: testUserId } },
+        planTier: 'PRO',
+        status: 'ACTIVE',
+        maxLinks: 50,
+        currentPeriodEnd: new Date(Date.now() + 30 * 86400 * 1000),
+      },
+    });
+
+    // 1A. WordPress Plugin mode + TikTok starter rule + optional fallbackUrl
+    const { link: wpLink } = await TrafficLinksService.createLink(testUserId, {
+      name: 'WP Starter Test',
+      slug: `t79-wp-${suffix}`,
+      integrationMode: 'wordpress_plugin',
+      shieldMode: 'server',
+      starterRulePreset: 'tiktok_mobile',
+      targetUrl: 'https://offer.example.com/wp-promo',
+      targetActionType: 'proxy_target_offer',
+      targetSourceMode: 'url',
+    });
+    createdLinkIds.push(wpLink.id);
+    check(wpLink.integrationMode === 'wordpress_plugin', 'WP link persists integrationMode', `got=${wpLink.integrationMode}`);
+    check(wpLink.fallbackUrl === 'https://safe-page.internal', 'WP link sets safe internal placeholder when fallbackUrl omitted', `got=${wpLink.fallbackUrl}`);
+
+    const wpRules = await db.trafficRule.findMany({ where: { linkId: wpLink.id } });
+    check(wpRules.length === 1, 'WP link auto-created 1 TikTok starter rule', `rules=${wpRules.length}`);
+    check(
+      wpRules[0]?.name === 'TikTok Buyers Rule' &&
+        wpRules[0]?.destinationUrl === 'https://offer.example.com/wp-promo' &&
+        JSON.stringify(wpRules[0]?.conditions || []).includes('TikTok Ads') &&
+        JSON.stringify(wpRules[0]?.conditions || []).includes('click_id'),
+      'TikTok starter rule has accurate name, destination & TikTok Ads click_id condition'
+    );
+
+    // 1B. PHP Gateway mode with local files (safe.html + offer.html)
+    const { link: phpLink } = await TrafficLinksService.createLink(testUserId, {
+      name: 'PHP Local Test',
+      slug: `t79-php-${suffix}`,
+      integrationMode: 'php_gateway',
+      safePageSourceMode: 'local_file',
+      safePageLocalPath: 'safe.html',
+      starterRulePreset: 'all_humans',
+      targetSourceMode: 'local_file',
+      targetLocalPath: 'offer.html',
+      targetActionType: 'proxy_target_offer',
+    });
+    createdLinkIds.push(phpLink.id);
+    const phpRules = await db.trafficRule.findMany({ where: { linkId: phpLink.id } });
+    check(
+      phpLink.integrationMode === 'php_gateway' &&
+        phpLink.safePageSourceMode === 'local_file' &&
+        phpLink.safePageLocalPath === 'safe.html' &&
+        phpRules[0]?.targetSourceMode === 'local_file' &&
+        phpRules[0]?.targetLocalPath === 'offer.html',
+      'PHP gateway persists safe & starter offer local file paths'
+    );
+
+    // 1C. Pixel-Only mode defaults (no datacenter block, route_target, zero starter rules)
+    const { link: pixelLink } = await TrafficLinksService.createLink(testUserId, {
+      name: 'Shopify Clean Pixel',
+      slug: `t79-px-${suffix}`,
+      integrationMode: 'pixel_only',
+      fallbackUrl: 'https://cleanstore.example.com/',
+      starterRulePreset: 'tiktok_mobile', // Should be ignored for pixel_only
+      targetUrl: 'https://should-not-create.example.com/',
+    });
+    createdLinkIds.push(pixelLink.id);
+    const pixelRules = await db.trafficRule.findMany({ where: { linkId: pixelLink.id } });
+    check(
+      pixelLink.integrationMode === 'pixel_only' &&
+        pixelLink.datacenterBlocked === false &&
+        pixelLink.defaultAction === 'route_target' &&
+        Array.isArray(pixelLink.tags) &&
+        pixelLink.tags.includes('pixel_only') &&
+        pixelRules.length === 0,
+      'Pixel-Only mode disables aggressive cloaking blocks and skips cloaking rules'
+    );
+
+    // 1D. Pixel config autoInjectPixel toggle persistence
+    const pxSavedFalse = await PixelManagerService.upsertPixelConfig(testUserId, {
+      linkId: wpLink.id,
+      masterPixelId: '9876543210',
+      autoInjectPixel: false,
+    });
+    check(pxSavedFalse.autoInjectPixel === false, 'Pixel config persists autoInjectPixel=false');
+
+    const pxSavedTrue = await PixelManagerService.upsertPixelConfig(testUserId, {
+      linkId: wpLink.id,
+      masterPixelId: '9876543210',
+      autoInjectPixel: true,
+    });
+    const pxFetched = await PixelManagerService.getPixelConfig(wpLink.id, testUserId);
+    check(
+      pxSavedTrue.autoInjectPixel === true && pxFetched?.autoInjectPixel === true,
+      'Pixel config toggles and reads autoInjectPixel=true accurately'
+    );
+
+    // ─── PART 2: Generators (WP Plugin Zip, Standalone index.php, Self-Hosted Tag JS) ───
+    const wpZipResult = WordPressPluginBuilderService.buildPluginZip({
+      slug: 't79-wp',
+      linkName: 'WP Suite 79',
+      evaluateUrl: 'https://api.180trafficdirector.pro/evaluate/t79-wp',
+      proxyBaseUrl: 'https://api.180trafficdirector.pro/r/_proxy/stream',
+      fallbackUrl: 'https://safe.example.com',
+    });
+    const wpPhpSource = extractZipTextEntry(wpZipResult.buffer, '180-traffic-director.php');
+    check(
+      wpPhpSource.includes('__td_inject_pixel_url') &&
+        wpPhpSource.includes('td_inject_pixel_into_html') &&
+        wpPhpSource.includes("add_action('wp_head'") &&
+        wpPhpSource.includes('$pxScriptUrl'),
+      'WordPress Plugin .zip contains Target-only wp_head & HTML auto-pixel injection hooks'
+    );
+
+    const standalonePhp = ClientShieldGenerator.generateStandalonePhpFile({
+      slug: 't79-php',
+      apiBaseUrl: 'https://api.180trafficdirector.pro',
+      fallbackUrl: 'https://safe.example.com',
+    });
+    check(
+      standalonePhp.includes('function td_inject_pixel_html') &&
+        standalonePhp.includes('function serve_target_page') &&
+        standalonePhp.includes("data['pixelScriptUrl']"),
+      'Standalone index.php contains Target-only td_inject_pixel_html helper'
+    );
+
+    const tagJs = ClientShieldGenerator.generateSelfHostedPixelJs({
+      slug: 't79-js',
+      apiBaseUrl: 'https://api.180trafficdirector.pro',
+      fallbackUrl: 'https://safe.example.com',
+      obfuscate: false,
+    });
+    check(
+      tagJs.includes("data.route === 'target' && data.pixelScriptUrl") && tagJs.includes('data-td-pixel'),
+      'Client Shield /tag/:slug.js dynamically injects Pixel only when route === target & pixelScriptUrl is returned'
+    );
+
+    // ─── PART 3: HTTP Controller E2E (Target-only Pixel Injection & pixel_only Routing) ───
+    const origGetBySlug = TrafficLinksService.getLinkBySlug;
+    const origGetByDomain = TrafficLinksService.getLinkByCustomDomain;
+    const origIsSubActive = TrafficDirectorBillingService.isUserSubscriptionActive;
+    const origEnqueueLog = TrafficAnalyticsService.enqueueTrafficLog;
+
+    const mockAutoInjectLink: any = {
+      id: 'link_79_auto',
+      userId: 'user_79',
+      name: 'Auto Pixel Cloaked',
+      slug: 't79-auto-px',
+      integrationMode: 'smart_link',
+      isActive: true,
+      fallbackUrl: 'https://safe.example.internal',
+      safePageSourceMode: 'hosted_html',
+      safePageHtml: '<!DOCTYPE html><html><head><title>Safe Page</title></head><body>SAFE_BODY</body></html>',
+      datacenterBlocked: false,
+      blockSpyServices: true,
+      blockVpn: false,
+      reviewMode: false,
+      defaultAction: 'route_safe',
+      threatFeeds: { meta_reviewers: true, google_compliance: true, tiktok_qa: true },
+      customThreatList: [],
+      attachedFilterLists: [],
+      pixelConfig: {
+        id: 'px_79',
+        masterPixelId: '1122334455',
+        autoInjectPixel: true,
+      },
+      rules: [
+        {
+          id: 'rule_79_target',
+          name: 'TikTok Target',
+          priority: 0,
+          isActive: true,
+          actionType: 'proxy_target_offer',
+          targetSourceMode: 'hosted_html',
+          targetHtml: '<!DOCTYPE html><html><head><title>Target Page</title></head><body>TARGET_BODY</body></html>',
+          destinationUrl: 'https://target.example.internal',
+          weight: 100,
+          conditions: [
+            { type: 'click_id', operator: 'equals', value: 'ttclid' },
+            { type: 'bot_status', operator: 'equals', value: 'human' },
+          ],
+        },
+      ],
+    };
+
+    const mockPixelOnlyLink: any = {
+      id: 'link_79_pxonly',
+      userId: 'user_79',
+      name: 'Pixel Only Store',
+      slug: 't79-only-px',
+      integrationMode: 'pixel_only',
+      isActive: true,
+      fallbackUrl: 'https://cleanstore.example.com/landing',
+      safePageSourceMode: 'url',
+      datacenterBlocked: false,
+      blockSpyServices: false,
+      blockVpn: false,
+      reviewMode: false,
+      defaultAction: 'route_target',
+      tags: ['pixel_only'],
+      threatFeeds: {},
+      customThreatList: [],
+      attachedFilterLists: [],
+      pixelConfig: {
+        id: 'px_79_only',
+        masterPixelId: '5544332211',
+        autoInjectPixel: true,
+      },
+      rules: [],
+    };
+
+    (TrafficLinksService as any).getLinkBySlug = async (slug: string) => {
+      if (slug === 't79-auto-px') return mockAutoInjectLink;
+      if (slug === 't79-only-px') return mockPixelOnlyLink;
+      return null;
+    };
+    (TrafficLinksService as any).getLinkByCustomDomain = async () => null;
+    (TrafficDirectorBillingService as any).isUserSubscriptionActive = async () => true;
+    (TrafficAnalyticsService as any).enqueueTrafficLog = () => {};
+
+    const app = express();
+    app.set('trust proxy', 1);
+    app.use(express.json());
+    app.post('/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
+    app.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
+    app.use('/r', publicRoutingRoutes);
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as any).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      const mobileUa =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+      const botUa = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+
+      // 3A. Hosted HTML Safe Page (Bot UA) -> NO pixel script injected
+      const safeRes = await httpRequest(baseUrl, '/r/t79-auto-px', {
+        headers: { 'User-Agent': botUa, 'X-Forwarded-For': '73.162.10.5' },
+      });
+      check(
+        safeRes.status === 200 &&
+          safeRes.body.includes('SAFE_BODY') &&
+          !safeRes.body.includes('data-td-pixel="1"') &&
+          !safeRes.body.includes('/pixel/t79-auto-px.js'),
+        'Safe Page bot request omits auto-injected pixel script'
+      );
+
+      // 3B. Hosted HTML Target Page (Human + ttclid) -> Auto-Injected Pixel present!
+      const targetRes = await httpRequest(baseUrl, '/r/t79-auto-px?ttclid=tt_real_click_99', {
+        headers: {
+          'User-Agent': mobileUa,
+          'Accept-Language': 'en-US,en;q=0.9',
+          'X-Forwarded-For': '73.162.10.5',
+        },
+      });
+      check(
+        targetRes.status === 200 &&
+          targetRes.body.includes('TARGET_BODY') &&
+          targetRes.body.includes('/pixel/t79-auto-px.js" async></script>') &&
+          targetRes.body.indexOf('/pixel/t79-auto-px.js') < targetRes.body.indexOf('</head>'),
+        'Verified Target hosted HTML automatically injects Pixel script before </head>',
+        `status=${targetRes.status}`
+      );
+
+      // 3C. Edge Evaluate API: Safe route hides pixelScriptUrl, Target route returns pixelScriptUrl
+      const evalSafe = await httpRequest(baseUrl, '/evaluate/t79-auto-px', {
+        method: 'POST',
+        body: {
+          ip: '73.162.10.5',
+          userAgent: botUa,
+          url: 'https://client-site.example.com/',
+        },
+      });
+      const evalSafeJson = JSON.parse(evalSafe.body);
+      check(
+        evalSafe.status === 200 &&
+          evalSafeJson.route === 'fallback' &&
+          !evalSafeJson.pixelScriptUrl,
+        'Edge /evaluate omits pixelScriptUrl for Safe Page visitors'
+      );
+
+      const evalTarget = await httpRequest(baseUrl, '/evaluate/t79-auto-px', {
+        method: 'POST',
+        body: {
+          ip: '73.162.10.5',
+          userAgent: mobileUa,
+          language: 'en-US,en;q=0.9',
+          url: 'https://client-site.example.com/?ttclid=tt_eval_123',
+        },
+      });
+      const evalTargetJson = JSON.parse(evalTarget.body);
+      check(
+        evalTarget.status === 200 &&
+          evalTargetJson.route === 'target' &&
+          typeof evalTargetJson.pixelScriptUrl === 'string' &&
+          evalTargetJson.pixelScriptUrl.includes('/pixel/t79-auto-px.js'),
+        'Edge /evaluate returns pixelScriptUrl for verified Target visitors'
+      );
+
+      // 3D. Disabling autoInjectPixel stops injection cleanly
+      mockAutoInjectLink.pixelConfig.autoInjectPixel = false;
+      const targetDisabledRes = await httpRequest(baseUrl, '/r/t79-auto-px?ttclid=tt_real_click_100', {
+        headers: {
+          'User-Agent': mobileUa,
+          'Accept-Language': 'en-US,en;q=0.9',
+          'X-Forwarded-For': '73.162.10.5',
+        },
+      });
+      check(
+        targetDisabledRes.status === 200 &&
+          targetDisabledRes.body.includes('TARGET_BODY') &&
+          !targetDisabledRes.body.includes('/pixel/t79-auto-px.js'),
+        'Target page skips pixel injection when autoInjectPixel=false'
+      );
+
+      // 3E. pixel_only mode handles 0 rules gracefully on /evaluate and /r/:slug
+      const evalPixelOnly = await httpRequest(baseUrl, '/evaluate/t79-only-px', {
+        method: 'POST',
+        body: {
+          ip: '73.162.10.5',
+          userAgent: mobileUa,
+          language: 'en-US,en;q=0.9',
+          url: 'https://cleanstore.example.com/',
+        },
+      });
+      const evalPixelOnlyJson = JSON.parse(evalPixelOnly.body);
+      check(
+        evalPixelOnly.status === 200 &&
+          evalPixelOnlyJson.route === 'target' &&
+          typeof evalPixelOnlyJson.pixelScriptUrl === 'string' &&
+          evalPixelOnlyJson.pixelScriptUrl.includes('/pixel/t79-only-px.js'),
+        'pixel_only /evaluate resolves as target with pixelScriptUrl even with 0 rules'
+      );
+
+      const redirPixelOnly = await httpRequest(baseUrl, '/r/t79-only-px', {
+        headers: {
+          'User-Agent': mobileUa,
+          'Accept-Language': 'en-US,en;q=0.9',
+          'X-Forwarded-For': '73.162.10.5',
+        },
+      });
+      check(
+        redirPixelOnly.status === 302 &&
+          redirPixelOnly.headers.location === 'https://cleanstore.example.com/landing',
+        'pixel_only /r/:slug routes cleanly to configured site URL without false blocking'
+      );
+    } finally {
+      server.close();
+      (TrafficLinksService as any).getLinkBySlug = origGetBySlug;
+      (TrafficLinksService as any).getLinkByCustomDomain = origGetByDomain;
+      (TrafficDirectorBillingService as any).isUserSubscriptionActive = origIsSubActive;
+      (TrafficAnalyticsService as any).enqueueTrafficLog = origEnqueueLog;
+    }
+
+    console.log(`\n🎉 SUITE 79 PASSED: ${passed}/${passed} checks succeeded.`);
+    process.exit(0);
+  } finally {
+    if (createdLinkIds.length > 0) {
+      await db.trafficRule.deleteMany({ where: { linkId: { in: createdLinkIds } } }).catch(() => {});
+      await db.trafficPixelConfig.deleteMany({ where: { linkId: { in: createdLinkIds } } }).catch(() => {});
+      await db.trafficLink.deleteMany({ where: { id: { in: createdLinkIds } } }).catch(() => {});
+    }
+    if (testUserId) {
+      await db.trafficDirectorSubscription.deleteMany({ where: { userId: testUserId } }).catch(() => {});
+      await db.user.deleteMany({ where: { id: testUserId } }).catch(() => {});
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error('❌ Suite 79 Fatal Error:', err);
+  process.exit(1);
+});

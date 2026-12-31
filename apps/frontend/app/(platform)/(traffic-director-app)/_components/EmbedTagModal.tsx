@@ -24,6 +24,11 @@ import {
 } from '@/lib/domains';
 import { Drawer } from '@/components/ui/Drawer';
 import { DomainManagerModal } from '@workspace/ui';
+import {
+  INTEGRATION_MODE_SPECS,
+  resolveLinkIntegrationMode,
+  type TrafficIntegrationMode,
+} from '@/lib/integration-modes';
 
 interface EmbedTagModalProps {
   isOpen: boolean;
@@ -38,6 +43,9 @@ interface EmbedTagModalProps {
   rulesCount?: number;
   onAddRuleClick?: () => void;
   shieldMode?: 'server' | 'client_shield' | 'hybrid' | string;
+  integrationMode?: TrafficIntegrationMode | null;
+  autoInjectPixel?: boolean;
+  hasPixelConfigured?: boolean;
   initialTab?: 'smart_link' | 'script_injection';
   onDomainUpdated?: () => void;
 }
@@ -55,29 +63,53 @@ export default function EmbedTagModal({
   rulesCount,
   onAddRuleClick,
   shieldMode = 'server',
+  integrationMode,
+  autoInjectPixel = true,
+  hasPixelConfigured = false,
   initialTab,
   onDomainUpdated
 }: EmbedTagModalProps) {
   type SnippetFormat = 'vercel_edge' | 'node_express' | 'standalone_php' | 'wordpress_php' | 'html_script' | 'inline_shield';
-  const [snippetType, setSnippetType] = useState<SnippetFormat>('vercel_edge');
+  const resolvedMode = resolveLinkIntegrationMode({
+    integrationMode,
+    shieldMode,
+    safePageSourceMode,
+  }).mode;
+  const modeSpec = INTEGRATION_MODE_SPECS[resolvedMode];
+  const isPixelOnly = modeSpec.isPixelOnly;
+
+  const getDefaultSnippetForMode = (m: TrafficIntegrationMode): SnippetFormat => {
+    if (m === 'wordpress_plugin') return 'wordpress_php';
+    if (m === 'php_gateway') return 'standalone_php';
+    if (m === 'script_tag') return 'html_script';
+    return 'vercel_edge';
+  };
+
+  const [snippetType, setSnippetType] = useState<SnippetFormat>(() => getDefaultSnippetForMode(resolvedMode));
+  const [showAllMethods, setShowAllMethods] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [allowSafeOnlyDeploy, setAllowSafeOnlyDeploy] = useState(false);
   const hasRules = typeof rulesCount !== 'number' || rulesCount > 0;
-  const isDeploymentLocked = !hasRules && !allowSafeOnlyDeploy;
+  const isDeploymentLocked = !isPixelOnly && !hasRules && !allowSafeOnlyDeploy;
   const [activeTab, setActiveTab] = useState<'smart_link' | 'script_injection'>(() => {
     if (initialTab) return initialTab;
-    return shieldMode === 'client_shield' ? 'script_injection' : 'smart_link';
+    return resolvedMode === 'script_tag' || resolvedMode === 'wordpress_plugin' || resolvedMode === 'php_gateway'
+      ? 'script_injection'
+      : 'smart_link';
   });
 
   useEffect(() => {
+    if (!isOpen) return;
+    setShowAllMethods(false);
+    setSnippetType(getDefaultSnippetForMode(resolvedMode));
     if (initialTab) {
       setActiveTab(initialTab);
-    } else if (shieldMode === 'client_shield') {
+    } else if (resolvedMode === 'script_tag' || resolvedMode === 'wordpress_plugin' || resolvedMode === 'php_gateway' || shieldMode === 'client_shield') {
       setActiveTab('script_injection');
     } else {
       setActiveTab('smart_link');
     }
-  }, [initialTab, shieldMode, isOpen]);
+  }, [initialTab, shieldMode, resolvedMode, isOpen]);
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [verificationUrl, setVerificationUrl] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -1400,14 +1432,46 @@ if (!empty($GLOBALS['__td_local_include'])) {
         maxWidth="max-w-xl"
       >
         <div className="p-5 space-y-4">
-          {!hasRules && (
+          {/* Focused Project Mode Header Bar */}
+          <div className="p-3 rounded-xl bg-gray-50/90 dark:bg-zinc-900/90 border border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Project Mode
+                </span>
+                <span className="text-xs font-bold text-gray-900 dark:text-white">
+                  {modeSpec.label}
+                </span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20">
+                  {modeSpec.badge}
+                </span>
+                {modeSpec.usesBrowserPixelAutoInject && autoInjectPixel && hasPixelConfigured && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    Auto-Pixel ON
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                {modeSpec.tagline}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAllMethods((prev) => !prev)}
+              className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-violet-400 text-[11px] font-semibold text-gray-700 dark:text-gray-200 transition shrink-0 cursor-pointer"
+            >
+              {showAllMethods ? `Back to ${modeSpec.shortLabel}` : 'Show All Methods'}
+            </button>
+          </div>
+
+          {!isPixelOnly && !hasRules && (
             <div className="p-3.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="text-xs text-amber-950 dark:text-amber-100 leading-relaxed">
                   <div className="font-bold">Action Required: Add at least 1 Target Rule before deploying</div>
                   <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
-                    This Smart Link has <strong>0 targeting rules</strong>. Until you configure a Target Page rule (e.g. Country + <code className="font-mono">fbclid exists</code>), 100% of traffic will show your Safe Page.
+                    This project has <strong>0 targeting rules</strong>. Until you configure a Target Page rule (e.g. Country + <code className="font-mono">fbclid / ttclid</code>), 100% of traffic will show your Safe Page.
                   </p>
                 </div>
               </div>
@@ -1434,7 +1498,8 @@ if (!empty($GLOBALS['__td_local_include'])) {
             </div>
           )}
 
-          {/* Custom Domain & Subdomain Card (Above Integration Method — Single Panel) */}
+          {/* Custom Domain & Subdomain Card (shown for smart_link, pixel_only, or when viewing all methods) */}
+          {(showAllMethods || resolvedMode === 'smart_link' || resolvedMode === 'pixel_only') && (
           <div className="p-4 rounded-xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border border-gray-200 dark:border-white/10 space-y-3 shadow-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1523,7 +1588,46 @@ if (!empty($GLOBALS['__td_local_include'])) {
             })()}
           </div>
 
-          {/* Universal Async Conversion Pixel Script (Meta & Google Ads + CAPI) */}
+          )}
+
+          {/* Auto-Injected Pixel Notice for WP / PHP / Script Modes */}
+          {!showAllMethods && modeSpec.usesBrowserPixelAutoInject && (
+            <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
+              autoInjectPixel && hasPixelConfigured
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/50 text-emerald-950 dark:text-emerald-100'
+                : 'bg-violet-50/60 dark:bg-violet-950/25 border-violet-200/80 dark:border-violet-800/40 text-violet-950 dark:text-violet-100'
+            }`}>
+              <Sparkles className={`w-4 h-4 shrink-0 mt-0.5 ${autoInjectPixel && hasPixelConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-violet-600 dark:text-violet-400'}`} />
+              <div>
+                <div className="font-bold">
+                  {autoInjectPixel && hasPixelConfigured
+                    ? 'Pixel Auto-Injection Active (Target Traffic Only)'
+                    : 'Zero Duplicate Pixel Tagging Needed'}
+                </div>
+                <p className="text-[11px] opacity-90 mt-0.5">
+                  {autoInjectPixel && hasPixelConfigured
+                    ? 'Your Universal Async Conversion Pixel is automatically injected before </head> for verified Target visitors only. Safe Page review bots never see your Pixel ID — do not paste it a second time.'
+                    : 'Configure your Meta Pixel / Google Tag inside the Pixel Manager tab. With Auto-Inject enabled, verified Target visitors load your pixel automatically without manual HTML edits.'}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Redirect Link Pixel Clarification */}
+          {!showAllMethods && resolvedMode === 'smart_link' && (
+            <div className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/50 text-xs text-sky-950 dark:text-sky-100 space-y-1.5">
+              <div className="font-bold flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                How Pixel &amp; CAPI Works With Redirect Links
+              </div>
+              <p className="text-[11px] opacity-90 leading-relaxed">
+                Redirect Links send buyers to your external offer URL via 302 redirect. If you do not host that offer URL, use the <strong>S2S Postback URL</strong> inside <strong>Pixel Manager</strong> to log purchases/leads into Meta CAPI. If you own the checkout or thank-you page, enable <em>Show All Methods</em> or copy the Async Pixel from Pixel Manager.
+              </p>
+            </div>
+          )}
+
+          {/* Universal Async Conversion Pixel Script (Prominent for pixel_only or Show All Methods) */}
+          {(showAllMethods || isPixelOnly) && (
           <div className="p-4 rounded-xl bg-gradient-to-br from-violet-50/80 via-white to-emerald-50/60 dark:from-violet-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-violet-200/80 dark:border-violet-800/40 space-y-2.5 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -1552,13 +1656,43 @@ if (!empty($GLOBALS['__td_local_include'])) {
               <span className="whitespace-nowrap select-all">{activePixelScriptSnippet}</span>
             </div>
           </div>
+          )}
 
-          {/* Script & Gateway Integration Section */}
+          {/* Script & Gateway Integration Section (WP, PHP, Script Tag, or Show All Methods) */}
+          {(showAllMethods || resolvedMode === 'wordpress_plugin' || resolvedMode === 'php_gateway' || resolvedMode === 'script_tag') && (
           <div className="space-y-3.5">
               {/* Domain Switcher */}
-              {renderDomainSelector('Cloaking Host & Edge Domain')}
+              {showAllMethods && renderDomainSelector('Cloaking Host & Edge Domain')}
 
-              {/* Custom Animated Framework Dropdown Selector */}
+              {/* Mode-Focused Quick Format Switcher (for script_tag) OR Full Dropdown (showAllMethods) */}
+              {!showAllMethods && resolvedMode === 'script_tag' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'html_script', label: 'HTML <script> Tag' },
+                      { id: 'inline_shield', label: 'Shopify / Webflow Inline' },
+                      { id: 'vercel_edge', label: 'Next.js Edge' },
+                      { id: 'node_express', label: 'Node / Express' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSnippetType(opt.id)}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                        snippetType === opt.id
+                          ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                          : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-zinc-800 hover:border-violet-400'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Custom Animated Framework Dropdown Selector (Full View) */}
+              {showAllMethods && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs gap-2">
                   <div className="flex items-center gap-2">
@@ -1645,6 +1779,7 @@ if (!empty($GLOBALS['__td_local_include'])) {
                   )}
                 </div>
               </div>
+              )}
 
               {(snippetType === 'html_script' || snippetType === 'inline_shield') && (
                 <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed flex items-start gap-2">
@@ -1794,6 +1929,56 @@ if (!empty($GLOBALS['__td_local_include'])) {
                 );
               })()}
           </div>
+          )}
+
+          {/* Pixel-Only Live Tag Verification Tool */}
+          {!showAllMethods && isPixelOnly && (
+            <div className="p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 space-y-2.5 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-gray-900 dark:text-white">
+                  Verify Pixel Script Installation
+                </span>
+                <span className="text-[10px] text-gray-400">Live Site Scanner</span>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={verificationUrl}
+                  onChange={(e) => setVerificationUrl(e.target.value)}
+                  placeholder="https://yourwebsite.com"
+                  className="flex-1 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-zinc-800 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
+                <button
+                  type="button"
+                  onClick={verifyInstallation}
+                  disabled={verifying}
+                  className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold transition shadow-xs shrink-0 cursor-pointer"
+                >
+                  {verifying ? 'Testing...' : 'Verify'}
+                </button>
+              </div>
+              {diagnosticResult && (
+                <div className={`p-3 rounded-lg border text-xs space-y-2 ${
+                  diagnosticResult.verified
+                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-900 dark:text-rose-200'
+                }`}>
+                  <div className="flex items-center justify-between font-semibold">
+                    <span className="flex items-center gap-1.5">
+                      {diagnosticResult.verified ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <AlertCircle className="w-4 h-4 text-rose-600" />}
+                      {diagnosticResult.verified ? 'Pixel Script Active & Verified' : 'Pixel Script Not Found'}
+                    </span>
+                    {diagnosticResult.latencyMs && (
+                      <span className="text-[10px] font-mono opacity-80">{diagnosticResult.latencyMs}ms</span>
+                    )}
+                  </div>
+                  {diagnosticResult.summary && (
+                    <p className="text-[11px] opacity-90">{diagnosticResult.summary}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </Drawer>
 

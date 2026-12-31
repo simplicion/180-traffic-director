@@ -549,6 +549,7 @@ export class PixelManagerService {
       fireOnBots: cfg.fireOnBots,
       trackPageViews: cfg.trackPageViews,
       trackOutbound: cfg.trackOutbound,
+      autoInjectPixel: (cfg as any).autoInjectPixel ?? true,
       events: (cfg.events || []).map((e: any) => ({
         id: e.id,
         eventName: e.eventName,
@@ -935,7 +936,8 @@ export class PixelManagerService {
         googleDefaultConsent: dto.googleDefaultConsent || existing.googleDefaultConsent || 'granted',
         fireOnBots: dto.fireOnBots !== undefined ? dto.fireOnBots : existing.fireOnBots,
         trackPageViews: dto.trackPageViews !== undefined ? dto.trackPageViews : existing.trackPageViews,
-        trackOutbound: dto.trackOutbound !== undefined ? dto.trackOutbound : existing.trackOutbound
+        trackOutbound: dto.trackOutbound !== undefined ? dto.trackOutbound : existing.trackOutbound,
+        autoInjectPixel: dto.autoInjectPixel !== undefined ? Boolean(dto.autoInjectPixel) : ((existing as any).autoInjectPixel ?? true)
       };
 
       if (capiTokenEnc !== undefined) {
@@ -970,7 +972,8 @@ export class PixelManagerService {
           googleDefaultConsent: dto.googleDefaultConsent || 'granted',
           fireOnBots: dto.fireOnBots !== undefined ? dto.fireOnBots : false,
           trackPageViews: dto.trackPageViews !== undefined ? dto.trackPageViews : true,
-          trackOutbound: dto.trackOutbound !== undefined ? dto.trackOutbound : true
+          trackOutbound: dto.trackOutbound !== undefined ? dto.trackOutbound : true,
+          autoInjectPixel: dto.autoInjectPixel !== undefined ? Boolean(dto.autoInjectPixel) : true
         },
         include: { events: true }
       });
@@ -1028,6 +1031,7 @@ export class PixelManagerService {
       fireOnBots: savedConfig.fireOnBots,
       trackPageViews: savedConfig.trackPageViews,
       trackOutbound: savedConfig.trackOutbound,
+      autoInjectPixel: (savedConfig as any).autoInjectPixel ?? true,
       events: (savedConfig.events || []).map((e: any) => ({
         id: e.id,
         eventName: e.eventName,

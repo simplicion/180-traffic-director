@@ -11,6 +11,7 @@ export interface LinkMetadata {
   totalClicks: number;
   isActive: boolean;
   shieldMode: 'server' | 'client_shield';
+  integrationMode?: string | null;
   customDomain?: string | null;
 }
 

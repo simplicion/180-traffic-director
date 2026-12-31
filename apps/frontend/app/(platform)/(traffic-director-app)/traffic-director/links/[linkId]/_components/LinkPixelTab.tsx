@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
+import { getDirectApiHost, buildPixelScriptUrl } from '@/lib/domains';
+import { INTEGRATION_MODE_SPECS, resolveLinkIntegrationMode } from '@/lib/integration-modes';
 import { AdaptiveSkeleton } from '@/components/shared/AdaptiveSkeleton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PixelEventsDrawer, {
@@ -163,6 +165,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const [fireOnBots, setFireOnBots] = useState(false);
   const [trackPageViews, setTrackPageViews] = useState(true);
   const [trackOutbound, setTrackOutbound] = useState(true);
+  const [autoInjectPixel, setAutoInjectPixel] = useState(true);
+  const [copiedPixelScript, setCopiedPixelScript] = useState(false);
   const [events, setEvents] = useState<any[]>([]);
 
   // Side Menu Drawer State
@@ -247,12 +251,14 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         setFireOnBots(Boolean(cfg.fireOnBots));
         setTrackPageViews(cfg.trackPageViews !== false);
         setTrackOutbound(cfg.trackOutbound !== false);
+        setAutoInjectPixel(cfg.autoInjectPixel !== false);
         setEvents(cfg.events || []);
       } else {
         setEnableCapi(true);
         setFireOnBots(false);
         setTrackPageViews(true);
         setTrackOutbound(true);
+        setAutoInjectPixel(true);
         setEnableGoogleEnhancedConversions(true);
         setEnableGoogleConsentMode(true);
         setEvents(DEFAULT_EXPERT_EVENTS);
@@ -424,6 +430,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
         fireOnBots,
         trackPageViews,
         trackOutbound,
+        autoInjectPixel,
         events,
       });
 
@@ -526,6 +533,7 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
     fireOnBots,
     trackPageViews,
     trackOutbound,
+    autoInjectPixel,
     events,
   ]);
 
@@ -602,8 +610,70 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
             ? `${Math.floor(healthMetrics.dataFreshnessMs / 60000)}m`
             : `${Math.floor(healthMetrics.dataFreshnessMs / 3600000)}h`;
 
+  const resolvedMode = resolveLinkIntegrationMode(linkData).mode;
+  const modeSpec = INTEGRATION_MODE_SPECS[resolvedMode];
+  const pixelScriptUrl = buildPixelScriptUrl(linkData?.slug || linkId, getDirectApiHost());
+  const pixelScriptTag = `<script src="${pixelScriptUrl}" async></script>`;
+
+  const copyPixelScriptTag = () => {
+    navigator.clipboard.writeText(pixelScriptTag);
+    setCopiedPixelScript(true);
+    toast.success('Universal Async Pixel Script copied!');
+    setTimeout(() => setCopiedPixelScript(false), 2000);
+  };
+
   return (
     <div className="space-y-6">
+      {/* Mode-Aware Pixel & CAPI Guidance Strip */}
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-500/10 via-white to-emerald-500/10 dark:from-violet-950/40 dark:via-zinc-900 dark:to-emerald-950/20 border border-violet-200/80 dark:border-violet-800/40 space-y-3 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-600/10 text-violet-700 dark:text-violet-300 border border-violet-500/20">
+                {modeSpec.label}
+              </span>
+              <h4 className="text-xs font-bold text-gray-900 dark:text-white">
+                {modeSpec.pixelGuidanceTitle}
+              </h4>
+            </div>
+            <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed max-w-3xl">
+              {modeSpec.pixelGuidanceBody}
+            </p>
+          </div>
+
+          {modeSpec.usesBrowserPixelAutoInject && (
+            <button
+              type="button"
+              onClick={() => setAutoInjectPixel((prev) => !prev)}
+              className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 shrink-0 transition cursor-pointer ${
+                autoInjectPixel
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-gray-100 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-400'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${autoInjectPixel ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+              <span>Auto-Inject on Target: {autoInjectPixel ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+        </div>
+
+        {(modeSpec.isPixelOnly || !modeSpec.usesBrowserPixelAutoInject) && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+            <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
+              {pixelScriptTag}
+            </code>
+            <button
+              type="button"
+              onClick={copyPixelScriptTag}
+              className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+            >
+              {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedPixelScript ? 'Copied' : 'Copy Pixel Tag'}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* ─── Column 1 & 2: Live Updates, Pixel Status, Applied Rules & Events Overview ─── */}
         <div className="lg:col-span-2 space-y-6">

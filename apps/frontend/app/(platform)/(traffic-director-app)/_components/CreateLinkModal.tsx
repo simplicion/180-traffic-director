@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   Link as LinkIcon, Sparkles, Globe, Shield, CheckCircle2, 
-  XCircle, Loader2, ArrowRightLeft, Eye, Lock, ArrowRight, Upload, FileCode2, FolderOpen 
+  XCircle, Loader2, ArrowRightLeft, Eye, Lock, ArrowRight, Upload, FileCode2, FolderOpen,
+  FileTerminal, Code2, Activity
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -15,6 +16,13 @@ import { ensureExternalUrl } from '@/lib/url';
 import { getDefaultEdgeDomain } from '@/lib/domains';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { AD_NETWORK_SELECT_OPTIONS } from './AdNetworkCatalog';
+import {
+  INTEGRATION_MODE_LIST,
+  INTEGRATION_MODE_SPECS,
+  STARTER_RULE_PRESET_OPTIONS,
+  TrafficIntegrationMode,
+  StarterRulePresetKey,
+} from '@/lib/integration-modes';
 
 interface CreateLinkModalProps {
   isOpen: boolean;
@@ -42,8 +50,44 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
   const [safePageHtml, setSafePageHtml] = useState('');
   const [safePageProxyMode, setSafePageProxyMode] = useState(true);
   const [trafficSourcePreset, setTrafficSourcePreset] = useState('other');
+  const [integrationMode, setIntegrationMode] = useState<TrafficIntegrationMode>('smart_link');
   const [shieldMode, setShieldMode] = useState<'server' | 'client_shield'>('server');
+  const [starterRulePreset, setStarterRulePreset] = useState<StarterRulePresetKey>('tiktok_mobile');
+  const [targetUrl, setTargetUrl] = useState('');
+  const [targetSourceMode, setTargetSourceMode] = useState<'url' | 'local_file'>('url');
+  const [targetLocalPath, setTargetLocalPath] = useState('offer.html');
+  const [targetActionType, setTargetActionType] = useState<'redirect_302' | 'proxy_target_offer'>('redirect_302');
   const [loading, setLoading] = useState(false);
+
+  const activeModeSpec = INTEGRATION_MODE_SPECS[integrationMode];
+
+  const handleSelectIntegrationMode = (nextMode: TrafficIntegrationMode) => {
+    setIntegrationMode(nextMode);
+    if (nextMode === 'script_tag') {
+      setShieldMode('client_shield');
+      setSafePageSourceMode('url');
+      setTargetSourceMode('url');
+      setTargetActionType('redirect_302');
+    } else {
+      setShieldMode('server');
+      if (nextMode === 'smart_link') {
+        setSafePageSourceMode('url');
+        setTargetSourceMode('url');
+        setTargetActionType('redirect_302');
+      } else if (nextMode === 'php_gateway') {
+        setSafePageSourceMode('local_file');
+        setTargetSourceMode('local_file');
+        setTargetActionType('proxy_target_offer');
+      } else if (nextMode === 'wordpress_plugin') {
+        setSafePageSourceMode('url');
+        setTargetSourceMode('url');
+        setTargetActionType('proxy_target_offer');
+      } else if (nextMode === 'pixel_only') {
+        setSafePageSourceMode('url');
+        setStarterRulePreset('none');
+      }
+    }
+  };
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -93,7 +137,11 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
   }, [slug]);
 
   const hasSafePageTarget =
-    safePageSourceMode === 'url'
+    integrationMode === 'wordpress_plugin'
+      ? true
+      : integrationMode === 'pixel_only'
+      ? Boolean(fallbackUrl.trim())
+      : safePageSourceMode === 'url'
       ? Boolean(fallbackUrl.trim())
       : safePageSourceMode === 'local_file'
       ? Boolean(safePageLocalPath.trim())
@@ -153,23 +201,40 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
 
     try {
       setLoading(true);
+      const isPixelOnly = integrationMode === 'pixel_only';
+      const hasStarterTarget =
+        !isPixelOnly &&
+        starterRulePreset !== 'none' &&
+        (targetSourceMode === 'local_file' ? Boolean(targetLocalPath.trim()) : Boolean(targetUrl.trim()));
+
       const res = await api.post('/api/v1/traffic-director/links', {
         name: name.trim(),
         slug: slug.toLowerCase().replace(/[^a-z0-9-_]/g, '-'),
         fallbackUrl: fallbackUrl.trim() ? ensureExternalUrl(fallbackUrl) : 'https://safe-page.internal',
-        safePageSourceMode,
-        safePageLocalPath: safePageSourceMode === 'local_file' ? (safePageLocalPath.trim() || 'safe.html') : undefined,
-        safePageHtml: safePageSourceMode === 'hosted_html' && safePageHtml.trim() ? safePageHtml : undefined,
+        safePageSourceMode: isPixelOnly ? 'url' : safePageSourceMode,
+        safePageLocalPath: (!isPixelOnly && safePageSourceMode === 'local_file') ? (safePageLocalPath.trim() || 'safe.html') : undefined,
+        safePageHtml: (!isPixelOnly && safePageSourceMode === 'hosted_html' && safePageHtml.trim()) ? safePageHtml : undefined,
         trafficSourcePreset,
-        datacenterBlocked: true,
-        tags: ['block_spy', 'block_vpn'],
+        datacenterBlocked: isPixelOnly ? false : true,
+        tags: isPixelOnly ? ['pixel_only'] : ['block_spy', 'block_vpn'],
         shieldMode,
-        safePageProxyMode,
+        integrationMode,
+        safePageProxyMode: isPixelOnly ? false : safePageProxyMode,
+        defaultAction: isPixelOnly ? 'route_target' : 'route_safe',
         rampUpEnabled: false,
-        rampUpDurationHours: 12
+        rampUpDurationHours: 12,
+        ...(hasStarterTarget
+          ? {
+              starterRulePreset,
+              targetSourceMode,
+              targetLocalPath: targetSourceMode === 'local_file' ? (targetLocalPath.trim() || 'offer.html') : undefined,
+              targetUrl: targetSourceMode === 'url' ? ensureExternalUrl(targetUrl) : undefined,
+              targetActionType,
+            }
+          : {}),
       });
 
-      toast.success('Smart Link created successfully!');
+      toast.success('Project created successfully!');
       onSuccess(res.data.data.link);
       onClose();
       // Reset form
@@ -183,7 +248,13 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
       setSafePageHtml('');
       setSafePageProxyMode(true);
       setTrafficSourcePreset('other');
+      setIntegrationMode('smart_link');
       setShieldMode('server');
+      setStarterRulePreset('tiktok_mobile');
+      setTargetUrl('');
+      setTargetSourceMode('url');
+      setTargetLocalPath('offer.html');
+      setTargetActionType('redirect_302');
     } catch (error: any) {
       console.error('Failed to create link:', error);
       toast.error(error.response?.data?.error || error.message || 'Failed to create Smart Link');
@@ -269,48 +340,61 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
           </div>
         )}
 
-        {/* Strategy Choice */}
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2">
-            Deployment Architecture
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setShieldMode('server')}
-              className={`p-3 rounded-xl border text-left transition flex flex-col gap-1 cursor-pointer ${
-                shieldMode === 'server'
-                  ? 'border-violet-600 bg-violet-50/50 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
-                  : 'border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold text-xs">
-                <Globe className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                <span>Smart Link</span>
-              </div>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">
-                No code needed on safe page. Automatic 200 OK reverse proxy.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShieldMode('client_shield')}
-              className={`p-3 rounded-xl border text-left transition flex flex-col gap-1 cursor-pointer ${
-                shieldMode === 'client_shield'
-                  ? 'border-violet-600 bg-violet-50/50 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
-                  : 'border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-bold text-xs">
-                <Shield className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                <span>Self-Hosted Code Injection</span>
-              </div>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">
-                Paste pixel tag into your website &lt;head&gt;. Submit your own URL.
-              </p>
-            </button>
+        {/* Step 1: Guided Method Selection */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              How Will You Deploy This Campaign?
+            </label>
+            <span className="text-[10.5px] text-violet-600 dark:text-violet-400 font-medium">
+              Tailors dashboard options
+            </span>
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {INTEGRATION_MODE_LIST.map((spec) => {
+              const selected = integrationMode === spec.id;
+              const ModeIcon =
+                spec.id === 'smart_link'
+                  ? LinkIcon
+                  : spec.id === 'wordpress_plugin'
+                  ? Globe
+                  : spec.id === 'php_gateway'
+                  ? FileTerminal
+                  : spec.id === 'script_tag'
+                  ? Code2
+                  : Activity;
+              return (
+                <button
+                  key={spec.id}
+                  type="button"
+                  onClick={() => handleSelectIntegrationMode(spec.id)}
+                  className={`p-3 rounded-xl border text-left transition flex flex-col gap-1 cursor-pointer ${
+                    spec.id === 'pixel_only' ? 'sm:col-span-2' : ''
+                  } ${
+                    selected
+                      ? 'border-violet-600 bg-violet-50/70 dark:bg-violet-950/40 text-violet-950 dark:text-violet-100 ring-2 ring-violet-500/20'
+                      : 'border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-zinc-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <div className="flex items-center gap-1.5 font-bold text-xs">
+                      <ModeIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                      <span>{spec.label}</span>
+                    </div>
+                    <span className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-700 dark:text-violet-300 shrink-0">
+                      {spec.badge}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-gray-500 dark:text-gray-400 leading-snug">
+                    {spec.tagline}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-zinc-900/60 px-3 py-2 rounded-lg border border-gray-200/70 dark:border-zinc-800">
+            {activeModeSpec.description}
+          </p>
         </div>
 
         <div>
@@ -394,10 +478,37 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
           </p>
         </div>
 
+        {integrationMode === 'pixel_only' ? (
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
+              Website URL (Where You Will Install Pixel) <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="url"
+              required
+              placeholder="https://yourstore.com"
+              value={fallbackUrl}
+              onChange={(e) => setFallbackUrl(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
+            />
+            <p className="text-[11px] text-gray-400 mt-1">
+              Visitors stay directly on your website while Analytics and Meta/Google CAPI fire with bot protection.
+            </p>
+          </div>
+        ) : (
         <div className="space-y-3">
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-            Safe Page Source <span className="text-rose-500">*</span>
-          </label>
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              {integrationMode === 'wordpress_plugin' ? 'Safe Page (Optional Backup)' : 'Safe Page Source'}{' '}
+              {integrationMode !== 'wordpress_plugin' && <span className="text-rose-500">*</span>}
+            </label>
+            {integrationMode === 'wordpress_plugin' && (
+              <span className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium">
+                Uses your WordPress page by default
+              </span>
+            )}
+          </div>
+          {activeModeSpec.supportsLocalFiles ? (
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -412,7 +523,9 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
                 <Globe className="w-3.5 h-3.5 text-violet-500" />
                 <span>Live Safe URL</span>
               </div>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Reverse proxy external link</p>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">
+                {integrationMode === 'wordpress_plugin' ? 'Native WP or external URL' : 'Reverse proxy external link'}
+              </p>
             </button>
 
             <button
@@ -447,25 +560,67 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
               <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Upload or paste HTML</p>
             </button>
           </div>
+          ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setSafePageSourceMode('url')}
+              className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                safePageSourceMode === 'url'
+                  ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
+                  : 'border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <Globe className="w-3.5 h-3.5 text-violet-500" />
+                <span>Live Safe URL</span>
+              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">
+                {integrationMode === 'script_tag' ? 'Your white-page URL hosting the script' : 'Safe URL shown to bots & reviewers'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSafePageSourceMode('hosted_html')}
+              className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                safePageSourceMode === 'hosted_html'
+                  ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 text-violet-950 dark:text-violet-200 ring-2 ring-violet-500/20'
+                  : 'border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <FileCode2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Hosted HTML</span>
+              </div>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Upload or paste HTML</p>
+            </button>
+          </div>
+          )}
 
           {safePageSourceMode === 'url' && (
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-                Default Fallback Destination URL <span className="text-rose-500">*</span>
+                {integrationMode === 'wordpress_plugin' ? 'Optional External Safe URL (Leave empty to use WP page)' : 'Default Safe Page URL'}{' '}
+                {integrationMode !== 'wordpress_plugin' && <span className="text-rose-500">*</span>}
               </label>
               <input
                 type="url"
-                required
+                required={integrationMode !== 'wordpress_plugin'}
                 placeholder="https://example.com/main-landing"
                 value={fallbackUrl}
                 onChange={(e) => setFallbackUrl(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
               />
-              <p className="text-[11px] text-gray-400 mt-1">Served via reverse proxy or 302 when bots arrive or rules do not match.</p>
+              <p className="text-[11px] text-gray-400 mt-1">
+                {integrationMode === 'wordpress_plugin'
+                  ? 'Bots stay on your normal WordPress page automatically unless an external Safe URL is provided.'
+                  : 'Served via reverse proxy or 302 when bots arrive or rules do not match.'}
+              </p>
             </div>
           )}
 
-          {safePageSourceMode === 'local_file' && (
+          {safePageSourceMode === 'local_file' && activeModeSpec.supportsLocalFiles && (
             <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20 space-y-2.5">
               <div>
                 <label className="block text-xs font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wider mb-1.5">
@@ -480,7 +635,7 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
                   className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white text-xs font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none"
                 />
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                  Upload <code className="text-violet-600 dark:text-violet-400 font-semibold">index.php</code> (Connect &rarr; Standalone PHP) next to this file inside your domain folder. It serves this file at <code className="font-semibold">200 OK</code> on bots.
+                  Upload <code className="text-violet-600 dark:text-violet-400 font-semibold">index.php</code> next to this file inside your domain folder. It serves this file at <code className="font-semibold">200 OK</code> to bots.
                 </p>
               </div>
               <div>
@@ -489,7 +644,7 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
                 </label>
                 <input
                   type="url"
-                  placeholder="https://example.com/safe-backup (used if Smart Link /r/ URL is opened directly)"
+                  placeholder="https://example.com/safe-backup"
                   value={fallbackUrl}
                   onChange={(e) => setFallbackUrl(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white text-xs focus:ring-2 focus:ring-violet-500 focus:outline-none"
@@ -529,8 +684,82 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
             </div>
           )}
         </div>
+        )}
 
-        {safePageSourceMode === 'url' && shieldMode === 'server' && (
+        {/* Quick Starter Target Rule (eliminates 0-rule Safe-Page confusion on creation) */}
+        {integrationMode !== 'pixel_only' && (
+          <div className="p-3.5 rounded-xl border border-violet-200/80 dark:border-violet-800/40 bg-violet-50/40 dark:bg-violet-950/20 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-violet-950 dark:text-violet-200 uppercase tracking-wider">
+                Quick First Target Rule (Recommended)
+              </label>
+              <span className="text-[10px] text-violet-600 dark:text-violet-400 font-medium">Optional</span>
+            </div>
+
+            <CustomSelect
+              size="sm"
+              searchable={false}
+              value={starterRulePreset}
+              onChange={(val: any) => setStarterRulePreset(String(val?.target?.value ?? val ?? 'tiktok_mobile') as StarterRulePresetKey)}
+              options={STARTER_RULE_PRESET_OPTIONS.map((p) => ({
+                value: p.id,
+                label: `${p.label} — ${p.hint}`,
+                displayLabel: p.label,
+              }))}
+            />
+
+            {starterRulePreset !== 'none' && (
+              <div className="space-y-2.5">
+                {activeModeSpec.supportsLocalFiles && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTargetSourceMode('url')}
+                      className={`py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition ${
+                        targetSourceMode === 'url'
+                          ? 'border-violet-600 bg-white dark:bg-zinc-900 text-violet-700 dark:text-violet-300'
+                          : 'border-gray-200 dark:border-zinc-800 text-gray-500'
+                      }`}
+                    >
+                      Target URL
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTargetSourceMode('local_file')}
+                      className={`py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition ${
+                        targetSourceMode === 'local_file'
+                          ? 'border-violet-600 bg-white dark:bg-zinc-900 text-violet-700 dark:text-violet-300'
+                          : 'border-gray-200 dark:border-zinc-800 text-gray-500'
+                      }`}
+                    >
+                      Local Offer File (offer.html)
+                    </button>
+                  </div>
+                )}
+
+                {targetSourceMode === 'url' ? (
+                  <input
+                    type="url"
+                    placeholder="https://your-offer-page.com/checkout (optional — leave blank to add later)"
+                    value={targetUrl}
+                    onChange={(e) => setTargetUrl(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    placeholder="offer.html"
+                    value={targetLocalPath}
+                    onChange={(e) => setTargetLocalPath(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {safePageSourceMode === 'url' && shieldMode === 'server' && integrationMode === 'smart_link' && (
           <div>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
               Fallback Delivery Action

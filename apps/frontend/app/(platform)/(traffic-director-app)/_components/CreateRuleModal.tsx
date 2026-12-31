@@ -7,15 +7,17 @@ import { ensureExternalUrl } from '@/lib/url';
 import { ConditionItem } from './ConditionRow';
 import { getDefaultValueForType } from './TargetingSignalPresets';
 import RuleWorkspaceModal from './RuleWorkspaceModal';
+import type { TrafficIntegrationMode } from '@/lib/integration-modes';
 
 interface CreateRuleModalProps {
   isOpen: boolean;
   onClose: () => void;
   linkId: string;
+  integrationMode?: TrafficIntegrationMode | null;
   onSuccess: (newRule: any) => void;
 }
 
-export default function CreateRuleModal({ isOpen, onClose, linkId, onSuccess }: CreateRuleModalProps) {
+export default function CreateRuleModal({ isOpen, onClose, linkId, integrationMode, onSuccess }: CreateRuleModalProps) {
   const [name, setName] = useState('');
   const [destinationUrl, setDestinationUrl] = useState('');
   const [targetSourceMode, setTargetSourceMode] = useState<'url' | 'local_file' | 'hosted_html'>('url');
@@ -117,6 +119,7 @@ export default function CreateRuleModal({ isOpen, onClose, linkId, onSuccess }: 
       loading={loading}
       onSubmit={handleSubmit}
       showTemplates
+      integrationMode={integrationMode}
       name={name}
       setName={setName}
       actionType={actionType}

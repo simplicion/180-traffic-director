@@ -9,6 +9,7 @@ import InfoTooltip from '@/components/ui/InfoTooltip';
 import { LogoLoader } from '@workspace/ui';
 import ConditionRow, { ConditionItem } from './ConditionRow';
 import RuleTargetDeliveryFields from './RuleTargetDeliveryFields';
+import { INTEGRATION_MODE_SPECS, type TrafficIntegrationMode } from '@/lib/integration-modes';
 import { CONDITION_TYPE_OPTIONS, getDefaultValueForType } from './TargetingSignalPresets';
 
 interface RuleWorkspaceModalProps {
@@ -20,6 +21,7 @@ interface RuleWorkspaceModalProps {
   loading: boolean;
   onSubmit: (e: React.FormEvent) => void;
   showTemplates?: boolean;
+  integrationMode?: TrafficIntegrationMode | null;
   name: string;
   setName: (v: string) => void;
   actionType: string;
@@ -96,6 +98,7 @@ export default function RuleWorkspaceModal({
   loading,
   onSubmit,
   showTemplates = true,
+  integrationMode,
   name,
   setName,
   actionType,
@@ -399,6 +402,11 @@ export default function RuleWorkspaceModal({
                     setSplitGroup={setSplitGroup}
                     weight={weight}
                     setWeight={setWeight}
+                    supportsLocalFiles={
+                      integrationMode
+                        ? Boolean(INTEGRATION_MODE_SPECS[integrationMode]?.supportsLocalFiles)
+                        : true
+                    }
                   />
                 </div>
               </div>

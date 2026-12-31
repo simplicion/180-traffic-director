@@ -238,6 +238,20 @@ export interface ThreatCheckResult {
   reason?: string;
 }
 
+export type TrafficIntegrationMode =
+  | 'smart_link'
+  | 'wordpress_plugin'
+  | 'php_gateway'
+  | 'script_tag'
+  | 'pixel_only';
+
+export type StarterRulePresetKey =
+  | 'none'
+  | 'tiktok_mobile'
+  | 'meta_buyers'
+  | 'google_buyers'
+  | 'all_humans';
+
 export interface CreateTrafficLinkDTO {
   userId?: string;
   name: string;
@@ -250,6 +264,12 @@ export interface CreateTrafficLinkDTO {
   rampUpEnabled?: boolean;
   rampUpDurationHours?: number;
   shieldMode?: 'server' | 'client_shield' | 'hybrid';
+  integrationMode?: TrafficIntegrationMode | null;
+  starterRulePreset?: StarterRulePresetKey;
+  targetUrl?: string;
+  targetActionType?: string;
+  targetSourceMode?: 'url' | 'local_file' | 'hosted_html';
+  targetLocalPath?: string | null;
   datacenterBlocked?: boolean;
   safePageProxyMode?: boolean;
   safePageSourceMode?: 'url' | 'local_file' | 'hosted_html';
@@ -288,6 +308,7 @@ export interface UpdateTrafficLinkDTO {
   rampUpEnabled?: boolean;
   rampUpDurationHours?: number;
   shieldMode?: 'server' | 'client_shield' | 'hybrid';
+  integrationMode?: TrafficIntegrationMode | null;
   datacenterBlocked?: boolean;
   safePageProxyMode?: boolean;
   safePageSourceMode?: 'url' | 'local_file' | 'hosted_html';
@@ -608,6 +629,7 @@ export interface UpsertPixelConfigDto {
   fireOnBots?: boolean;
   trackPageViews?: boolean;
   trackOutbound?: boolean;
+  autoInjectPixel?: boolean;
   events?: PixelEventDto[];
 }
 
@@ -640,6 +662,7 @@ export interface PixelConfigResponse {
   fireOnBots: boolean;
   trackPageViews: boolean;
   trackOutbound: boolean;
+  autoInjectPixel: boolean;
   events: PixelEventDto[];
   createdAt: Date;
   updatedAt: Date;

@@ -151,6 +151,30 @@ if (function_exists('add_filter')) {
     }
     return $headers;
   }, 9999);
+
+  add_action('wp_head', function () {
+    if (!empty($GLOBALS['__td_inject_pixel_url'])) {
+      $px = esc_url($GLOBALS['__td_inject_pixel_url']);
+      if ($px !== '') {
+        echo "\\n<script src=\\"" . $px . "\\" async></script>\\n";
+      }
+    }
+  }, 2);
+}
+
+if (!function_exists('td_inject_pixel_into_html')) {
+  function td_inject_pixel_into_html($html, $pixelUrl) {
+    if (empty($pixelUrl) || empty($html)) return $html;
+    if (strpos($html, $pixelUrl) !== false) return $html;
+    $tag = '<script src="' . htmlspecialchars($pixelUrl, ENT_QUOTES, 'UTF-8') . '" async></script>';
+    if (stripos($html, '</head>') !== false) {
+      return preg_replace('/<\\/head>/i', $tag . "\\n</head>", $html, 1);
+    }
+    if (stripos($html, '</body>') !== false) {
+      return preg_replace('/<\\/body>/i', $tag . "\\n</body>", $html, 1);
+    }
+    return $tag . "\\n" . $html;
+  }
 }
 
 add_action('template_redirect', function () {
@@ -329,6 +353,10 @@ add_action('template_redirect', function () {
 
   // Serve or redirect to Offer Target when DecisionEngine routes visitor to target
   if ($route === 'target') {
+    $pxScriptUrl = !empty($data['pixelScriptUrl']) ? (string)$data['pixelScriptUrl'] : '';
+    if ($pxScriptUrl !== '') {
+      $GLOBALS['__td_inject_pixel_url'] = $pxScriptUrl;
+    }
     $tMode = $data['targetSourceMode'] ?? 'url';
     if ($tMode === 'local_file') {
       $tLocal = ltrim(str_replace(array(chr(0), chr(92), '..'), '', (string)($data['targetLocalPath'] ?? '')), '/');
@@ -340,7 +368,12 @@ add_action('template_redirect', function () {
         if ($ext !== 'php' && is_file($localFile)) {
           status_header(200);
           header('Content-Type: text/html; charset=utf-8');
-          readfile($localFile);
+          $rawLocalHtml = @file_get_contents($localFile);
+          if ($rawLocalHtml !== false) {
+            echo $pxScriptUrl !== '' ? td_inject_pixel_into_html($rawLocalHtml, $pxScriptUrl) : $rawLocalHtml;
+          } else {
+            readfile($localFile);
+          }
           exit;
         }
       }
@@ -351,7 +384,8 @@ add_action('template_redirect', function () {
       if (!is_wp_error($hostedResp) && wp_remote_retrieve_response_code($hostedResp) === 200) {
         status_header(200);
         header('Content-Type: text/html; charset=utf-8');
-        echo wp_remote_retrieve_body($hostedResp);
+        $hostedBody = wp_remote_retrieve_body($hostedResp);
+        echo $pxScriptUrl !== '' ? td_inject_pixel_into_html($hostedBody, $pxScriptUrl) : $hostedBody;
         exit;
       }
     }
@@ -359,7 +393,7 @@ add_action('template_redirect', function () {
       $dest = esc_url_raw($data['destinationUrl']);
       $destHost = preg_replace('/^www\\./i', '', strtolower((string)parse_url($dest, PHP_URL_HOST)));
       if ($destHost && $destHost === $currentHost) {
-        return; // Same-domain WordPress target: let WordPress render natively without redirect loop
+        return; // Same-domain WordPress target: let WordPress render natively + wp_head pixel hook
       }
       $act = strtolower(trim($data['actionType'] ?? 'redirect_302'));
       if (!empty($dest) && preg_match('#^https?://#i', $dest)) {
@@ -376,7 +410,7 @@ add_action('template_redirect', function () {
             if (!empty($pBody)) {
               status_header(200);
               header('Content-Type: text/html; charset=utf-8');
-              echo $pBody;
+              echo $pxScriptUrl !== '' ? td_inject_pixel_into_html($pBody, $pxScriptUrl) : $pBody;
               exit;
             }
           }
