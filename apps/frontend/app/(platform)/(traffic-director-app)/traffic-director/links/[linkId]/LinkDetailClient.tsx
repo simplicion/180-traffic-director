@@ -494,7 +494,7 @@ export default function SmartLinkRuleCanvasPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-md shadow-violet-500/20 active:scale-95 transition cursor-pointer"
           >
             {cloakingEnabled ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            <span>Add Rule</span>
+            <span>Add Rule Set</span>
           </button>
           )}
         </div>

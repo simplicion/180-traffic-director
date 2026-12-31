@@ -54,10 +54,10 @@ export default function CreateRuleModal({ isOpen, onClose, linkId, integrationMo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      toast.error('Rule name is required');
-      return;
-    }
+      if (!name.trim()) {
+        toast.error('Rule Set name is required');
+        return;
+      }
     if (targetSourceMode === 'url' && !destinationUrl.trim()) {
       toast.error('Destination Target URL is required');
       return;
@@ -89,7 +89,7 @@ export default function CreateRuleModal({ isOpen, onClose, linkId, integrationMo
         conditions
       });
 
-      toast.success('Routing Rule added!');
+      toast.success('Rule Set created!');
       onSuccess(res.data.data.rule);
       onClose();
       setName('');
@@ -113,9 +113,9 @@ export default function CreateRuleModal({ isOpen, onClose, linkId, integrationMo
     <RuleWorkspaceModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Add Dynamic Routing Rule"
-      description="Match visitor criteria to route traffic to specific landing endpoints"
-      submitLabel="Save Rule"
+      title="Create Rule Set"
+      description="Group matching rules and target delivery for this Rule Set"
+      submitLabel="Save Rule Set"
       loading={loading}
       onSubmit={handleSubmit}
       showTemplates

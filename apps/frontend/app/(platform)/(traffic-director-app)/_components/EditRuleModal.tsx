@@ -82,7 +82,7 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, integrati
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      toast.error('Rule name is required');
+      toast.error('Rule Set name is required');
       return;
     }
     if (targetSourceMode === 'url' && !destinationUrl.trim()) {
@@ -116,7 +116,7 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, integrati
         conditions
       });
 
-      toast.success('Routing Rule updated!');
+      toast.success('Rule Set updated!');
       onSuccess(res.data.data.rule);
       onClose();
     } catch (error: any) {
@@ -131,9 +131,9 @@ export default function EditRuleModal({ isOpen, onClose, linkId, rule, integrati
     <RuleWorkspaceModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Edit Dynamic Routing Rule"
-      description="Update visitor matching conditions and destination landing endpoint"
-      submitLabel="Update Rule"
+      title="Edit Rule Set"
+      description="Update Rule Set rules and target landing endpoint"
+      submitLabel="Update Rule Set"
       loading={loading}
       onSubmit={handleSubmit}
       showTemplates={false}

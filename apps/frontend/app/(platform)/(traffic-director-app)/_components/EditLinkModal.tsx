@@ -139,7 +139,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
     if (loading || !isFormValid) return;
 
     if (!name.trim() || !slug.trim() || !hasSafePageTarget) {
-      toast.error('Please fill in all required fields');
+      toast.error('Please enter a project name and safe page target');
       return;
     }
 
@@ -248,7 +248,7 @@ export function EditLinkModal({ isOpen, onClose, link, onSuccess }: EditLinkModa
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
-              Link Name <span className="text-rose-500">*</span>
+              Project Name <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
