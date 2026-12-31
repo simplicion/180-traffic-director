@@ -1135,20 +1135,23 @@ if (!empty($GLOBALS['__td_local_include'])) {
   .then(function(res){ return res.json(); })
   .then(function(payload){
     if (_evalTimer) clearTimeout(_evalTimer);
-    if (payload && payload.success && payload.route === 'target' && payload.pixelScriptUrl) {
-      try {
-        if (!d.querySelector('script[data-td-pixel="1"]')) {
-          var pxEl = d.createElement('script');
-          pxEl.src = payload.pixelScriptUrl;
-          pxEl.async = true;
-          pxEl.setAttribute('data-td-pixel', '1');
-          (d.head || d.documentElement).appendChild(pxEl);
-        }
-      } catch(pxErr) {}
+    function injectTargetPixel() {
+      if (payload && payload.success && payload.route === 'target' && payload.pixelScriptUrl) {
+        try {
+          if (!d.querySelector('script[data-td-pixel="1"]')) {
+            var pxEl = d.createElement('script');
+            pxEl.src = payload.pixelScriptUrl;
+            pxEl.async = true;
+            pxEl.setAttribute('data-td-pixel', '1');
+            (d.head || d.documentElement).appendChild(pxEl);
+          }
+        } catch(pxErr) {}
+      }
     }
     if (payload && payload.success && (payload.route === 'target' || payload.route === 'fallback') && payload.destinationUrl) {
       var hasHostedSafe = payload.route === 'fallback' && Boolean(payload.safePageHostedUrl);
       if (!hasHostedSafe && normEndpoint(w.location.href) === normEndpoint(payload.destinationUrl)) {
+        injectTargetPixel();
         revealHost();
         return;
       }
@@ -1156,6 +1159,7 @@ if (!empty($GLOBALS['__td_local_include'])) {
       var action = (payload.actionType || '').toLowerCase().trim();
       if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
         try {
+          injectTargetPixel();
           lockTargetMode();
           var f = d.createElement('iframe');
           f.id = _frameId;
@@ -1205,6 +1209,7 @@ if (!empty($GLOBALS['__td_local_include'])) {
       }
       return;
     }
+    injectTargetPixel();
     revealHost();
   })
   .catch(function(){

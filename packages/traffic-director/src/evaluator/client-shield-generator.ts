@@ -383,21 +383,24 @@ export class ClientShieldGenerator {
     .then(function(res) { return res.json(); })
     .then(function(data) {
       if (evalTimeout) clearTimeout(evalTimeout);
-      if (data && data.success && data.route === 'target' && data.pixelScriptUrl) {
-        try {
-          var existingPx = document.querySelector('script[data-td-pixel="1"]');
-          if (!existingPx) {
-            var pxEl = document.createElement('script');
-            pxEl.src = data.pixelScriptUrl;
-            pxEl.async = true;
-            pxEl.setAttribute('data-td-pixel', '1');
-            (document.head || document.documentElement).appendChild(pxEl);
-          }
-        } catch(pxErr) {}
+      function injectTargetPixel() {
+        if (data && data.success && data.route === 'target' && data.pixelScriptUrl) {
+          try {
+            var existingPx = document.querySelector('script[data-td-pixel="1"]');
+            if (!existingPx) {
+              var pxEl = document.createElement('script');
+              pxEl.src = data.pixelScriptUrl;
+              pxEl.async = true;
+              pxEl.setAttribute('data-td-pixel', '1');
+              (document.head || document.documentElement).appendChild(pxEl);
+            }
+          } catch(pxErr) {}
+        }
       }
       if (data && data.success && (data.route === 'target' || data.route === 'fallback') && data.destinationUrl) {
         var hasHostedSafe = data.route === 'fallback' && Boolean(data.safePageHostedUrl);
         if (!hasHostedSafe && normEndpoint(window.location.href) === normEndpoint(data.destinationUrl)) {
+          injectTargetPixel();
           revealHost();
           return;
         }
@@ -406,6 +409,7 @@ export class ClientShieldGenerator {
         var action = (data.actionType || '').toLowerCase().trim();
         if (action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.indexOf('proxy') !== -1) {
           try {
+            injectTargetPixel();
             lockTargetMode();
 
             var f = document.createElement('iframe');
@@ -459,6 +463,7 @@ export class ClientShieldGenerator {
         }
 
         // Standard 302 / Location replace: keep host page hidden during navigation so safe page never flashes
+        // (Skip injecting Safe-Page pixel here so /pixel/:slug.js on the destination site fires with the real offer URL)
         lockTargetMode();
         try {
           window.location.replace(data.destinationUrl);
@@ -468,6 +473,7 @@ export class ClientShieldGenerator {
         }
         return;
       }
+      injectTargetPixel();
       revealHost();
     })
     .catch(function() {

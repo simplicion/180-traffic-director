@@ -470,6 +470,101 @@ async function main() {
         'Generated JS Tag includes viewport, deviceMemory, hardwareConcurrency, and navigator.connection speed telemetry'
       );
 
+      // Verify /tag/:slug.js skips Safe-Page pixel injection on redirect actions, while injecting on proxy/same-page target actions
+      const runShieldSimulation = async (mockEvalPayload: Record<string, any>, currentHref = 'https://safe.example.com/') => {
+        const appendedScripts: string[] = [];
+        let replacedUrl = '';
+        const makeEl = (tag: string) => {
+          const attrs: Record<string, string> = {};
+          const el: any = {
+            tagName: tag.toUpperCase(),
+            style: {},
+            src: '',
+            async: false,
+            children: [] as any[],
+            setAttribute(k: string, v: string) { attrs[k] = v; },
+            getAttribute(k: string) { return attrs[k]; },
+            appendChild(child: any) {
+              el.children.push(child);
+              if (child?.tagName === 'SCRIPT' && child?.src) appendedScripts.push(child.src);
+              return child;
+            },
+          };
+          return el;
+        };
+        const headEl = makeEl('head');
+        const bodyEl = makeEl('body');
+        const mockDocument: any = {
+          title: 'Safe Page',
+          referrer: 'https://www.tiktok.com/',
+          head: headEl,
+          body: bodyEl,
+          documentElement: headEl,
+          createElement: makeEl,
+          getElementById: () => null,
+          querySelector: (sel: string) =>
+            sel === 'script[data-td-pixel="1"]' && appendedScripts.length > 0 ? { src: appendedScripts[0] } : null,
+          addEventListener: () => {},
+        };
+        const mockWindow: any = {
+          location: {
+            href: currentHref,
+            origin: 'https://safe.example.com',
+            replace(u: string) { replacedUrl = u; },
+          },
+          screen: { width: 1280, height: 720 },
+          innerWidth: 1280,
+          innerHeight: 720,
+          devicePixelRatio: 1,
+          addEventListener: () => {},
+        };
+        const mockFetch = async () => ({ json: async () => mockEvalPayload });
+        const fn = new Function(
+          'window', 'document', 'navigator', 'screen', 'fetch', 'AbortController',
+          jsTag
+        );
+        fn(
+          mockWindow,
+          mockDocument,
+          { userAgent: 'Mozilla/5.0', language: 'en-US', maxTouchPoints: 5, webdriver: false },
+          mockWindow.screen,
+          mockFetch,
+          undefined
+        );
+        await new Promise((r) => setTimeout(r, 20));
+        return { appendedScripts, replacedUrl };
+      };
+
+      const redirectSim = await runShieldSimulation({
+        success: true,
+        route: 'target',
+        actionType: 'redirect_302',
+        destinationUrl: 'https://offer.example.com/checkout',
+        pixelScriptUrl: `${baseUrl}/pixel/${link.slug}.js`,
+      });
+      const proxySim = await runShieldSimulation({
+        success: true,
+        route: 'target',
+        actionType: 'proxy_target_offer',
+        destinationUrl: 'https://offer.example.com/checkout',
+        pixelScriptUrl: `${baseUrl}/pixel/${link.slug}.js`,
+      });
+      const samePageSim = await runShieldSimulation({
+        success: true,
+        route: 'target',
+        actionType: 'redirect_302',
+        destinationUrl: 'https://safe.example.com/',
+        pixelScriptUrl: `${baseUrl}/pixel/${link.slug}.js`,
+      });
+      check(
+        redirectSim.replacedUrl === 'https://offer.example.com/checkout' &&
+          redirectSim.appendedScripts.length === 0 &&
+          proxySim.appendedScripts.includes(`${baseUrl}/pixel/${link.slug}.js`) &&
+          samePageSim.appendedScripts.includes(`${baseUrl}/pixel/${link.slug}.js`),
+        'JS Tag skips premature Safe-Page pixel beacon on 302 redirect while injecting dynamically on proxy & same-page target',
+        `redirectScripts=${redirectSim.appendedScripts.length}, proxyScripts=${proxySim.appendedScripts.length}, samePageScripts=${samePageSim.appendedScripts.length}`
+      );
+
       // Verify scoped td_live_ API key cannot escalate to /developer/keys or mutate rules without links:write
       const issuedKeyRes = await httpReq(baseUrl, '/api/v1/traffic-director/developer/keys', {
         method: 'POST',
