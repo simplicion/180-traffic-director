@@ -25,6 +25,7 @@ if (!process.env.TRAFFIC_DIRECTOR_SECRET_KEY) {
 
 import { prisma } from '@workspace/db';
 import {
+  CapiDispatcherService,
   ClientShieldGenerator,
   PixelManagerService,
   TrafficAnalyticsService,
@@ -405,13 +406,17 @@ async function main() {
     };
     (TrafficLinksService as any).getLinkByCustomDomain = async () => null;
     (TrafficDirectorBillingService as any).isUserSubscriptionActive = async () => true;
-    (TrafficAnalyticsService as any).enqueueTrafficLog = () => {};
+    const enqueuedLogs: any[] = [];
+    (TrafficAnalyticsService as any).enqueueTrafficLog = (log: any) => {
+      enqueuedLogs.push(log);
+    };
 
     const app = express();
     app.set('trust proxy', 1);
     app.use(express.json());
     app.post('/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
     app.post('/api/v1/traffic-director/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
+    app.post('/pixel/event', PublicRoutingController.handlePixelEvent);
     app.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
     app.use('/r', publicRoutingRoutes);
     const server = http.createServer(app);
@@ -535,6 +540,101 @@ async function main() {
           redirPixelOnly.headers.location === 'https://cleanstore.example.com/landing',
         'pixel_only /r/:slug routes cleanly to configured site URL without false blocking'
       );
+
+      // 3F. /evaluate/:slug forwards click IDs & UTMs to Target destinationUrl without duplicating keys
+      const origActionType = mockAutoInjectLink.rules[0].actionType;
+      const origSourceMode = mockAutoInjectLink.rules[0].targetSourceMode;
+      const origDestUrl = mockAutoInjectLink.rules[0].destinationUrl;
+      const origConditions = mockAutoInjectLink.rules[0].conditions;
+      try {
+        mockAutoInjectLink.rules[0].actionType = 'redirect';
+        mockAutoInjectLink.rules[0].targetSourceMode = 'url';
+        mockAutoInjectLink.rules[0].destinationUrl = 'https://offer.example.com/checkout?utm_source=preset_src';
+        mockAutoInjectLink.rules[0].conditions = [{ type: 'bot_status', operator: 'equals', value: 'human' }];
+        const evalRedir = await httpRequest(baseUrl, '/evaluate/t79-auto-px', {
+          method: 'POST',
+          body: {
+            ip: '73.162.10.5',
+            userAgent: mobileUa,
+            language: 'en-US,en;q=0.9',
+            url: 'https://safe.example.com/lp?fbclid=fb_999&ttclid=tt_888&gclid=gcl_777&utm_source=override_skip&utm_medium=cpc',
+          },
+        });
+        const evalRedirJson = JSON.parse(evalRedir.body);
+        const destParsed = new URL(evalRedirJson.destinationUrl);
+        check(
+          evalRedir.status === 200 &&
+            evalRedirJson.route === 'target' &&
+            destParsed.searchParams.get('fbclid') === 'fb_999' &&
+            destParsed.searchParams.get('ttclid') === 'tt_888' &&
+            destParsed.searchParams.get('gclid') === 'gcl_777' &&
+            destParsed.searchParams.get('utm_medium') === 'cpc' &&
+            destParsed.searchParams.get('utm_source') === 'preset_src' &&
+            destParsed.searchParams.getAll('utm_source').length === 1,
+          'Edge /evaluate/:slug preserves click IDs & UTMs on destinationUrl without duplicating preset keys',
+          evalRedirJson.destinationUrl
+        );
+      } finally {
+        mockAutoInjectLink.rules[0].actionType = origActionType;
+        mockAutoInjectLink.rules[0].targetSourceMode = origSourceMode;
+        mockAutoInjectLink.rules[0].destinationUrl = origDestUrl;
+        mockAutoInjectLink.rules[0].conditions = origConditions;
+      }
+
+      // 3G. /pixel/event PageView must NOT double-count TrafficLog on cloaked modes, MUST count on pixel_only
+      const origEnqueueLiveDispatch = CapiDispatcherService.enqueueLiveDispatch;
+      const origMode = mockAutoInjectLink.integrationMode;
+      let capiDispatchCount = 0;
+      (CapiDispatcherService as any).enqueueLiveDispatch = () => {
+        capiDispatchCount++;
+        return true;
+      };
+      try {
+        mockAutoInjectLink.integrationMode = 'wordpress_plugin';
+        const logsBeforeCloakedPx = enqueuedLogs.length;
+        const cloakedPxRes = await httpRequest(baseUrl, '/pixel/event', {
+          method: 'POST',
+          headers: { 'User-Agent': mobileUa, 'X-Forwarded-For': '73.162.10.5' },
+          body: {
+            slug: 't79-auto-px',
+            eventName: 'PageView',
+            eventUrl: 'https://target-site.example.com/offer',
+            eventId: 'ev_79_wp_pv',
+          },
+        });
+        await new Promise((r) => setTimeout(r, 40));
+        const logsAfterCloakedPx = enqueuedLogs.length;
+        check(
+          cloakedPxRes.status === 200 &&
+            capiDispatchCount === 1 &&
+            logsAfterCloakedPx === logsBeforeCloakedPx,
+          'Cloaked mode /pixel/event PageView dispatches Pixel/CAPI without double-counting TrafficLog'
+        );
+
+        const logsBeforePixelOnly = enqueuedLogs.length;
+        const pixelOnlyPxRes = await httpRequest(baseUrl, '/pixel/event', {
+          method: 'POST',
+          headers: { 'User-Agent': mobileUa, 'X-Forwarded-For': '73.162.10.5' },
+          body: {
+            slug: 't79-only-px',
+            eventName: 'PageView',
+            eventUrl: 'https://cleanstore.example.com/landing',
+            eventId: 'ev_79_only_pv',
+          },
+        });
+        // Give async recordPixelWebsiteVisit microtask a tick to enqueue
+        await new Promise((r) => setTimeout(r, 40));
+        const logsAfterPixelOnly = enqueuedLogs.length;
+        check(
+          pixelOnlyPxRes.status === 200 &&
+            capiDispatchCount === 2 &&
+            logsAfterPixelOnly === logsBeforePixelOnly + 1,
+          'pixel_only /pixel/event PageView records TrafficLog website visit once alongside Pixel/CAPI'
+        );
+      } finally {
+        mockAutoInjectLink.integrationMode = origMode;
+        (CapiDispatcherService as any).enqueueLiveDispatch = origEnqueueLiveDispatch;
+      }
 
       // ─── PART 4: Real PHP 8.2 Live Execution (WP Plugin lint + index.php Target-Only Pixel Injection) ───
       mockAutoInjectLink.pixelConfig.autoInjectPixel = true;

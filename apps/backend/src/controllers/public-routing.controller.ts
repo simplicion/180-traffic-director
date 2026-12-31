@@ -150,6 +150,43 @@ export class PublicRoutingController {
         : [];
     res.setHeader('Set-Cookie', [...merged, ...cookies]);
   }
+
+  /**
+   * Preserves incoming click IDs (fbclid, ttclid, gclid, etc.) and UTM parameters
+   * on redirect/evaluation target URLs without duplicating already-present keys.
+   */
+  private static mergeIncomingQueryParams(
+    targetUrl: string,
+    incomingParams: URLSearchParams | Record<string, any> | undefined,
+    excludeKeys: string[] = ['subpath', 'domain']
+  ): string {
+    if (!targetUrl || !incomingParams) return targetUrl;
+    if (targetUrl.includes('target-page.internal') || targetUrl.includes('safe-page.internal')) {
+      return targetUrl;
+    }
+    try {
+      const parsed = new URL(targetUrl);
+      const excluded = new Set(excludeKeys.map((k) => k.toLowerCase()));
+      const entries: Array<[string, string]> =
+        incomingParams instanceof URLSearchParams
+          ? Array.from(incomingParams.entries())
+          : Object.entries(incomingParams).flatMap(([k, v]) => {
+              if (v === undefined || v === null) return [];
+              if (Array.isArray(v)) return v.map((item) => [k, String(item ?? '')] as [string, string]);
+              if (typeof v === 'object') return [];
+              return [[k, String(v)]];
+            });
+      for (const [k, v] of entries) {
+        if (!k || excluded.has(k.toLowerCase()) || v === '') continue;
+        if (!parsed.searchParams.has(k)) {
+          parsed.searchParams.set(k, v);
+        }
+      }
+      return parsed.toString();
+    } catch {
+      return targetUrl;
+    }
+  }
   static async handleRedirect(req: Request, res: Response) {
     try {
       const rawSlug = req.params.slug || (req.params as any)['0'] || '';
@@ -373,15 +410,13 @@ export class PublicRoutingController {
         } catch (e) {}
       }
 
-      // Preserve non-subpath query params from original request
+      // Preserve non-subpath query params (click IDs, UTMs) from original request without duplicating keys
       const urlObj = new URL(req.url, 'http://localhost');
-      urlObj.searchParams.delete('subpath');
-      urlObj.searchParams.delete('domain');
-      const extraQuery = urlObj.searchParams.toString();
-      if (extraQuery) {
-        const separator = finalDestination.includes('?') ? '&' : '?';
-        finalDestination = `${finalDestination}${separator}${extraQuery}`;
-      }
+      finalDestination = PublicRoutingController.mergeIncomingQueryParams(
+        finalDestination,
+        urlObj.searchParams,
+        ['subpath', 'domain']
+      );
 
       // 5a. Explicit 403 Connection Drop Policy when fallback action is block_403
       if (result.isFallback && (result as any).responseStatus === 403) {
@@ -1175,6 +1210,13 @@ export class PublicRoutingController {
     const link = await TrafficLinksService.getLinkBySlug(cleanSlug);
     if (!link) return;
 
+    // Cloaked modes (smart_link, wordpress_plugin, php_gateway, script_tag) already log visits in /r/ or /evaluate/.
+    // Avoid inflating click counts when /pixel/:slug.js fires PageView on Target or Thank-You pages.
+    const linkMode = String((link as any).integrationMode || '').trim().toLowerCase();
+    if (linkMode && linkMode !== 'pixel_only') {
+      return;
+    }
+
     const telemetry = body.telemetry && typeof body.telemetry === 'object' ? body.telemetry : {};
     const mergedSignals = PublicRoutingController.mergeClientSignals(req, {
       url: telemetry.url || body.eventSourceUrl || req.headers.referer || '',
@@ -1333,12 +1375,22 @@ export class PublicRoutingController {
           latencyMs: result.evaluationLatencyMs,
         });
       }
+      const resolvedDestinationUrl = isPixelOnlyLink
+        ? link.fallbackUrl
+        : !result.isFallback
+        ? PublicRoutingController.mergeIncomingQueryParams(
+            result.destinationUrl,
+            mergedSignals.queryParams,
+            ['subpath', 'domain']
+          )
+        : result.destinationUrl;
+
       return res.json({
         success: true,
         route: isPixelOnlyLink ? 'target' : (result.isFallback ? 'fallback' : 'target'),
         defaultAction: (result as any).defaultAction || (link as any).defaultAction || 'route_safe',
         responseStatus: isPixelOnlyLink ? 200 : ((result as any).responseStatus || 200),
-        destinationUrl: isPixelOnlyLink ? link.fallbackUrl : result.destinationUrl,
+        destinationUrl: resolvedDestinationUrl,
         safePageSourceMode,
         safePageLocalPath,
         safePageHostedUrl,

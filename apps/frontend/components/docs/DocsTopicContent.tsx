@@ -538,7 +538,7 @@ if (window.fbq && json?.success) {
           Universal Async Tag &amp; Auto-Inject on Target
         </h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          When <strong>Auto-Inject on Target</strong> is enabled inside Pixel Manager (default ON), our Plugin, <code className="font-mono text-xs">index.php</code> Gateway, HTTP 200 Proxy, and Script Tag automatically inject <code className="font-mono text-xs">/pixel/&lt;slug&gt;.js</code> ONLY after a visitor passes cloaking—so bots on Safe Pages never see your Pixel ID. For Analytics &amp; Pixel-Only projects or standalone checkouts, paste:
+          When <strong>Auto-Inject on Target</strong> is enabled inside Pixel Manager (default ON), our Plugin, <code className="font-mono text-xs">index.php</code> Gateway, HTTP 200 Proxy, and Script Tag automatically inject <code className="font-mono text-xs">/pixel/&lt;slug&gt;.js</code> when serving your Target HTML directly—so bots on Safe Pages never see your Pixel ID. If your Rule redirects buyers (<code className="font-mono text-xs">302</code>) to a separate Target Website or Thank-You page, paste the 1-line Async Pixel Script below into <code className="font-mono text-xs">&lt;head&gt;</code> of your Target Website &amp; Thank-You page (never on your Safe Page). All click IDs (<code className="font-mono text-xs">fbclid</code>, <code className="font-mono text-xs">ttclid</code>, <code className="font-mono text-xs">gclid</code>) and UTMs carry forward across redirects, and cloaked project clicks are never double-counted in Analytics.
         </p>
         <DocsCodeBlock label="Universal Async Pixel Tag" code='<script src="https://api.180trafficdirector.pro/pixel/YOUR_SLUG.js" async></script>' />
       </section>

@@ -668,24 +668,34 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
           )}
         </div>
 
-        {/* pixel_only: lead directly with Universal Async Pixel Script */}
-        {modeSpec.isPixelOnly && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-            <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
-              {pixelScriptTag}
-            </code>
-            <button
-              type="button"
-              onClick={copyPixelScriptTag}
-              className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
-            >
-              {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedPixelScript ? 'Copied' : 'Copy Pixel Tag'}</span>
-            </button>
+        {/* Target Website & Thank-You Page Browser Pixel Script (Always shown for every mode) */}
+        {(modeSpec.isPixelOnly || modeSpec.usesBrowserPixelAutoInject) && (
+          <div className="space-y-1.5 pt-1">
+            {!modeSpec.isPixelOnly && (
+              <div className="text-[11px] font-semibold text-gray-800 dark:text-zinc-200">
+                Target Website &amp; Thank-You Page Script{' '}
+                <span className="font-normal text-gray-500 dark:text-zinc-400">
+                  (Paste in &lt;head&gt; of your external Target website or Thank-You page — never on Safe Page)
+                </span>
+              </div>
+            )}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
+                {pixelScriptTag}
+              </code>
+              <button
+                type="button"
+                onClick={copyPixelScriptTag}
+                className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+              >
+                {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedPixelScript ? 'Copied' : 'Copy Pixel Script'}</span>
+              </button>
+            </div>
           </div>
         )}
 
-        {/* smart_link: lead with S2S Postback URL + collapsible browser Pixel option for owned checkout pages */}
+        {/* smart_link: lead with S2S Postback URL + browser Pixel option for owned Target / Checkout / Thank-You pages */}
         {resolvedMode === 'smart_link' && (
           <div className="space-y-2.5 pt-1">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
@@ -702,31 +712,26 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
               </button>
             </div>
 
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowCheckoutPixel((prev) => !prev)}
-                className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
-              >
-                {showCheckoutPixel
-                  ? 'Hide Checkout / Thank-You Browser Pixel Tag'
-                  : 'Using your own Checkout / Thank-You page? Show Browser Pixel Tag'}
-              </button>
-              {showCheckoutPixel && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-2">
-                  <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
-                    {pixelScriptTag}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={copyPixelScriptTag}
-                    className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
-                  >
-                    {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedPixelScript ? 'Copied' : 'Copy Pixel Tag'}</span>
-                  </button>
-                </div>
-              )}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-gray-800 dark:text-zinc-200">
+                Own Target / Checkout / Thank-You Page?{' '}
+                <span className="font-normal text-gray-500 dark:text-zinc-400">
+                  (Paste in &lt;head&gt; of your Target website to fire Meta Pixel, CAPI &amp; Google events)
+                </span>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
+                  {pixelScriptTag}
+                </code>
+                <button
+                  type="button"
+                  onClick={copyPixelScriptTag}
+                  className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+                >
+                  {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedPixelScript ? 'Copied' : 'Copy Pixel Script'}</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

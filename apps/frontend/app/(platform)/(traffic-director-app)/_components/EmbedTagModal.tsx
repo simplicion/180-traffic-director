@@ -1667,25 +1667,38 @@ if (!empty($GLOBALS['__td_local_include'])) {
 
           )}
 
-          {/* Auto-Injected Pixel Notice for WP / PHP / Script Modes */}
+          {/* Auto-Injected + External Target Website / Thank-You Pixel Tag (WP / PHP / Script Modes) */}
           {modeSpec.usesBrowserPixelAutoInject && (
-            <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
+            <div className={`p-3.5 rounded-xl border text-xs leading-relaxed space-y-2.5 ${
               autoInjectPixel && hasPixelConfigured
                 ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/50 text-emerald-950 dark:text-emerald-100'
                 : 'bg-violet-50/60 dark:bg-violet-950/25 border-violet-200/80 dark:border-violet-800/40 text-violet-950 dark:text-violet-100'
             }`}>
-              <Sparkles className={`w-4 h-4 shrink-0 mt-0.5 ${autoInjectPixel && hasPixelConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-violet-600 dark:text-violet-400'}`} />
-              <div>
-                <div className="font-bold">
-                  {autoInjectPixel && hasPixelConfigured
-                    ? 'Pixel Auto-Injection Active (Target Traffic Only)'
-                    : 'Zero Duplicate Pixel Tagging Needed'}
+              <div className="flex items-start gap-2.5">
+                <Sparkles className={`w-4 h-4 shrink-0 mt-0.5 ${autoInjectPixel && hasPixelConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-violet-600 dark:text-violet-400'}`} />
+                <div>
+                  <div className="font-bold">
+                    {autoInjectPixel && hasPixelConfigured
+                      ? 'Auto-Inject ON + Target / Thank-You Pixel Script'
+                      : 'Target Website & Thank-You Page Pixel Script'}
+                  </div>
+                  <p className="text-[11px] opacity-90 mt-0.5">
+                    Auto-Inject handles offer pages served by our Plugin/PHP/Proxy. If your rule redirects (302) to a separate Target website or Thank-You page, paste this 1-line script inside its <code className="font-mono">&lt;head&gt;</code> (never on your Safe Page):
+                  </p>
                 </div>
-                <p className="text-[11px] opacity-90 mt-0.5">
-                  {autoInjectPixel && hasPixelConfigured
-                    ? 'Your Universal Async Conversion Pixel is automatically injected before </head> for verified Target visitors only. Safe Page review bots never see your Pixel ID — do not paste it a second time.'
-                    : 'Configure your Meta Pixel / Google Tag inside the Pixel Manager tab. With Auto-Inject enabled, verified Target visitors load your pixel automatically without manual HTML edits.'}
-                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[10.5px] overflow-x-auto whitespace-nowrap select-all">
+                  {activePixelScriptSnippet}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(activePixelScriptSnippet, 'pixel_script', 'Target Pixel Script copied! Paste in <head> of your Target Website & Thank-You page.')}
+                  className="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 transition cursor-pointer"
+                >
+                  {copiedType === 'pixel_script' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  {copiedType === 'pixel_script' ? 'Copied' : 'Copy'}
+                </button>
               </div>
             </div>
           )}
@@ -1696,7 +1709,7 @@ if (!empty($GLOBALS['__td_local_include'])) {
               <div className="flex items-center justify-between gap-2">
                 <div className="font-bold flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                  Conversion Tracking: S2S Postback (Meta CAPI)
+                  Conversion Tracking: S2S Postback or Target Pixel
                 </div>
                 <button
                   type="button"
@@ -1704,14 +1717,29 @@ if (!empty($GLOBALS['__td_local_include'])) {
                   className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 transition cursor-pointer"
                 >
                   {copiedType === 's2s_postback' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                  {copiedType === 's2s_postback' ? 'Copied' : 'Copy Postback'}
+                  {copiedType === 's2s_postback' ? 'Copied' : 'Copy S2S'}
                 </button>
               </div>
-              <p className="text-[11px] opacity-90 leading-relaxed">
-                Redirect Links send buyers to an external offer URL via 302. If you do not own that offer site, pass conversions via this S2S Postback URL (or expand <em>Show All Methods</em> for the Checkout Pixel script).
-              </p>
               <div className="px-2.5 py-1.5 rounded-lg bg-zinc-950 text-sky-300 border border-white/10 font-mono text-[10.5px] overflow-x-auto whitespace-nowrap select-all">
                 {activeS2SPostbackUrl}
+              </div>
+              <div className="space-y-1.5 pt-1 border-t border-sky-200/70 dark:border-sky-800/40">
+                <p className="text-[11px] opacity-90">
+                  Or if you own the Target website / Thank-You page, paste this 1-line Pixel Script in its <code className="font-mono">&lt;head&gt;</code>:
+                </p>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[10.5px] overflow-x-auto whitespace-nowrap select-all">
+                    {activePixelScriptSnippet}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(activePixelScriptSnippet, 'pixel_script', 'Target Pixel Script copied!')}
+                    className="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 transition cursor-pointer"
+                  >
+                    {copiedType === 'pixel_script' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copiedType === 'pixel_script' ? 'Copied' : 'Copy Pixel'}
+                  </button>
+                </div>
               </div>
             </div>
           )}
