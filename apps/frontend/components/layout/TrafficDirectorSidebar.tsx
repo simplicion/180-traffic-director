@@ -22,8 +22,6 @@ import {
   BarChart3,
   ChevronDown,
   Blocks,
-  ShieldAlert,
-  Server,
   Info,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -220,18 +218,6 @@ export function TrafficDirectorSidebar() {
   ];
 
   const workspaceItems: NavItem[] = [
-    {
-      label: 'Filter Lists',
-      href: '/traffic-director/filter-lists',
-      icon: ShieldAlert,
-      isActive: (p) => p.startsWith('/traffic-director/filter-lists'),
-    },
-    {
-      label: 'Domains',
-      href: '/traffic-director/domains',
-      icon: Server,
-      isActive: (p) => p.startsWith('/traffic-director/domains'),
-    },
     {
       label: 'Integrations & Dev Hub',
       href: '/traffic-director/integrations',
