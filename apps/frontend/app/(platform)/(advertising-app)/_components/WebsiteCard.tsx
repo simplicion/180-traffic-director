@@ -46,7 +46,7 @@ function ThreeDotMenu({ websiteId, liveUrl, onOpenDomain, onDelete }: any) {
                         className="absolute right-0 top-full mt-1.5 w-48 bg-white rounded-xl border border-gray-100 shadow-xl p-1.5 z-20"
                     >
                         <Link
-                            href={`/advertising/${websiteId}/edit`}
+                            href={`/website-builder/${websiteId}/edit`}
                             onClick={() => setOpen(false)}
                             className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors text-left"
                         >
@@ -174,13 +174,13 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
                     opacity: { duration: 0.24, delay: Math.min(index * 0.04, 0.28), ease: EASE_FLUID },
                     y: { type: 'spring', stiffness: 360, damping: 28, delay: Math.min(index * 0.035, 0.24) },
                 }}
-                onClick={() => router.push(`/advertising/${website.id}/edit`)}
+                onClick={() => router.push(`/website-builder/${website.id}/edit`)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        router.push(`/advertising/${website.id}/edit`);
+                        router.push(`/website-builder/${website.id}/edit`);
                     }
                 }}
                 className="group bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md rounded-2xl border border-zinc-200/80 dark:border-white/10 shadow-sm hover:shadow-xl hover:shadow-violet-500/5 dark:hover:shadow-[0_0_30px_rgba(255,255,255,0.04)] hover:border-violet-400 dark:hover:border-violet-500/60 transition-all flex flex-col justify-between p-5 gap-4 cursor-pointer select-none"
@@ -288,7 +288,7 @@ export default function WebsiteCard({ website, companyData, onRefresh, index = 0
 
                     <div className="flex items-center gap-1.5">
                         <Link
-                            href={`/advertising/${website.id}/edit`}
+                            href={`/website-builder/${website.id}/edit`}
                             onClick={(e) => e.stopPropagation()}
                             title="Edit Website"
                             className="flex items-center gap-1 px-2.5 py-1.5 bg-violet-50 dark:bg-violet-950/60 border border-violet-200/80 dark:border-violet-800/60 rounded-xl text-xs font-bold text-violet-600 dark:text-violet-300 hover:bg-violet-600 hover:text-white transition-all shadow-xs active:scale-95"

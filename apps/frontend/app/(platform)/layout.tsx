@@ -69,7 +69,9 @@ function PlatformLayoutInner({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const isFullBleedEditor =
-    (!WEBSITE_BUILDER_COMING_SOON && pathname.startsWith('/advertising/') && pathname.endsWith('/edit')) ||
+    (!WEBSITE_BUILDER_COMING_SOON &&
+      (pathname.startsWith('/website-builder/') || pathname.startsWith('/advertising/')) &&
+      pathname.endsWith('/edit')) ||
     (pathname.startsWith('/forms/') && pathname !== '/forms');
 
   return (

@@ -60,7 +60,7 @@ const handleResponse = async (res: Response) => {
     if (res.status === 401 && typeof window !== 'undefined') {
       console.warn('[Traffic Director API] 401 Unauthorized encountered from:', res.url, data);
       const p = window.location.pathname;
-      if (p.startsWith('/traffic-director') || p.startsWith('/forms') || p.startsWith('/advertising')) {
+      if (p.startsWith('/traffic-director') || p.startsWith('/forms') || p.startsWith('/website-builder') || p.startsWith('/advertising')) {
         clearAuthTokens();
         window.location.href = '/';
       }

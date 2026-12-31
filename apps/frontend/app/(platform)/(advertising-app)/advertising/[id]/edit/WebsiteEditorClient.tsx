@@ -227,7 +227,7 @@ export default function WebsiteEditorClient() {
     const params = useParams();
     const resolveWebsiteId = () => {
         if (typeof window !== 'undefined') {
-            const match = window.location.pathname.match(/\/advertising\/([^\/\?#]+)\/edit/);
+            const match = window.location.pathname.match(/\/(?:website-builder|advertising)\/([^\/\?#]+)\/edit/);
             if (match && match[1] && match[1] !== 'default') return match[1];
         }
         const pId = params?.id as string;
@@ -587,7 +587,7 @@ export default function WebsiteEditorClient() {
         if (saveStatus === 'unsaved' || inFlightSaveRef.current) {
             await performAutoSave();
         }
-        router.push('/advertising');
+        router.push('/website-builder');
     };
 
     const commitConfig = (newConfigOrUpdater: any) => {
@@ -1046,7 +1046,7 @@ export default function WebsiteEditorClient() {
                         <button onClick={fetchWebsite} className="min-h-11 flex items-center justify-center gap-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold">
                             <RefreshCw className="w-4 h-4" /> Try again
                         </button>
-                        <button onClick={() => router.push('/advertising')} className="min-h-11 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-bold">
+                        <button onClick={() => router.push('/website-builder')} className="min-h-11 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-bold">
                             Back to websites
                         </button>
                     </div>

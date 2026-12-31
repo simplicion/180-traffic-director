@@ -35,8 +35,9 @@ export function MarketingFooter() {
     {
       title: 'Architecture',
       links: [
-        { label: 'Docs', href: '/docs' },
-        { label: 'Blog & Playbooks', href: '/blog' },
+        { label: 'Docs Portal', href: '/docs' },
+        { label: 'Playbooks & Guides', href: '/docs/playbooks' },
+        { label: 'WordPress & PHP Setup', href: '/docs/wordpress-and-php' },
         { label: 'Meta Ads & CAPI Guide', href: '/docs/meta-ads' },
         { label: 'Ad-Tech Glossary', href: '/glossary' },
         { label: 'CAPI Benchmarks', href: '/research/meta-capi-emq-benchmarks' },

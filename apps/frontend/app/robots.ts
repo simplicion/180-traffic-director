@@ -39,6 +39,7 @@ export default function robots(): MetadataRoute.Robots {
   ];
   const disallowSoftwarePaths = [
     '/traffic-director/',
+    '/website-builder/',
     '/advertising/',
     '/forms/',
     '/image-manipulation/',

@@ -7,6 +7,10 @@
 /traffic-director/links/*        /traffic-director/links/default       200
 /forms/*.txt                     /forms/default.txt                    200
 /forms/*                         /forms/default                        200
+/website-builder/*/edit.txt      /website-builder/default/edit.txt     200
+/website-builder/*/edit          /website-builder/default/edit         200
+/website-builder/*.txt           /website-builder/default.txt          200
+/website-builder/*               /website-builder/default              200
 /advertising/*/edit.txt          /advertising/default/edit.txt         200
 /advertising/*/edit              /advertising/default/edit             200
 /advertising/*.txt               /advertising/default.txt              200

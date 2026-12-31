@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 export default function WebsiteRedirectClient() {
   const router = useRouter();
   useEffect(() => {
-    router.replace('/advertising');
+    router.replace('/website-builder');
   }, [router]);
   return null;
 }

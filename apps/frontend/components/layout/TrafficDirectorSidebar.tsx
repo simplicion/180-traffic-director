@@ -210,9 +210,9 @@ export function TrafficDirectorSidebar() {
     },
     {
       label: 'Website Builder',
-      href: '/advertising',
+      href: '/website-builder',
       icon: Globe,
-      isActive: (p) => p.startsWith('/advertising'),
+      isActive: (p) => p.startsWith('/website-builder') || p.startsWith('/advertising'),
       badge: WEBSITE_BUILDER_COMING_SOON ? 'SOON' : null,
     },
   ];
@@ -245,8 +245,8 @@ export function TrafficDirectorSidebar() {
       isActive: (p) => p.startsWith('/traffic-director/profile'),
     },
     {
-      label: 'Meta Ads Docs',
-      href: '/docs/meta-ads',
+      label: 'Documentation',
+      href: '/docs',
       icon: BookOpen,
       isActive: (p) => p.startsWith('/docs'),
     },

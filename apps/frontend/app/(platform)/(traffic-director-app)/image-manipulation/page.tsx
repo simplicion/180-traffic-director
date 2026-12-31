@@ -22,7 +22,7 @@ import {
   fileToPngDataUrl,
   getImageApiBase,
 } from '@/lib/image-manipulation';
-import { CREATIVE_CLOAKING_COMING_SOON } from '@/lib/feature-flags';
+import { CREATIVE_CLOAKING_COMING_SOON, CLOAKED_FRAMES_COMING_SOON } from '@/lib/feature-flags';
 import WebsiteBuilderComingSoon from '@/components/shared/WebsiteBuilderComingSoon';
 import CreativeSanitizerWorkbench from '@/components/creative-sanitizer/CreativeSanitizerWorkbench';
 import type { SanitizedAssetResult } from '@/lib/creative-sanitizer';
@@ -77,7 +77,9 @@ function ImageManipulationHubContent() {
   const [newName, setNewName] = useState('');
   const [accessMode, setAccessMode] = useState<'token' | 'public' | 'geo_fenced'>('token');
   const [previewDataUrl, setPreviewDataUrl] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'frames' | 'metadata'>('frames');
+  const [activeTab, setActiveTab] = useState<'frames' | 'metadata'>(
+    CLOAKED_FRAMES_COMING_SOON ? 'metadata' : 'frames'
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -88,6 +90,10 @@ function ImageManipulationHubContent() {
   }, []);
 
   const fetchFrames = async () => {
+    if (CLOAKED_FRAMES_COMING_SOON) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const res = await api.get('/api/v1/image-manipulation/frames');
@@ -288,18 +294,6 @@ function ImageManipulationHubContent() {
           <div className="inline-flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-zinc-800/80 border border-slate-200/70 dark:border-white/10">
             <button
               type="button"
-              onClick={() => setActiveTab('frames')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeTab === 'frames'
-                  ? 'bg-white dark:bg-zinc-900 text-violet-600 dark:text-violet-300 shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Cloaked Frames ({frames.length})</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setActiveTab('metadata')}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 activeTab === 'metadata'
@@ -310,42 +304,70 @@ function ImageManipulationHubContent() {
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Metadata Remover</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('frames')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activeTab === 'frames'
+                  ? 'bg-white dark:bg-zinc-900 text-violet-600 dark:text-violet-300 shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-300 hover:text-slate-950 dark:hover:text-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>
+                {CLOAKED_FRAMES_COMING_SOON ? 'Cloaked Frames' : `Cloaked Frames (${frames.length})`}
+              </span>
+              {CLOAKED_FRAMES_COMING_SOON && (
+                <span className="text-[9px] px-1.5 py-0.5 rounded-md font-mono font-bold uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                  SOON
+                </span>
+              )}
+            </button>
           </div>
 
-          <Link
-            href="/traffic-director/subscription"
-            title="Manage Plan & Quotas"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/80 dark:border-white/10 text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:border-violet-400 transition"
-          >
-            {isUnlimited ? (
-              <span>Used: <strong className="font-mono text-slate-950 dark:text-white">{frames.length}</strong> / ∞</span>
-            ) : (
-              <>
-                <span><strong className="font-mono text-slate-950 dark:text-white">{frames.length}/{quotaLimit}</strong> Used</span>
-                <span className="text-slate-300 dark:text-zinc-600">·</span>
-                <span className="font-semibold text-violet-600 dark:text-violet-400 font-mono">{Math.max(0, quotaLimit - frames.length)} Left</span>
-              </>
-            )}
-          </Link>
+          {!CLOAKED_FRAMES_COMING_SOON && (
+            <Link
+              href="/traffic-director/subscription"
+              title="Manage Plan & Quotas"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100/90 dark:bg-zinc-800/90 border border-slate-200/80 dark:border-white/10 text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:border-violet-400 transition"
+            >
+              {isUnlimited ? (
+                <span>Used: <strong className="font-mono text-slate-950 dark:text-white">{frames.length}</strong> / ∞</span>
+              ) : (
+                <>
+                  <span><strong className="font-mono text-slate-950 dark:text-white">{frames.length}/{quotaLimit}</strong> Used</span>
+                  <span className="text-slate-300 dark:text-zinc-600">·</span>
+                  <span className="font-semibold text-violet-600 dark:text-violet-400 font-mono">{Math.max(0, quotaLimit - frames.length)} Left</span>
+                </>
+              )}
+            </Link>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (openCreateDrawerWithGuard()) {
-              setDrawerOpen(true);
-            }
-          }}
-          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition shadow-sm cursor-pointer shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          New Frame
-        </button>
+        {!CLOAKED_FRAMES_COMING_SOON && (
+          <button
+            type="button"
+            onClick={() => {
+              if (openCreateDrawerWithGuard()) {
+                setDrawerOpen(true);
+              }
+            }}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition shadow-sm cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Frame
+          </button>
+        )}
       </div>
 
       {/* Main Content Area: Metadata Remover Workbench OR Cloaked Frames Directory */}
       {activeTab === 'metadata' ? (
-        <CreativeSanitizerWorkbench embedded onPromoteToFrame={handlePromoteSanitizedToFrame} />
+        <CreativeSanitizerWorkbench
+          embedded
+          onPromoteToFrame={CLOAKED_FRAMES_COMING_SOON ? undefined : handlePromoteSanitizedToFrame}
+        />
+      ) : CLOAKED_FRAMES_COMING_SOON ? (
+        <WebsiteBuilderComingSoon title="Cloaked Frames" icon="layers" />
       ) : (
       <div className="space-y-3">
 

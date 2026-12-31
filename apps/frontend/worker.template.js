@@ -1087,6 +1087,24 @@ export default {
       );
     }
 
+    if (/^\/website-builder\/[^\/]+\/edit(\.txt)?\/?$/.test(pathname) && !pathname.startsWith('/website-builder/default/edit')) {
+      return rewriteAsset(
+        pathname.endsWith('.txt')
+          ? '/website-builder/default/edit.txt'
+          : '/website-builder/default/edit'
+      );
+    }
+
+    if (
+      pathname.startsWith('/website-builder/') &&
+      pathname !== '/website-builder/' &&
+      !pathname.startsWith('/website-builder/default')
+    ) {
+      return rewriteAsset(
+        pathname.endsWith('.txt') ? '/website-builder/default.txt' : '/website-builder/default'
+      );
+    }
+
     if (/^\/advertising\/[^\/]+\/edit(\.txt)?\/?$/.test(pathname) && !pathname.startsWith('/advertising/default/edit')) {
       return rewriteAsset(
         pathname.endsWith('.txt')

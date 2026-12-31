@@ -193,8 +193,8 @@ export function MarketingNavbar({
             Pricing
           </Link>
 
-          <Link href="/blog" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
-            Blog
+          <Link href="/docs" className="hover:text-primary-600 dark:hover:text-primary-400 transition whitespace-nowrap">
+            Docs
           </Link>
 
           <span aria-hidden="true" className="h-5 w-px bg-zinc-200 dark:bg-white/15" />
@@ -305,6 +305,13 @@ export function MarketingNavbar({
             className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
           >
             Pricing
+          </Link>
+          <Link
+            href="/docs"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/5"
+          >
+            Docs
           </Link>
 
           <div className="mt-2 rounded-2xl border border-dashed border-primary-400/60 dark:border-primary-500/40 bg-primary-50/50 dark:bg-primary-950/20 p-2 space-y-1">

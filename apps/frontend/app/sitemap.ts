@@ -4,6 +4,7 @@ import { COMPARISONS_CATALOG } from '@/lib/comparisons-catalog';
 import { USE_CASES_CATALOG } from '@/lib/use-cases-catalog';
 import { GLOSSARY_TERMS } from '@/lib/glossary-catalog';
 import { BLOG_POSTS } from '@/lib/blog-catalog';
+import { DOCS_TOPICS } from '@/lib/docs-catalog';
 
 export const dynamic = 'force-static';
 
@@ -56,8 +57,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/capi-checker', priority: 0.9, changeFrequency: 'weekly' as const },
     { path: '/templates', priority: 0.85, changeFrequency: 'monthly' as const },
     { path: '/capabilities', priority: 0.85, changeFrequency: 'monthly' as const },
-    { path: '/docs', priority: 0.85, changeFrequency: 'weekly' as const },
-    { path: '/docs/meta-ads', priority: 0.85, changeFrequency: 'weekly' as const },
+    { path: '/docs', priority: 0.9, changeFrequency: 'weekly' as const },
+    ...DOCS_TOPICS.filter((t) => t.id !== 'overview').map((t) => ({
+      path: t.href,
+      priority: 0.85,
+      changeFrequency: 'weekly' as const,
+    })),
     { path: '/pricing', priority: 0.9, changeFrequency: 'weekly' as const },
     { path: '/partners', priority: 0.8, changeFrequency: 'monthly' as const },
     { path: '/press', priority: 0.7, changeFrequency: 'monthly' as const },

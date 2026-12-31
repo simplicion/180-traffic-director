@@ -225,7 +225,7 @@ export default function CreateWebsiteModal({ isOpen, onClose, onSuccess, website
             toast.success('Website created!');
             onSuccess();
             handleClose();
-            router.push(`/advertising/${created.id}/edit`);
+            router.push(`/website-builder/${created.id}/edit`);
         } catch (err: any) {
             const msg = err?.response?.data?.error || 'Failed to create website';
             toast.error(msg);

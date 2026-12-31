@@ -151,10 +151,10 @@ export function TrafficDirectorTopNav() {
             </Link>
 
             <Link
-              href="/advertising"
+              href="/website-builder"
               className={clsx(
                 "flex items-center gap-2 px-3 py-1.5 rounded-xl font-semibold transition-all",
-                pathname.startsWith('/advertising')
+                pathname.startsWith('/website-builder') || pathname.startsWith('/advertising')
                   ? "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 border border-violet-200/60 dark:border-violet-800/60"
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900"
               )}
