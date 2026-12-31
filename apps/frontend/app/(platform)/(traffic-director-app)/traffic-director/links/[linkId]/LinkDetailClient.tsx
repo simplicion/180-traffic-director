@@ -322,6 +322,10 @@ export default function SmartLinkRuleCanvasPage() {
           setIsEmbedModalOpen(false);
           setIsRuleModalOpen(true);
         }}
+        onSwitchModeClick={() => {
+          setIsEmbedModalOpen(false);
+          setIsEditModalOpen(true);
+        }}
         shieldMode={shieldMode}
         integrationMode={resolvedIntegrationMode}
         autoInjectPixel={linkData?.pixelConfig?.autoInjectPixel !== false}
@@ -487,12 +491,23 @@ export default function SmartLinkRuleCanvasPage() {
         </div>
       </div>
 
-      {/* Guided Setup Status Strip (Clarity across Rules, Pixel & Deployment) */}
+      {/* Guided Setup Status Strip (Mode Selected -> Rules / Pixel -> Live Traffic Verified) */}
       <div className="p-3 px-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-1">
-            Project Setup:
+            Setup Status:
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              setEmbedModalTab(integrationSpec.supportsServerCloaking && integrationSpec.id === 'smart_link' ? 'smart_link' : 'script_injection');
+              setIsEmbedModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold hover:bg-emerald-500/20 transition cursor-pointer"
+          >
+            <Globe className="w-3 h-3" />
+            <span>1. Mode: {integrationSpec.shortLabel}</span>
+          </button>
           {!integrationSpec.isPixelOnly && (
             <button
               type="button"
@@ -504,7 +519,7 @@ export default function SmartLinkRuleCanvasPage() {
               }`}
             >
               <Layers className="w-3 h-3" />
-              <span>1. Rules ({linkData.rules?.length || 0})</span>
+              <span>2. Rule Active ({linkData.rules?.length || 0})</span>
             </button>
           )}
           <button
@@ -518,31 +533,24 @@ export default function SmartLinkRuleCanvasPage() {
           >
             <Sparkles className="w-3 h-3" />
             <span>
-              {integrationSpec.isPixelOnly ? '1.' : '2.'} Pixel &amp; CAPI ({hasPixelConfigured ? 'Configured' : 'Optional'})
+              {integrationSpec.isPixelOnly ? '2.' : '3.'} Pixel &amp; CAPI ({hasPixelConfigured ? 'Armed' : 'Optional'})
             </span>
           </button>
           <button
             type="button"
-            onClick={() => {
-              setEmbedModalTab(integrationSpec.supportsServerCloaking && integrationSpec.id === 'smart_link' ? 'smart_link' : 'script_injection');
-              setIsEmbedModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-violet-500/10 border-violet-500/30 text-violet-700 dark:text-violet-300 text-[11px] font-semibold hover:bg-violet-500/20 transition cursor-pointer"
+            onClick={() => setActiveTab('analytics')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+              (linkData.totalClicks ?? 0) > 0
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                : 'bg-gray-100 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-400'
+            }`}
           >
-            <Globe className="w-3 h-3" />
+            <BarChart3 className="w-3 h-3" />
             <span>
-              {integrationSpec.isPixelOnly ? '2.' : '3.'} Connect ({integrationSpec.shortLabel})
+              {integrationSpec.isPixelOnly ? '3.' : '4.'} {(linkData.totalClicks ?? 0) > 0 ? `Live Traffic Verified (${linkData.totalClicks})` : 'Awaiting 1st Hit'}
             </span>
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setActiveTab('analytics')}
-          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 hover:text-violet-600 dark:text-gray-400 dark:hover:text-violet-400 transition cursor-pointer"
-        >
-          <BarChart3 className="w-3.5 h-3.5" />
-          <span>View Real-Time Logs ({linkData.totalClicks ?? 0})</span>
-        </button>
       </div>
 
       {/* Main Full-Space Workspace Canvas with Organic Tab Reveal */}

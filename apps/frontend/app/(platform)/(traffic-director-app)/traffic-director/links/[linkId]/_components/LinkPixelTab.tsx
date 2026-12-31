@@ -167,6 +167,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
   const [trackOutbound, setTrackOutbound] = useState(true);
   const [autoInjectPixel, setAutoInjectPixel] = useState(true);
   const [copiedPixelScript, setCopiedPixelScript] = useState(false);
+  const [copiedTopS2S, setCopiedTopS2S] = useState(false);
+  const [showCheckoutPixel, setShowCheckoutPixel] = useState(false);
   const [events, setEvents] = useState<any[]>([]);
 
   // Side Menu Drawer State
@@ -612,14 +614,23 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
 
   const resolvedMode = resolveLinkIntegrationMode(linkData).mode;
   const modeSpec = INTEGRATION_MODE_SPECS[resolvedMode];
+  const apiOrigin = `https://${getDirectApiHost()}`;
   const pixelScriptUrl = buildPixelScriptUrl(linkData?.slug || linkId, getDirectApiHost());
   const pixelScriptTag = `<script src="${pixelScriptUrl}" async></script>`;
+  const s2sPostbackUrl = `${apiOrigin}/r/postback/${encodeURIComponent(linkData?.slug || linkId)}?event=Purchase&value=49.99&currency=USD&click_id={click_id}`;
 
   const copyPixelScriptTag = () => {
     navigator.clipboard.writeText(pixelScriptTag);
     setCopiedPixelScript(true);
     toast.success('Universal Async Pixel Script copied!');
     setTimeout(() => setCopiedPixelScript(false), 2000);
+  };
+
+  const copyTopS2SUrl = () => {
+    navigator.clipboard.writeText(s2sPostbackUrl);
+    setCopiedTopS2S(true);
+    toast.success('S2S Conversion Postback URL copied!');
+    setTimeout(() => setCopiedTopS2S(false), 2000);
   };
 
   return (
@@ -657,7 +668,8 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
           )}
         </div>
 
-        {(modeSpec.isPixelOnly || !modeSpec.usesBrowserPixelAutoInject) && (
+        {/* pixel_only: lead directly with Universal Async Pixel Script */}
+        {modeSpec.isPixelOnly && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
             <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
               {pixelScriptTag}
@@ -670,6 +682,52 @@ export default function LinkPixelTab({ linkId, linkData, onUpdated }: LinkPixelT
               {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedPixelScript ? 'Copied' : 'Copy Pixel Tag'}</span>
             </button>
+          </div>
+        )}
+
+        {/* smart_link: lead with S2S Postback URL + collapsible browser Pixel option for owned checkout pages */}
+        {resolvedMode === 'smart_link' && (
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-sky-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
+                {s2sPostbackUrl}
+              </code>
+              <button
+                type="button"
+                onClick={copyTopS2SUrl}
+                className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+              >
+                {copiedTopS2S ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedTopS2S ? 'Copied Postback' : 'Copy S2S Postback'}</span>
+              </button>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowCheckoutPixel((prev) => !prev)}
+                className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+              >
+                {showCheckoutPixel
+                  ? 'Hide Checkout / Thank-You Browser Pixel Tag'
+                  : 'Using your own Checkout / Thank-You page? Show Browser Pixel Tag'}
+              </button>
+              {showCheckoutPixel && (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-2">
+                  <code className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 text-emerald-300 border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-nowrap select-all">
+                    {pixelScriptTag}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={copyPixelScriptTag}
+                    className="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition shadow-xs cursor-pointer"
+                  >
+                    {copiedPixelScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedPixelScript ? 'Copied' : 'Copy Pixel Tag'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

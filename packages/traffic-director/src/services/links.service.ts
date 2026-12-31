@@ -1332,6 +1332,31 @@ export class TrafficLinksService {
     if (data.customThreatList !== undefined) updateData.customThreatList = data.customThreatList;
     Object.assign(updateData, this.extractSafePageWriteFields(data));
 
+    if (data.integrationMode !== undefined) {
+      const nextMode = data.integrationMode === null ? null : this.normalizeIntegrationMode(data.integrationMode);
+      const existingTags = Array.isArray(existing.tags) ? (existing.tags as string[]) : [];
+      const wasPixelOnly = existing.integrationMode === 'pixel_only' || existingTags.includes('pixel_only');
+      if (nextMode === 'pixel_only') {
+        if (data.tags === undefined) {
+          updateData.tags = Array.from(new Set([...existingTags, 'pixel_only']));
+        }
+        if (data.datacenterBlocked === undefined) updateData.datacenterBlocked = false;
+        if (data.defaultAction === undefined) updateData.defaultAction = 'route_target';
+        if (data.shieldMode === undefined) updateData.shieldMode = 'server';
+      } else if (nextMode && wasPixelOnly) {
+        if (data.tags === undefined) {
+          updateData.tags = existingTags.filter((t) => t !== 'pixel_only');
+        }
+        if (data.datacenterBlocked === undefined) updateData.datacenterBlocked = true;
+        if (data.defaultAction === undefined) updateData.defaultAction = 'route_safe';
+        if (data.shieldMode === undefined) {
+          updateData.shieldMode = nextMode === 'script_tag' ? 'client_shield' : 'server';
+        }
+      } else if (nextMode && data.integrationMode !== existing.integrationMode && data.shieldMode === undefined) {
+        updateData.shieldMode = nextMode === 'script_tag' ? 'client_shield' : 'server';
+      }
+    }
+
     const updated = await db.trafficLink.update({
       where: { id: linkId },
       data: updateData,

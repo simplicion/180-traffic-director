@@ -380,11 +380,20 @@ export default function RuleWorkspaceModal({
                       value={actionType}
                       onChange={(e: any) => setActionType(String(e?.target?.value ?? e ?? 'redirect_302'))}
                       options={[
-                        { value: 'proxy_target_offer', label: 'In-Place Reverse Proxy (200 OK - URL Preserved)' },
+                        {
+                          value: 'proxy_target_offer',
+                          label: integrationMode === 'script_tag'
+                            ? 'In-Place Iframe Mask (URL Preserved)'
+                            : 'In-Place Reverse Proxy (200 OK - URL Preserved)',
+                        },
                         { value: 'redirect_302', label: '302 Temporary Redirect (Standard Browser Redirect)' },
                         { value: 'js_replace', label: 'Client-Side JavaScript Replace (Clean Back Button)' },
-                        { value: 'redirect_307', label: '307 Temporary Redirect (Preserve Method)' },
-                        { value: 'redirect_301', label: '301 Permanent Redirect (SEO Link Equity)' },
+                        ...(integrationMode !== 'script_tag' || actionType === 'redirect_307'
+                          ? [{ value: 'redirect_307', label: '307 Temporary Redirect (Preserve Method)' }]
+                          : []),
+                        ...(integrationMode !== 'script_tag' || actionType === 'redirect_301'
+                          ? [{ value: 'redirect_301', label: '301 Permanent Redirect (SEO Link Equity)' }]
+                          : []),
                       ]}
                     />
                   </div>

@@ -5,8 +5,13 @@
 import assert from 'assert';
 import crypto from 'crypto';
 import express from 'express';
+import fs from 'fs';
 import http from 'http';
+import os from 'os';
 import path from 'path';
+import { execFile, execFileSync } from 'child_process';
+import { promisify } from 'util';
+const execFileAsync = promisify(execFile);
 import zlib from 'zlib';
 import dotenv from 'dotenv';
 
@@ -226,6 +231,47 @@ async function main() {
       'Pixel config toggles and reads autoInjectPixel=true accurately'
     );
 
+    // 1E. Immediate cache invalidation on upsertPixelConfig & deletePixelConfig
+    const cachedBefore = await TrafficLinksService.getLinkBySlug(wpLink.slug);
+    check(
+      cachedBefore?.pixelConfig?.autoInjectPixel === true,
+      'Cached link lookup reflects autoInjectPixel=true before toggle'
+    );
+    await PixelManagerService.upsertPixelConfig(testUserId, {
+      linkId: wpLink.id,
+      masterPixelId: '9876543210',
+      autoInjectPixel: false,
+    });
+    const cachedAfterFalse = await TrafficLinksService.getLinkBySlug(wpLink.slug);
+    check(
+      cachedAfterFalse?.pixelConfig?.autoInjectPixel === false,
+      'Pixel upsert immediately invalidates cached link so autoInjectPixel=false is live'
+    );
+
+    // 1F. Mode transitions in updateLink (wordpress_plugin -> pixel_only -> script_tag)
+    const { link: switchedToPixel } = await TrafficLinksService.updateLink(testUserId, wpLink.id, {
+      integrationMode: 'pixel_only',
+    });
+    check(
+      switchedToPixel.integrationMode === 'pixel_only' &&
+        switchedToPixel.datacenterBlocked === false &&
+        switchedToPixel.defaultAction === 'route_target' &&
+        Array.isArray(switchedToPixel.tags) &&
+        switchedToPixel.tags.includes('pixel_only'),
+      'Switching link mode to pixel_only enables non-blocking defaults automatically'
+    );
+    const { link: switchedToScript } = await TrafficLinksService.updateLink(testUserId, wpLink.id, {
+      integrationMode: 'script_tag',
+    });
+    check(
+      switchedToScript.integrationMode === 'script_tag' &&
+        switchedToScript.datacenterBlocked === true &&
+        switchedToScript.defaultAction === 'route_safe' &&
+        switchedToScript.shieldMode === 'client_shield' &&
+        (!Array.isArray(switchedToScript.tags) || !switchedToScript.tags.includes('pixel_only')),
+      'Switching link mode out of pixel_only to script_tag restores cloaking & client_shield defaults'
+    );
+
     // ─── PART 2: Generators (WP Plugin Zip, Standalone index.php, Self-Hosted Tag JS) ───
     const wpZipResult = WordPressPluginBuilderService.buildPluginZip({
       slug: 't79-wp',
@@ -353,6 +399,7 @@ async function main() {
     app.set('trust proxy', 1);
     app.use(express.json());
     app.post('/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
+    app.post('/api/v1/traffic-director/evaluate/:slug', PublicRoutingController.handleEdgeEvaluate);
     app.get('/pixel/:slug', PublicRoutingController.handlePixelScript);
     app.use('/r', publicRoutingRoutes);
     const server = http.createServer(app);
@@ -476,6 +523,83 @@ async function main() {
           redirPixelOnly.headers.location === 'https://cleanstore.example.com/landing',
         'pixel_only /r/:slug routes cleanly to configured site URL without false blocking'
       );
+
+      // ─── PART 4: Real PHP 8.2 Live Execution (WP Plugin lint + index.php Target-Only Pixel Injection) ───
+      mockAutoInjectLink.pixelConfig.autoInjectPixel = true;
+      mockAutoInjectLink.safePageSourceMode = 'local_file';
+      mockAutoInjectLink.safePageLocalPath = 'safe.html';
+      mockAutoInjectLink.rules[0].targetSourceMode = 'local_file';
+      mockAutoInjectLink.rules[0].targetLocalPath = 'offer.html';
+
+      const phpTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-suite79-php-'));
+      try {
+        const wpPluginPath = path.join(phpTmpDir, '180-traffic-director.php');
+        fs.writeFileSync(wpPluginPath, wpPhpSource);
+        execFileSync('php', ['-l', wpPluginPath], { stdio: 'pipe' });
+        check(true, 'WordPress plugin .zip PHP source passes live php -l syntax check');
+
+        const localSaPhp = ClientShieldGenerator.generateStandalonePhpFile({
+          slug: 't79-auto-px',
+          apiBaseUrl: baseUrl,
+          safePageSourceMode: 'local_file',
+          safePageLocalPath: 'safe.html',
+        });
+        const saIndexPath = path.join(phpTmpDir, 'index.php');
+        fs.writeFileSync(saIndexPath, localSaPhp);
+        execFileSync('php', ['-l', saIndexPath], { stdio: 'pipe' });
+
+        fs.writeFileSync(
+          path.join(phpTmpDir, 'safe.html'),
+          '<!DOCTYPE html><html><head><title>Safe</title></head><body>LOCAL_SAFE_HTML</body></html>'
+        );
+        fs.writeFileSync(
+          path.join(phpTmpDir, 'offer.html'),
+          '<!DOCTYPE html><html><head><title>Offer</title></head><body>LOCAL_OFFER_HTML</body></html>'
+        );
+
+        const botRunner = path.join(phpTmpDir, 'run_bot.php');
+        fs.writeFileSync(
+          botRunner,
+          `<?php
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI'] = '/';
+$_SERVER['HTTP_HOST'] = 'php-client.test';
+$_SERVER['REMOTE_ADDR'] = '73.162.10.5';
+$_SERVER['HTTP_USER_AGENT'] = ${JSON.stringify(botUa)};
+require ${JSON.stringify(saIndexPath)};
+`
+        );
+        const { stdout: phpBotOut } = await execFileAsync('php', [botRunner]);
+        check(
+          phpBotOut.includes('LOCAL_SAFE_HTML') && !phpBotOut.includes('/pixel/t79-auto-px.js'),
+          'Live PHP 8.2 index.php serves local safe.html to bots WITHOUT pixel injection'
+        );
+
+        const humanRunner = path.join(phpTmpDir, 'run_human.php');
+        fs.writeFileSync(
+          humanRunner,
+          `<?php
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI'] = '/?ttclid=live_php_real_buyer';
+$_SERVER['HTTP_HOST'] = 'php-client.test';
+$_SERVER['REMOTE_ADDR'] = '73.162.10.5';
+$_SERVER['HTTP_USER_AGENT'] = ${JSON.stringify(mobileUa)};
+$_SERVER['HTTP_ACCEPT_LANGUAGE'] = 'en-US,en;q=0.9';
+$_GET['ttclid'] = 'live_php_real_buyer';
+require ${JSON.stringify(saIndexPath)};
+`
+        );
+        const { stdout: phpHumanOut } = await execFileAsync('php', [humanRunner]);
+        check(
+          phpHumanOut.includes('LOCAL_OFFER_HTML') &&
+            phpHumanOut.includes('/pixel/t79-auto-px.js') &&
+            phpHumanOut.indexOf('/pixel/t79-auto-px.js') < phpHumanOut.indexOf('</head>'),
+          'Live PHP 8.2 index.php serves local offer.html to verified humans WITH auto-injected Pixel before </head>',
+          `len=${phpHumanOut.length}`
+        );
+      } finally {
+        fs.rmSync(phpTmpDir, { recursive: true, force: true });
+      }
     } finally {
       server.close();
       (TrafficLinksService as any).getLinkBySlug = origGetBySlug;

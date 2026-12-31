@@ -42,6 +42,7 @@ interface EmbedTagModalProps {
   safePageLocalPath?: string | null;
   rulesCount?: number;
   onAddRuleClick?: () => void;
+  onSwitchModeClick?: () => void;
   shieldMode?: 'server' | 'client_shield' | 'hybrid' | string;
   integrationMode?: TrafficIntegrationMode | null;
   autoInjectPixel?: boolean;
@@ -62,6 +63,7 @@ export default function EmbedTagModal({
   safePageLocalPath = 'safe.html',
   rulesCount,
   onAddRuleClick,
+  onSwitchModeClick,
   shieldMode = 'server',
   integrationMode,
   autoInjectPixel = true,
@@ -221,6 +223,13 @@ export default async function middleware(request) {
       const data = await res.json();
       const action = (data?.actionType || '').toLowerCase();
       const isProxyAction = action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.includes('proxy');
+      const pxTag = data?.route === 'target' && data?.pixelScriptUrl
+        ? '<script src="' + data.pixelScriptUrl + '" async></script>'
+        : '';
+      const injectPx = (html) => {
+        if (!pxTag || !html || html.includes(data.pixelScriptUrl)) return html;
+        return /<\\/head>/i.test(html) ? html.replace(/<\\/head>/i, pxTag + '\\n</head>') : (pxTag + '\\n' + html);
+      };
 
       // 3a-pre. Local Folder File override on fallback (when host serves local file next to middleware)
       if (data?.route === 'fallback' && data?.safePageSourceMode === 'local_file' && data?.safePageLocalPath) {
@@ -258,7 +267,8 @@ export default async function middleware(request) {
             }
           );
           if (proxyRes.ok) {
-            return new Response(await proxyRes.text(), {
+            const rawHtml = await proxyRes.text();
+            return new Response(injectPx(rawHtml), {
               status: 200,
               headers: {
                 'Content-Type': proxyRes.headers.get('content-type') || 'text/html; charset=utf-8',
@@ -345,6 +355,13 @@ app.use(async (req, res, next) => {
       const data = await response.json();
       const action = (data?.actionType || '').toLowerCase();
       const isProxyAction = action === 'proxy_target_offer' || action === 'proxy_safe_page' || action === 'rewrite' || action.includes('proxy');
+      const pxTag = data?.route === 'target' && data?.pixelScriptUrl
+        ? '<script src="' + data.pixelScriptUrl + '" async></script>'
+        : '';
+      const injectPx = (html) => {
+        if (!pxTag || !html || html.includes(data.pixelScriptUrl)) return html;
+        return /<\\/head>/i.test(html) ? html.replace(/<\\/head>/i, pxTag + '\\n</head>') : (pxTag + '\\n' + html);
+      };
 
       // 3a-pre. Local Folder File override on fallback
       if (data?.route === 'fallback' && data?.safePageSourceMode === 'local_file' && data?.safePageLocalPath) {
@@ -376,9 +393,10 @@ app.use(async (req, res, next) => {
             }
           );
           if (proxyRes.ok) {
+            const rawHtml = await proxyRes.text();
             res.setHeader('Content-Type', proxyRes.headers.get('content-type') || 'text/html; charset=utf-8');
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-            return res.status(200).send(await proxyRes.text());
+            return res.status(200).send(injectPx(rawHtml));
           }
         }
       }
@@ -1455,13 +1473,24 @@ if (!empty($GLOBALS['__td_local_include'])) {
                 {modeSpec.tagline}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAllMethods((prev) => !prev)}
-              className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-violet-400 text-[11px] font-semibold text-gray-700 dark:text-gray-200 transition shrink-0 cursor-pointer"
-            >
-              {showAllMethods ? `Back to ${modeSpec.shortLabel}` : 'Show All Methods'}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onSwitchModeClick && (
+                <button
+                  type="button"
+                  onClick={onSwitchModeClick}
+                  className="px-2.5 py-1.5 rounded-lg border border-violet-300/70 dark:border-violet-700/70 bg-violet-50/70 dark:bg-violet-950/40 hover:bg-violet-100 dark:hover:bg-violet-900/50 text-[11px] font-semibold text-violet-700 dark:text-violet-300 transition shrink-0 cursor-pointer"
+                >
+                  Switch Mode
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowAllMethods((prev) => !prev)}
+                className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-violet-400 text-[11px] font-semibold text-gray-700 dark:text-gray-200 transition shrink-0 cursor-pointer"
+              >
+                {showAllMethods ? `Back to ${modeSpec.shortLabel}` : 'Show All Methods'}
+              </button>
+            </div>
           </div>
 
           {!isPixelOnly && !hasRules && (

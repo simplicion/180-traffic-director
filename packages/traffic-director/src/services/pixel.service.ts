@@ -9,6 +9,7 @@ import {
   CapiDestinationInput
 } from '../types';
 import { MetaDatasetQualityService } from './meta-dataset-quality.service';
+import { TrafficLinksService } from './links.service';
 
 /**
  * Universal Multi-Platform Advertising Pixel & Conversions API (CAPI) Service
@@ -1006,6 +1007,14 @@ export class PixelManagerService {
       });
     }
 
+    const ownerLink = await prisma.trafficLink.findFirst({
+      where: { id: dto.linkId, userId },
+      select: { slug: true, customDomain: true }
+    });
+    if (ownerLink?.slug) {
+      TrafficLinksService.invalidateLinkCache(ownerLink.slug, ownerLink.customDomain || undefined);
+    }
+
     return {
       id: savedConfig.id,
       linkId: savedConfig.linkId,
@@ -1061,6 +1070,10 @@ export class PixelManagerService {
     await prisma.trafficPixelConfig.delete({
       where: { id: link.pixelConfig.id }
     });
+
+    if (link.slug) {
+      TrafficLinksService.invalidateLinkCache(link.slug, link.customDomain || undefined);
+    }
 
     return true;
   }
