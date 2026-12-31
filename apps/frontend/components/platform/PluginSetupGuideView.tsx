@@ -485,11 +485,11 @@ export function PluginSetupGuideView({
 
           <div className="flex items-center gap-2 shrink-0">
             <Link
-              href="/traffic-director/integrations"
+              href="/docs"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold border border-zinc-200 dark:border-zinc-700 transition"
             >
               <Layers className="w-3.5 h-3.5 text-violet-500" />
-              API Keys &amp; Health Monitor
+              Full Documentation Portal
             </Link>
           </div>
         </div>

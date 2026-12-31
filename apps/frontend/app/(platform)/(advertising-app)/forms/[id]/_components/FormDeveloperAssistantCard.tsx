@@ -151,13 +151,13 @@ export default function FormDeveloperAssistantCard({
 
         <p className="text-[11px] text-zinc-500 flex items-center justify-between flex-wrap gap-2">
           <span>
-            Need a terminal API key (<code className="font-mono">td_live_...</code>) with <code className="font-mono">forms:write</code> &amp; <code className="font-mono">forms:schema</code> scopes?
+            Authenticate requests with your scoped API key (<code className="font-mono">td_live_...</code>) or session token for <code className="font-mono">forms:write</code> &amp; <code className="font-mono">forms:schema</code>.
           </span>
           <Link
-            href="/traffic-director/integrations"
+            href="/docs/180-forms"
             className="font-semibold text-violet-600 dark:text-violet-400 hover:underline"
           >
-            Manage Scoped Keys in Integrations Hub →
+            Read 180 Forms Docs →
           </Link>
         </p>
       </div>

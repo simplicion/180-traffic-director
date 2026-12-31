@@ -21,7 +21,6 @@ import {
   Sparkles,
   BarChart3,
   ChevronDown,
-  Blocks,
   Info,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -218,12 +217,6 @@ export function TrafficDirectorSidebar() {
   ];
 
   const workspaceItems: NavItem[] = [
-    {
-      label: 'Integrations & Dev Hub',
-      href: '/traffic-director/integrations',
-      icon: Blocks,
-      isActive: (p) => p.startsWith('/traffic-director/integrations'),
-    },
     {
       label: 'Plugin Setup Guide',
       href: '/traffic-director/plugin-guide',
