@@ -474,12 +474,12 @@ $cb();
         const { stdout: wpSameRaw } = await execFileAsync('php', [wpSamePath], { encoding: 'utf8' });
         assert.strictEqual(wpSameRaw.trim(), '', 'WP plugin must NOT redirect when target host matches current www/apex host');
 
-        // External host target redirects cleanly
+        // External host target redirects cleanly (preserving incoming query params like ?go=ca5f541a)
         const wpExtSim = wpSameHostSim.replace("'www.offer.example.net'", "'client.example.com'");
         const wpExtPath = path.join(tmpDir, 'wp_ext_host.php');
         fs.writeFileSync(wpExtPath, wpExtSim);
         const { stdout: wpExtRaw } = await execFileAsync('php', [wpExtPath], { encoding: 'utf8' });
-        assert.strictEqual(wpExtRaw.trim(), 'WP_REDIRECT:302:https://offer.example.net/promo');
+        assert.strictEqual(wpExtRaw.trim(), 'WP_REDIRECT:302:https://offer.example.net/promo?go=ca5f541a');
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }
