@@ -266,13 +266,18 @@ export function TrafficDirectorSidebar() {
     },
   ];
 
+  const isPixelOnlyMeta = metadata?.integrationMode === 'pixel_only';
   const cloakingChildItems = [
-    {
-      id: 'rules' as const,
-      label: 'Rules',
-      icon: Layers,
-      badge: String(metadata?.rulesCount ?? 0),
-    },
+    ...(!isPixelOnlyMeta
+      ? [
+          {
+            id: 'rules' as const,
+            label: 'Rules',
+            icon: Layers,
+            badge: String(metadata?.rulesCount ?? 0),
+          },
+        ]
+      : []),
     {
       id: 'pixel' as const,
       label: 'Pixel Manager',

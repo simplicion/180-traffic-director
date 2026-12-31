@@ -9,6 +9,7 @@ import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import InfoTooltip from '@/components/ui/InfoTooltip';
 import { ensureExternalUrl } from '@/lib/url';
+import { resolveLinkIntegrationMode } from '@/lib/integration-modes';
 
 export interface LinkRoutingRulesTabProps {
   linkId: string;
@@ -85,6 +86,19 @@ export default function LinkRoutingRulesTab({
   };
   return (
     <div className="space-y-6">
+      {resolveLinkIntegrationMode(linkData).mode === 'pixel_only' && (
+        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              Analytics &amp; Pixel / CAPI Only Mode Active (Cloaking Disabled)
+            </div>
+            <p className="text-[11px] text-emerald-900/80 dark:text-emerald-200/80 leading-relaxed">
+              Visitors pass directly to your website without cloaking blocks. Routing Rules are optional — manage your tracking &amp; CAPI in Pixel Manager or click Edit Details to enable cloaking anytime.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Rules Decision Sequence Banner */}
       <div className="p-3 px-4 rounded-xl bg-violet-500/10 dark:bg-violet-500/15 border border-violet-500/20 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">

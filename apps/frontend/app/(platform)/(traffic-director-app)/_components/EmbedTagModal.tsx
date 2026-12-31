@@ -164,6 +164,7 @@ export default function EmbedTagModal({
   const activeTagScriptUrl = buildTagScriptUrl(slug, directApiHost);
   const activePixelScriptUrl = buildPixelScriptUrl(slug, directApiHost);
   const activePixelScriptSnippet = `<script src="${activePixelScriptUrl}" async></script>`;
+  const activeS2SPostbackUrl = `${activeBase.replace(/\/+$/, '')}/r/postback/${encodeURIComponent(slug)}?event=Purchase&value=49.99&currency=USD&click_id={click_id}`;
   const activeSmartLinkUrl = buildSmartLinkUrl(slug, selectedDomain, customDomain);
 
   // 1. Vercel / Next.js / Edge Middleware Snippet (Full Developer Guide)
@@ -445,6 +446,30 @@ if (function_exists('add_filter')) {
         }
         return $headers;
     }, 9999);
+
+    add_action('wp_head', function() {
+        if (!empty($GLOBALS['__td_inject_pixel_url'])) {
+            $px = esc_url($GLOBALS['__td_inject_pixel_url']);
+            if ($px !== '') {
+                echo "\\n<script src=\\"" . $px . "\\" async></script>\\n";
+            }
+        }
+    }, 2);
+}
+
+if (!function_exists('td_inject_pixel_into_html')) {
+    function td_inject_pixel_into_html($html, $pixelUrl) {
+        if (empty($pixelUrl) || empty($html)) return $html;
+        if (strpos($html, $pixelUrl) !== false) return $html;
+        $tag = '<script src="' . htmlspecialchars($pixelUrl, ENT_QUOTES, 'UTF-8') . '" async></script>';
+        if (stripos($html, '</head>') !== false) {
+            return preg_replace('/<\\/head>/i', $tag . "\\n</head>", $html, 1);
+        }
+        if (stripos($html, '</body>') !== false) {
+            return preg_replace('/<\\/body>/i', $tag . "\\n</body>", $html, 1);
+        }
+        return $tag . "\\n" . $html;
+    }
 }
 
 add_action('template_redirect', function() {
@@ -563,12 +588,17 @@ add_action('template_redirect', function() {
             return;
         }
         if ($route === 'target') {
+            $pxScriptUrl = !empty($body['pixelScriptUrl']) ? (string)$body['pixelScriptUrl'] : '';
+            if ($pxScriptUrl !== '') {
+                $GLOBALS['__td_inject_pixel_url'] = $pxScriptUrl;
+            }
             if (($body['targetSourceMode'] ?? 'url') === 'hosted_html' && !empty($body['targetHostedUrl'])) {
                 $hostedResp = wp_remote_get($body['targetHostedUrl'], ['timeout' => 5]);
                 if (!is_wp_error($hostedResp) && wp_remote_retrieve_response_code($hostedResp) === 200) {
                     status_header(200);
                     header('Content-Type: text/html; charset=utf-8');
-                    echo wp_remote_retrieve_body($hostedResp);
+                    $hostedBody = wp_remote_retrieve_body($hostedResp);
+                    echo $pxScriptUrl !== '' ? td_inject_pixel_into_html($hostedBody, $pxScriptUrl) : $hostedBody;
                     exit;
                 }
             }
@@ -586,7 +616,7 @@ add_action('template_redirect', function() {
                         if (!empty($pBody)) {
                             status_header(200);
                             header('Content-Type: text/html; charset=utf-8');
-                            echo $pBody;
+                            echo $pxScriptUrl !== '' ? td_inject_pixel_into_html($pBody, $pxScriptUrl) : $pBody;
                             exit;
                         }
                     }
@@ -696,7 +726,20 @@ function sanitize_local_file($rel_path) {
     return null;
 }
 
-function output_local_file($file_path) {
+function td_inject_pixel_html($html, $pixel_url) {
+    if (empty($pixel_url) || empty($html)) return $html;
+    if (strpos($html, $pixel_url) !== false) return $html;
+    $tag = '<script src="' . htmlspecialchars($pixel_url, ENT_QUOTES, 'UTF-8') . '" async></script>';
+    if (stripos($html, '</head>') !== false) {
+        return preg_replace('/<\\/head>/i', $tag . "\\n</head>", $html, 1);
+    }
+    if (stripos($html, '</body>') !== false) {
+        return preg_replace('/<\\/body>/i', $tag . "\\n</body>", $html, 1);
+    }
+    return $tag . "\\n" . $html;
+}
+
+function output_local_file($file_path, $pixel_url = '') {
     http_response_code(200);
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
@@ -707,11 +750,18 @@ function output_local_file($file_path) {
         return true;
     }
     header('Content-Type: text/html; charset=utf-8');
+    if (!empty($pixel_url)) {
+        $raw = @file_get_contents($file_path);
+        if ($raw !== false) {
+            echo td_inject_pixel_html($raw, $pixel_url);
+            exit;
+        }
+    }
     readfile($file_path);
     exit;
 }
 
-function serve_remote_url_200($url, $config) {
+function serve_remote_url_200($url, $config, $pixel_url = '') {
     if (empty($url)) return false;
     $host = strtolower((string)parse_url($url, PHP_URL_HOST));
     if ($host === 'safe-page.internal' || $host === 'target-page.internal') {
@@ -734,7 +784,7 @@ function serve_remote_url_200($url, $config) {
             header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
             header('Cloudflare-CDN-Cache-Control: no-store');
             header('CDN-Cache-Control: no-store');
-            echo $html;
+            echo !empty($pixel_url) ? td_inject_pixel_html($html, $pixel_url) : $html;
             exit;
         }
     }
@@ -855,11 +905,12 @@ function serve_target_page($config, $data = []) {
     $t_local = $data['targetLocalPath'] ?? 'offer.html';
     $dest = $data['destinationUrl'] ?? '';
     $action = strtolower(trim($data['actionType'] ?? 'redirect_302'));
+    $pixel_url = !empty($data['pixelScriptUrl']) ? (string)$data['pixelScriptUrl'] : '';
 
     if ($t_mode === 'local_file') {
         $chosen = sanitize_local_file($t_local);
         if ($chosen) {
-            output_local_file($chosen);
+            output_local_file($chosen, $pixel_url);
             if (!empty($GLOBALS['__td_local_include'])) return;
         }
     }
@@ -877,14 +928,14 @@ function serve_target_page($config, $data = []) {
             header('Content-Type: text/html; charset=utf-8');
             header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
             header('X-LiteSpeed-Cache-Control: no-cache');
-            echo $html;
+            echo !empty($pixel_url) ? td_inject_pixel_html($html, $pixel_url) : $html;
             exit;
         }
     }
 
     if (!empty($dest) && $dest !== 'https://target-page.internal') {
         if ($action === 'proxy_target_offer' || $action === 'rewrite' || strpos($action, 'proxy') !== false) {
-            serve_remote_url_200($dest, $config);
+            serve_remote_url_200($dest, $config, $pixel_url);
         }
         if ($action === 'js_replace') {
             http_response_code(200);
@@ -1091,6 +1142,17 @@ if (!empty($GLOBALS['__td_local_include'])) {
   .then(function(res){ return res.json(); })
   .then(function(payload){
     if (_evalTimer) clearTimeout(_evalTimer);
+    if (payload && payload.success && payload.route === 'target' && payload.pixelScriptUrl) {
+      try {
+        if (!d.querySelector('script[data-td-pixel="1"]')) {
+          var pxEl = d.createElement('script');
+          pxEl.src = payload.pixelScriptUrl;
+          pxEl.async = true;
+          pxEl.setAttribute('data-td-pixel', '1');
+          (d.head || d.documentElement).appendChild(pxEl);
+        }
+      } catch(pxErr) {}
+    }
     if (payload && payload.success && (payload.route === 'target' || payload.route === 'fallback') && payload.destinationUrl) {
       var hasHostedSafe = payload.route === 'fallback' && Boolean(payload.safePageHostedUrl);
       if (!hasHostedSafe && normEndpoint(w.location.href) === normEndpoint(payload.destinationUrl)) {
@@ -1642,16 +1704,29 @@ if (!empty($GLOBALS['__td_local_include'])) {
             </div>
           )}
 
-          {/* Redirect Link Pixel Clarification */}
+          {/* Redirect Link Pixel & S2S Postback */}
           {!showAllMethods && resolvedMode === 'smart_link' && (
-            <div className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/50 text-xs text-sky-950 dark:text-sky-100 space-y-1.5">
-              <div className="font-bold flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                How Pixel &amp; CAPI Works With Redirect Links
+            <div className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/50 text-xs text-sky-950 dark:text-sky-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-bold flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  Conversion Tracking: S2S Postback (Meta CAPI)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(activeS2SPostbackUrl, 's2s_postback', 'S2S Postback URL copied!')}
+                  className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 transition cursor-pointer"
+                >
+                  {copiedType === 's2s_postback' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  {copiedType === 's2s_postback' ? 'Copied' : 'Copy Postback'}
+                </button>
               </div>
               <p className="text-[11px] opacity-90 leading-relaxed">
-                Redirect Links send buyers to your external offer URL via 302 redirect. If you do not host that offer URL, use the <strong>S2S Postback URL</strong> inside <strong>Pixel Manager</strong> to log purchases/leads into Meta CAPI. If you own the checkout or thank-you page, enable <em>Show All Methods</em> or copy the Async Pixel from Pixel Manager.
+                Redirect Links send buyers to an external offer URL via 302. If you do not own that offer site, pass conversions via this S2S Postback URL (or expand <em>Show All Methods</em> for the Checkout Pixel script).
               </p>
+              <div className="px-2.5 py-1.5 rounded-lg bg-zinc-950 text-sky-300 border border-white/10 font-mono text-[10.5px] overflow-x-auto whitespace-nowrap select-all">
+                {activeS2SPostbackUrl}
+              </div>
             </div>
           )}
 

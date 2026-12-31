@@ -135,6 +135,13 @@ export default function SmartLinkRuleCanvasPage() {
         integrationMode: lk.integrationMode || null,
         customDomain: lk.customDomain,
       });
+
+      if (typeof window !== 'undefined' && lk.integrationMode === 'pixel_only') {
+        const hasExplicitTab = new URLSearchParams(window.location.search).has('tab');
+        if (!hasExplicitTab && !silent) {
+          setActiveTab('pixel');
+        }
+      }
     } catch (error: any) {
       console.error('Failed to fetch link details:', error);
       toast.error('Failed to load link details');
@@ -470,6 +477,7 @@ export default function SmartLinkRuleCanvasPage() {
           >
             <Info className="w-4 h-4" />
           </Link>
+          {!integrationSpec.isPixelOnly && (
           <button
             onClick={() => {
               if (!cloakingEnabled) {
@@ -488,6 +496,7 @@ export default function SmartLinkRuleCanvasPage() {
             {cloakingEnabled ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
             <span>Add Rule</span>
           </button>
+          )}
         </div>
       </div>
 

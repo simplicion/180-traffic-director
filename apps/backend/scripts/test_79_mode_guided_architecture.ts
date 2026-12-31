@@ -289,6 +289,18 @@ async function main() {
       'WordPress Plugin .zip contains Target-only wp_head & HTML auto-pixel injection hooks'
     );
 
+    const wpHookSnippet = ClientShieldGenerator.generateWordPressPhpSnippet({
+      slug: 't79-wp',
+      apiBaseUrl: 'https://api.180trafficdirector.pro',
+    });
+    check(
+      wpHookSnippet.includes('__td_inject_pixel_url') &&
+        wpHookSnippet.includes('td_inject_pixel_into_html') &&
+        wpHookSnippet.includes("add_action('wp_head'") &&
+        wpHookSnippet.includes("data['pixelScriptUrl']"),
+      'WordPress copyable PHP hook snippet contains Target-only wp_head & HTML auto-pixel injection'
+    );
+
     const standalonePhp = ClientShieldGenerator.generateStandalonePhpFile({
       slug: 't79-php',
       apiBaseUrl: 'https://api.180trafficdirector.pro',
@@ -536,7 +548,10 @@ async function main() {
         const wpPluginPath = path.join(phpTmpDir, '180-traffic-director.php');
         fs.writeFileSync(wpPluginPath, wpPhpSource);
         execFileSync('php', ['-l', wpPluginPath], { stdio: 'pipe' });
-        check(true, 'WordPress plugin .zip PHP source passes live php -l syntax check');
+        const wpHookPath = path.join(phpTmpDir, 'wp-hook-snippet.php');
+        fs.writeFileSync(wpHookPath, wpHookSnippet);
+        execFileSync('php', ['-l', wpHookPath], { stdio: 'pipe' });
+        check(true, 'WordPress plugin .zip & WP hook snippet both pass live php -l syntax check');
 
         const localSaPhp = ClientShieldGenerator.generateStandalonePhpFile({
           slug: 't79-auto-px',
