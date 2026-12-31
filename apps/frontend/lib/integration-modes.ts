@@ -48,20 +48,20 @@ export const INTEGRATION_MODE_SPECS: Record<TrafficIntegrationMode, IntegrationM
   },
   wordpress_plugin: {
     id: 'wordpress_plugin',
-    label: 'WordPress Plugin',
-    shortLabel: 'WordPress',
-    tagline: '1-click .zip upload inside wp-admin',
+    label: 'Plugin',
+    shortLabel: 'Plugin',
+    tagline: '1-click .zip upload inside wp-admin (WP, WooCommerce, Elementor)',
     description:
-      'Cloaks your live WordPress site directly on your domain (HTTP 200 OK). Keeps your WordPress pages as the Safe Page for bots and auto-injects your Pixel onto verified Target traffic.',
+      'Cloaks your live WordPress, WooCommerce, or ClassicPress site directly on your domain (HTTP 200 OK). Keeps your live pages as the Safe Page for bots and auto-injects your Pixel onto verified Target traffic.',
     badge: 'Stealth 200 OK',
     supportsLocalFiles: true,
     supportsServerCloaking: true,
     usesBrowserPixelAutoInject: true,
     isPixelOnly: false,
-    recommendedFor: 'WordPress, WooCommerce, Hostinger WP sites',
+    recommendedFor: 'WordPress 5+, WooCommerce, Elementor, Divi, Bricks, WP.com Business, ClassicPress',
     pixelGuidanceTitle: 'Auto-Injected on Target Traffic Only',
     pixelGuidanceBody:
-      'Your WordPress Plugin automatically injects the Universal Pixel inside <head> for verified human Target visitors (when Auto-Inject is enabled) — ad review bots on your Safe Page never see your Pixel ID.',
+      'Your Plugin automatically injects the Universal Pixel inside <head> for verified human Target visitors (when Auto-Inject is enabled) — ad review bots on your Safe Page never see your Pixel ID.',
   },
   php_gateway: {
     id: 'php_gateway',

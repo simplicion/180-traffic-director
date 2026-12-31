@@ -465,7 +465,7 @@ export default function IntegrationsHubPage() {
               snippet: 'GET /postback/{slug}?click_id={subid}&event=Purchase&payout={payout}&currency=USD',
             },
             {
-              title: '1-Click WordPress Plugin (.zip)',
+              title: '1-Click Plugin (.zip)',
               badge: 'DONOTCACHEPAGE + 1.5s Fail-Open',
               desc: 'Download an installable .zip directly from any Smart Link Deployment drawer—no core file edits required.',
               snippet: 'GET /api/v1/traffic-director/links/{linkId}/wordpress-plugin.zip',

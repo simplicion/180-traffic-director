@@ -69,7 +69,7 @@ function OverviewTopic() {
         </h2>
         <ol className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {[
-            ['1. Pick Your Deployment Mode', 'Choose how traffic enters when creating your project: Redirect Link, WordPress Plugin (.zip), PHP index.php, HTML Script Tag, or Pixel-Only.'],
+            ['1. Pick Your Deployment Mode', 'Choose how traffic enters when creating your project: Redirect Link, Plugin (.zip), PHP index.php, HTML Script Tag, or Pixel-Only.'],
             ['2. Attach a Starter Ad Rule', 'Activate a 1-click preset (TikTok Mobile, Meta/IG, Google Ads, or All Human Buyers) or add granular Geo/OS/Click-ID rules.'],
             ['3. Configure Threat Shield & Pixels', 'Whitelist test IPv4s inside the project Threat Shield and turn on Auto-Inject Pixel + Meta CAPI inside Pixel Manager.'],
             ['4. Connect Ads, Forms & Creatives', 'Sanitize ad assets in Creative Cloaking, connect 180 Forms for verified Lead/Purchase CAPI, and monitor live clicks in Analytics.'],
@@ -127,7 +127,7 @@ function OverviewTopic() {
 function DeploymentModesTopic() {
   const matrix = [
     ['Cloaked Redirect Link', 'Edge 302 / 200 Proxy', 'Zero code on offer site', 'S2S Postback (/r/postback/:slug) or Proxy Auto-Pixel'],
-    ['WordPress Plugin', 'WP template_redirect (-9999)', '1-click .zip upload', 'Auto-Injected via wp_head on Target only'],
+    ['Plugin (.zip)', 'WP template_redirect (-9999)', '1-click .zip upload', 'Auto-Injected via wp_head on Target only'],
     ['PHP / cPanel Gateway', 'public_html/index.php', 'Single PHP drop-in', 'Auto-Injected into offer.html / inde.php / Proxy'],
     ['HTML / Script Injection', '<head> preload curtain', 'No server access needed', 'Dynamic Target-only load after /evaluate'],
     ['Analytics & Pixel Only', 'Direct async <script>', 'No cloaking blocks', 'Full Browser Pixel + Server CAPI + EMQ'],
@@ -152,7 +152,7 @@ function DeploymentModesTopic() {
         <div className="space-y-3">
           {[
             ['Cloaked Redirect Link', 'Use when sending paid clicks directly to an external URL or affiliate checkout via /r/<slug> or a bound Custom Domain (CNAME). Supports 302 redirect and in-place HTTP 200 reverse proxy.'],
-            ['WordPress Plugin (.zip)', 'Use when your domain runs WordPress or WooCommerce. Keeps your live WordPress site as the Safe Page for bots without renaming any core WordPress files.'],
+            ['Plugin (.zip)', 'Use when your domain runs WordPress, WooCommerce, Elementor, Divi, WP.com Business, or ClassicPress. Keeps your live pages as the Safe Page for bots without renaming any core files.'],
             ['PHP / cPanel Gateway (index.php)', 'Use on shared hosting, cPanel, Apache, Nginx, or LiteSpeed when serving static HTML/PHP landers (safe.html + offer.html or renamed inde.php).'],
             ['HTML / Script Injection', 'Use on hosted builders like Shopify, Webflow, Wix, ClickFunnels, or GoHighLevel—or switch to the Next.js/Node snippets inside Connect & Deploy.'],
             ['Analytics & Pixel / CAPI Only', 'Use when you do not want Safe/Target cloaking at all and purely want bot-filtered analytics, Meta CAPI deduplication, and 180 Attribution.'],
@@ -257,16 +257,37 @@ function WordPressPhpTopic() {
         <DocsDiagram id="wp_php_stealth" />
       </section>
 
-      <section id="wordpress-setup" className="scroll-mt-24 space-y-3">
+      <section id="wordpress-setup" className="scroll-mt-24 space-y-4">
         <h2 className="text-xl sm:text-2xl font-bold text-zinc-950 dark:text-white">
-          WordPress Plugin (.zip v1.4)
+          180 Plugin (.zip v1.4) &amp; Platform Compatibility
         </h2>
         <ol className="space-y-2.5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 list-decimal pl-5">
-          <li>Create your project in <strong>WordPress Plugin</strong> mode and add at least 1 active Rule.</li>
+          <li>Create your project in <strong>Plugin</strong> mode and add at least 1 active Rule.</li>
           <li>Open <strong>Connect &amp; Deploy</strong> and click <strong>Download Plugin .zip</strong> (<code className="font-mono text-xs">180-td-&lt;slug&gt;-wp-plugin.zip</code>).</li>
-          <li>In WP Admin → <strong>Plugins → Add New → Upload Plugin</strong>, upload and click <strong>Activate</strong>. Do <em>not</em> rename WordPress core <code className="font-mono text-xs">index.php</code>.</li>
-          <li>The plugin hooks <code className="font-mono text-xs">template_redirect (-9999)</code>, sends <code className="font-mono text-xs">DONOTCACHEPAGE</code> + anti-CDN headers, lets bots render your normal WordPress page cleanly, and injects <code className="font-mono text-xs">/pixel/&lt;slug&gt;.js</code> in <code className="font-mono text-xs">wp_head</code> exclusively for verified Target buyers.</li>
+          <li>In your site Admin → <strong>Plugins → Add New → Upload Plugin</strong>, upload and click <strong>Activate</strong>. Do <em>not</em> rename core <code className="font-mono text-xs">index.php</code>.</li>
+          <li>The plugin hooks <code className="font-mono text-xs">template_redirect (-9999)</code>, sends <code className="font-mono text-xs">DONOTCACHEPAGE</code> + anti-CDN headers, lets bots render your normal pages cleanly, and injects <code className="font-mono text-xs">/pixel/&lt;slug&gt;.js</code> in <code className="font-mono text-xs">wp_head</code> exclusively for verified Target buyers.</li>
         </ol>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs pt-1">
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-1.5">
+            <div className="font-bold text-emerald-700 dark:text-emerald-300">Where the .zip Plugin Works Directly</div>
+            <ul className="list-disc pl-4 space-y-1 text-zinc-700 dark:text-zinc-300">
+              <li>WordPress 5.x / 6.x (self-hosted cPanel, Hostinger, VPS, WP Engine, Kinsta)</li>
+              <li>WooCommerce stores &amp; FunnelKit / CartFlows checkouts</li>
+              <li>Elementor, Divi, Bricks, WPBakery, Brizy &amp; GeneratePress sites</li>
+              <li>WordPress.com Business / Commerce plans &amp; Multisite</li>
+              <li>ClassicPress (WordPress hook-compatible PHP fork)</li>
+            </ul>
+          </div>
+          <div className="rounded-xl border border-amber-500/25 bg-amber-50/50 dark:bg-amber-950/20 p-4 space-y-1.5">
+            <div className="font-bold text-amber-700 dark:text-amber-300">Non-WP Plugin Platforms (Use Built-In Alternative)</div>
+            <ul className="list-disc pl-4 space-y-1 text-zinc-700 dark:text-zinc-300">
+              <li><strong>Shopify, Wix, Webflow, Squarespace, Ghost:</strong> Different app engines (WP .zip will fail upload) → use <strong>HTML / Script Injection</strong>.</li>
+              <li><strong>cPanel HTML, Laravel, Custom PHP, OpenCart, Magento, Joomla:</strong> → use <strong>PHP / cPanel Gateway (index.php)</strong>.</li>
+              <li><strong>Next.js / Vercel / Express:</strong> → use <strong>Edge / Node Middleware</strong>.</li>
+            </ul>
+          </div>
+        </div>
       </section>
 
       <section id="php-cpanel-setup" className="scroll-mt-24 space-y-3">
@@ -288,7 +309,7 @@ function WordPressPhpTopic() {
           One-Time Cloudflare / CDN Cache Bypass
         </h2>
         <Callout tone="warning" title="Important When Client Domain Uses Cloudflare">
-          Our WordPress Plugin and <code className="font-mono">index.php</code> emit <code className="font-mono">Cloudflare-CDN-Cache-Control: no-store</code>, <code className="font-mono">CDN-Cache-Control: no-store</code>, and <code className="font-mono">Vary: User-Agent, CF-Connecting-IP</code>. However, if a client previously enabled &quot;Cache Everything&quot; in Cloudflare, Cloudflare may serve stale cached Safe HTML without calling PHP at all.
+          Our Plugin and <code className="font-mono">index.php</code> emit <code className="font-mono">Cloudflare-CDN-Cache-Control: no-store</code>, <code className="font-mono">CDN-Cache-Control: no-store</code>, and <code className="font-mono">Vary: User-Agent, CF-Connecting-IP</code>. However, if a client previously enabled &quot;Cache Everything&quot; in Cloudflare, Cloudflare may serve stale cached Safe HTML without calling PHP at all.
         </Callout>
         <ol className="space-y-1.5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 list-decimal pl-5">
           <li>Open Cloudflare Dashboard for the domain → <strong>Caching → Cache Rules</strong>.</li>
@@ -517,7 +538,7 @@ if (window.fbq && json?.success) {
           Universal Async Tag &amp; Auto-Inject on Target
         </h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          When <strong>Auto-Inject on Target</strong> is enabled inside Pixel Manager (default ON), our WordPress Plugin, <code className="font-mono text-xs">index.php</code> Gateway, HTTP 200 Proxy, and Script Tag automatically inject <code className="font-mono text-xs">/pixel/&lt;slug&gt;.js</code> ONLY after a visitor passes cloaking—so bots on Safe Pages never see your Pixel ID. For Analytics &amp; Pixel-Only projects or standalone checkouts, paste:
+          When <strong>Auto-Inject on Target</strong> is enabled inside Pixel Manager (default ON), our Plugin, <code className="font-mono text-xs">index.php</code> Gateway, HTTP 200 Proxy, and Script Tag automatically inject <code className="font-mono text-xs">/pixel/&lt;slug&gt;.js</code> ONLY after a visitor passes cloaking—so bots on Safe Pages never see your Pixel ID. For Analytics &amp; Pixel-Only projects or standalone checkouts, paste:
         </p>
         <DocsCodeBlock label="Universal Async Pixel Tag" code='<script src="https://api.180trafficdirector.pro/pixel/YOUR_SLUG.js" async></script>' />
       </section>

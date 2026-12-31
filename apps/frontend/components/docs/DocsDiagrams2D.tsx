@@ -108,7 +108,7 @@ function DiagramEcosystemOverview() {
 function DiagramDeploymentModes() {
   const rows = [
     { name: 'Cloaked Redirect Link', host: 'Custom Domain / /r/:slug', stealth: 'Edge 302 / 200 Proxy', pixel: 'S2S Postback / Proxy', y: 20, color: '#6366f1' },
-    { name: 'WordPress Plugin (.zip)', host: 'WP Admin (template_redirect)', stealth: '100% Server-Side', pixel: 'Auto-Injected wp_head', y: 74, color: '#10b981' },
+    { name: 'Plugin (.zip)', host: 'WP / WooCommerce / ClassicPress', stealth: '100% Server-Side', pixel: 'Auto-Injected wp_head', y: 74, color: '#10b981' },
     { name: 'PHP / cPanel Gateway', host: 'public_html/index.php', stealth: '100% Server-Side', pixel: 'Auto-Injected on Target', y: 128, color: '#10b981' },
     { name: 'HTML / Script Injection', host: 'Shopify / Webflow / Next.js', stealth: 'Zero-Flash Preload Veil', pixel: 'Auto-Loaded on Target', y: 182, color: '#f59e0b' },
     { name: 'Analytics & Pixel Only', host: 'Direct Website (<head>)', stealth: 'No Cloaking (Open)', pixel: 'Full Browser + CAPI', y: 236, color: '#8b5cf6' },

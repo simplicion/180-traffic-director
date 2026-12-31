@@ -58,7 +58,7 @@ export const DOCS_TOPICS: DocsTopicMeta[] = [
     href: '/docs/deployment-modes',
     readTime: '5 min read',
     description:
-      'Choose the right deployment mode when creating a project: Cloaked Redirect Link, WordPress Plugin, PHP / cPanel Gateway, HTML / Script Injection, or Analytics & Pixel/CAPI Only.',
+      'Choose the right deployment mode when creating a project: Cloaked Redirect Link, Plugin, PHP / cPanel Gateway, HTML / Script Injection, or Analytics & Pixel/CAPI Only.',
     keywords: ['deployment modes', 'smart link', 'wordpress plugin', 'php gateway', 'pixel only'],
     toc: [
       { id: 'modes-visual', label: '5 Modes Visual Map' },
@@ -86,16 +86,16 @@ export const DOCS_TOPICS: DocsTopicMeta[] = [
   {
     id: 'wordpress-and-php',
     category: 'Integrations',
-    title: 'WordPress Plugin & PHP / cPanel Gateway',
-    shortTitle: 'WordPress & PHP',
+    title: 'Plugin (.zip) & PHP / cPanel Gateway',
+    shortTitle: 'Plugin & PHP Gateway',
     href: '/docs/wordpress-and-php',
     readTime: '7 min read',
     description:
-      'Step-by-step installation for 1-Click WordPress Plugin (.zip v1.4), cPanel/Apache index.php Gateway, safe.html / offer.html / inde.php setups, and Cloudflare Cache Bypass.',
-    keywords: ['wordpress plugin', 'index.php', 'cpanel cloaking', 'cloudflare bypass cache'],
+      'Step-by-step installation for 1-Click Plugin (.zip v1.4), supported vs unsupported plugin platforms, cPanel/Apache index.php Gateway, offer.html/inde.php setups, and Cloudflare Cache Bypass.',
+    keywords: ['plugin', 'wordpress plugin', 'woocommerce', 'index.php', 'cpanel cloaking', 'cloudflare bypass cache'],
     toc: [
       { id: 'stealth-loop', label: '2D Stealth HTTP 200 Loop' },
-      { id: 'wordpress-setup', label: 'WordPress Plugin (.zip)' },
+      { id: 'wordpress-setup', label: 'Plugin (.zip) & Supported Platforms' },
       { id: 'php-cpanel-setup', label: 'PHP / cPanel Gateway' },
       { id: 'cloudflare-cache', label: 'Cloudflare Cache Bypass' },
       { id: 'troubleshooting-wp-php', label: 'Troubleshooting' },

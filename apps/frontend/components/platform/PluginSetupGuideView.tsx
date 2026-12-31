@@ -48,20 +48,20 @@ interface PlatformGuideSpec {
 const PLATFORM_GUIDES: PlatformGuideSpec[] = [
   {
     id: 'wordpress_php',
-    name: 'WordPress & WooCommerce (.zip + Auto-Pixel)',
-    shortName: 'WordPress',
+    name: '180 Plugin (.zip + Auto-Pixel)',
+    shortName: 'Plugin',
     badge: 'Stealth 100% · Plugin .zip v1.4',
     badgeTone: 'emerald',
     stealthLevel: 'Server-Side Zero-Footprint',
-    bestFor: 'WordPress blogs, WooCommerce stores, Elementor/Divi/Brizy sites',
+    bestFor: 'WordPress 5+, WooCommerce, Elementor/Divi/Bricks/Brizy, WP.com Business, ClassicPress',
     fileTarget: 'WP Admin -> Plugins -> Upload Plugin (.zip) OR active theme functions.php',
     summary:
-      'Choose WordPress Plugin when creating your project. The 1-Click .zip plugin hooks template_redirect (-9999), sends DONOTCACHEPAGE + anti-CDN headers, serves your live WordPress site as Safe Page to bots, and auto-injects your Pixel on verified Target visitors only.',
+      'Choose Plugin when creating your project. The 1-Click .zip plugin works across WordPress, WooCommerce, Elementor, Divi, Bricks, WP.com Business, and ClassicPress — hooking template_redirect (-9999), sending DONOTCACHEPAGE + anti-CDN headers, and auto-injecting your Pixel on verified Target visitors only. (For Shopify/Wix/Webflow use Script Tag; for raw cPanel/Laravel/Joomla/Magento use PHP index.php.)',
     steps: [
       {
-        title: '1. Create Project in "WordPress Plugin" Mode',
+        title: '1. Create Project in "Plugin" Mode',
         detail:
-          'In Create Smart Link, pick "WordPress Plugin" from the deployment dropdown. No separate Safe URL is required (your WordPress page is used automatically), and you can attach a 1-Click Starter Ad Rule (TikTok, Meta/IG, Google Ads, or All Humans) immediately.',
+          'In Create Smart Link, pick "Plugin" from the deployment dropdown. No separate Safe URL is required (your existing page is used automatically), and you can attach a 1-Click Starter Ad Rule (TikTok, Meta/IG, Google Ads, or All Humans) immediately.',
       },
       {
         title: '2. Download & Activate Plugin (.zip)',
@@ -314,7 +314,7 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
       {
         title: 'Option B: Automatic Target-Only Pixel Injection (Cloaked Campaigns)',
         detail:
-          'When using WordPress Plugin, PHP Gateway, or Script Tag cloaking, leave "Auto-Inject on Target: ON" inside Pixel Manager. Verified humans automatically receive the Pixel script on Target pages; Safe Page crawlers never see it.',
+          'When using Plugin, PHP Gateway, or Script Tag cloaking, leave "Auto-Inject on Target: ON" inside Pixel Manager. Verified humans automatically receive the Pixel script on Target pages; Safe Page crawlers never see it.',
       },
       {
         title: 'Option C: Wire S2S Postbacks for Checkouts & Affiliate Trackers',
@@ -325,7 +325,7 @@ const PLATFORM_GUIDES: PlatformGuideSpec[] = [
     ],
     troubleshooting: [
       {
-        symptom: 'Do I still paste /pixel/:slug.js if I already installed the WordPress Plugin or index.php?',
+        symptom: 'Do I still paste /pixel/:slug.js if I already installed the Plugin or index.php?',
         cause: 'With Auto-Inject on Target enabled (default ON), WordPress, index.php, and /tag/:slug.js already load your Pixel on Target traffic.',
         fix: 'Only paste /pixel/:slug.js manually on external thank-you pages or inside "Analytics & Pixel / CAPI Only" projects.',
       },
@@ -343,8 +343,8 @@ const QUICK_COMPARISON = [
     id: 'smart_link' as PlatformGuideId,
   },
   {
-    platform: 'WordPress (.zip v1.4)',
-    mode: 'Server-Side WP Hook',
+    platform: 'Plugin (.zip v1.4 — WP/Woo/Elementor/ClassicPress)',
+    mode: 'Server-Side Hook',
     stealth: '100% Zero-Footprint',
     cacheControl: 'Auto DONOTCACHEPAGE + wp_headers',
     renameRequired: 'No (upload .zip & activate)',
@@ -479,7 +479,7 @@ export function PluginSetupGuideView({
               How to Use Plugins &amp; Connectors Across All Supported Platforms
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-3xl leading-relaxed">
-              Up-to-date setup playbook for all 5 Project Modes (Cloaked Redirect Links, WordPress Plugin, PHP/cPanel Gateway, Script Tag, and Analytics &amp; Pixel/CAPI Only), Target-only Auto-Pixel Injection, Cloudflare cache bypass, and diagnostics.
+              Up-to-date setup playbook for all 5 Project Modes (Cloaked Redirect Links, Plugin, PHP/cPanel Gateway, Script Tag, and Analytics &amp; Pixel/CAPI Only), Target-only Auto-Pixel Injection, Cloudflare cache bypass, and diagnostics.
             </p>
           </div>
 

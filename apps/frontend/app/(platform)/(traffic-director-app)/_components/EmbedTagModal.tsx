@@ -1269,10 +1269,10 @@ if (!empty($GLOBALS['__td_local_include'])) {
         },
         {
           id: 'wordpress_php',
-          label: 'WordPress / PHP Theme Hook',
-          targetFile: 'functions.php (Active Theme)',
-          frameworks: 'WordPress, WooCommerce, PHP',
-          badge: 'Stealth 100% (WordPress)',
+          label: 'Plugin / Theme Hook (.zip or functions.php)',
+          targetFile: 'WP Plugins Upload (.zip) or functions.php',
+          frameworks: 'WordPress, WooCommerce, Elementor, Divi, ClassicPress',
+          badge: 'Stealth 100% (Plugin)',
           badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
           icon: <Globe className="w-4 h-4 text-emerald-500 shrink-0" />,
           code: wordPressPhpCode
@@ -1329,7 +1329,7 @@ if (!empty($GLOBALS['__td_local_include'])) {
 
   const downloadWordPressPlugin = async () => {
     if (!linkId) {
-      toast.error('Link ID required to build WordPress plugin package');
+      toast.error('Link ID required to build plugin package');
       return;
     }
     try {
@@ -1350,9 +1350,9 @@ if (!empty($GLOBALS['__td_local_include'])) {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success('Downloaded WordPress plugin .zip package!');
+      toast.success('Downloaded Plugin .zip package!');
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to download WordPress plugin archive');
+      toast.error(err?.message || 'Failed to download Plugin archive');
     }
   };
 
