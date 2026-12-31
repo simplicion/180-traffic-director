@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { 
   ArrowLeft, Plus, Play, Power, Check, Copy, 
-  Lock, ShieldCheck, Globe, Info, Sparkles, Layers, BarChart3
+  Lock, ShieldCheck, Globe, Info 
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -497,68 +497,6 @@ export default function SmartLinkRuleCanvasPage() {
             <span>Add Rule</span>
           </button>
           )}
-        </div>
-      </div>
-
-      {/* Guided Setup Status Strip (Mode Selected -> Rules / Pixel -> Live Traffic Verified) */}
-      <div className="p-3 px-4 rounded-2xl bg-white/80 dark:bg-zinc-900/80 border border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-1">
-            Setup Status:
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setEmbedModalTab(integrationSpec.supportsServerCloaking && integrationSpec.id === 'smart_link' ? 'smart_link' : 'script_injection');
-              setIsEmbedModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold hover:bg-emerald-500/20 transition cursor-pointer"
-          >
-            <Globe className="w-3 h-3" />
-            <span>1. Mode: {integrationSpec.shortLabel}</span>
-          </button>
-          {!integrationSpec.isPixelOnly && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('rules')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
-                (linkData.rules?.length || 0) > 0
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-              }`}
-            >
-              <Layers className="w-3 h-3" />
-              <span>2. Rule Active ({linkData.rules?.length || 0})</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setActiveTab('pixel')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
-              hasPixelConfigured
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                : 'bg-gray-100 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-300'
-            }`}
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>
-              {integrationSpec.isPixelOnly ? '2.' : '3.'} Pixel &amp; CAPI ({hasPixelConfigured ? 'Armed' : 'Optional'})
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('analytics')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
-              (linkData.totalClicks ?? 0) > 0
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                : 'bg-gray-100 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-400'
-            }`}
-          >
-            <BarChart3 className="w-3 h-3" />
-            <span>
-              {integrationSpec.isPixelOnly ? '3.' : '4.'} {(linkData.totalClicks ?? 0) > 0 ? `Live Traffic Verified (${linkData.totalClicks})` : 'Awaiting 1st Hit'}
-            </span>
-          </button>
         </div>
       </div>
 

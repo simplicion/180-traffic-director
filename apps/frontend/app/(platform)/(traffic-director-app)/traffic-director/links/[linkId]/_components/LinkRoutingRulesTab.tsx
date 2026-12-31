@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import InfoTooltip from '@/components/ui/InfoTooltip';
 import { ensureExternalUrl } from '@/lib/url';
 import { resolveLinkIntegrationMode } from '@/lib/integration-modes';
 
@@ -99,54 +98,43 @@ export default function LinkRoutingRulesTab({
         </div>
       )}
 
-      {/* Rules Decision Sequence Banner */}
-      <div className="p-3 px-4 rounded-xl bg-violet-500/10 dark:bg-violet-500/15 border border-violet-500/20 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-violet-500/20 text-violet-600 dark:text-violet-400 shrink-0">
-            <Layers className="w-4 h-4" />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-violet-700 dark:text-violet-300">Priority Matrix Evaluation (Top-to-Bottom)</span>
-            <InfoTooltip content="Requests are evaluated against each rule in sequence. Rules sharing a Split Group allocate traffic cumulatively up to 100%." />
-          </div>
-        </div>
-        {(() => {
-          const groups = new Map<string, number>();
-          for (const r of linkData?.rules || []) {
-            if (r?.isActive && r?.splitGroup) {
-              groups.set(r.splitGroup, (groups.get(r.splitGroup) || 0) + Number(r.weight ?? 0));
-            }
+      {/* Split Group Balance Strip (only rendered if rules share a split group) */}
+      {(() => {
+        const groups = new Map<string, number>();
+        for (const r of linkData?.rules || []) {
+          if (r?.isActive && r?.splitGroup) {
+            groups.set(r.splitGroup, (groups.get(r.splitGroup) || 0) + Number(r.weight ?? 0));
           }
-          if (groups.size === 0) return null;
-          return (
-            <div className="flex flex-wrap items-center gap-2">
-              {Array.from(groups.entries()).map(([gName, sum]) => (
-                <div key={gName} className="inline-flex items-center gap-1.5">
-                  <span
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border ${
-                      sum === 100
-                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                        : sum > 100
-                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
-                    }`}
-                  >
-                    Split "{gName}": {sum}% {sum === 100 ? '(Balanced)' : sum > 100 ? '(Exceeds 100%!)' : `(${100 - sum}% unallocated)`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleAutoBalanceGroup(gName)}
-                    disabled={balancingGroup === gName}
-                    className="px-2 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-semibold transition cursor-pointer disabled:opacity-50"
-                  >
-                    {balancingGroup === gName ? 'Balancing...' : 'Auto-Balance Equal %'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          );
-        })()}
-      </div>
+        }
+        if (groups.size === 0) return null;
+        return (
+          <div className="p-3 px-4 rounded-xl bg-violet-500/10 dark:bg-violet-500/15 border border-violet-500/20 flex flex-wrap items-center gap-2">
+            {Array.from(groups.entries()).map(([gName, sum]) => (
+              <div key={gName} className="inline-flex items-center gap-1.5">
+                <span
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border ${
+                    sum === 100
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                      : sum > 100
+                        ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                        : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                  }`}
+                >
+                  Split "{gName}": {sum}% {sum === 100 ? '(Balanced)' : sum > 100 ? '(Exceeds 100%!)' : `(${100 - sum}% unallocated)`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleAutoBalanceGroup(gName)}
+                  disabled={balancingGroup === gName}
+                  className="px-2 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-semibold transition cursor-pointer disabled:opacity-50"
+                >
+                  {balancingGroup === gName ? 'Balancing...' : 'Auto-Balance Equal %'}
+                </button>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Rule Canvas List */}
       <div className="space-y-4">
