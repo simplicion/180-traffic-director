@@ -13,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import { MarketingNavbar } from '@/components/layout/MarketingNavbar';
-import { MarketingFooter } from '@/components/layout/MarketingFooter';
 import { useMarketingAuth } from '@/lib/useMarketingAuth';
 import {
   DocsTopicId,
@@ -236,8 +235,6 @@ export function DocsSeriesLayout({
           </div>
         </aside>
       </div>
-
-      <MarketingFooter />
     </div>
   );
 }

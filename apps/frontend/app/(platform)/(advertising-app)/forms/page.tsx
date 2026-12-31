@@ -326,30 +326,28 @@ export default function FormsListPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filteredForms.map((form, idx) => {
             const effectiveCode = form.formCode || form.slug;
             const isHeadless = form.formType === 'HEADLESS_ENDPOINT' || form.settings?.isHeadless;
             const linkedProject = form.linkedProject || trafficLinks.find((l) => l.id === form.settings?.linkedTrafficLinkId) || null;
-            const captureUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/public/capture/${effectiveCode}` : `/api/public/capture/${effectiveCode}`;
-            const publicUrl = isHeadless ? captureUrl : (typeof window !== 'undefined' ? `${window.location.origin}/f/${effectiveCode}` : `/f/${effectiveCode}`);
             const submissionsCount = form._count?.submissions || 0;
             const viewsCount = form.viewsCount || 0;
-            const cvr = viewsCount > 0 ? ((submissionsCount / viewsCount) * 100).toFixed(1) : (submissionsCount > 0 ? '100' : '0.0');
+            const fillRatio = viewsCount > 0 ? ((submissionsCount / viewsCount) * 100).toFixed(1) : (submissionsCount > 0 ? '100' : '0.0');
 
             return (
               <AliveListCard 
                 key={form.id}
                 index={idx}
-                hoverLift={-3}
+                hoverLift={-2}
                 onClick={() => router.push(`/forms/${form.id}`)}
-                className="bg-white dark:bg-zinc-900/90 backdrop-blur-md border border-zinc-200/80 dark:border-white/10 hover:border-violet-300/80 dark:hover:border-violet-500/40 rounded-2xl shadow-xs hover:shadow-xl hover:shadow-black/5 dark:hover:shadow-[0_0_32px_rgba(99,102,241,0.08)] transition-colors transition-shadow duration-200 flex flex-col justify-between overflow-hidden cursor-pointer group"
+                className="bg-white dark:bg-zinc-900/90 backdrop-blur-md border border-zinc-200/80 dark:border-white/10 hover:border-violet-300/80 dark:hover:border-violet-500/40 rounded-2xl shadow-xs hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-[0_0_24px_rgba(99,102,241,0.08)] transition-colors transition-shadow duration-200 flex flex-col justify-between overflow-hidden cursor-pointer group"
               >
-                {/* Card Header & Body */}
-                <div className="p-5 pb-4 space-y-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                {/* Compact Card Body */}
+                <div className="p-4 pb-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${
                         form.isActive 
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border-emerald-500/20' 
                           : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-300 dark:border-zinc-700'
@@ -357,163 +355,79 @@ export default function FormsListPage() {
                         {form.isActive ? 'Live' : 'Draft'}
                       </span>
 
-                      {/* Form Type & Linked Project Badge */}
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border bg-violet-50 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-500/30">
                         {isHeadless ? <Sparkles className="w-2.5 h-2.5 text-violet-500" /> : <FileText className="w-2.5 h-2.5 text-violet-500" />}
-                        <span>{isHeadless ? 'Website Capture' : 'Hosted Form'}</span>
+                        <span>{isHeadless ? 'Capture' : 'Hosted'}</span>
                       </span>
 
                       {linkedProject && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-500/25">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-500/25">
                           <ShieldCheck className="w-2.5 h-2.5 text-emerald-500" />
-                          <span className="max-w-[110px] truncate">{linkedProject.name}</span>
-                        </span>
-                      )}
-
-                      {/* Form Code */}
-                      {effectiveCode && (
-                        <span className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400 font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700">
-                          #{effectiveCode}
+                          <span className="max-w-[90px] truncate">{linkedProject.name}</span>
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1">
-                      <a 
-                        href={isHeadless ? '#' : `/f/${effectiveCode}`} 
-                        target={isHeadless ? '_self' : '_blank'} 
-                        rel="noopener noreferrer" 
-                        onClick={(e) => {
-                          if (isHeadless) {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            copyToClipboard(captureUrl, 'Submission URL', e);
-                          } else {
-                            e.stopPropagation();
-                          }
-                        }}
-                        className="p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
-                        title={isHeadless ? "Copy Submission URL" : "Open Public Link"}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                      <button 
-                        className="p-1.5 text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteFormTarget(form);
-                        }}
-                        title="Delete Form"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <button 
+                      className="p-1 text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteFormTarget(form);
+                      }}
+                      title="Delete Form"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
 
-                  <div>
+                  <div className="flex items-baseline justify-between gap-2">
                     <h3 className="font-bold text-sm text-zinc-900 dark:text-white truncate group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors" title={form.title}>
                       {form.title}
                     </h3>
-                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2 min-h-[32px]">
-                      {form.description || (isHeadless ? 'Captures incoming leads and submissions from your external website.' : 'Hosted visual form ready for sharing or website embedding.')}
-                    </p>
+                    {effectiveCode && (
+                      <span className="font-mono text-[10px] text-zinc-400 shrink-0">
+                        #{effectiveCode}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Key Metrics Grid */}
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                    {/* Metric 1: Submissions */}
-                    <div className="flex items-center gap-2 p-2 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-100 dark:border-zinc-800">
-                      <div className="w-6 h-6 rounded-lg bg-violet-50 dark:bg-violet-950/60 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
-                        <Download className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wider font-semibold truncate">Submissions</div>
-                        <div className="text-xs font-bold text-zinc-800 dark:text-zinc-200">{submissionsCount}</div>
-                      </div>
+                  {/* Compact 3-Metric Strip: Views, Leads, Fill % */}
+                  <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                    <div className="px-2 py-1.5 rounded-xl bg-zinc-50/90 dark:bg-zinc-800/40 border border-zinc-100 dark:border-zinc-800">
+                      <div className="text-[9px] text-zinc-400 uppercase tracking-wider font-semibold">Views</div>
+                      <div className="text-xs font-bold font-mono text-zinc-800 dark:text-zinc-200">{viewsCount}</div>
                     </div>
 
-                    {/* Metric 2: Project Pixel Manager Link */}
-                    <div className="flex items-center gap-2 p-2 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-100 dark:border-zinc-800">
-                      <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-                        linkedProject ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400' : 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400'
-                      }`}>
-                        {linkedProject ? <Zap className="w-3.5 h-3.5" /> : <Layers className="w-3.5 h-3.5" />}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wider font-semibold truncate">
-                          {linkedProject ? 'Pixel Manager' : 'Fields'}
-                        </div>
-                        <div className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">
-                          {linkedProject ? (form.settings?.pixelEventName || 'Lead') : `${form.fields?.length || 0} Fields`}
-                        </div>
-                      </div>
+                    <div className="px-2 py-1.5 rounded-xl bg-zinc-50/90 dark:bg-zinc-800/40 border border-zinc-100 dark:border-zinc-800">
+                      <div className="text-[9px] text-zinc-400 uppercase tracking-wider font-semibold">Leads</div>
+                      <div className="text-xs font-bold font-mono text-zinc-900 dark:text-white">{submissionsCount}</div>
                     </div>
 
-                    {/* Metric 3: Views */}
-                    <div className="flex items-center gap-2 p-2 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-100 dark:border-zinc-800">
-                      <div className="w-6 h-6 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-400 shrink-0">
-                        <Eye className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wider font-semibold truncate">Views</div>
-                        <div className="text-xs font-bold text-zinc-800 dark:text-zinc-200">{viewsCount}</div>
-                      </div>
-                    </div>
-
-                    {/* Metric 4: Conversion Rate (CVR) */}
-                    <div className="flex items-center gap-2 p-2 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-100 dark:border-zinc-800">
-                      <div className="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <TrendingUp className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wider font-semibold truncate">CVR %</div>
-                        <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{cvr}%</div>
-                      </div>
+                    <div className="px-2 py-1.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-500/15">
+                      <div className="text-[9px] text-emerald-700/80 dark:text-emerald-400/80 uppercase tracking-wider font-semibold">Fill %</div>
+                      <div className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">{fillRatio}%</div>
                     </div>
                   </div>
                 </div>
 
-                {/* Card Analytics & Action Footer */}
-                <div className="px-5 py-3 bg-zinc-50/90 dark:bg-zinc-800/50 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                  <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                {/* Compact Card Footer */}
+                <div className="px-4 py-2 bg-zinc-50/80 dark:bg-zinc-800/50 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-center gap-1 text-[10px] text-zinc-400">
                     <Clock className="w-3 h-3" />
                     <span>{form.updatedAt ? new Date(form.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Recently'}</span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {submissionsCount > 0 && (
-                      <button
-                        onClick={(e) => handleExportCsv(form.id, e)}
-                        className="p-1.5 text-zinc-500 hover:text-violet-600 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/60 rounded-lg transition-colors"
-                        title="Export submissions as CSV"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        copyToClipboard(isHeadless ? captureUrl : publicUrl, isHeadless ? 'Submission URL' : 'Form link', e);
-                      }}
-                      className="p-1.5 text-zinc-500 hover:text-violet-600 hover:bg-zinc-200/60 dark:hover:bg-zinc-700/60 rounded-lg transition-colors"
-                      title={isHeadless ? "Copy Submission URL" : "Copy Form link"}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                    </button>
-
-                    {/* Direct Edit Button */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        router.push(`/forms/${form.id}`);
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 border border-violet-200/80 dark:border-violet-800/80 rounded-xl transition-all shadow-2xs active:scale-95"
-                      title="Open Form Studio"
-                    >
-                      <Edit className="w-3.5 h-3.5" />
-                      <span>Edit</span>
-                    </button>
-                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      router.push(`/forms/${form.id}`);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 border border-violet-200/80 dark:border-violet-800/80 rounded-lg transition-all shadow-2xs active:scale-95"
+                    title="Open Form Studio"
+                  >
+                    <Edit className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
                 </div>
               </AliveListCard>
             );

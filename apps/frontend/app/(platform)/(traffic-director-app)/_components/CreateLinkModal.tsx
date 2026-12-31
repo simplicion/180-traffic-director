@@ -89,52 +89,68 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
     }
   };
 
+  const toCleanSlug = (raw: string) =>
+    raw
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
   const handleNameChange = (val: string) => {
     setName(val);
-    if (!slug || slug === name.toLowerCase().replace(/[^a-z0-9-_]/g, '-')) {
-      setSlug(val.toLowerCase().replace(/[^a-z0-9-_]/g, '-'));
-    }
+    const derived = toCleanSlug(val);
+    setSlug(derived.length >= 2 ? derived : derived ? `${derived}-link` : '');
   };
 
-  // Live real-time slug availability check (debounced 300ms)
+  // Auto-resolve unique slug in real time from Link Name (with collision suffixing)
   useEffect(() => {
-    const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-    if (!cleanSlug) {
+    const baseSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+    if (!baseSlug) {
       setSlugStatus('idle');
       setSlugMessage('');
       return;
     }
 
-    if (cleanSlug.length < 2) {
-      setSlugStatus('invalid');
-      setSlugMessage('Slug must be at least 2 characters.');
-      return;
-    }
-
+    let cancelled = false;
     setSlugStatus('checking');
-    setSlugMessage('Checking availability...');
+    setSlugMessage('Checking...');
 
     const timer = setTimeout(async () => {
-      try {
-        const res = await api.get('/api/v1/traffic-director/check-slug', {
-          params: { slug: cleanSlug }
-        });
-
-        if (res.data?.data?.available) {
-          setSlugStatus('available');
-          setSlugMessage('Slug is available!');
-        } else {
-          setSlugStatus('unavailable');
-          setSlugMessage(res.data?.data?.reason || 'This slug is already in use. Please pick another.');
+      const candidates = [
+        baseSlug,
+        `${baseSlug}-2`,
+        `${baseSlug}-3`,
+        `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`,
+      ];
+      for (const candidate of candidates) {
+        if (cancelled) return;
+        try {
+          const res = await api.get('/api/v1/traffic-director/check-slug', {
+            params: { slug: candidate },
+          });
+          if (cancelled) return;
+          if (res.data?.data?.available) {
+            if (candidate !== slug) setSlug(candidate);
+            setSlugStatus('available');
+            setSlugMessage('Ready');
+            return;
+          }
+        } catch {
+          // try next candidate
         }
-      } catch (err: any) {
-        setSlugStatus('unavailable');
-        setSlugMessage(err.response?.data?.error || 'Could not verify slug availability.');
       }
-    }, 300);
+      if (!cancelled) {
+        setSlugStatus('unavailable');
+        setSlugMessage('Unavailable');
+      }
+    }, 250);
 
-    return () => clearTimeout(timer);
-  }, [slug]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [name]);
 
   const hasSafePageTarget =
     integrationMode === 'wordpress_plugin'
@@ -404,74 +420,14 @@ export function CreateLinkModal({ isOpen, onClose, onSuccess }: CreateLinkModalP
               onChange={(e) => handleNameChange(e.target.value)}
               className="w-full px-3.5 py-2 min-h-[40px] rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition"
             />
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              Routing Slug <span className="text-rose-500">*</span>
-            </label>
-            {slugStatus === 'checking' && (
-              <span className="text-[11px] text-gray-400 flex items-center gap-1 font-medium">
-                <Loader2 className="w-3 h-3 animate-spin" /> Checking...
-              </span>
-            )}
-            {slugStatus === 'available' && (
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Available
-              </span>
-            )}
-            {slugStatus === 'unavailable' && (
-              <span className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1 font-semibold">
-                <XCircle className="w-3.5 h-3.5" /> Already Taken
-              </span>
-            )}
-            {slugStatus === 'invalid' && (
-              <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                Too short
-              </span>
+            {slug && (
+              <p className="mt-1 text-[10.5px] text-gray-400 dark:text-zinc-400 font-mono flex items-center gap-1.5 truncate">
+                <span className="truncate">Slug: /r/{slug}</span>
+                {slugStatus === 'checking' && <Loader2 className="w-3 h-3 animate-spin shrink-0" />}
+                {slugStatus === 'available' && <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />}
+              </p>
             )}
           </div>
-
-          <div className={`flex items-center rounded-xl border transition bg-gray-50 dark:bg-gray-800/50 overflow-hidden focus-within:ring-2 ${
-            slugStatus === 'available'
-              ? 'border-emerald-400 dark:border-emerald-600 focus-within:ring-emerald-500'
-              : slugStatus === 'unavailable'
-              ? 'border-rose-400 dark:border-rose-600 focus-within:ring-rose-500'
-              : 'border-gray-200 dark:border-zinc-800 focus-within:ring-violet-500'
-          }`}>
-            <span className="px-3 text-xs text-gray-400 font-mono">/r/</span>
-            <input
-              type="text"
-              required
-              placeholder="summer-promo"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, '-'))}
-              className="w-full py-2.5 pr-2 bg-transparent text-gray-900 dark:text-white text-sm font-mono focus:outline-none"
-            />
-            <div className="pr-3 flex items-center">
-              {slugStatus === 'checking' && <Loader2 className="w-4 h-4 text-gray-400 animate-spin" />}
-              {slugStatus === 'available' && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-              {slugStatus === 'unavailable' && <XCircle className="w-4 h-4 text-rose-500" />}
-            </div>
-          </div>
-
-          {slugMessage && (
-            <p className={`text-[11px] mt-1 font-medium ${
-              slugStatus === 'available'
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : slugStatus === 'unavailable'
-                ? 'text-rose-600 dark:text-rose-400'
-                : 'text-gray-400'
-            }`}>
-              {slugMessage}
-            </p>
-          )}
-
-          <p className="text-[11px] text-gray-400 mt-1">
-            Auto-created branded subdomain: <code className="text-violet-500 font-mono">https://{slug || '...'}.{defaultEdgeDomain || '180trafficdirector.pro'}</code>
-          </p>
         </div>
 
         {integrationMode === 'pixel_only' ? (
